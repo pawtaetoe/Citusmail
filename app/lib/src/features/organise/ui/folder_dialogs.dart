@@ -8,6 +8,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/state/validation.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 
 /// Asks for a folder name and creates the folder on the server.
@@ -79,7 +80,7 @@ final class _NewFolderState extends State<_NewFolder> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('New folder'),
     content: TextField(
       controller: _name,
@@ -95,11 +96,12 @@ final class _NewFolderState extends State<_NewFolder> {
       ),
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(
+      CitusButton(
         onPressed: _busy || !_checked.isValid ? null : _create,
         child: _busy
             ? const SizedBox.square(
@@ -180,86 +182,83 @@ final class _RulesState extends State<_Rules> {
   Widget build(BuildContext context) {
     final rules = widget.controller.rulesFor(widget.mailbox.id);
     final theme = Theme.of(context);
-    return AlertDialog(
+    return CitusDialog(
       title: Text('Rules for ${MailText.folder(widget.mailbox)}'),
-      content: SizedBox(
-        width: 480,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New mail in your inbox that matches any of these moves here, '
-              'on the server, so every device sees it.',
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+      width: 480,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'New mail in your inbox that matches any of these moves here, '
+            'on the server, so every device sees it.',
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          if (rules.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('No rules yet.'),
             ),
-            const SizedBox(height: 12),
-            if (rules.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('No rules yet.'),
+          for (final rule in rules)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(AppIcons.folderRules),
+              title: Text(FolderRulesDialog.describe(rule.field, rule.value)),
+              trailing: CitusButton.icon(
+                tooltip: 'Remove rule',
+                icon: AppIcons.delete,
+                onPressed: () =>
+                    setState(() => widget.controller.removeRule(rule)),
               ),
-            for (final rule in rules)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.folderRules),
-                title: Text(FolderRulesDialog.describe(rule.field, rule.value)),
-                trailing: IconButton(
-                  tooltip: 'Remove rule',
-                  icon: const Icon(AppIcons.delete),
-                  onPressed: () =>
-                      setState(() => widget.controller.removeRule(rule)),
-                ),
+            ),
+          const Divider(height: 24),
+          Row(
+            children: [
+              CitusSelect<RuleField>(
+                value: _field,
+                options: [
+                  for (final field in RuleField.values)
+                    CitusSelectOption(field, _fieldLabel(field)),
+                ],
+                onChanged: (field) => setState(() => _field = field),
               ),
-            const Divider(height: 24),
-            Row(
-              children: [
-                DropdownButton<RuleField>(
-                  value: _field,
-                  underline: const SizedBox.shrink(),
-                  items: [
-                    for (final field in RuleField.values)
-                      DropdownMenuItem(
-                        value: field,
-                        child: Text(_fieldLabel(field)),
-                      ),
-                  ],
-                  onChanged: (field) =>
-                      setState(() => _field = field ?? _field),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _value,
-                    onSubmitted: (_) => _add(),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: switch (_field) {
-                        RuleField.fromAddress => 'orders@shop.example',
-                        RuleField.fromDomain => 'shop.example',
-                        RuleField.toAddress => 'me+shopping@example.com',
-                        RuleField.subject => 'Invoice',
-                      },
-                      errorText: _error,
-                    ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _value,
+                  onSubmitted: (_) => _add(),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: switch (_field) {
+                      RuleField.fromAddress => 'orders@shop.example',
+                      RuleField.fromDomain => 'shop.example',
+                      RuleField.toAddress => 'me+shopping@example.com',
+                      RuleField.subject => 'Invoice',
+                    },
+                    errorText: _error,
                   ),
                 ),
-              ],
-            ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _existing,
-              onChanged: (v) => setState(() => _existing = v ?? false),
-              title: const Text('Also move matching mail already in the inbox'),
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _existing,
+            onChanged: (v) => setState(() => _existing = v ?? false),
+            title: const Text('Also move matching mail already in the inbox'),
+          ),
+        ],
       ),
       actions: [
-        TextButton(onPressed: _add, child: const Text('Add rule')),
-        FilledButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
+          onPressed: _add,
+          child: const Text('Add rule'),
+        ),
+        CitusButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Done'),
         ),

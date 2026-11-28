@@ -13,9 +13,9 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
-import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/ui/mail_shell.dart';
 import '../state/sender_cleanup_model.dart';
@@ -266,9 +266,9 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
                     backgroundColor: Theme.of(context)
                         .extension<ListColors>()
                         ?.checked,
-                    leading: IconButton(
+                    leading: CitusButton.icon(
                       tooltip: 'Cancel selection',
-                      icon: const Icon(AppIcons.close),
+                      icon: AppIcons.close,
                       onPressed: _clearSelection,
                     ),
                     title: Text('${picked.length} selected'),
@@ -314,7 +314,8 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(
+          child: CitusButton(
+            variant: CitusButtonVariant.link,
             onPressed: () => setState(() => _showKept = !_showKept),
             child: Text(
               _showKept
@@ -329,7 +330,8 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
               leading: Avatar(name: g.name, address: g.label),
               title: Text(g.name),
               subtitle: Text(g.label),
-              trailing: TextButton(
+              trailing: CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: () => _model.unkeep([g.key]),
                 child: const Text('List again'),
               ),
@@ -382,26 +384,24 @@ final class _Summary extends StatelessWidget {
         ? 'Nothing you rarely open'
         : '${_SenderCleanupPageState._emails(rare.emails)} from '
               '${rare.senders} sender${rare.senders == 1 ? '' : 's'} you rarely open';
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              '${_SenderCleanupPageState._emails(total)} from '
-              '${shown.length} sender${shown.length == 1 ? '' : 's'} in the '
-              'last 3 months. Pick senders to unsubscribe, archive or delete '
-              'their mail.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            '${_SenderCleanupPageState._emails(total)} from '
+            '${shown.length} sender${shown.length == 1 ? '' : 's'} in the '
+            'last 3 months. Pick senders to unsubscribe, archive or delete '
+            'their mail.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -421,33 +421,22 @@ final class _Filters extends StatelessWidget {
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        SegmentedButton<bool>(
-          showSelectedIcon: false,
+        CitusSegmented<bool>(
           segments: const [
-            ButtonSegment(
-              value: true,
-              label: Text('Newsletters and notifications'),
-            ),
-            ButtonSegment(value: false, label: Text('All senders')),
+            CitusSegment(true, 'Newsletters and notifications'),
+            CitusSegment(false, 'All senders'),
           ],
-          selected: {model.bulkOnly},
-          onSelectionChanged: (v) => model.bulkOnly = v.single,
+          selected: model.bulkOnly,
+          onChanged: (v) => model.bulkOnly = v,
         ),
-        DropdownButton<SenderOrder>(
+        CitusSelect<SenderOrder>(
           value: model.order,
-          underline: const SizedBox.shrink(),
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
-          items: const [
-            DropdownMenuItem(
-              value: SenderOrder.mostMail,
-              child: Text('Most mail'),
-            ),
-            DropdownMenuItem(
-              value: SenderOrder.leastOpened,
-              child: Text('Least opened'),
-            ),
+          icon: AppIcons.sort,
+          options: const [
+            CitusSelectOption(SenderOrder.mostMail, 'Most mail'),
+            CitusSelectOption(SenderOrder.leastOpened, 'Least opened'),
           ],
-          onChanged: (v) => model.order = v ?? model.order,
+          onChanged: (v) => model.order = v,
         ),
       ],
     ),
@@ -491,132 +480,110 @@ final class _SenderTile extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
-    return Card(
+    return CitusCard(
       key: ValueKey('sender-${g.key}'),
       margin: const EdgeInsets.symmetric(vertical: 4),
-      clipBehavior: Clip.antiAlias,
       color: selected ? theme.extension<ListColors>()?.checked : null,
-      child: InkWell(
-        onTap: onToggle,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      onTap: onToggle,
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    checked: selected,
-                    label: selected ? 'Selected' : 'Select ${g.name}',
-                    child: selected || selecting
-                        ? SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: Checkbox(
-                              value: selected,
-                              onChanged: (_) => onToggle(),
-                            ),
-                          )
-                        : Avatar(name: g.name, address: g.label),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              Semantics(
+                checked: selected,
+                label: selected ? 'Selected' : 'Select ${g.name}',
+                child: selected || selecting
+                    ? SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Checkbox(
+                          value: selected,
+                          onChanged: (_) => onToggle(),
+                        ),
+                      )
+                    : Avatar(name: g.name, address: g.label),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      g.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    Text(
+                      g.byDomain
+                          ? '${g.label} · ${g.addresses.length} address${g.addresses.length == 1 ? '' : 'es'}'
+                          : g.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_SenderCleanupPageState._emails(g.count)} in '
+                      '${_SenderCleanupPageState._period} · $opened · '
+                      'last ${material.formatShortMonthDay(g.last.toLocal())}',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
-                        Text(
-                          g.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        Text(
-                          g.byDomain
-                              ? '${g.label} · ${g.addresses.length} address${g.addresses.length == 1 ? '' : 'es'}'
-                              : g.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: muted,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${_SenderCleanupPageState._emails(g.count)} in '
-                          '${_SenderCleanupPageState._period} · $opened · '
-                          'last ${material.formatShortMonthDay(g.last.toLocal())}',
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            if (g.kind == SenderKind.newsletter)
-                              const AppBadge('Newsletter'),
-                            if (g.kind == SenderKind.notification)
-                              const AppBadge('Notifications'),
-                            if (unsubscribed != null)
-                              AppBadge(
-                                'Unsubscribed ${material.formatShortMonthDay(unsubscribed.at.toLocal())}',
-                              )
-                            else if (g.canUnsubscribe)
-                              const AppBadge('Can unsubscribe'),
-                          ],
-                        ),
+                        if (g.kind == SenderKind.newsletter)
+                          const CitusBadge('Newsletter'),
+                        if (g.kind == SenderKind.notification)
+                          const CitusBadge('Notifications'),
+                        if (unsubscribed != null)
+                          CitusBadge(
+                            'Unsubscribed ${material.formatShortMonthDay(unsubscribed.at.toLocal())}',
+                          )
+                        else if (g.canUnsubscribe)
+                          const CitusBadge('Can unsubscribe'),
                       ],
                     ),
-                  ),
-                  PopupMenuButton<_Action>(
-                    tooltip: 'What to do with ${g.name}',
-                    onSelected: onAction,
-                    itemBuilder: (_) => [
-                      if (g.canUnsubscribe && unsubscribed == null)
-                        const PopupMenuItem(
-                          value: _Action.unsubscribe,
-                          child: _MenuRow(AppIcons.unsubscribe, 'Unsubscribe'),
-                        ),
-                      const PopupMenuItem(
-                        value: _Action.archive,
-                        child: _MenuRow(AppIcons.archive, 'Archive all'),
+                  ],
+                ),
+              ),
+              CitusMenuButton(
+                tooltip: 'What to do with ${g.name}',
+                items: [
+                  for (final (action, icon, label) in [
+                    if (g.canUnsubscribe && unsubscribed == null)
+                      (
+                        _Action.unsubscribe,
+                        AppIcons.unsubscribe,
+                        'Unsubscribe',
                       ),
-                      const PopupMenuItem(
-                        value: _Action.delete,
-                        child: _MenuRow(AppIcons.delete, 'Delete all'),
-                      ),
-                      const PopupMenuItem(
-                        value: _Action.block,
-                        child: _MenuRow(AppIcons.block, 'Block sender'),
-                      ),
-                      const PopupMenuItem(
-                        value: _Action.keep,
-                        child: _MenuRow(AppIcons.done, 'Keep'),
-                      ),
-                    ],
-                  ),
+                    (_Action.archive, AppIcons.archive, 'Archive all'),
+                    (_Action.delete, AppIcons.delete, 'Delete all'),
+                    (_Action.block, AppIcons.block, 'Block sender'),
+                    (_Action.keep, AppIcons.done, 'Keep'),
+                  ])
+                    CitusMenuItem(
+                      icon: icon,
+                      onSelected: () => onAction(action),
+                      child: Text(label),
+                    ),
                 ],
               ),
-              if (preparing) ...[
-                const SizedBox(height: 8),
-                const LinearProgressIndicator(),
-              ],
             ],
           ),
-        ),
+          if (preparing) ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(),
+          ],
+        ],
       ),
     );
   }
-}
-
-final class _MenuRow extends StatelessWidget {
-  const _MenuRow(this.icon, this.text);
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(text)],
-  );
 }
 
 /// What can be done to the picked senders: in the top bar on wide
@@ -668,10 +635,11 @@ final class _ActionBar extends StatelessWidget {
           )
         : Tooltip(
             message: label,
-            child: TextButton.icon(
-              icon: Icon(icon),
-              label: Text(label),
+            child: CitusButton(
+              variant: CitusButtonVariant.link,
+              icon: icon,
               onPressed: () => onAction(action),
+              child: Text(label),
             ),
           );
     return Row(
@@ -730,23 +698,23 @@ final class _HowDialog extends StatelessWidget {
       showDialog<void>(context: context, builder: (_) => const _HowDialog());
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('How is this worked out?'),
-    content: const Text(
-      '$appName counts the mail you received in the last 3 months that is '
-      'on this device, per sender, and how much of it you opened. A '
-      'company\'s no-reply addresses count as one sender. People you have '
-      'written to and your own addresses are never listed. Nothing is sent '
-      'anywhere.\n\n'
-      'Archive all moves the sender\'s mail in your Inbox to Archive. '
-      'Delete all moves the sender\'s mail to Trash, from every folder. '
-      'When some of it is older than 3 months, you choose: only the last '
-      '3 months, or all of it. Pinned emails stay where they are and '
-      'aren\'t counted. Keep takes a sender off this page; you can list '
-      'them again at the bottom.',
-    ),
+    description:
+        '$appName counts the mail you received in the last 3 months that is '
+        'on this device, per sender, and how much of it you opened. A '
+        'company\'s no-reply addresses count as one sender. People you have '
+        'written to and your own addresses are never listed. Nothing is sent '
+        'anywhere.\n\n'
+        'Archive all moves the sender\'s mail in your Inbox to Archive. '
+        'Delete all moves the sender\'s mail to Trash, from every folder. '
+        'When some of it is older than 3 months, you choose: only the last '
+        '3 months, or all of it. Pinned emails stay where they are and '
+        'aren\'t counted. Keep takes a sender off this page; you can list '
+        'them again at the bottom.',
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),
@@ -799,25 +767,27 @@ final class _ScopeDialog extends StatelessWidget {
         ? '${scope.all.length == 1 ? 'It is' : 'They are all'} older than '
               '$period. '
         : '';
-    return AlertDialog(
+    return CitusDialog(
       title: Text(title),
-      content: Text('$counts$what Pinned emails stay where they are.'),
+      description: '$counts$what Pinned emails stay where they are.',
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         if (scope.hasChoice) ...[
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.outline,
             onPressed: () => Navigator.pop(context, _Scope.recent),
             child: Text('Only the last $period (${grouped(recent)})'),
           ),
-          FilledButton(
+          CitusButton(
             onPressed: () => Navigator.pop(context, _Scope.all),
             child: Text('All ${grouped(scope.all.length)}'),
           ),
         ] else
-          FilledButton(
+          CitusButton(
             onPressed: () => Navigator.pop(context, _Scope.all),
             child: Text(confirm),
           ),

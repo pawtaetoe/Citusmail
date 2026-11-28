@@ -301,9 +301,9 @@ final class _MailShellState extends State<MailShell> {
             folders: sidebar(asTab: true),
           );
         }
-        final menu = IconButton(
+        final menu = CitusButton.icon(
           tooltip: 'Folders',
-          icon: const Icon(AppIcons.menu),
+          icon: AppIcons.menu,
           onPressed: () => _scaffold.currentState?.openDrawer(),
         );
         final list = MessageListPane(

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 
@@ -51,60 +52,59 @@ final class _BlockDialogState extends State<BlockDialog> {
   @override
   Widget build(BuildContext context) {
     final domain = _choice.domain;
-    return AlertDialog(
+    return CitusDialog(
       title: const Text('Block this sender?'),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'New mail from them goes straight to Junk, with no '
-              'notification. They aren\'t told. You can unblock them in '
-              'Settings.',
-            ),
-            const SizedBox(height: 12),
-            RadioGroup<BlockKind>(
-              groupValue: _kind,
-              onChanged: (kind) => setState(() => _kind = kind ?? _kind),
-              child: Column(
-                children: [
+      width: 440,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'New mail from them goes straight to Junk, with no '
+            'notification. They aren\'t told. You can unblock them in '
+            'Settings.',
+          ),
+          const SizedBox(height: 12),
+          RadioGroup<BlockKind>(
+            groupValue: _kind,
+            onChanged: (kind) => setState(() => _kind = kind ?? _kind),
+            child: Column(
+              children: [
+                RadioListTile<BlockKind>(
+                  contentPadding: EdgeInsets.zero,
+                  value: BlockKind.address,
+                  title: Text('Only ${_choice.address}'),
+                ),
+                if (domain != null)
                   RadioListTile<BlockKind>(
                     contentPadding: EdgeInsets.zero,
-                    value: BlockKind.address,
-                    title: Text('Only ${_choice.address}'),
+                    value: BlockKind.domain,
+                    title: Text('Everyone at $domain'),
                   ),
-                  if (domain != null)
-                    RadioListTile<BlockKind>(
-                      contentPadding: EdgeInsets.zero,
-                      value: BlockKind.domain,
-                      title: Text('Everyone at $domain'),
-                    ),
-                ],
+              ],
+            ),
+          ),
+          if (_count > 0)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _move,
+              onChanged: (v) => setState(() => _move = v ?? false),
+              title: Text(
+                _count == 1
+                    ? 'Also move the message from them in your inbox to Junk'
+                    : 'Also move the $_count messages from them in your inbox to Junk',
               ),
             ),
-            if (_count > 0)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _move,
-                onChanged: (v) => setState(() => _move = v ?? false),
-                title: Text(
-                  _count == 1
-                      ? 'Also move the message from them in your inbox to Junk'
-                      : 'Also move the $_count messages from them in your inbox to Junk',
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        CitusButton(
           onPressed: () {
             Navigator.pop(context);
             widget.controller.block(
@@ -168,7 +168,8 @@ final class _BlockedSendersPageState extends State<BlockedSendersPage> {
                     subtitle: Text(
                       'Since ${MaterialLocalizations.of(context).formatMediumDate(block.since.toLocal())}',
                     ),
-                    trailing: TextButton(
+                    trailing: CitusButton(
+                      variant: CitusButtonVariant.link,
                       onPressed: () {
                         _blocks.unblock(block.id);
                         setState(() {});

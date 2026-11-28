@@ -13,6 +13,7 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../accounts/ui/accounts_page.dart';
 import '../../calendar/ui/calendar_view.dart';
 import '../../discover/ui/discover_page.dart';
@@ -244,21 +245,16 @@ final class Sidebar extends StatelessWidget {
                   if (onCompose case final compose?)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                      child: Tooltip(
-                        message: 'New message (C)',
-                        child: PressScale(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: colors.badge,
-                              foregroundColor: colors.onBadge,
-                              alignment: Alignment.centerLeft,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                            ),
-                            onPressed: compose,
-                            icon: const Icon(AppIcons.compose, size: 20),
-                            label: const Text('New message'),
+                      child: PressScale(
+                        child: CitusButton(
+                          tooltip: 'New message (C)',
+                          variant: CitusButtonVariant.accent,
+                          icon: AppIcons.compose,
+                          expand: true,
+                          onPressed: compose,
+                          child: const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text('New message'),
                           ),
                         ),
                       ),
@@ -1151,29 +1147,43 @@ final class _AccountBlock extends StatelessWidget {
             shape: BoxShape.circle,
           ),
         ),
-        trailing: PopupMenuButton<void>(
-          tooltip: 'Account',
-          icon: Icon(
-            AppIcons.moreHorizontal,
-            size: _Size.icon,
-            color: colors.muted,
-          ),
-          style: IconButton.styleFrom(
-            fixedSize: Size.square(_Size.rowOf(context)),
-            minimumSize: Size.square(_Size.rowOf(context)),
-            padding: EdgeInsets.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          itemBuilder: (_) => [
-            PopupMenuItem(onTap: onNewFolder, child: const Text('New folder')),
-            PopupMenuItem(
-              onTap: onReconnect,
+        trailing: CitusMenu(
+          items: [
+            CitusMenuItem(
+              icon: AppIcons.folder,
+              onSelected: onNewFolder,
+              child: const Text('New folder'),
+            ),
+            CitusMenuItem(
+              icon: AppIcons.signIn,
+              onSelected: onReconnect,
               child: Text(
                 account.usesOAuth ? 'Sign in again' : 'Update password',
               ),
             ),
-            PopupMenuItem(onTap: onRemove, child: const Text('Remove account')),
+            const CitusMenuSeparator(),
+            CitusMenuItem(
+              icon: AppIcons.delete,
+              destructive: true,
+              onSelected: onRemove,
+              child: const Text('Remove account'),
+            ),
           ],
+          builder: (context, menu) => IconButton(
+            tooltip: 'Account',
+            icon: Icon(
+              AppIcons.moreHorizontal,
+              size: _Size.icon,
+              color: colors.muted,
+            ),
+            style: IconButton.styleFrom(
+              fixedSize: Size.square(_Size.rowOf(context)),
+              minimumSize: Size.square(_Size.rowOf(context)),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: menu.toggleOpen,
+          ),
         ),
       ),
       children: folders,

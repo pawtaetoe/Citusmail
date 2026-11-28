@@ -17,6 +17,7 @@ import '../../../core/theme/motion.dart';
 import '../../../core/widgets/delete_confirm.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_tidy_sheet.dart';
 import '../../ai/ui/ask_mail_panel.dart';
 import '../../compose/state/send_later_times.dart';
@@ -311,18 +312,11 @@ final class _TopBarState extends State<_TopBar> with WidgetsBindingObserver {
         if (widget.onCompose case final compose?) ...[
           const SizedBox(width: 8),
           PressScale(
-            child: IconButton.filled(
+            child: CitusButton.icon(
               tooltip: 'New message (C)',
-              style: IconButton.styleFrom(
-                backgroundColor: CitusPalette.citrus,
-                foregroundColor: CitusPalette.onCitrus,
-                fixedSize: const Size(44, 44),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(CitusmailTheme.radius),
-                ),
-              ),
+              variant: CitusButtonVariant.accent,
+              icon: AppIcons.compose,
               onPressed: compose,
-              icon: const Icon(AppIcons.compose),
             ),
           ),
         ],
@@ -339,19 +333,14 @@ final class _FilesButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: 'Attachments from all your mail',
-    child: TextButton.icon(
-      style: TextButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(0, 32),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: onPressed,
-      icon: const Icon(AppIcons.attachment, size: 18),
-      label: const Text('Files'),
-    ),
+  Widget build(BuildContext context) => CitusButton(
+    tooltip: 'Attachments from all your mail',
+    variant: CitusButtonVariant.link,
+    size: CitusSize.sm,
+    compact: true,
+    icon: AppIcons.attachment,
+    onPressed: onPressed,
+    child: const Text('Files'),
   );
 }
 
@@ -418,10 +407,10 @@ final class _ViewHeader extends StatelessWidget {
         : null;
     return Row(
       children: [
-        IconButton(
+        CitusButton.icon(
           // Phones: back to the tab it was opened from.
           tooltip: root == null ? 'Back to Inbox' : 'Back',
-          icon: const Icon(AppIcons.back),
+          icon: AppIcons.back,
           onPressed: () => controller.goTo(root ?? const InboxLocation()),
         ),
         Flexible(
@@ -433,9 +422,9 @@ final class _ViewHeader extends StatelessWidget {
           ),
         ),
         if (folder != null && controller.canHaveRules(folder))
-          IconButton(
+          CitusButton.icon(
             tooltip: 'Folder rules',
-            icon: const Icon(AppIcons.folderRules),
+            icon: AppIcons.folderRules,
             onPressed: () =>
                 FolderRulesDialog.show(context, controller, folder),
           ),
@@ -623,9 +612,9 @@ final class _SelectionBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 0, 8, 0),
       child: Row(
         children: [
-          IconButton(
+          CitusButton.icon(
             tooltip: 'Cancel selection (Esc)',
-            icon: const Icon(AppIcons.close),
+            icon: AppIcons.close,
             onPressed: controller.clearSelection,
           ),
           Expanded(
@@ -662,17 +651,13 @@ final class _SelectionBar extends StatelessWidget {
         return bar([
           for (final action in shown) action.button(),
           if (more.isNotEmpty)
-            PopupMenuButton<void>(
-              tooltip: 'More',
-              icon: const Icon(AppIcons.more),
-              itemBuilder: (_) => [
+            CitusMenuButton(
+              items: [
                 for (final action in more)
-                  PopupMenuItem(
-                    onTap: action.onPressed,
-                    child: ListTile(
-                      leading: Icon(action.icon),
-                      title: Text(action.label),
-                    ),
+                  CitusMenuItem(
+                    icon: action.icon,
+                    onSelected: action.onPressed,
+                    child: Text(action.label),
                   ),
               ],
             ),
@@ -691,7 +676,7 @@ final class _Action {
   final VoidCallback onPressed;
 
   Widget button() =>
-      IconButton(tooltip: label, icon: Icon(icon), onPressed: onPressed);
+      CitusButton.icon(tooltip: label, icon: icon, onPressed: onPressed);
 }
 
 // ------------------------------------------------------------- messages
@@ -916,7 +901,8 @@ final class _MessagesState extends State<_Messages> {
                                 ),
                                 child: Align(
                                   alignment: Alignment.centerLeft,
-                                  child: TextButton(
+                                  child: CitusButton(
+                                    variant: CitusButtonVariant.link,
                                     onPressed: () =>
                                         list.showMoreInSection(section.section),
                                     child: Text(
@@ -1009,7 +995,8 @@ final class _MessagesState extends State<_Messages> {
                                 .onSurfaceVariant,
                           ),
                         )
-                      : TextButton(
+                      : CitusButton(
+                          variant: CitusButtonVariant.link,
                           onPressed: _c.loadMore,
                           child: const Text('Load older messages'),
                         ),
@@ -1066,11 +1053,12 @@ final class _PinsElsewhere extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(58, 0, 16, 8),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+          child: CitusButton(
             key: const ValueKey('see-all-pins'),
+            variant: CitusButtonVariant.link,
+            icon: AppIcons.pins,
             onPressed: () => controller.goTo(const PinsLocation()),
-            icon: const Icon(AppIcons.pins, size: 18),
-            label: Text(
+            child: Text(
               elsewhere == 1
                   ? '1 more pinned elsewhere · See all pins'
                   : '$elsewhere more pinned elsewhere · See all pins',
@@ -1380,14 +1368,14 @@ final class _OutboxTile extends StatelessWidget {
       trailing: failed
           ? Wrap(
               children: [
-                IconButton(
+                CitusButton.icon(
                   tooltip: 'Try again',
-                  icon: const Icon(AppIcons.retry),
+                  icon: AppIcons.retry,
                   onPressed: () => controller.retrySend(entry),
                 ),
-                IconButton(
+                CitusButton.icon(
                   tooltip: 'Delete',
-                  icon: const Icon(AppIcons.delete),
+                  icon: AppIcons.delete,
                   onPressed: () => controller.discardSend(entry),
                 ),
               ],
@@ -1428,38 +1416,31 @@ final class _ScheduledMenu extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<_ScheduledAction>(
+  Widget build(BuildContext context) => CitusMenuButton(
     tooltip: 'Scheduled message options',
-    icon: const Icon(AppIcons.more),
-    onSelected: (action) => _act(context, action),
-    itemBuilder: (_) => const [
-      PopupMenuItem(
-        value: _ScheduledAction.sendNow,
-        child: ListTile(leading: Icon(AppIcons.send), title: Text('Send now')),
-      ),
-      PopupMenuItem(
-        value: _ScheduledAction.changeTime,
-        child: ListTile(
-          leading: Icon(AppIcons.time),
-          title: Text('Change time'),
+    items: [
+      for (final (action, icon, label, description) in const [
+        (_ScheduledAction.sendNow, AppIcons.send, 'Send now', null),
+        (_ScheduledAction.changeTime, AppIcons.time, 'Change time', null),
+        (
+          _ScheduledAction.edit,
+          AppIcons.compose,
+          'Edit',
+          'Back to a draft; not sent until you send it',
         ),
-      ),
-      PopupMenuItem(
-        value: _ScheduledAction.edit,
-        child: ListTile(
-          leading: Icon(AppIcons.compose),
-          title: Text('Edit'),
-          subtitle: Text('Back to a draft; not sent until you send it'),
+        (
+          _ScheduledAction.cancel,
+          AppIcons.cancelSend,
+          'Cancel sending',
+          'Moves it to Drafts',
         ),
-      ),
-      PopupMenuItem(
-        value: _ScheduledAction.cancel,
-        child: ListTile(
-          leading: Icon(AppIcons.cancelSend),
-          title: Text('Cancel sending'),
-          subtitle: Text('Moves it to Drafts'),
+      ])
+        CitusMenuItem(
+          icon: icon,
+          description: description,
+          onSelected: () => _act(context, action),
+          child: Text(label),
         ),
-      ),
     ],
   );
 }

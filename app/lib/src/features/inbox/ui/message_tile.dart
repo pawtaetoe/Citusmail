@@ -15,7 +15,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
-import '../../../core/widgets/badge.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../state/mail_controller.dart';
 import 'peek.dart';
@@ -182,122 +182,131 @@ final class _MessageTileState extends State<MessageTile> {
           MailText.listDate(context, _m.receivedAt),
         if (_m.hasAttachments) 'Has attachments',
       ].join('. '),
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-          // Space peeks; Enter opens, as a tap does.
-          child: Shortcuts(
-            shortcuts: const {
-              SingleActivator(LogicalKeyboardKey.space): _PeekIntent(),
-            },
-            child: Actions(
-              actions: {
-                _PeekIntent: CallbackAction<_PeekIntent>(
-                  onInvoke: (_) {
-                    _peek();
-                    return null;
-                  },
-                ),
+      // A right click opens the row's menu where it was clicked.
+      child: CitusMenu(
+        controller: _menu,
+        items: _menuOpen ? _menuItems() : const [],
+        onClose: () {
+          if (mounted) setState(() => _menuOpen = false);
+        },
+        builder: (context, _) => MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            // Space peeks; Enter opens, as a tap does.
+            child: Shortcuts(
+              shortcuts: const {
+                SingleActivator(LogicalKeyboardKey.space): _PeekIntent(),
               },
-              child: Material(
-                color: background,
-                borderRadius: BorderRadius.circular(CitusmailTheme.radius),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _tap,
-                  onLongPress: _peek,
-                  onSecondaryTapUp: (d) => _menu(d.globalPosition),
-                  child: Stack(
-                    // Rows share one height (the list builds them fast that
-                    // way); a row with less to show sits in the middle of its
-                    // slot, so short rows don't leave a gap above the next
-                    // section.
-                    alignment: AlignmentDirectional.centerStart,
-                    children: [
-                      // The open row: a bar at its left, as in the sidebar,
-                      // so it is marked by more than its tint.
-                      if (widget.open)
-                        Positioned(
-                          key: const ValueKey('open-row-bar'),
-                          left: 0,
-                          top: 9,
-                          bottom: 9,
-                          child: Container(
-                            width: 3,
-                            decoration: BoxDecoration(
-                              color: listColors.indicator,
-                              borderRadius: BorderRadius.circular(
-                                CitusmailTheme.radiusMark,
+              child: Actions(
+                actions: {
+                  _PeekIntent: CallbackAction<_PeekIntent>(
+                    onInvoke: (_) {
+                      _peek();
+                      return null;
+                    },
+                  ),
+                },
+                child: Material(
+                  color: background,
+                  borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _tap,
+                    onLongPress: _peek,
+                    onSecondaryTapUp: (d) => _openMenu(d.globalPosition),
+                    child: Stack(
+                      // Rows share one height (the list builds them fast that
+                      // way); a row with less to show sits in the middle of its
+                      // slot, so short rows don't leave a gap above the next
+                      // section.
+                      alignment: AlignmentDirectional.centerStart,
+                      children: [
+                        // The open row: a bar at its left, as in the sidebar,
+                        // so it is marked by more than its tint.
+                        if (widget.open)
+                          Positioned(
+                            key: const ValueKey('open-row-bar'),
+                            left: 0,
+                            top: 9,
+                            bottom: 9,
+                            child: Container(
+                              width: 3,
+                              decoration: BoxDecoration(
+                                color: listColors.indicator,
+                                borderRadius: BorderRadius.circular(
+                                  CitusmailTheme.radiusMark,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Unread: a dot beside the avatar, and bold text.
-                            SizedBox(
-                              width: 10,
-                              height: 36,
-                              child: unread
-                                  ? dot
-                                  : _dotFading && !CitusMotion.reduced(context)
-                                  ? FadeAway(child: dot)
-                                  : null,
-                            ),
-                            // A 48 square to tap (the avatar is 36, at the
-                            // top of it), so selecting is easy to hit.
-                            if (showCheckbox)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Unread: a dot beside the avatar, and bold text.
                               SizedBox(
-                                width: 48,
-                                height: 48,
-                                child: Align(
-                                  alignment: Alignment.topCenter,
-                                  child: SizedBox.square(
-                                    dimension: 36,
-                                    child: Checkbox(
-                                      value: widget.checked,
-                                      onChanged: (_) => _toggleSelected(),
-                                      semanticLabel: 'Select',
+                                width: 10,
+                                height: 36,
+                                child: unread
+                                    ? dot
+                                    : _dotFading &&
+                                          !CitusMotion.reduced(context)
+                                    ? FadeAway(child: dot)
+                                    : null,
+                              ),
+                              // A 48 square to tap (the avatar is 36, at the
+                              // top of it), so selecting is easy to hit.
+                              if (showCheckbox)
+                                SizedBox(
+                                  width: 48,
+                                  height: 48,
+                                  child: Align(
+                                    alignment: Alignment.topCenter,
+                                    child: SizedBox.square(
+                                      dimension: 36,
+                                      child: Checkbox(
+                                        value: widget.checked,
+                                        onChanged: (_) => _toggleSelected(),
+                                        semanticLabel: 'Select',
+                                      ),
                                     ),
                                   ),
-                                ),
-                              )
-                            else
-                              // A tap on the avatar selects (touch).
-                              Semantics(
-                                button: true,
-                                label: 'Select ${MailText.sender(_m)}',
-                                excludeSemantics: true,
-                                onTap: _select,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
+                                )
+                              else
+                                // A tap on the avatar selects (touch).
+                                Semantics(
+                                  button: true,
+                                  label: 'Select ${MailText.sender(_m)}',
+                                  excludeSemantics: true,
                                   onTap: _select,
-                                  child: SizedBox(
-                                    width: 48,
-                                    height: 48,
-                                    child: Align(
-                                      alignment: Alignment.topCenter,
-                                      child: Avatar(
-                                        name: MailText.sender(_m),
-                                        address: _m.from?.address ?? '',
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: _select,
+                                    child: SizedBox(
+                                      width: 48,
+                                      height: 48,
+                                      child: Align(
+                                        alignment: Alignment.topCenter,
+                                        child: Avatar(
+                                          name: MailText.sender(_m),
+                                          address: _m.from?.address ?? '',
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: _text(context, unread, showActions),
                               ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: _text(context, unread, showActions),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -405,7 +414,7 @@ final class _MessageTileState extends State<MessageTile> {
                   if (_m.backFromSnooze)
                     const Padding(
                       padding: EdgeInsets.only(right: 6),
-                      child: AppBadge(
+                      child: CitusBadge(
                         'Snoozed',
                         icon: AppIcons.snooze,
                         tint: MailText.snoozeColor,
@@ -456,55 +465,58 @@ final class _MessageTileState extends State<MessageTile> {
     );
   }
 
-  Future<void> _menu(Offset at) async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
+  final _menu = MenuController();
+
+  /// The menu's items are made only while it is open (rows are built
+  /// often).
+  bool _menuOpen = false;
+
+  void _openMenu(Offset at) {
+    final box = context.findRenderObject()! as RenderBox;
+    setState(() => _menuOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _menu.open(position: box.globalToLocal(at));
+    });
+  }
+
+  List<Widget> _menuItems() {
     final archive = _c.archiveFor(_m);
-    final action = await showMenu<VoidCallback>(
-      context: context,
-      position: RelativeRect.fromRect(
-        at & const Size(1, 1),
-        Offset.zero & overlay.size,
+    CitusMenuItem item(String label, VoidCallback action, [IconData? icon]) =>
+        CitusMenuItem(icon: icon, onSelected: action, child: Text(label));
+    return [
+      item('Open', () => _c.open(_m), AppIcons.openMessage),
+      item('Peek', _peek, AppIcons.peek),
+      item(
+        _m.flags.flagged ? 'Unpin' : 'Pin',
+        () => _c.togglePin([_m]),
+        _m.flags.flagged ? AppIcons.pinOff : AppIcons.pins,
       ),
-      items: [
-        PopupMenuItem(value: () => _c.open(_m), child: const Text('Open')),
-        PopupMenuItem(value: _peek, child: const Text('Peek')),
-        PopupMenuItem(
-          value: () => _c.togglePin([_m]),
-          child: Text(_m.flags.flagged ? 'Unpin' : 'Pin'),
+      item(
+        _m.flags.seen ? 'Mark as unread' : 'Mark as read',
+        () => _c.toggleRead([_m]),
+        _m.flags.seen ? AppIcons.markUnread : AppIcons.markRead,
+      ),
+      const CitusMenuSeparator(),
+      if (archive != null && archive.id != _m.mailboxId)
+        item('Archive', () => _c.archive([_m]), AppIcons.archive),
+      if (_c.snoozedUntil(_m) != null) ...[
+        item(
+          'Change snooze time…',
+          () => SnoozeSheet.show(context, _c, [_m]),
+          AppIcons.snooze,
         ),
-        PopupMenuItem(
-          value: () => _c.toggleRead([_m]),
-          child: Text(_m.flags.seen ? 'Mark as unread' : 'Mark as read'),
+        item('Unsnooze', () => _c.unsnooze([_m]), AppIcons.unsnooze),
+      ] else if (_c.canSnooze(_m))
+        item(
+          'Snooze…',
+          () => SnoozeSheet.show(context, _c, [_m]),
+          AppIcons.snooze,
         ),
-        if (archive != null && archive.id != _m.mailboxId)
-          PopupMenuItem(
-            value: () => _c.archive([_m]),
-            child: const Text('Archive'),
-          ),
-        if (_c.snoozedUntil(_m) != null) ...[
-          PopupMenuItem(
-            value: () => SnoozeSheet.show(context, _c, [_m]),
-            child: const Text('Change snooze time…'),
-          ),
-          PopupMenuItem(
-            value: () => _c.unsnooze([_m]),
-            child: const Text('Unsnooze'),
-          ),
-        ] else if (_c.canSnooze(_m))
-          PopupMenuItem(
-            value: () => SnoozeSheet.show(context, _c, [_m]),
-            child: const Text('Snooze…'),
-          ),
-        if (!_c.deletesForever(_m))
-          PopupMenuItem(
-            value: () => _c.delete([_m]),
-            child: const Text('Move to Trash'),
-          ),
-        PopupMenuItem(value: _toggleSelected, child: const Text('Select')),
-      ],
-    );
-    action?.call();
+      if (!_c.deletesForever(_m))
+        item('Move to Trash', () => _c.delete([_m]), AppIcons.delete),
+      const CitusMenuSeparator(),
+      item('Select', _toggleSelected, AppIcons.selectAll),
+    ];
   }
 }
 

@@ -12,6 +12,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/ui/mail_shell.dart';
 import '../state/privacy_report_model.dart';
@@ -71,14 +72,13 @@ final class _PrivacyReportPageState extends State<PrivacyReportPage> {
     final phone = MediaQuery.sizeOf(context).width < MailShell.mediumWidth;
     final periods = ListenableBuilder(
       listenable: _model,
-      builder: (context, _) => SegmentedButton<PrivacyPeriod>(
-        showSelectedIcon: false,
+      builder: (context, _) => CitusSegmented<PrivacyPeriod>(
+        expand: phone,
         segments: [
-          for (final p in PrivacyPeriod.values)
-            ButtonSegment(value: p, label: Text(p.label)),
+          for (final p in PrivacyPeriod.values) CitusSegment(p, p.label),
         ],
-        selected: {_model.period},
-        onSelectionChanged: (s) => _model.select(s.single),
+        selected: _model.period,
+        onChanged: _model.select,
       ),
     );
     return PageScaffold(
@@ -374,36 +374,33 @@ final class _Stat extends StatelessWidget {
               ),
     );
     final name = Text(label, style: theme.textTheme.titleMedium);
-    return Card(
+    return CitusCard(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (inline) ...[
-                  number,
-                  const SizedBox(width: 12),
-                  Expanded(child: name),
-                ] else
-                  Expanded(child: number),
-                const SizedBox(width: 8),
-                Icon(icon, color: colors.primary),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (inline) ...[
+                number,
+                const SizedBox(width: 12),
+                Expanded(child: name),
+              ] else
+                Expanded(child: number),
+              const SizedBox(width: 8),
+              Icon(icon, color: colors.primary),
+            ],
+          ),
+          if (!inline) ...[const SizedBox(height: 2), name],
+          const SizedBox(height: 4),
+          Text(
+            line,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
-            if (!inline) ...[const SizedBox(height: 2), name],
-            const SizedBox(height: 4),
-            Text(
-              line,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

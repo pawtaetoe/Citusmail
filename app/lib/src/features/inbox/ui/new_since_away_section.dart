@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../state/mail_controller.dart';
 import '../state/new_since_away.dart';
 
@@ -142,7 +143,8 @@ final class NewSinceAwayHeader extends SliverPersistentHeaderDelegate {
                 ),
               Tooltip(
                 message: 'Put these back in their sections',
-                child: TextButton(
+                child: CitusButton(
+                  variant: CitusButtonVariant.link,
                   onPressed: controller.doneWithAway,
                   child: const Text('Done'),
                 ),
@@ -181,7 +183,8 @@ final class NewSinceAwayFooter extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (hidden > 0)
-            TextButton(
+            CitusButton(
+              variant: CitusButtonVariant.link,
               onPressed: onShowAll,
               child: Text('Show all ($hidden more)'),
             ),

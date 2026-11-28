@@ -9,6 +9,7 @@ import 'package:mail_unsubscribe/mail_unsubscribe.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/link_opener.dart';
 import '../../reader/ui/trust_banner.dart';
@@ -54,62 +55,61 @@ final class _UnsubscribeDialogState extends State<UnsubscribeDialog> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return AlertDialog(
+    return CitusDialog(
       title: Text('Unsubscribe from $_name?'),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_problem case final problem?) ...[
-              TrustReasons(level: TrustLevel.caution, reasons: [problem]),
-              const SizedBox(height: 12),
-            ],
-            if (_plan.warnings.isNotEmpty) ...[
-              TrustReasons(level: TrustLevel.caution, reasons: _plan.warnings),
-              const SizedBox(height: 12),
-            ],
-            Text(_explanation(), style: text.bodyMedium),
-            if (widget.reader.trust.level == TrustLevel.caution &&
-                _plan.warnings.isEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                'This sender couldn\'t be fully checked. Unsubscribing tells '
-                'them your address is read; if you never signed up, deleting '
-                'the message is safer.',
-                style: text.bodySmall,
-              ),
-            ],
-            if (_inInbox > 0) ...[
-              const SizedBox(height: 8),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _archive,
-                onChanged: _busy
-                    ? null
-                    : (v) => setState(() => _archive = v ?? false),
-                title: Text(
-                  _inInbox == 1
-                      ? 'Also archive this message'
-                      : 'Also archive the $_inInbox messages from this list in your inbox',
-                ),
-              ),
-            ],
-            if (_busy) ...[
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(),
-            ],
+      width: 440,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_problem case final problem?) ...[
+            TrustReasons(level: TrustLevel.caution, reasons: [problem]),
+            const SizedBox(height: 12),
           ],
-        ),
+          if (_plan.warnings.isNotEmpty) ...[
+            TrustReasons(level: TrustLevel.caution, reasons: _plan.warnings),
+            const SizedBox(height: 12),
+          ],
+          Text(_explanation(), style: text.bodyMedium),
+          if (widget.reader.trust.level == TrustLevel.caution &&
+              _plan.warnings.isEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'This sender couldn\'t be fully checked. Unsubscribing tells '
+              'them your address is read; if you never signed up, deleting '
+              'the message is safer.',
+              style: text.bodySmall,
+            ),
+          ],
+          if (_inInbox > 0) ...[
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _archive,
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() => _archive = v ?? false),
+              title: Text(
+                _inInbox == 1
+                    ? 'Also archive this message'
+                    : 'Also archive the $_inInbox messages from this list in your inbox',
+              ),
+            ),
+          ],
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(),
+          ],
+        ],
       ),
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: _busy ? null : () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        CitusButton(
           onPressed: _busy ? null : _go,
           child: Text(switch (_method) {
             WebPageMethod() => 'Open page',
@@ -218,11 +218,12 @@ final class UnsubscribeStatus extends StatelessWidget {
           ),
           if (controller.blockFor(reader.message) == null &&
               controller.canBlock(reader.message))
-            TextButton.icon(
-              icon: const Icon(AppIcons.block, size: 18),
-              label: const Text('Block sender'),
+            CitusButton(
+              variant: CitusButtonVariant.link,
+              icon: AppIcons.block,
               onPressed: () =>
                   BlockDialog.show(context, controller, reader.message),
+              child: const Text('Block sender'),
             ),
         ],
       );
@@ -254,14 +255,12 @@ final class UnsubscribeStatus extends StatelessWidget {
     }
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: TextButton.icon(
-        style: TextButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-        ),
-        icon: const Icon(AppIcons.unsubscribe, size: 18),
-        label: const Text('Unsubscribe'),
+      child: CitusButton(
+        variant: CitusButtonVariant.link,
+        size: CitusSize.sm,
+        icon: AppIcons.unsubscribe,
         onPressed: () => UnsubscribeDialog.show(context, controller, reader),
+        child: const Text('Unsubscribe'),
       ),
     );
   }
