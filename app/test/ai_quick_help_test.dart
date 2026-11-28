@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/ai/ui/ai_feature_tiles.dart';
 import 'package:citusmail/src/features/discover/state/feature_id.dart';
 import 'package:citusmail/src/features/discover/ui/features.dart';
@@ -416,7 +417,7 @@ void main() {
       await agree(tester);
       expect(fake.requests, hasLength(1));
       expect(fake.requests.single.jsonSchema?.name, 'quick_replies');
-      expect(find.byType(ActionChip), findsNWidgets(3));
+      expect(find.byType(CitusChip), findsNWidgets(3));
       expect(find.text("Yes, I'd love to come!"), findsOneWidget);
 
       final account = app.store.accounts.all().single.id;
@@ -430,7 +431,7 @@ void main() {
       );
       expect(body.controller!.text, "Yes, I'd love to come!");
       expect(find.text('Re: Dinner on Friday'), findsWidgets);
-      expect(find.widgetWithText(InputChip, 'Carol'), findsOneWidget);
+      expect(find.widgetWithText(CitusChip, 'Carol'), findsOneWidget);
       // Above the quote, as any reply.
       final quote = tester.widget<TextField>(
         find.byKey(const ValueKey('compose-quote')),
@@ -503,9 +504,7 @@ void main() {
       await agree(tester);
 
       final chips = [
-        for (final chip in tester.widgetList<ActionChip>(
-          find.byType(ActionChip),
-        ))
+        for (final chip in tester.widgetList<CitusChip>(find.byType(CitusChip)))
           (chip.label as Text).data,
       ];
       expect(chips, [

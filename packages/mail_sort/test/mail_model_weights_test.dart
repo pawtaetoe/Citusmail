@@ -3,8 +3,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 /// The shipped weights are what the trainer makes from its synthetic
-/// mail: retrain (`dart run tool/train_mail_model.dart`) after changing
-/// the features, the generator or the trainer.
+/// mail (and, for the model that reads vectors, the multilingual mail
+/// and the bundled embedding): retrain (`dart run
+/// tool/train_mail_model.dart`) after changing the features, the
+/// generator, the trainer or the embedding.
 library;
 
 import 'dart:io';
@@ -13,6 +15,7 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:test/test.dart';
 
 import '../tool/mail_model/synthetic_mail.dart';
+import '../tool/mail_model/synthetic_multilingual.dart';
 import '../tool/mail_model/trainer.dart';
 
 void main() {
@@ -60,4 +63,41 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 2)),
   );
+
+  test('the weights for vectors are up to date with the trainer, its data and '
+      'the bundled embedding', () {
+    final source = trainAndGenerateVectors();
+    final shipped = File(generatedVectorPath).readAsStringSync();
+    expect(
+      shipped == source,
+      isTrue,
+      reason:
+          '$generatedVectorPath is out of date: run '
+          '`dart run tool/train_mail_model.dart` in packages/mail_sort.',
+    );
+    expect(shipped.length, lessThan(400 * 1024));
+  }, timeout: const Timeout(Duration(minutes: 4)));
+
+  test('the multilingual mail is the same for the same seed, every class '
+      'in every language', () {
+    final a = multilingualMail(perLanguage: 3);
+    final b = multilingualMail(perLanguage: 3);
+    expect(
+      [for (final m in a) m.sample.subject],
+      [for (final m in b) m.sample.subject],
+    );
+    for (final c in MailClass.values) {
+      for (final lang in multilingualLanguages) {
+        expect(
+          a.where((m) => m.label == c && m.template == 'ml-$lang-${c.name}'),
+          isNotEmpty,
+          reason: '${c.name} in $lang',
+        );
+      }
+    }
+    // No placeholder is left unfilled.
+    for (final m in multilingualMail()) {
+      expect('${m.sample.subject} ${m.sample.text}', isNot(contains('{')));
+    }
+  });
 }

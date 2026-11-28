@@ -14,6 +14,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/attachment_save_flow.dart';
 import '../../reader/ui/reader_pane.dart';
@@ -293,29 +294,24 @@ final class _Controls extends StatelessWidget {
         isDense: true,
         prefixIcon: const Icon(AppIcons.search),
         hintText: 'Search file names, senders or subjects',
-        border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(
-            Radius.circular(CitusmailTheme.radius),
-          ),
-        ),
         suffixIcon: search.text.isEmpty
             ? null
-            : IconButton(
+            : CitusButton.icon(
                 tooltip: 'Clear',
-                icon: const Icon(AppIcons.close),
+                icon: AppIcons.close,
                 onPressed: onClear,
               ),
       ),
     );
     final chipList = [
       for (final f in FileFilter.values)
-        ChoiceChip(
+        CitusChip(
           label: Text(_labels[f]!),
           selected: model.filter == f,
           onSelected: (_) => model.filter = f,
         ),
-      FilterChip(
-        avatar: model.peopleOnly ? null : const Icon(AppIcons.person),
+      CitusChip(
+        icon: AppIcons.person,
         label: const Text('From people'),
         tooltip: 'Leave out newsletters and notifications',
         selected: model.peopleOnly,
@@ -466,9 +462,9 @@ final class _FileTile extends StatelessWidget {
                 ),
               )
             else
-              IconButton(
+              CitusButton.icon(
                 tooltip: file.downloaded ? 'Save to Downloads' : 'Save to Downloads (downloads the email; it stays unread)',
-                icon: const Icon(AppIcons.save),
+                icon: AppIcons.save,
                 onPressed: onSave,
               ),
           ],
@@ -581,42 +577,39 @@ final class _LookUpOffer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final emails = count == 1
         ? '1 older email has'
         : '$count older emails have';
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      color: theme.colorScheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(AppIcons.attachment),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    '$emails files that aren\'t listed yet. Their names can be '
-                    'asked from your mail server: nothing is downloaded, and '
-                    'the emails stay unread.'
-                    '${failed ? '\n\nYour mail server couldn\'t be reached. Try again later.' : ''}',
-                  ),
+      muted: true,
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(AppIcons.attachment),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '$emails files that aren\'t listed yet. Their names can be '
+                  'asked from your mail server: nothing is downloaded, and '
+                  'the emails stay unread.'
+                  '${failed ? '\n\nYour mail server couldn\'t be reached. Try again later.' : ''}',
                 ),
-              ],
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: onLookUp,
-                child: Text(failed ? 'Try again' : 'List their files'),
               ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: CitusButton(
+              onPressed: onLookUp,
+              child: Text(failed ? 'Try again' : 'List their files'),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -634,28 +627,28 @@ final class _LookingUp extends StatelessWidget {
   final VoidCallback onStop;
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => CitusCard(
     margin: const EdgeInsets.symmetric(vertical: 8),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Listing files: $done of $total emails'),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: total == 0 ? null : done / total,
-                ),
-              ],
-            ),
+    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Listing files: $done of $total emails'),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: total == 0 ? null : done / total),
+            ],
           ),
-          const SizedBox(width: 12),
-          TextButton(onPressed: onStop, child: const Text('Stop')),
-        ],
-      ),
+        ),
+        const SizedBox(width: 12),
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          onPressed: onStop,
+          child: const Text('Stop'),
+        ),
+      ],
     ),
   );
 }
@@ -706,20 +699,19 @@ final class _HowDialog extends StatelessWidget {
       showDialog<void>(context: context, builder: (_) => const _HowDialog());
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('How is this found?'),
-    content: const Text(
-      'Citusmail lists the attachments of the emails on this device, from '
-      'every account and folder except Trash, Junk and Drafts, newest first. '
-      'Their names and sizes come with each email when it arrives, so '
-      'nothing is downloaded to list them. Logos and pictures that are only '
-      'part of an email\'s design are left out.\n\n'
-      'Saving a file downloads its email if it isn\'t on this device yet (it '
-      'stays unread). Files are never opened for you, and programs and '
-      'other risky files ask first. Nothing is sent anywhere.',
-    ),
+    description:
+        'Citusmail lists the attachments of the emails on this device, from '
+        'every account and folder except Trash, Junk and Drafts, newest first. '
+        'Their names and sizes come with each email when it arrives, so '
+        'nothing is downloaded to list them. Logos and pictures that are only '
+        'part of an email\'s design are left out.\n\n'
+        'Saving a file downloads its email if it isn\'t on this device yet (it '
+        'stays unread). Files are never opened for you, and programs and '
+        'other risky files ask first. Nothing is sent anywhere.',
     actions: [
-      TextButton(
+      CitusButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),
@@ -788,11 +780,11 @@ final class _FileMessagePageState extends State<_FileMessagePage> {
       appBar: AppBar(
         title: Text(f.file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
-          PopupMenuButton<void>(
-            tooltip: 'More',
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                onTap: () => Navigator.pop(context, true),
+          CitusMenuButton(
+            items: [
+              CitusMenuItem(
+                icon: AppIcons.hide,
+                onSelected: () => Navigator.pop(context, true),
                 child: const Text('Don\'t list this file'),
               ),
             ],
@@ -832,15 +824,12 @@ final class _FileMessagePageState extends State<_FileMessagePage> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton.tonalIcon(
-                      onPressed: _saving ? null : _save,
-                      icon: _saving
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(AppIcons.save, size: 18),
-                      label: const Text('Save'),
+                    CitusButton(
+                      variant: CitusButtonVariant.secondary,
+                      loading: _saving,
+                      icon: AppIcons.save,
+                      onPressed: _save,
+                      child: const Text('Save'),
                     ),
                   ],
                 ),

@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
@@ -148,13 +149,15 @@ final class EventDetailPage extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (link != null && !e.cancelled)
-                FilledButton.icon(
+                CitusButton(
+                  icon: AppIcons.videoCall,
                   onPressed: () => _openLink(context, link),
-                  icon: const Icon(AppIcons.videoCall, size: 18),
-                  label: const Text('Join'),
+                  child: const Text('Join'),
                 ),
               if (CalendarFiles.canOpen && !e.cancelled)
-                FilledButton.tonalIcon(
+                CitusButton(
+                  variant: CitusButtonVariant.secondary,
+                  icon: AppIcons.addToCalendar,
                   onPressed: () => addToCalendar(
                     context,
                     EventCalendar.invite(
@@ -162,25 +165,26 @@ final class EventDetailPage extends StatelessWidget {
                       now: (now ?? DateTime.now)().toUtc(),
                     ),
                   ),
-                  icon: const Icon(AppIcons.addToCalendar, size: 18),
-                  label: const Text('Add to calendar'),
+                  child: const Text('Add to calendar'),
                 ),
               for (final l in e.links)
                 if (l.url != link)
-                  OutlinedButton.icon(
+                  CitusButton(
+                    variant: CitusButtonVariant.outline,
+                    icon: AppIcons.openExternal,
                     onPressed: () => _openLink(context, l.url),
-                    icon: const Icon(AppIcons.openExternal, size: 18),
-                    label: Text(l.label),
+                    child: Text(l.label),
                   ),
             ],
           ),
         ],
       ),
       actions: [
-        TextButton.icon(
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.hide,
           onPressed: () => Navigator.pop(context, EventAction.notAnEvent),
-          icon: const Icon(AppIcons.hide, size: 18),
-          label: const Text('Not an event'),
+          child: const Text('Not an event'),
         ),
       ],
       children: [

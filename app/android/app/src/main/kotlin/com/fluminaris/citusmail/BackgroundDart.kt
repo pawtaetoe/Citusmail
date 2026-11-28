@@ -54,6 +54,11 @@ object BackgroundDart {
         for (other in channels.values.toList()) other.invokeMethod("appSyncing", on)
     }
 
+    /** Calls [method] on [engine]'s "citusmail/background-task" channel. */
+    fun tell(engine: FlutterEngine, method: String) {
+        channels[engine]?.invokeMethod(method, null)
+    }
+
     /** Stops [engine] (started with [start]). */
     fun destroy(engine: FlutterEngine) {
         channels.remove(engine)
@@ -78,6 +83,8 @@ object BackgroundDart {
                     onDone(call.arguments as? Boolean ?: false)
                 }
                 "appSyncing" -> result.success(appSyncing)
+                // For the vector backfill: plugged in, battery saving, low.
+                "power" -> result.success(VectorBackfillWorker.power(context))
                 // The app's engine (else Instant mail's) checks the mail
                 // instead: true or false when it did (whether all went
                 // well), null when none runs (or Instant mail is paused),
@@ -122,6 +129,8 @@ object BackgroundDart {
         }
         // Each check keeps the "Latest code" tile's value up to date.
         LatestCode.register(engine.dartExecutor.binaryMessenger, context)
+        // Where the embedding model is, for the vector backfill.
+        ModelAsset.register(engine.dartExecutor.binaryMessenger, context)
         engine.dartExecutor.executeDartEntrypoint(
             DartExecutor.DartEntrypoint(loader.findAppBundlePath(), entryPoint),
         )

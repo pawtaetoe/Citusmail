@@ -8,6 +8,7 @@ import 'package:mail_sort/mail_sort.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/reminders.dart' show ReminderWords;
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
@@ -145,7 +146,8 @@ final class _ReturnsSectionState extends State<ReturnsSection> {
           const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
+            child: CitusButton(
+              variant: CitusButtonVariant.link,
               onPressed: () => setState(() => _showDone = !_showDone),
               child: Text(
                 _showDone
@@ -171,7 +173,8 @@ final class _ReturnsSectionState extends State<ReturnsSection> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: TextButton(
+                trailing: CitusButton(
+                  variant: CitusButtonVariant.link,
                   onPressed: () => _model.unmarkReturn(w.key),
                   child: const Text('List again'),
                 ),
@@ -211,10 +214,10 @@ final class ReturnTile extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
-    return Card(
+    return CitusCard(
       key: ValueKey('return-${w.key}'),
       margin: const EdgeInsets.symmetric(vertical: 4),
-      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -254,15 +257,17 @@ final class ReturnTile extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton.icon(
+                CitusButton(
+                  variant: CitusButtonVariant.link,
+                  icon: AppIcons.returns,
                   onPressed: onReturned,
-                  icon: const Icon(AppIcons.returns, size: 18),
-                  label: const Text('Returned'),
+                  child: const Text('Returned'),
                 ),
-                TextButton.icon(
+                CitusButton(
+                  variant: CitusButtonVariant.link,
+                  icon: AppIcons.done,
                   onPressed: onKeep,
-                  icon: const Icon(AppIcons.done, size: 18),
-                  label: const Text('Keeping it'),
+                  child: const Text('Keeping it'),
                 ),
               ],
             ),

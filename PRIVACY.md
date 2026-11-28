@@ -95,6 +95,19 @@ too little are downloaded the same way, and stay unread.
 
 Writing hints (the time where your recipients are, how quickly they usually reply, "Did you mean" for a mistyped address) are worked out on the device from mail already on it, and kept only while the message window is open.
 
+To tell what an email is about in any language, the app turns each
+email's sender name, subject and first lines into a short list of
+numbers (a "vector", 256 bytes) with a small language model that ships
+with the app and runs on the device (nothing is downloaded). The vectors
+are kept in the encrypted store with your mail and deleted with it; the
+vectors of emails you corrected ("Not a booking") are kept with what the
+app learned, until you choose "Forget what it learned". They are used
+only on the device (learning from your corrections, telling a company's
+services apart on the Subscriptions page), never synced to your other
+devices and never sent anywhere. Older mail gets its vectors in the
+background: on Android only while the phone charges and is idle, on a
+computer while it is on mains power.
+
 Blocking a sender is private: they aren't told, and the block list is kept
 on the device. Their new mail is moved to the Junk folder in your own mail
 account and never shown as a notification.

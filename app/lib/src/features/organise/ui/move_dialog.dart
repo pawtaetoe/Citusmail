@@ -7,6 +7,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 
 /// "Move to…": the folders of the messages' account, with a filter box for
@@ -62,13 +63,12 @@ final class _MoveDialogState extends State<_MoveDialog> {
         )
         .toList();
     final sender = widget.messages.length == 1 ? first.from?.address : null;
-    return AlertDialog(
+    return CitusDialog(
       title: Text(
         widget.messages.length == 1
             ? 'Move to'
             : 'Move ${widget.messages.length} messages to',
       ),
-      contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
       content: SizedBox(
         width: 380,
         height: 420,
@@ -119,8 +119,10 @@ final class _MoveDialogState extends State<_MoveDialog> {
           ],
         ),
       ),
+      contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),

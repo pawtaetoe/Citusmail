@@ -3,7 +3,9 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 /// Trains the mail model on synthetic mail and writes
-/// lib/src/generated/mail_model_weights.g.dart.
+/// lib/src/generated/mail_model_weights.g.dart, and the model that reads
+/// vectors (with the multilingual mail and the bundled embedding) to
+/// lib/src/generated/mail_model_vector_weights.g.dart.
 ///
 /// Run from packages/mail_sort:
 ///   dart run tool/train_mail_model.dart
@@ -25,6 +27,16 @@ void main() {
   stdout.writeln(
     'wrote $generatedPath: ${data.length} emails, '
     '${(source.length / 1024).toStringAsFixed(0)} KB, '
+    '${watch.elapsedMilliseconds} ms',
+  );
+  // The model that reads vectors: the same mail and the multilingual
+  // mail, each with its vector from the bundled embedding.
+  watch.reset();
+  final vectors = trainAndGenerateVectors();
+  File(generatedVectorPath).writeAsStringSync(vectors);
+  stdout.writeln(
+    'wrote $generatedVectorPath: ${vectorTrainingMail().length} emails, '
+    '${(vectors.length / 1024).toStringAsFixed(0)} KB, '
     '${watch.elapsedMilliseconds} ms',
   );
 }

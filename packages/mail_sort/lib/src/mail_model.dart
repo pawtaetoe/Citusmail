@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'generated/mail_model_vector_weights.g.dart' as trained_vectors;
 import 'generated/mail_model_weights.g.dart' as trained;
 import 'mail_learning.dart';
 import 'mail_model_features.dart';
@@ -97,12 +98,40 @@ final class MailPrediction {
   ].join(', ');
 }
 
+/// One set of trained weights: the hashed features' (bucket-major, one
+/// int8 per class) with a scale per class and the biases, and, for the
+/// model that reads the embedding, its 256 dimensions' (dimension-major)
+/// with their own scales.
+final class _Weights {
+  const _Weights(
+    this.hashed,
+    this.scales,
+    this.biases, {
+    this.dense,
+    this.denseScales,
+  });
+
+  final Int8List hashed;
+  final Float64List scales;
+  final Float64List biases;
+  final Int8List? dense;
+  final Float64List? denseScales;
+}
+
 /// A small model of what an email is: a multinomial logistic regression
 /// (softmax) over [MailModelFeatures], trained offline on synthetic mail
 /// only (`tool/train_mail_model.dart`; never anyone's real mail) and
 /// shipped as int8 weights with a scale per class. Pure Dart, on the
 /// device; it reads an email in well under a millisecond and sends
 /// nothing anywhere.
+///
+/// An email with its vector from the on-device embedding
+/// ([MailSample.embedding], made with [embeddingTag]) is read by a
+/// second set of weights, trained on the same features plus the vector's
+/// 256 numbers, and on made-up mail in more languages (Chinese, Japanese,
+/// Spanish, Malay): it tells what an email is in languages the other
+/// features barely know. Without a vector (not made yet), the first set
+/// reads it, exactly as before.
 ///
 /// With [MailLearning], the user's own corrections shift it: "Not a
 /// booking" makes emails like that one less likely to be bookings.
@@ -111,10 +140,17 @@ final class MailPrediction {
 /// held-out evaluation, it is right often enough to add what the rules
 /// miss.
 final class MailModel {
-  MailModel._(this._weights, this._scales, this._biases, this._learning);
+  MailModel._(this._plain, this._vector, this._learning);
 
   /// The trained model, read once.
   static final MailModel standard = _load();
+
+  /// The embedding the vectors must come from ([MailSample.embedding]);
+  /// vectors made by another are not read.
+  static const embeddingTag = trained_vectors.mailModelEmbeddingTag;
+
+  /// The length of those vectors.
+  static const embeddingDim = trained_vectors.mailModelEmbeddingDim;
 
   /// The chance above which, in the evaluation, an email of each kind
   /// the rules missed is worth listing.
@@ -126,34 +162,71 @@ final class MailModel {
     MailKind.appointment: 0.9,
   };
 
-  final Int8List _weights;
-  final Float64List _scales;
-  final Float64List _biases;
+  final _Weights _plain;
+  final _Weights? _vector;
   final MailLearning? _learning;
 
   static final _classes = MailClass.values.length;
 
   /// This model with the user's corrections on top.
   MailModel withLearning(MailLearning? learning) =>
-      MailModel._(_weights, _scales, _biases, learning);
+      MailModel._(_plain, _vector, learning);
+
+  /// This model without the weights for vectors: every email is read by
+  /// the other features alone (for the evaluation).
+  MailModel get withoutVectors => MailModel._(_plain, null, _learning);
 
   /// The size of the shipped weights, in bytes.
   static int get shippedBytes =>
-      trained.mailModelWeights.fold(0, (n, s) => n + s.length);
+      trained.mailModelWeights.fold<int>(0, (n, s) => n + s.length) +
+      trained_vectors.mailModelVectorWeights.fold<int>(
+        0,
+        (n, s) => n + s.length,
+      ) +
+      trained_vectors.mailModelVectorDense.fold<int>(0, (n, s) => n + s.length);
+
+  /// Whether [sample] is read with its vector.
+  bool readsVector(MailSample sample) =>
+      _vector != null && sample.embedding?.length == embeddingDim;
 
   /// How likely [sample] is to be each class.
   MailPrediction classify(MailSample sample) {
     final x = MailModelFeatures.of(sample);
+    final vector = readsVector(sample) ? sample.embedding : null;
+    final w = vector == null ? _plain : _vector!;
     final z = Float64List(_classes);
     for (var i = 0; i < x.length; i++) {
       final base = x.buckets[i] * _classes;
       final v = x.values[i];
       for (var c = 0; c < _classes; c++) {
-        z[c] += v * _weights[base + c];
+        z[c] += v * w.hashed[base + c];
       }
     }
     for (var c = 0; c < _classes; c++) {
-      z[c] = z[c] * _scales[c] + _biases[c];
+      z[c] = z[c] * w.scales[c] + w.biases[c];
+    }
+    if (vector != null) {
+      final dense = w.dense!;
+      final scales = w.denseScales!;
+      var norm = 0;
+      for (final q in vector) {
+        norm += q * q;
+      }
+      if (norm > 0) {
+        final inv = 1 / math.sqrt(norm);
+        final sums = Float64List(_classes);
+        for (var i = 0; i < vector.length; i++) {
+          final q = vector[i];
+          if (q == 0) continue;
+          final base = i * _classes;
+          for (var c = 0; c < _classes; c++) {
+            sums[c] += q * dense[base + c];
+          }
+        }
+        for (var c = 0; c < _classes; c++) {
+          z[c] += sums[c] * inv * scales[c];
+        }
+      }
     }
     if (_learning case final learning? when !learning.isEmpty) {
       for (final kind in MailKind.values) {
@@ -191,28 +264,56 @@ final class MailModel {
     return z;
   }
 
-  static MailModel _load() {
-    if (trained.mailModelFeatureVersion != MailModelFeatures.version ||
-        trained.mailModelBuckets != MailModelFeatures.buckets) {
+  static void _check(int version, int buckets, List<String> names) {
+    if (version != MailModelFeatures.version ||
+        buckets != MailModelFeatures.buckets) {
       throw StateError('The trained mail model is for other features.');
     }
-    final names = trained.mailModelClasses;
     if (names.length != _classes ||
         [for (final (i, n) in names.indexed) MailClass.values[i].name == n]
             .contains(false)) {
       throw StateError('The trained mail model has other classes.');
     }
-    final weights = decodeWeights(
-      base64.decode(trained.mailModelWeights.join()),
-      buckets: MailModelFeatures.buckets,
-      classes: _classes,
+  }
+
+  static MailModel _load() {
+    _check(
+      trained.mailModelFeatureVersion,
+      trained.mailModelBuckets,
+      trained.mailModelClasses,
     );
-    return MailModel._(
-      weights,
+    _check(
+      trained_vectors.mailModelFeatureVersion,
+      trained_vectors.mailModelBuckets,
+      trained_vectors.mailModelClasses,
+    );
+    final plain = _Weights(
+      decodeWeights(
+        base64.decode(trained.mailModelWeights.join()),
+        buckets: MailModelFeatures.buckets,
+        classes: _classes,
+      ),
       Float64List.fromList(trained.mailModelScales),
       Float64List.fromList(trained.mailModelBiases),
-      null,
     );
+    final dense = base64.decode(trained_vectors.mailModelVectorDense.join());
+    if (dense.length != embeddingDim * _classes) {
+      throw const FormatException('Mail model weights have the wrong size.');
+    }
+    final vector = _Weights(
+      decodeWeights(
+        base64.decode(trained_vectors.mailModelVectorWeights.join()),
+        buckets: MailModelFeatures.buckets,
+        classes: _classes,
+      ),
+      Float64List.fromList(trained_vectors.mailModelVectorScales),
+      Float64List.fromList(trained_vectors.mailModelVectorBiases),
+      dense: Int8List.view(dense.buffer, dense.offsetInBytes, dense.length),
+      denseScales: Float64List.fromList(
+        trained_vectors.mailModelVectorDenseScales,
+      ),
+    );
+    return MailModel._(plain, vector, null);
   }
 
   /// The weights from their stored form: a bitmap of the buckets that

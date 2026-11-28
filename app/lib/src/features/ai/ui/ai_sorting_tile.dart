@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:mail_ai/mail_ai.dart';
 
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../../services/ai_sorter.dart';
 import '../../settings/ui/settings_page.dart' show SettingExplained;
@@ -56,18 +57,16 @@ final class AiSortingTile extends StatelessWidget {
             _Agreement(ai: ai),
             ListTile(
               title: const Text('At most, each time mail is checked'),
-              trailing: DropdownButton<int>(
+              trailing: CitusSelect<int>(
                 key: const ValueKey('ai-sorting-per-sync'),
                 value: AiSorter.perSyncChoices.contains(sorter.perSync)
                     ? sorter.perSync
                     : AiSorter.defaultPerSync,
-                items: [
+                options: [
                   for (final n in AiSorter.perSyncChoices)
-                    DropdownMenuItem(value: n, child: Text('$n emails')),
+                    CitusSelectOption(n, '$n emails'),
                 ],
-                onChanged: (n) {
-                  if (n != null) sorter.perSync = n;
-                },
+                onChanged: (n) => sorter.perSync = n,
               ),
             ),
             ValueListenableBuilder(
@@ -108,19 +107,19 @@ final class AiSortingTile extends StatelessWidget {
   ) async {
     final agreed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CitusDialog(
         title: Text('Send new mail to ${provider.recipient}?'),
-        content: Text(
-          'Sorting backup works by itself, after new mail comes. It sends '
-          '${feature.sends} to ${provider.recipient}, with your key. '
-          'Nothing else from your mailbox is sent.',
-        ),
+        description:
+            'Sorting backup works by itself, after new mail comes. It sends '
+            '${feature.sends} to ${provider.recipient}, with your key. '
+            'Nothing else from your mailbox is sent.',
         actions: [
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.outline,
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Not now'),
           ),
-          FilledButton(
+          CitusButton(
             key: const ValueKey('ai-sorting-agree'),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Turn on'),
@@ -157,7 +156,8 @@ final class _Agreement extends StatelessWidget {
       return ListTile(
         key: const ValueKey('ai-sorting-waiting'),
         title: Text('Waiting for your OK to send to ${provider.recipient}'),
-        trailing: TextButton(
+        trailing: CitusButton(
+          variant: CitusButtonVariant.link,
           onPressed: () => AiSortingTile.confirm(context, ai, provider),
           child: const Text('Review'),
         ),

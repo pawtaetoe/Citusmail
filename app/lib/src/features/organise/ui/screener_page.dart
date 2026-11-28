@@ -7,9 +7,9 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/ui/mail_shell.dart';
@@ -84,9 +84,9 @@ final class _ScreenerPageState extends State<ScreenerPage> {
     return PageScaffold(
       title: 'Screener',
       actions: [
-        IconButton(
+        CitusButton.icon(
           tooltip: 'Screener options',
-          icon: const Icon(AppIcons.options),
+          icon: AppIcons.options,
           onPressed: () async {
             await ScreenerOptions.show(context, _c);
             if (mounted) setState(_load);
@@ -172,15 +172,9 @@ final class _SenderCard extends StatelessWidget {
     final name = sender.name ?? sender.address;
     final count = sender.messages.length;
     final preview = first.snippet?.replaceAll(RegExp(r'\s+'), ' ').trim();
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
-        side: picked
-            ? BorderSide(color: colors.primary, width: 2)
-            : BorderSide.none,
-      ),
-      clipBehavior: Clip.antiAlias,
+    return CitusCard(
+      selected: picked,
+      padding: EdgeInsets.zero,
       child: Semantics(
         selected: picked,
         child: InkWell(
@@ -266,7 +260,10 @@ final class _SenderCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    TextButton(
+                    CitusButton(
+                      variant: CitusButtonVariant.link,
+                      // On the edge of the preview above it.
+                      flush: true,
                       onPressed: onRead,
                       child: Text(
                         count == 1 ? 'Read it' : 'Read the first email',
@@ -274,12 +271,13 @@ final class _SenderCard extends StatelessWidget {
                     ),
                     const Spacer(),
                     if (showActions) ...[
-                      OutlinedButton(
+                      CitusButton(
+                        variant: CitusButtonVariant.outline,
                         onPressed: () => controller.screenOut(sender),
                         child: const Text('Screen out'),
                       ),
                       const SizedBox(width: 8),
-                      FilledButton(
+                      CitusButton(
                         onPressed: () => controller.letIn(sender),
                         child: const Text('Let in'),
                       ),
@@ -307,26 +305,18 @@ final class _MoreMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final domain = controller.screenerDomain(sender.address);
     if (domain == null) return const SizedBox(width: 8);
-    return PopupMenuButton<bool>(
+    return CitusMenuButton(
       tooltip: 'More choices',
-      icon: const Icon(AppIcons.more),
-      onSelected: (letIn) => letIn
-          ? controller.letIn(sender, wholeDomain: true)
-          : controller.screenOut(sender, wholeDomain: true),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: true,
-          child: ListTile(
-            leading: const Icon(AppIcons.allowDomain),
-            title: Text('Let in everyone at $domain'),
-          ),
+      items: [
+        CitusMenuItem(
+          icon: AppIcons.allowDomain,
+          onSelected: () => controller.letIn(sender, wholeDomain: true),
+          child: Text('Let in everyone at $domain'),
         ),
-        PopupMenuItem(
-          value: false,
-          child: ListTile(
-            leading: const Icon(AppIcons.blockDomain),
-            title: Text('Screen out everyone at $domain'),
-          ),
+        CitusMenuItem(
+          icon: AppIcons.blockDomain,
+          onSelected: () => controller.screenOut(sender, wholeDomain: true),
+          child: Text('Screen out everyone at $domain'),
         ),
       ],
     );
@@ -366,20 +356,19 @@ final class _PhoneBar extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                      ),
+                    child: CitusButton(
+                      variant: CitusButtonVariant.outline,
+                      size: CitusSize.lg,
+                      expand: true,
                       onPressed: () => controller.screenOut(sender),
                       child: const Text('Screen out'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                      ),
+                    child: CitusButton(
+                      size: CitusSize.lg,
+                      expand: true,
                       onPressed: () => controller.letIn(sender),
                       child: const Text('Let in'),
                     ),
@@ -454,21 +443,22 @@ final class _ScreenedSendersPageState extends State<ScreenedSendersPage> {
         subtitle: Text(
           'Since ${MaterialLocalizations.of(context).formatMediumDate(s.since.toLocal())}',
         ),
-        trailing: PopupMenuButton<_Change>(
+        trailing: CitusMenuButton(
           tooltip: 'Change',
-          icon: const Icon(AppIcons.more),
-          onSelected: (c) => _change(s, c),
-          itemBuilder: (_) => [
+          items: [
             if (isIn)
-              const PopupMenuItem(
-                value: _Change.screenOut,
-                child: Text('Screen out'),
+              CitusMenuItem(
+                onSelected: () => _change(s, _Change.screenOut),
+                child: const Text('Screen out'),
               )
             else
-              const PopupMenuItem(value: _Change.letIn, child: Text('Let in')),
-            const PopupMenuItem(
-              value: _Change.forget,
-              child: Text('Ask again next time'),
+              CitusMenuItem(
+                onSelected: () => _change(s, _Change.letIn),
+                child: const Text('Let in'),
+              ),
+            CitusMenuItem(
+              onSelected: () => _change(s, _Change.forget),
+              child: const Text('Ask again next time'),
             ),
           ],
         ),

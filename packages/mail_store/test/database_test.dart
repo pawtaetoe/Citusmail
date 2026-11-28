@@ -465,6 +465,52 @@ void main() {
       expect(words.correct('invocie')?.words, ['invoice']);
     });
 
+    test('version 19 mail is kept; its vectors are made later', () {
+      openAt(19)
+        ..execute(
+          'INSERT INTO messages (id, mailbox_id, uid, received_at, subject, from_name, snippet) VALUES '
+          "(1, 1, 1, 1000, 'Your ticket', 'Rail', 'Train to Graz'), "
+          "(2, 1, 2, 2000, 'Parcel delivered', 'Post', 'At your door')",
+        )
+        ..close();
+      temp.store = MailStore.open(temp.path, temp.key);
+      final vectors = temp.store.vectors;
+      expect(
+        temp.store.database
+            .select('SELECT count(*) FROM messages')
+            .first
+            .columnAt(0),
+        2,
+      );
+      // Nothing is made while opening: every email is waiting, newest first.
+      expect(vectors.count(model: 'm/1'), 0);
+      expect(
+        [for (final t in vectors.pending(model: 'm/1')) t.subject],
+        ['Parcel delivered', 'Your ticket'],
+      );
+      vectors.save([
+        (
+          id: MessageId(2),
+          model: 'm/1',
+          fromBody: false,
+          vector: Int8List.fromList(List.filled(256, 3)),
+        ),
+      ]);
+      expect(
+        [for (final t in vectors.pending(model: 'm/1')) t.subject],
+        ['Your ticket'],
+      );
+      // Deleted with the email.
+      temp.store.database.execute('DELETE FROM messages WHERE id = 2');
+      expect(
+        temp.store.database
+            .select('SELECT count(*) FROM message_vectors')
+            .first
+            .columnAt(0),
+        0,
+      );
+    });
+
     test('a failing migration rolls back completely', () {
       temp.store.close();
       final broken = [

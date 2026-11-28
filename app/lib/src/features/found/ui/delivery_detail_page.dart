@@ -11,6 +11,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
 import '../../reader/ui/link_opener.dart';
@@ -125,10 +126,11 @@ final class DeliveryDetailPage extends StatelessWidget {
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(
+              child: CitusButton(
+                variant: CitusButtonVariant.secondary,
+                icon: AppIcons.openExternal,
                 onPressed: () => _track(context, url),
-                icon: const Icon(AppIcons.openExternal, size: 18),
-                label: Text('Track on ${d.carrierName ?? url.host}'),
+                child: Text('Track on ${d.carrierName ?? url.host}'),
               ),
             ),
           ],
@@ -136,23 +138,26 @@ final class DeliveryDetailPage extends StatelessWidget {
       ),
       actions: [
         if (!d.arrived || d.probablyDelivered)
-          TextButton.icon(
+          CitusButton(
+            variant: CitusButtonVariant.link,
+            icon: AppIcons.done,
             onPressed: () =>
                 Navigator.pop(context, DeliveryAction.markDelivered),
-            icon: const Icon(AppIcons.done, size: 18),
-            label: const Text('Mark as delivered'),
+            child: const Text('Mark as delivered'),
           ),
         if (d.markedDelivered)
-          TextButton.icon(
+          CitusButton(
+            variant: CitusButtonVariant.link,
+            icon: AppIcons.undo,
             onPressed: () =>
                 Navigator.pop(context, DeliveryAction.notDelivered),
-            icon: const Icon(AppIcons.undo, size: 18),
-            label: const Text('Not delivered yet'),
+            child: const Text('Not delivered yet'),
           ),
-        TextButton.icon(
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.hide,
           onPressed: () => Navigator.pop(context, DeliveryAction.notADelivery),
-          icon: const Icon(AppIcons.hide, size: 18),
-          label: const Text('Not a delivery'),
+          child: const Text('Not a delivery'),
         ),
       ],
       children: [

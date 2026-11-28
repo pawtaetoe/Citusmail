@@ -8,13 +8,14 @@ import 'package:mail_store/mail_store.dart';
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/state/mail_location.dart';
 import '../state/feature_id.dart';
 import 'features.dart';
 
 /// The app's version, as in app/pubspec.yaml (a test checks they agree).
-const appVersion = '0.6.7';
+const appVersion = '0.6.8';
 
 /// What a version brought that people can see, newest first: feature ids
 /// from [Features]. Only features that shipped.
@@ -204,10 +205,9 @@ final class _WhatsNewCardState extends State<WhatsNewCard> {
                         style: TextStyle(color: colors.onPrimaryContainer),
                       ),
                     ),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
+                    CitusButton(
+                      variant: CitusButtonVariant.link,
+                      size: CitusSize.sm,
                       onPressed: () {
                         _close();
                         f.open(context, widget.controller);
@@ -219,11 +219,9 @@ final class _WhatsNewCardState extends State<WhatsNewCard> {
               if (more > 0)
                 Padding(
                   padding: const EdgeInsets.only(left: 34),
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      alignment: Alignment.centerLeft,
-                      padding: EdgeInsets.zero,
-                    ),
+                  child: CitusButton(
+                    variant: CitusButtonVariant.link,
+                    flush: true,
                     onPressed: () => WhatsNewDialog.show(
                       context,
                       widget.controller,
@@ -272,34 +270,33 @@ final class WhatsNewDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final onShow = this.onShow;
-    return AlertDialog(
+    return CitusDialog(
       title: const Text('What\'s new'),
-      contentPadding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
-      content: SizedBox(
-        width: 460,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final f in features)
-              ListTile(
-                leading: Icon(f.icon),
-                title: Text(f.title),
-                subtitle: Text(f.sentence),
-                trailing: onShow == null
-                    ? null
-                    : TextButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          onShow(f);
-                        },
-                        child: const Text('Show me'),
-                      ),
-              ),
-          ],
-        ),
+      width: 460,
+      content: ListView(
+        shrinkWrap: true,
+        children: [
+          for (final f in features)
+            ListTile(
+              leading: Icon(f.icon),
+              title: Text(f.title),
+              subtitle: Text(f.sentence),
+              trailing: onShow == null
+                  ? null
+                  : CitusButton(
+                      variant: CitusButtonVariant.link,
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onShow(f);
+                      },
+                      child: const Text('Show me'),
+                    ),
+            ),
+        ],
       ),
+      contentPadding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
       actions: [
-        TextButton(
+        CitusButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
         ),

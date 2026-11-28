@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -178,14 +179,14 @@ void main() {
 
     // By address (the chips scroll sideways).
     await tester.ensureVisible(
-      find.widgetWithText(FilterChip, 'alice@citusmail.test'),
+      find.widgetWithText(CitusChip, 'alice@citusmail.test'),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, 'alice@citusmail.test'));
+    await tester.tap(find.widgetWithText(CitusChip, 'alice@citusmail.test'));
     await tester.pump();
     expect(find.text('Google'), findsOneWidget);
     expect(find.text('Shopee'), findsNothing);
-    await tester.tap(find.widgetWithText(FilterChip, 'alice@citusmail.test'));
+    await tester.tap(find.widgetWithText(CitusChip, 'alice@citusmail.test'));
     await tester.pump();
 
     // Its own page: the address, what was seen, every email in place.

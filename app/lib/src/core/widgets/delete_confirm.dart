@@ -5,7 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../text/numbers.dart';
-import 'confirm_dialog.dart';
+import 'ui/dialog.dart';
 
 /// Asks before deleting [count] messages for good (in Trash, or on an
 /// account with no Trash folder, where the server deletes at once).

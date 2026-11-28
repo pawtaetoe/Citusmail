@@ -11,7 +11,7 @@ import 'package:mail_sync/mail_sync.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
-import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../security/ui/pin_dialogs.dart';
 
@@ -175,7 +175,8 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
         ),
         title: const Text('Sync is on'),
         subtitle: Text(_statusText(context, status)),
-        trailing: TextButton(
+        trailing: CitusButton(
+          variant: CitusButtonVariant.link,
           onPressed: () {
             sync.syncNow();
             _notice('Syncing…');
@@ -190,12 +191,11 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
             'The account whose mailbox carries the data. Choose the same one '
             'on every device.',
           ),
-          trailing: DropdownButton<AccountId>(
+          trailing: CitusSelect<AccountId>(
             value: sync.account?.id,
-            underline: const SizedBox.shrink(),
-            items: [
-              for (final a in accounts)
-                DropdownMenuItem(value: a.id, child: Text(a.email)),
+            hint: 'Choose',
+            options: [
+              for (final a in accounts) CitusSelectOption(a.id, a.email),
             ],
             onChanged: (id) {
               final chosen = accounts.where((a) => a.id == id).firstOrNull;
@@ -312,35 +312,32 @@ final class _CodeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.all(16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Your sync code', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 12),
-            Semantics(
-              label: 'Sync code ${code.toString().split('').join(' ')}',
-              excludeSemantics: true,
-              child: Text(
-                code.toString(),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontFamily: 'monospace',
-                  letterSpacing: 1.5,
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Your sync code', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 12),
+          Semantics(
+            label: 'Sync code ${code.toString().split('').join(' ')}',
+            excludeSemantics: true,
+            child: Text(
+              code.toString(),
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontFamily: 'monospace',
+                letterSpacing: 1.5,
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'On your other device, open $appName > Settings > Sync between '
-              'devices > I have a sync code, and type it there. Keep it '
-              'private: with it and access to your mail account, someone '
-              'could read your synced data.',
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'On your other device, open $appName > Settings > Sync between '
+            'devices > I have a sync code, and type it there. Keep it '
+            'private: with it and access to your mail account, someone '
+            'could read your synced data.',
+          ),
+        ],
       ),
     );
   }
@@ -379,32 +376,31 @@ final class _JoinDialogState extends State<_JoinDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('Enter your sync code'),
-    content: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: TextField(
-        controller: _code,
-        autofocus: true,
-        autocorrect: false,
-        enableSuggestions: false,
-        textCapitalization: TextCapitalization.characters,
-        style: const TextStyle(fontFamily: 'monospace'),
-        decoration: InputDecoration(
-          labelText: 'Sync code',
-          hintText: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXX',
-          errorText: _error,
-          errorMaxLines: 2,
-        ),
-        onSubmitted: (_) => _submit(),
+    width: 420,
+    content: TextField(
+      controller: _code,
+      autofocus: true,
+      autocorrect: false,
+      enableSuggestions: false,
+      textCapitalization: TextCapitalization.characters,
+      style: const TextStyle(fontFamily: 'monospace'),
+      decoration: InputDecoration(
+        labelText: 'Sync code',
+        hintText: 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXX',
+        errorText: _error,
+        errorMaxLines: 2,
       ),
+      onSubmitted: (_) => _submit(),
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context, false),
         child: const Text('Cancel'),
       ),
-      FilledButton(onPressed: _submit, child: const Text('Join')),
+      CitusButton(onPressed: _submit, child: const Text('Join')),
     ],
   );
 }

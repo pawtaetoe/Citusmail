@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
-import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../state/app_lock.dart';
 
 /// Which lock is in charge, set by the home screen once the app's
@@ -289,7 +289,6 @@ final class _LockScreenState extends State<LockScreen> {
                     decoration: InputDecoration(
                       labelText: 'PIN',
                       counterText: '',
-                      border: const OutlineInputBorder(),
                       errorText: waiting
                           ? 'Too many wrong PINs. Try again in ${_clock(wait)}.'
                           : _error,
@@ -297,7 +296,7 @@ final class _LockScreenState extends State<LockScreen> {
                     onSubmitted: (_) => _submit(),
                   ),
                   const SizedBox(height: 16),
-                  FilledButton(
+                  CitusButton(
                     onPressed: waiting || _busy ? null : _submit,
                     child: _busy
                         ? const SizedBox.square(
@@ -308,14 +307,16 @@ final class _LockScreenState extends State<LockScreen> {
                   ),
                   if (_biometricsReady) ...[
                     const SizedBox(height: 8),
-                    OutlinedButton.icon(
+                    CitusButton(
+                      variant: CitusButtonVariant.outline,
+                      icon: AppIcons.fingerprint,
                       onPressed: waiting || _busy ? null : _biometric,
-                      icon: const Icon(AppIcons.fingerprint),
-                      label: Text('Use ${_lock.biometrics.name}'),
+                      child: Text('Use ${_lock.biometrics.name}'),
                     ),
                   ],
                   const SizedBox(height: 16),
-                  TextButton(
+                  CitusButton(
+                    variant: CitusButtonVariant.link,
                     onPressed: _busy ? null : _forgot,
                     child: const Text('Forgot PIN?'),
                   ),

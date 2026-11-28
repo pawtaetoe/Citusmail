@@ -10,6 +10,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/screener_page.dart';
@@ -113,25 +114,17 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
               contentPadding: const EdgeInsets.only(left: 72, right: 16),
               title: const Text('Screened-out mail goes to'),
               subtitle: const Text('Never deleted, never Junk'),
-              trailing: DropdownButton<ScreenOutPlace>(
+              trailing: CitusSelect<ScreenOutPlace>(
                 value: screener.outPlace,
-                underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(
-                    value: ScreenOutPlace.newsletters,
-                    child: Text('Newsletters'),
+                options: const [
+                  CitusSelectOption(ScreenOutPlace.newsletters, 'Newsletters'),
+                  CitusSelectOption(
+                    ScreenOutPlace.notifications,
+                    'Notifications',
                   ),
-                  DropdownMenuItem(
-                    value: ScreenOutPlace.notifications,
-                    child: Text('Notifications'),
-                  ),
-                  DropdownMenuItem(
-                    value: ScreenOutPlace.archive,
-                    child: Text('Archive'),
-                  ),
+                  CitusSelectOption(ScreenOutPlace.archive, 'Archive'),
                 ],
                 onChanged: (place) {
-                  if (place == null) return;
                   screener.outPlace = place;
                   changed();
                 },
@@ -286,7 +279,8 @@ final class _CheckingMailSheetState extends State<CheckingMailSheet> {
           alignment: AlignmentDirectional.centerEnd,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextButton(
+            child: CitusButton(
+              variant: CitusButtonVariant.link,
               onPressed: () {
                 Navigator.pop(context);
                 SettingsPage.open(

@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/widgets/ui/ui.dart';
 import '../state/app_lock.dart';
 
 /// Dialogs for choosing and confirming the PIN.
@@ -93,40 +94,39 @@ final class _ChoosePinDialogState extends State<_ChoosePinDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: Text(widget.title),
-    content: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 360),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'You\'ll need it to open the app. If you forget it, the only way '
-            'back in is to reset the app and add your accounts again.',
-          ),
-          const SizedBox(height: 8),
-          _pinField(
-            _first,
-            label: 'New PIN',
-            error: _firstError,
-            autofocus: true,
-          ),
-          _pinField(
-            _second,
-            label: 'Repeat the PIN',
-            error: _secondError,
-            onSubmitted: (_) => _save(),
-          ),
-        ],
-      ),
+    width: 360,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'You\'ll need it to open the app. If you forget it, the only way '
+          'back in is to reset the app and add your accounts again.',
+        ),
+        const SizedBox(height: 8),
+        _pinField(
+          _first,
+          label: 'New PIN',
+          error: _firstError,
+          autofocus: true,
+        ),
+        _pinField(
+          _second,
+          label: 'Repeat the PIN',
+          error: _secondError,
+          onSubmitted: (_) => _save(),
+        ),
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
+      CitusButton(onPressed: _save, child: const Text('Save')),
     ],
   );
 }
@@ -174,25 +174,24 @@ final class _ConfirmPinDialogState extends State<_ConfirmPinDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: Text(widget.title),
-    content: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 360),
-      child: _pinField(
-        _pin,
-        label: 'Current PIN',
-        error: _error,
-        autofocus: true,
-        enabled: !_busy,
-        onSubmitted: (_) => _submit(),
-      ),
+    width: 360,
+    content: _pinField(
+      _pin,
+      label: 'Current PIN',
+      error: _error,
+      autofocus: true,
+      enabled: !_busy,
+      onSubmitted: (_) => _submit(),
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context, false),
         child: const Text('Cancel'),
       ),
-      FilledButton(
+      CitusButton(
         onPressed: _busy ? null : _submit,
         child: const Text('Continue'),
       ),

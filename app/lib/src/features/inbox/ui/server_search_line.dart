@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import '../state/message_list_model.dart';
@@ -47,14 +48,12 @@ final class ServerSearchLine extends StatelessWidget {
 
   Widget _offer(Account account) => Align(
     alignment: Alignment.centerLeft,
-    child: TextButton.icon(
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        visualDensity: VisualDensity.compact,
-      ),
-      icon: const Icon(AppIcons.searchServer, size: 18),
+    child: CitusButton(
+      variant: CitusButtonVariant.link,
+      size: CitusSize.sm,
+      icon: AppIcons.searchServer,
       onPressed: () => controller.searchOnServer(account.id),
-      label: Text(
+      child: Text(
         'Search all of ${account.email} on the server',
         overflow: TextOverflow.ellipsis,
       ),
@@ -66,11 +65,9 @@ final class ServerSearchLine extends StatelessWidget {
     final quiet = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    final again = TextButton(
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        visualDensity: VisualDensity.compact,
-      ),
+    final again = CitusButton(
+      variant: CitusButtonVariant.link,
+      size: CitusSize.sm,
       onPressed: () => controller.searchOnServer(account.id),
       child: const Text('Try again'),
     );

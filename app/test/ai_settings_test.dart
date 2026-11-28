@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/ai/ui/ai_settings_page.dart';
 import 'package:citusmail/src/features/reader/state/summaries.dart';
 import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
@@ -104,7 +105,7 @@ void main() {
     await show(tester);
     await tapKey(tester, 'ai-add-provider');
     // Saved only once the key worked.
-    FilledButton save() => tester.widget<FilledButton>(
+    CitusButton save() => tester.widget<CitusButton>(
       find.byKey(const ValueKey('ai-save-provider')),
     );
     expect(save().onPressed, isNull);
@@ -173,7 +174,7 @@ void main() {
     );
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const ValueKey('ai-save-provider')))
+          .widget<CitusButton>(find.byKey(const ValueKey('ai-save-provider')))
           .onPressed,
       isNull,
     );
@@ -273,7 +274,7 @@ void main() {
     ) async {
       await show(tester);
       await tapKey(tester, 'ai-cap');
-      FilledButton save() => tester.widget<FilledButton>(
+      CitusButton save() => tester.widget<CitusButton>(
         find.byKey(const ValueKey('ai-number-save')),
       );
       for (final bad in ['NaN', 'Infinity', '1e9', '-5', '500000']) {
@@ -310,7 +311,7 @@ void main() {
       expect(find.text('A model\'s name has no spaces.'), findsOneWidget);
       expect(
         tester
-            .widget<FilledButton>(find.byKey(const ValueKey('ai-default-save')))
+            .widget<CitusButton>(find.byKey(const ValueKey('ai-default-save')))
             .onPressed,
         isNull,
       );

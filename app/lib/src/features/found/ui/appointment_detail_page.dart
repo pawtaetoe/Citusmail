@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
@@ -166,29 +167,32 @@ final class AppointmentDetailPage extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (CalendarFiles.canOpen && !a.cancelled)
-                FilledButton.tonalIcon(
+                CitusButton(
+                  variant: CitusButtonVariant.secondary,
+                  icon: AppIcons.addToCalendar,
                   onPressed: () => _addToCalendar(context),
-                  icon: const Icon(AppIcons.addToCalendar, size: 18),
-                  label: const Text('Add to calendar'),
+                  child: const Text('Add to calendar'),
                 ),
               for (final l in links)
                 // The app's own button does that.
                 if (!l.label.toLowerCase().contains('calendar'))
-                  OutlinedButton.icon(
+                  CitusButton(
+                    variant: CitusButtonVariant.outline,
+                    icon: AppIcons.openExternal,
                     onPressed: () => _openLink(context, l.url),
-                    icon: const Icon(AppIcons.openExternal, size: 18),
-                    label: Text(l.label),
+                    child: Text(l.label),
                   ),
             ],
           ),
         ],
       ),
       actions: [
-        TextButton.icon(
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.hide,
           onPressed: () =>
               Navigator.pop(context, AppointmentAction.notAnAppointment),
-          icon: const Icon(AppIcons.hide, size: 18),
-          label: const Text('Not an appointment'),
+          child: const Text('Not an appointment'),
         ),
       ],
       children: [

@@ -9,6 +9,7 @@ import 'package:mail_ai/mail_ai.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../state/ai_reader_mail.dart';
 import '../state/ai_task.dart';
@@ -105,7 +106,8 @@ final class TranslateBar extends StatelessWidget {
             return _Bar(
               text: 'Translated into $into.',
               actions: [
-                TextButton(
+                CitusButton(
+                  variant: CitusButtonVariant.link,
                   onPressed: translate,
                   child: const Text('Show translation'),
                 ),
@@ -118,8 +120,9 @@ final class TranslateBar extends StatelessWidget {
           return _Bar(
             text: 'This email seems to be in $fromName.',
             actions: [
-              TextButton(
+              CitusButton(
                 key: const ValueKey('translate-offer'),
+                variant: CitusButtonVariant.link,
                 onPressed: translate,
                 child: Text('Translate to $into'),
               ),
@@ -136,7 +139,8 @@ final class TranslateBar extends StatelessWidget {
             text: 'Translating into $into with ${t.recipient}…',
             busy: true,
             actions: [
-              TextButton(
+              CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: () => translations.stop(id),
                 child: const Text('Stop'),
               ),
@@ -152,7 +156,8 @@ final class TranslateBar extends StatelessWidget {
             ].join(' '),
             note: AiSentNote(recipient: t.recipient),
             actions: [
-              TextButton(
+              CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: () => translations.showOriginal(id),
                 child: const Text('Show original'),
               ),
@@ -161,7 +166,11 @@ final class TranslateBar extends StatelessWidget {
           AiFailed(:final message) => _Bar(
             text: message,
             actions: [
-              TextButton(onPressed: translate, child: const Text('Try again')),
+              CitusButton(
+                variant: CitusButtonVariant.link,
+                onPressed: translate,
+                child: const Text('Try again'),
+              ),
               IconButton(
                 tooltip: 'Close',
                 icon: const Icon(AppIcons.close, size: 18),

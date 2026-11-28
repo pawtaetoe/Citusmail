@@ -1,0 +1,22 @@
+name: mail_embed
+description: >-
+  A small multilingual static text embedding model, run on the device:
+  the model's own Unigram tokenizer (with its normaliser), mean pooling
+  over int8 token vectors, and int8 helpers for a classification head and
+  nearest neighbours. Reads the model from bytes; never downloads
+  anything. Pure Dart. A trial (docs/embedding-spike.md): the app does
+  not use it yet.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  characters: ^1.4.0
+
+dev_dependencies:
+  fake_async: ^1.3.0
+  lints: ^6.0.0
+  test: ^1.25.6

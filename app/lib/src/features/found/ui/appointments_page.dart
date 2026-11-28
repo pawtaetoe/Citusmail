@@ -9,9 +9,9 @@ import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../settings/ui/feature_settings.dart';
@@ -171,7 +171,8 @@ final class _AppointmentsPageState extends State<AppointmentsPage>
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: CitusButton(
+                  variant: CitusButtonVariant.link,
                   onPressed: () => setState(() => _showPast = !_showPast),
                   child: Text(
                     _showPast
@@ -231,42 +232,40 @@ final class _Overview extends StatelessWidget {
         if (next.start.hasTime) AppointmentWords.time(context, next.start),
       ].join(' at ');
     }
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Icon(
-              AppIcons.appointments,
-              size: 32,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          Icon(
+            AppIcons.appointments,
+            size: 32,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  comingUp.isEmpty
+                      ? 'Nothing coming up'
+                      : '${comingUp.length} coming up',
+                  style: theme.textTheme.titleLarge,
+                ),
+                if (next != null) ...[
+                  const SizedBox(height: 2),
                   Text(
-                    comingUp.isEmpty
-                        ? 'Nothing coming up'
-                        : '${comingUp.length} coming up',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  if (next != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      'Next: ${next.title}, $when',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    'Next: ${next.title}, $when',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -298,9 +297,9 @@ final class AppointmentTile extends StatelessWidget {
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: colors.onSurfaceVariant,
     );
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.zero,
       child: ListTile(
         key: ValueKey('appointment-${a.key}'),
         contentPadding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
@@ -337,9 +336,9 @@ final class AppointmentTile extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (a.cancelled)
-              const AppBadge('Cancelled', tone: BadgeTone.danger)
+              const CitusBadge('Cancelled', tone: BadgeTone.danger)
             else if (a.changed && !over)
-              const AppBadge('Moved', tone: BadgeTone.warning),
+              const CitusBadge('Moved', tone: BadgeTone.warning),
             const SizedBox(width: 4),
             const Icon(AppIcons.chevron),
           ],
@@ -455,35 +454,33 @@ final class _HowDialog extends StatelessWidget {
       showDialog<void>(context: context, builder: (_) => _HowDialog(services));
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('How is this found?'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Citusmail looks at booking emails from the last year, on this '
-            'device. Some clinics, salons and booking sites add the details to '
-            'their emails for mail apps to read, or attach a calendar event; for '
-            'the others, a confirmation with a date and a time is read from the '
-            'email. When unsure, it leaves the email out.\n\n'
-            'A change, a cancellation or a reminder from the same place updates '
-            'the appointment, and the newest time counts. Restaurant tables are '
-            'under Trips; tickets, tours and meeting invitations from '
-            'colleagues are under Events.\n\n'
-            'Nothing is sent anywhere. Links from the email open only after '
-            'asking. If something listed is not an appointment, open it and '
-            'choose "Not an appointment".',
-          ),
-          const SizedBox(height: 12),
-          // Its own switch, here where it fills the page.
-          AutoReadSwitch(services: services),
-        ],
-      ),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Citusmail looks at booking emails from the last year, on this '
+          'device. Some clinics, salons and booking sites add the details to '
+          'their emails for mail apps to read, or attach a calendar event; for '
+          'the others, a confirmation with a date and a time is read from the '
+          'email. When unsure, it leaves the email out.\n\n'
+          'A change, a cancellation or a reminder from the same place updates '
+          'the appointment, and the newest time counts. Restaurant tables are '
+          'under Trips; tickets, tours and meeting invitations from '
+          'colleagues are under Events.\n\n'
+          'Nothing is sent anywhere. Links from the email open only after '
+          'asking. If something listed is not an appointment, open it and '
+          'choose "Not an appointment".',
+        ),
+        const SizedBox(height: 12),
+        // Its own switch, here where it fills the page.
+        AutoReadSwitch(services: services),
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),

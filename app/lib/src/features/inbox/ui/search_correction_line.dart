@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/ui/ui.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 
@@ -34,11 +35,9 @@ final class SearchCorrectionLine extends StatelessWidget {
               'Showing results for "$corrected"',
               style: theme.textTheme.bodyMedium,
             ),
-            TextButton(
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                visualDensity: VisualDensity.compact,
-              ),
+            CitusButton(
+              variant: CitusButtonVariant.link,
+              size: CitusSize.sm,
               onPressed: () => controller.searchExactly(location.text),
               child: Text('Search for "${location.text}" instead'),
             ),

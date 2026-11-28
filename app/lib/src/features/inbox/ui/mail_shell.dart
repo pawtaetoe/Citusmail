@@ -14,7 +14,7 @@ import 'package:mail_web/mail_web.dart';
 import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../../services/mail_notifier.dart';
 import '../../../services/new_mail_announcer.dart';
@@ -301,9 +301,9 @@ final class _MailShellState extends State<MailShell> {
             folders: sidebar(asTab: true),
           );
         }
-        final menu = IconButton(
+        final menu = CitusButton.icon(
           tooltip: 'Folders',
-          icon: const Icon(AppIcons.menu),
+          icon: AppIcons.menu,
           onPressed: () => _scaffold.currentState?.openDrawer(),
         );
         final list = MessageListPane(

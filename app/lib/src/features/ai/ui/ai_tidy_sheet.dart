@@ -10,6 +10,7 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/state/mail_location.dart';
@@ -36,9 +37,9 @@ final class AiTidyButton extends StatelessWidget {
             !AiTidy.worksIn(controller.location.value)) {
           return const SizedBox.shrink();
         }
-        return IconButton(
+        return CitusButton.icon(
           tooltip: 'Ask AI to tidy',
-          icon: const Icon(AppIcons.assistant),
+          icon: AppIcons.assistant,
           onPressed: () => AiTidySheet.show(context, controller),
         );
       },
@@ -456,11 +457,13 @@ final class _TidyPanelState extends State<_TidyPanel> {
   );
 
   Widget _buttons() {
-    final cancel = TextButton(
+    final cancel = CitusButton(
+      variant: CitusButtonVariant.link,
       onPressed: () => Navigator.pop(context),
       child: const Text('Cancel'),
     );
-    final again = TextButton(
+    final again = CitusButton(
+      variant: CitusButtonVariant.link,
       onPressed: _task.reset,
       child: const Text('Change request'),
     );
@@ -468,28 +471,29 @@ final class _TidyPanelState extends State<_TidyPanel> {
       AiIdle() || AiStopped() => [
         cancel,
         PressScale(
-          child: FilledButton(
+          child: CitusButton(
             onPressed: _words.text.trim().isEmpty ? null : _suggest,
             child: const Text('Suggest'),
           ),
         ),
       ],
       AiRunning() => [
-        TextButton.icon(
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.stop,
           onPressed: _task.stop,
-          icon: const Icon(AppIcons.stop),
-          label: const Text('Stop'),
+          child: const Text('Stop'),
         ),
       ],
       AiFailed() => [
         cancel,
-        FilledButton(onPressed: _task.reset, child: const Text('Try again')),
+        CitusButton(onPressed: _task.reset, child: const Text('Try again')),
       ],
       AiDone(result: final plan) => [
         again,
         cancel,
         PressScale(
-          child: FilledButton(
+          child: CitusButton(
             onPressed: _ticked.any((t) => t.isNotEmpty)
                 ? () => Navigator.pop(context, _chosen(plan))
                 : null,

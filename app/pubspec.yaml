@@ -1,7 +1,7 @@
 name: citusmail
 description: A free, open source, privacy-first mail client.
 publish_to: none
-version: 0.6.7+35
+version: 0.6.8+36
 resolution: workspace
 
 environment:
@@ -20,6 +20,7 @@ dependencies:
   mail_ai: any
   mail_appsync: any
   mail_compose: any
+  mail_embed: any
   mail_extract: any
   mail_oauth: any
   mail_pairing: any
@@ -46,6 +47,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/IBMPlexSans/OFL.txt
+    # The on-device text embedding (MIT; tool/embeddings, NOTICE.md),
+    # bundled because the app downloads nothing. Read only by background
+    # isolates, when there is mail to embed (docs/architecture.md).
+    - assets/models/mail-embed-54k-256d.bin
+    - assets/models/LICENSE.txt
   # Bundled (SIL Open Font License), never fetched from the network.
   fonts:
     - family: IBMPlexSans

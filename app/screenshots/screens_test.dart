@@ -13,7 +13,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/accounts/state/setup_controller.dart';
 import 'package:citusmail/src/features/accounts/ui/accounts_page.dart';
 import 'package:citusmail/src/features/accounts/ui/receive_accounts_page.dart';
@@ -143,13 +145,16 @@ void main() {
     tester.view.physicalSize = shown * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
+    final platform = size.width >= 900 ? TargetPlatform.linux : null;
     await tester.pumpWidget(
       RepaintBoundary(
         key: boundary,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: CitusmailTheme.light(),
-          darkTheme: CitusmailTheme.dark(),
+          // A window as wide as a computer's: the controls of a mouse
+          // (36dp); phones keep the touch sizes.
+          theme: CitusmailTheme.light(platform: platform),
+          darkTheme: CitusmailTheme.dark(platform: platform),
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
           home: home,
         ),
@@ -2032,6 +2037,148 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
   }
+
+  // Every shared component (core/widgets/ui), light and dark, with a
+  // mouse (desktop) and on touch (phone).
+  // SCREEN_OUT=<dir> flutter test screenshots/screens_test.dart --plain-name 'ui gallery'
+  for (final (name, size, desktop, dark) in [
+    ('desktop', const Size(1100, 860), true, false),
+    ('desktop_dark', const Size(1100, 860), true, true),
+    ('phone', const Size(390, 1500), false, false),
+    ('phone_dark', const Size(390, 1500), false, true),
+  ]) {
+    testWidgets('ui gallery $name', (tester) async {
+      if (desktop) debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        await show(tester, const _UiGallery(), size: size, dark: dark);
+        await shoot(tester, 'ui_gallery_$name');
+        await tester.tap(find.text('alice@citusmail.test').first);
+        await settle(tester);
+        await shoot(tester, 'ui_gallery_${name}_select');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+        await tester.tap(find.byTooltip('More'));
+        await settle(tester);
+        await shoot(tester, 'ui_gallery_${name}_menu');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  // UI review: the screens the shared components (core/widgets/ui) are
+  // used on, desktop (mouse density) and phone (touch density), so their
+  // spacing and alignment can be checked side by side.
+  // SCREEN_OUT=<dir> flutter test screenshots/screens_test.dart --plain-name 'ui review'
+  group('ui review', () {
+    for (final (name, size, desktop, dark) in [
+      ('desktop', const Size(1280, 800), true, false),
+      ('desktop_dark', const Size(1280, 800), true, true),
+      ('phone', const Size(390, 844), false, false),
+    ]) {
+      testWidgets('ui review compose $name', (tester) async {
+        if (desktop) debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        try {
+          _seedSecondAccount(app.store);
+          app.store.signOffs.add(
+            name: 'Work',
+            text: 'Best regards,\nAlex Rivera',
+          );
+          final alice = app.store.accounts.all().first;
+          final controller = ComposeController(
+            app.services,
+            Draft(
+              accountId: alice.id,
+              to: const [
+                MailAddress(
+                  displayName: 'Priya Shah',
+                  localPart: 'priya',
+                  domain: 'studio.example',
+                ),
+                MailAddress(localPart: 'sam', domain: 'studio.example'),
+              ],
+              subject: 'Notes from Tuesday',
+              body: 'Hi Priya,\n\nThursday at 10 works for me.',
+            ),
+          );
+          addTearDown(controller.dispose);
+          await show(
+            tester,
+            ComposePage(controller: controller),
+            size: size,
+            dark: dark,
+          );
+          await shoot(tester, 'review_${name}_compose');
+          await tester.tap(find.text(alice.email).first);
+          await settle(tester);
+          await shoot(tester, 'review_${name}_compose_from');
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await settle(tester);
+          await tester.tap(find.byKey(const ValueKey('compose-sign-off')));
+          await settle(tester);
+          await shoot(tester, 'review_${name}_compose_sign_off');
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await settle(tester);
+          await tester.tap(find.byTooltip('Discard'));
+          await settle(tester);
+          await shoot(tester, 'review_${name}_compose_discard');
+          await tester.tap(find.text('Keep'));
+          await settle(tester);
+          // Let the draft's save timer run out.
+          await tester.pump(const Duration(seconds: 3));
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+
+      testWidgets('ui review pages $name', (tester) async {
+        if (desktop) debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        try {
+          await show(tester, shell(), size: size, dark: dark);
+          await tester.tap(find.text('Hello there'));
+          await settle(tester);
+          await shoot(tester, 'review_${name}_reader');
+          _seedSenders(app.store);
+          await show(
+            tester,
+            SettingsPage(
+              services: app.services,
+              controller: MailController(app.services),
+              isAndroid: !desktop,
+            ),
+            size: size,
+            dark: dark,
+          );
+          await shoot(tester, 'review_${name}_settings');
+          await show(
+            tester,
+            SenderCleanupPage(controller: MailController(app.services)),
+            size: size,
+            dark: dark,
+          );
+          await shoot(tester, 'review_${name}_clean_up');
+          _seedAccounts(app.store);
+          await show(
+            tester,
+            AccountsPage(controller: MailController(app.services)),
+            size: size,
+            dark: dark,
+          );
+          await shoot(tester, 'review_${name}_accounts');
+          app.seedFiles();
+          await show(
+            tester,
+            AttachmentsPage(controller: MailController(app.services)),
+            size: size,
+            dark: dark,
+          );
+          await shoot(tester, 'review_${name}_attachments');
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    }
+  });
 }
 
 const _hintMaya = MailAddress(
@@ -3193,4 +3340,259 @@ void _seedAccounts(MailStore store) {
 void _repaint(RenderObject object) {
   object.markNeedsPaint();
   object.visitChildren(_repaint);
+}
+
+/// Every shared component, for the "ui gallery" scene.
+final class _UiGallery extends StatefulWidget {
+  const _UiGallery();
+
+  @override
+  State<_UiGallery> createState() => _UiGalleryState();
+}
+
+final class _UiGalleryState extends State<_UiGallery> {
+  String _from = 'alice@citusmail.test';
+  String _sort = 'recent';
+  bool _quiet = true;
+  bool _on = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget section(String title, List<Widget> children) => Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: children,
+          ),
+        ],
+      ),
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text('Components', style: theme.textTheme.headlineSmall),
+            const SizedBox(height: 20),
+            section('Buttons', [
+              for (final v in CitusButtonVariant.values)
+                CitusButton(variant: v, onPressed: () {}, child: Text(v.name)),
+            ]),
+            section('Sizes, icons, loading, disabled', [
+              CitusButton(
+                size: CitusSize.sm,
+                icon: AppIcons.add,
+                onPressed: () {},
+                child: const Text('Small'),
+              ),
+              CitusButton(
+                icon: AppIcons.send,
+                onPressed: () {},
+                child: const Text('Medium'),
+              ),
+              CitusButton(
+                size: CitusSize.lg,
+                variant: CitusButtonVariant.outline,
+                trailingIcon: AppIcons.chevron,
+                onPressed: () {},
+                child: const Text('Large'),
+              ),
+              CitusButton.icon(
+                icon: AppIcons.archive,
+                tooltip: 'Archive',
+                onPressed: () {},
+              ),
+              CitusButton.icon(
+                icon: AppIcons.delete,
+                tooltip: 'Delete',
+                variant: CitusButtonVariant.outline,
+                onPressed: () {},
+              ),
+              CitusButton(
+                loading: true,
+                onPressed: () {},
+                child: const Text('Saving'),
+              ),
+              const CitusButton(onPressed: null, child: Text('Disabled')),
+            ]),
+            section('Select and menu', [
+              CitusSelect<String>(
+                value: _from,
+                icon: AppIcons.person,
+                options: const [
+                  CitusSelectOption(
+                    'alice@citusmail.test',
+                    'alice@citusmail.test',
+                  ),
+                  CitusSelectOption(
+                    'robert@citusmail.test',
+                    'robert@citusmail.test',
+                  ),
+                ],
+                onChanged: (v) => setState(() => _from = v),
+              ),
+              CitusSelect<String>(
+                value: 'week',
+                variant: CitusSelectVariant.ghost,
+                options: const [
+                  CitusSelectOption('week', 'This week'),
+                  CitusSelectOption('month', 'This month'),
+                ],
+                onChanged: (_) {},
+              ),
+              const CitusSelect<String>(
+                value: null,
+                hint: 'Disabled',
+                options: [],
+                onChanged: null,
+              ),
+              CitusMenuButton(
+                items: [
+                  CitusMenuItem(
+                    icon: AppIcons.archive,
+                    shortcut: 'E',
+                    onSelected: () {},
+                    child: const Text('Archive'),
+                  ),
+                  CitusMenuItem(
+                    icon: AppIcons.pins,
+                    checked: true,
+                    onSelected: () {},
+                    child: const Text('Pinned'),
+                  ),
+                  const CitusMenuSeparator(),
+                  CitusMenuItem(
+                    icon: AppIcons.delete,
+                    destructive: true,
+                    onSelected: () {},
+                    child: const Text('Delete'),
+                  ),
+                ],
+              ),
+            ]),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 360,
+                child: CitusSelect<String>(
+                  label: 'Theme',
+                  value: 'system',
+                  expand: true,
+                  options: const [
+                    CitusSelectOption('system', 'Same as the system'),
+                    CitusSelectOption('light', 'Light'),
+                    CitusSelectOption('dark', 'Dark'),
+                  ],
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 360,
+                child: CitusInput(
+                  label: 'Email address',
+                  hint: 'you@example.com',
+                  description: 'The address you sign in with.',
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 360,
+                child: CitusInput(
+                  hint: 'Search mail',
+                  icon: AppIcons.search,
+                  error: 'Not an email address',
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            section('Chips and badges', [
+              CitusChip(label: const Text('Priya Shah'), onDeleted: () {}),
+              CitusChip(
+                label: const Text('Report.pdf · 1.2 MB'),
+                icon: AppIcons.attachment,
+                onDeleted: () {},
+              ),
+              CitusChip(
+                label: const Text('Quiet for 2+ years'),
+                selected: _quiet,
+                onSelected: (v) => setState(() => _quiet = v),
+              ),
+              CitusChip(label: const Text('Sounds good!'), onPressed: () {}),
+              for (final tone in BadgeTone.values)
+                CitusBadge(tone.name, tone: tone),
+            ]),
+            section('Segmented and switch', [
+              CitusSegmented<String>(
+                segments: const [
+                  CitusSegment('recent', 'Recent'),
+                  CitusSegment('name', 'A–Z'),
+                ],
+                selected: _sort,
+                onChanged: (v) => setState(() => _sort = v),
+              ),
+              Switch(value: _on, onChanged: (v) => setState(() => _on = v)),
+              Switch(value: false, onChanged: (_) {}),
+            ]),
+            CitusCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('A card', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  const Text('A raised surface with a hairline.'),
+                  const CitusSeparator(spacing: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      CitusButton(
+                        variant: CitusButtonVariant.outline,
+                        onPressed: () {},
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 8),
+                      CitusButton(onPressed: () {}, child: const Text('Save')),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            const CitusSeparator(label: 'or'),
+            const SizedBox(height: 12),
+            CitusDialog(
+              title: const Text('Discard this draft?'),
+              description: 'The text you wrote will be gone.',
+              actions: [
+                CitusButton(
+                  variant: CitusButtonVariant.outline,
+                  onPressed: () {},
+                  child: const Text('Keep'),
+                ),
+                CitusButton(
+                  variant: CitusButtonVariant.destructive,
+                  onPressed: () {},
+                  child: const Text('Discard'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -2,6 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:mail_store/mail_store.dart';
 
 import 'due_dates.dart';
@@ -17,6 +20,7 @@ final class SubscriptionEmail {
     required this.subject,
     required this.text,
     required this.at,
+    this.nameVector,
   });
 
   /// The stored message, to open it.
@@ -33,6 +37,23 @@ final class SubscriptionEmail {
   /// message was downloaded. May be empty.
   final String text;
   final DateTime at;
+
+  /// The on-device embedding's vector of the sender's name and the
+  /// subject alone, when worked out (see
+  /// [SubscriptionFinder.serviceCandidates]): what tells one company's
+  /// services apart when no line or account number does.
+  final Int8List? nameVector;
+
+  /// This email with [vector] as its [nameVector].
+  SubscriptionEmail withNameVector(Int8List? vector) => SubscriptionEmail(
+    messageId: messageId,
+    company: company,
+    senderName: senderName,
+    subject: subject,
+    text: text,
+    at: at,
+    nameVector: vector,
+  );
 
   /// This email as its first sender wrote it (see
   /// [Forwards.originalOf]): itself, the email a forward forwards
@@ -316,10 +337,13 @@ final class Subscription {
   /// service, `Acme via stripe.com` ([SubscriptionFinder.billerOf]). When
   /// one company's mail is about several lines or accounts (a postpaid
   /// and a prepaid line), each is its own subscription keyed by the
-  /// company and the line's last four digits: `telco.com#4821`.
+  /// company and the line's last four digits: `telco.com#4821`. When it
+  /// names none but is clearly about two services (by sender name and
+  /// subject), the other service is keyed by its sender name:
+  /// `telco.com#s:prepaid-go`.
   final String company;
 
-  /// Who it is from: [company] without its line or account ([line]).
+  /// Who it is from: [company] without its line, account or service.
   String get biller => SubscriptionFinder.billerOfKey(company);
 
   /// The last four digits of the line or account it is for, when the
@@ -2227,11 +2251,12 @@ abstract final class SubscriptionFinder {
   }
 
   static final _lineKey = RegExp(r'#(\d{4})$');
+  static final _partKey = RegExp(r'#(?:\d{4}|s:[a-z0-9-]+)$');
 
-  /// [key] (a [Subscription.company]) without its line: `telco.com` for
-  /// `telco.com#4821`.
+  /// [key] (a [Subscription.company]) without its line or service:
+  /// `telco.com` for `telco.com#4821` and `telco.com#s:prepaid-go`.
   static String billerOfKey(String key) {
-    final m = _lineKey.firstMatch(key);
+    final m = _partKey.firstMatch(key);
     return m == null ? key : key.substring(0, m.start);
   }
 
@@ -2260,7 +2285,8 @@ abstract final class SubscriptionFinder {
         none.add(e);
       }
     }
-    if (byLine.isEmpty) return whole;
+    // No line or account named: perhaps two services, by their names.
+    if (byLine.isEmpty) return _byService(company, list) ?? whole;
     String? nameOf(SubscriptionEmail e) =>
         companyName(e.senderName)?.toLowerCase();
     String? mostUsed(List<SubscriptionEmail> emails) {
@@ -2295,6 +2321,183 @@ abstract final class SubscriptionFinder {
         (company: '$company#$line', line: line, list: emails),
       if (rest.isNotEmpty) (company: company, line: null, list: rest),
     ];
+  }
+
+  // ------------------------------------------------------------ services
+
+  /// The least cosine, on average, between the emails of one service
+  /// (sender name and subject; the trial saw 0.6 to 0.7).
+  static const serviceWithin = 0.5;
+
+  /// The most cosine between any email of one service and any of the
+  /// other, and on average (the trial saw 0.29 at most, 0.11 on average).
+  static const serviceApartMax = 0.35;
+  static const serviceApartMean = 0.2;
+
+  /// Emails a service needs to stand apart.
+  static const serviceEmails = 2;
+
+  static String? _serviceName(SubscriptionEmail e) =>
+      companyName(e.senderName)?.toLowerCase().trim();
+
+  /// The emails whose [SubscriptionEmail.nameVector] may tell services
+  /// apart: those of a company (as [find] keys them) whose mail names no
+  /// line or account, comes under at least two sender names with
+  /// [serviceEmails] emails each. Empty for most mail, so the model need
+  /// not be loaded.
+  static Set<MessageId> serviceCandidates(Iterable<SubscriptionEmail> emails) {
+    final byCompany = <String, List<SubscriptionEmail>>{};
+    for (final e in emails) {
+      final o = e.original;
+      if (!identical(o, e)) continue; // replies, and forwards (rebuilt)
+      byCompany.putIfAbsent(o!.biller, () => []).add(o);
+    }
+    return {
+      for (final list in byCompany.values)
+        if (list.length >= 2 * serviceEmails &&
+            !list.any((e) => lineOf(e) != null) &&
+            _byServiceName(list).values
+                    .where((n) => n.length >= serviceEmails)
+                    .length >=
+                2)
+          for (final e in list) e.messageId,
+    };
+  }
+
+  static Map<String, List<SubscriptionEmail>> _byServiceName(
+    List<SubscriptionEmail> list,
+  ) {
+    final out = <String, List<SubscriptionEmail>>{};
+    for (final e in list) {
+      if (_serviceName(e) case final n? when n.isNotEmpty) {
+        out.putIfAbsent(n, () => []).add(e);
+      }
+    }
+    return out;
+  }
+
+  /// [list], one company's mail naming no line or account, apart by
+  /// service: only when its sender names fall into groups whose name and
+  /// subject vectors are clearly apart ([serviceApartMax],
+  /// [serviceApartMean]) and alike within ([serviceWithin]). Groups not
+  /// clearly apart stay together, so one service whose mail is only
+  /// varied is never broken up. The largest group keeps [company] as its
+  /// key; each other is keyed by its sender name (`company#s:name`).
+  /// Null when it stays one.
+  static List<({String company, String? line, List<SubscriptionEmail> list})>?
+  _byService(String company, List<SubscriptionEmail> list) {
+    if (list.length < 2 * serviceEmails) return null;
+    final named = _byServiceName(list);
+    final groups = [
+      for (final g in named.values)
+        if (g.length >= serviceEmails && g.every((e) => e.nameVector != null))
+          g,
+    ];
+    if (groups.length < 2) return null;
+    // Groups that are not clearly apart are joined (union-find).
+    final parent = List.generate(groups.length, (i) => i);
+    int root(int i) => parent[i] == i ? i : parent[i] = root(parent[i]);
+    for (var a = 0; a < groups.length; a++) {
+      for (var b = a + 1; b < groups.length; b++) {
+        if (!_apart(groups[a], groups[b])) parent[root(b)] = root(a);
+      }
+    }
+    final parts = <int, List<SubscriptionEmail>>{};
+    for (var i = 0; i < groups.length; i++) {
+      parts.putIfAbsent(root(i), () => []).addAll(groups[i]);
+    }
+    if (parts.length < 2) return null;
+    // The others (another name, few emails, no vector) join the most
+    // alike part when clearly alike, else the largest.
+    final sorted = parts.values.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final placed = {for (final p in sorted) ...p};
+    for (final e in list) {
+      if (placed.contains(e)) continue;
+      var best = sorted.first;
+      if (e.nameVector case final v?) {
+        var bestCos = serviceWithin;
+        for (final p in sorted) {
+          final c = _mean([for (final x in p) _cos(v, x.nameVector!)]);
+          if (c >= bestCos) {
+            bestCos = c;
+            best = p;
+          }
+        }
+      }
+      best.add(e);
+    }
+    final keys = <String>{};
+    return [
+      for (final (i, p) in sorted.indexed)
+        (
+          company: i == 0 ? company : _serviceKey(company, p, keys),
+          line: null,
+          list: p,
+        ),
+    ];
+  }
+
+  static String _serviceKey(
+    String company,
+    List<SubscriptionEmail> part,
+    Set<String> taken,
+  ) {
+    final counts = <String, int>{};
+    for (final e in part) {
+      if (_serviceName(e) case final n? when n.isNotEmpty) {
+        counts[n] = (counts[n] ?? 0) + 1;
+      }
+    }
+    final name = counts.entries.reduce((a, b) {
+      if (b.value != a.value) return b.value > a.value ? b : a;
+      return b.key.compareTo(a.key) < 0 ? b : a;
+    }).key;
+    var slug = name
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    if (slug.isEmpty) {
+      // A name in another script: by its code points.
+      slug = [for (final c in name.runes.take(8)) c.toRadixString(36)]
+          .join('-');
+    }
+    var key = '$company#s:$slug';
+    for (var n = 2; !taken.add(key); n++) {
+      key = '$company#s:$slug-$n';
+    }
+    return key;
+  }
+
+  /// Whether two groups' vectors are clearly apart, and each alike
+  /// within.
+  static bool _apart(List<SubscriptionEmail> a, List<SubscriptionEmail> b) {
+    double within(List<SubscriptionEmail> g) => _mean([
+      for (var i = 0; i < g.length; i++)
+        for (var j = i + 1; j < g.length; j++)
+          _cos(g[i].nameVector!, g[j].nameVector!),
+    ]);
+    if (within(a) < serviceWithin || within(b) < serviceWithin) return false;
+    final between = [
+      for (final x in a)
+        for (final y in b) _cos(x.nameVector!, y.nameVector!),
+    ];
+    return between.every((c) => c < serviceApartMax) &&
+        _mean(between) < serviceApartMean;
+  }
+
+  static double _mean(List<double> values) =>
+      values.isEmpty ? 0 : values.fold(0.0, (s, v) => s + v) / values.length;
+
+  static double _cos(Int8List a, Int8List b) {
+    if (a.length != b.length) return 0;
+    var ab = 0, aa = 0, bb = 0;
+    for (var i = 0; i < a.length; i++) {
+      ab += a[i] * b[i];
+      aa += a[i] * a[i];
+      bb += b[i] * b[i];
+    }
+    if (aa == 0 || bb == 0) return 0;
+    return ab / math.sqrt(aa * bb);
   }
 
   // ------------------------------------------------------------- senders

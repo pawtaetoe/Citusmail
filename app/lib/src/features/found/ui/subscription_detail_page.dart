@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
 import '../state/prices.dart';
@@ -36,7 +37,6 @@ final class SubscriptionDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final s = subscription;
     final material = MaterialLocalizations.of(context);
     String date(DateTime d) => material.formatMediumDate(d.toLocal());
@@ -116,17 +116,20 @@ final class SubscriptionDetailPage extends StatelessWidget {
         ],
       ),
       actions: [
-        TextButton.icon(
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.hide,
           onPressed: () => Navigator.pop(context, true),
-          icon: const Icon(AppIcons.hide, size: 18),
-          label: const Text('Not a subscription'),
+          child: const Text('Not a subscription'),
         ),
       ],
       children: [
         if (s.priceChange case final p?)
-          Card(
+          CitusCard(
             key: const ValueKey('price-change'),
-            color: colors.surfaceContainerHigh,
+            margin: const EdgeInsets.all(4),
+            muted: true,
+            padding: EdgeInsets.zero,
             child: ListTile(
               leading: Icon(
                 p.from != null && p.to.minor < p.from!.minor
@@ -137,8 +140,10 @@ final class SubscriptionDetailPage extends StatelessWidget {
             ),
           ),
         for (final change in changes.take(3))
-          Card(
-            color: colors.surfaceContainerHigh,
+          CitusCard(
+            margin: const EdgeInsets.all(4),
+            muted: true,
+            padding: EdgeInsets.zero,
             child: ListTile(
               leading: Icon(change.up ? AppIcons.priceUp : AppIcons.priceDown),
               title: Text(

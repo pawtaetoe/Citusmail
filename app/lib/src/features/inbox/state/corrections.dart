@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
@@ -16,6 +18,14 @@ import '../../../services/app_settings.dart';
 ///
 /// Off ("Learn from my corrections" in Settings, Advanced), nothing is
 /// learned or left out: the pages show exactly what the rules find.
+///
+/// The corrected emails' vectors (from the on-device embedding) are kept
+/// too, in the encrypted store and never synced ([VectorRepository]):
+/// an email is then like a rejected one when it is from the same domain
+/// and close (cosine 0.6), or very close from anyone (0.7)
+/// ([CorrectionNeighbours]). Where there are none (corrections made on
+/// another device, or before 0.6.8; emails not embedded yet), today's
+/// classifier decides, as before.
 final class Corrections {
   Corrections(this._store);
 
@@ -61,11 +71,30 @@ final class Corrections {
   }) {
     if (!on) return;
     final learning = _load();
+    // Corrections made before vectors were kept stay with the classifier.
+    if (!undo &&
+        learning.hasCorrections(kind) &&
+        !_store.vectors.hasLearned(kind.code)) {
+      _store.vectors.markLearnedBefore(kind.code);
+    }
     for (final email in emails) {
       learning.reject(kind, email, undo: undo);
     }
     _save(learning);
+    final ids = [for (final e in emails) ?e.messageId];
+    if (undo) {
+      _store.vectors.unlearn(kind.code, -1, ids);
+    } else {
+      _store.vectors.learn(kind.code, -1, _withDomains(emails));
+    }
   }
+
+  static List<({MessageId id, String? domain})> _withDomains(
+    Iterable<MailSample> emails,
+  ) => [
+    for (final e in emails)
+      if (e.messageId case final id?) (id: id, domain: e.domain),
+  ];
 
   /// The user listed again an item learning had hid ([key], made of
   /// [emails]): it is never left out again, and counts for [kind].
@@ -77,6 +106,7 @@ final class Corrections {
       learning.confirm(kind, email);
     }
     _save(learning);
+    _store.vectors.learn(kind.code, 1, _withDomains(emails));
   }
 
   /// The user opened an item the rules found: a weak sign that it is one,
@@ -109,6 +139,7 @@ final class Corrections {
     keptSetting.clear(_store.settings);
     openedSetting.clear(_store.settings);
     SenderSortChoices(_store).clear();
+    _store.vectors.forgetLearned();
   }
 
   /// Whether anything was learned.
@@ -136,7 +167,39 @@ final class Corrections {
         if (!kept.contains('${kind.code}/$key')) key: value,
     };
     if (open.isEmpty) return const {};
-    return compute(_vetoed, (text, kind, open));
+    // The corrected emails' vectors, and those of the items' emails.
+    final learned = _store.vectors.learned(
+      kind.code,
+      model: MailModel.embeddingTag,
+    );
+    final vectors = learned.vectors.isEmpty
+        ? const <MessageId, Int8List>{}
+        : _store.vectors.of([
+            for (final emails in open.values)
+              for (final e in emails) ?e.messageId,
+          ], model: MailModel.embeddingTag);
+    return compute(
+      _vetoed,
+      _VetoJob(
+        text,
+        kind,
+        {
+          for (final MapEntry(:key, :value) in open.entries)
+            key: [
+              for (final e in value)
+                e.withEmbedding(vectors[e.messageId] ?? e.embedding),
+            ],
+        },
+        [
+          for (final v in learned.vectors)
+            (rejected: v.label < 0, domain: v.domain, vector: v.vector),
+        ],
+        // Corrections without a vector yet, or from before vectors:
+        // the classifier still counts for them.
+        alsoClassifier:
+            learned.missing > 0 || _store.vectors.learnedBefore(kind.code),
+      ),
+    );
   }
 
   Set<String> _read(StringListSetting setting) => {..._readList(setting)};
@@ -148,12 +211,44 @@ final class Corrections {
       setting.write(_store.settings, values.toList());
 }
 
-Set<String> _vetoed((String?, MailKind, Map<String, List<MailSample>>) args) {
-  final (text, kind, items) = args;
-  final classifier = MailTypeClassifier.fromText(text);
+/// What [Corrections.vetoed] works out on another isolate.
+final class _VetoJob {
+  const _VetoJob(
+    this.text,
+    this.kind,
+    this.items,
+    this.corrected, {
+    required this.alsoClassifier,
+  });
+
+  final String? text;
+  final MailKind kind;
+  final Map<String, List<MailSample>> items;
+  final List<CorrectedEmail> corrected;
+  final bool alsoClassifier;
+}
+
+/// Each item is left out when more than half its emails look like ones
+/// the user rejected: by their vectors where both have one
+/// ([CorrectionNeighbours]), else (and also, for corrections without a
+/// vector) by the classifier, as before.
+Set<String> _vetoed(_VetoJob job) {
+  final classifier = MailTypeClassifier.fromText(job.text);
+  final neighbours = job.corrected.isEmpty
+      ? null
+      : CorrectionNeighbours(job.corrected);
+  bool rejects(MailSample email) {
+    final vector = email.embedding;
+    if (neighbours == null || vector == null) {
+      return classifier.rejects(job.kind, email);
+    }
+    return neighbours.rejects(vector, email.domain) ||
+        (job.alsoClassifier && classifier.rejects(job.kind, email));
+  }
+
   return {
-    for (final MapEntry(:key, :value) in items.entries)
-      if (classifier.rejectsItem(kind, value)) key,
+    for (final MapEntry(:key, :value) in job.items.entries)
+      if (value.where(rejects).length * 2 > value.length) key,
   };
 }
 
@@ -167,6 +262,7 @@ MailSample mailSample(
   required String text,
   String? senderName,
 }) => MailSample(
+  messageId: message?.id,
   address: message?.from?.address,
   domain: domain,
   senderName: senderName,

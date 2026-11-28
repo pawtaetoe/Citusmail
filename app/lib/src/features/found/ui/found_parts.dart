@@ -4,6 +4,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/ui/ui.dart';
+
 // The pieces every "Found in your mail" page (subscriptions, deliveries,
 // trips, appointments, online accounts) has the same way.
 
@@ -43,29 +45,26 @@ final class ReadEmailsOffer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      color: theme.colorScheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text)),
-              ],
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(onPressed: onRead, child: Text(button)),
-            ),
-          ],
-        ),
+      muted: true,
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon),
+              const SizedBox(width: 12),
+              Expanded(child: Text(text)),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: CitusButton(onPressed: onRead, child: Text(button)),
+          ),
+        ],
       ),
     );
   }
@@ -88,28 +87,28 @@ final class ReadingEmails extends StatelessWidget {
   final VoidCallback onStop;
 
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => CitusCard(
     margin: const EdgeInsets.symmetric(vertical: 8),
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Reading $what: $done of $total'),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value: total == 0 ? null : done / total,
-                ),
-              ],
-            ),
+    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Reading $what: $done of $total'),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: total == 0 ? null : done / total),
+            ],
           ),
-          const SizedBox(width: 12),
-          TextButton(onPressed: onStop, child: const Text('Stop')),
-        ],
-      ),
+        ),
+        const SizedBox(width: 12),
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          onPressed: onStop,
+          child: const Text('Stop'),
+        ),
+      ],
     ),
   );
 }
@@ -160,7 +159,8 @@ final class LeftOutList extends StatelessWidget {
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
-        child: TextButton(
+        child: CitusButton(
+          variant: CitusButtonVariant.link,
           onPressed: onToggle,
           child: Text(
             open
@@ -181,7 +181,8 @@ final class LeftOutList extends StatelessWidget {
               maxLines: oneLine ? 1 : null,
               overflow: oneLine ? TextOverflow.ellipsis : null,
             ),
-            trailing: TextButton(
+            trailing: CitusButton(
+              variant: CitusButtonVariant.link,
               onPressed: item.onListAgain,
               child: const Text('List again'),
             ),

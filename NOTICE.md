@@ -37,6 +37,25 @@ Bundled as a native library by `package:sqlite3` (see the root
 - `package:sqlite3`: https://github.com/simolus3/sqlite3.dart,
   Copyright © Simon Binder, MIT License.
 
+## potion-multilingual-128M (on-device text embedding)
+
+The model in `app/assets/models/mail-embed-54k-256d.bin`, which the app
+uses on the device to tell what an email is about in any language
+(docs/architecture.md). Built by `tool/embeddings/build_asset.py`; its
+sources, revisions and sha256 are in
+`app/assets/models/mail-embed-54k-256d.manifest.json`, checked in CI.
+
+- Source: https://huggingface.co/minishlab/potion-multilingual-128M,
+  revision `73908c3438cf03b6a01bcb9611d62b23d0726f08`, by the Minish Lab
+  (Stephan Tulkens, Thomas van Dongen); a Model2Vec distillation of
+  BAAI/bge-m3 (MIT), whose tokenizer it keeps.
+- Licence: [MIT License](app/assets/models/LICENSE.txt)
+- Changes: the vocabulary is cut to 54,380 pieces (by how often each is
+  used in the first documents of one shard per language of
+  [allenai/c4](https://huggingface.co/datasets/allenai/c4), ODC-BY 1.0,
+  and in the made-up training mail; only counts are used, no text is
+  included), rows quantised to 8 bits with a scale each, and repacked.
+
 ## IBM Plex Sans
 
 The app's typeface, in `app/assets/fonts/IBMPlexSans/` (Regular, Italic,

@@ -7,6 +7,7 @@ import 'package:mail_sync/mail_sync.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 
 /// The clean-up choices in words.
@@ -95,11 +96,13 @@ final class CodeCleanupBanner extends StatelessWidget {
             Wrap(
               alignment: WrapAlignment.end,
               children: [
-                TextButton(
+                CitusButton(
+                  variant: CitusButtonVariant.link,
                   onPressed: controller.declineTidyCodes,
                   child: const Text('Not now'),
                 ),
-                TextButton(
+                CitusButton(
+                  variant: CitusButtonVariant.link,
                   onPressed: controller.agreeToTidyCodes,
                   child: const Text('Turn on'),
                 ),

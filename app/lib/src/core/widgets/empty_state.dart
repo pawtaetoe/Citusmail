@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/ui/ui.dart';
 import '../theme/citusmail_theme.dart';
 
 /// What a list shows when there is nothing in it: a quiet icon, one line
@@ -71,7 +72,11 @@ final class EmptyState extends StatelessWidget {
               ],
               if (action != null && onAction != null) ...[
                 const SizedBox(height: CitusSpace.l),
-                OutlinedButton(onPressed: onAction, child: Text(action)),
+                CitusButton(
+                  variant: CitusButtonVariant.outline,
+                  onPressed: onAction,
+                  child: Text(action),
+                ),
               ],
             ],
           ),

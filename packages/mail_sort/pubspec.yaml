@@ -17,4 +17,5 @@ dependencies:
 
 dev_dependencies:
   lints: ^6.0.0
+  mail_embed: any
   test: ^1.25.6

@@ -1,0 +1,51 @@
+{
+  "name": "mail-embed-54k-256d",
+  "format_version": 1,
+  "file": "mail-embed-54k-256d.bin",
+  "bytes": 14996052,
+  "sha256": "65cffda0be2a445a8e5859c3a8aee14d84316ea1cf50355ac68c15c17757a6a5",
+  "dim": 256,
+  "vocab": 54380,
+  "base_model": {
+    "repo": "minishlab/potion-multilingual-128M",
+    "revision": "73908c3438cf03b6a01bcb9611d62b23d0726f08",
+    "license": "MIT",
+    "vocab": 500353,
+    "dim": 256,
+    "tokenizer": "Unigram (XLM-RoBERTa SentencePiece via BAAI/bge-m3), Metaspace, Precompiled nmt-nfkc"
+  },
+  "vocabulary_sample": {
+    "repo": "allenai/c4",
+    "revision": "1588ec454efa1a09f29cd18ddd04fe05fc8653a2",
+    "license": "ODC-BY-1.0",
+    "shards": {
+      "en": "multilingual/c4-en.tfrecord-00000-of-11264.json.gz",
+      "de": "multilingual/c4-de.tfrecord-00000-of-02048.json.gz",
+      "fr": "multilingual/c4-fr.tfrecord-00000-of-02048.json.gz",
+      "es": "multilingual/c4-es.tfrecord-00000-of-02048.json.gz",
+      "ja": "multilingual/c4-ja.tfrecord-00000-of-01024.json.gz",
+      "zh": "multilingual/c4-zh.tfrecord-00000-of-01024.json.gz",
+      "ms": "multilingual/c4-ms.tfrecord-00000-of-00512.json.gz"
+    },
+    "docs_per_language": 20000,
+    "max_chars": 4000,
+    "traditional_chinese": "zh converted with opencc-python-reimplemented s2twp",
+    "made_up_mail": true,
+    "made_up_mail_sha256": "c4efb400120e6571d6e2573091f4f23c0062056b5c513fd14d5f8d2e115d97b3",
+    "mail_weight": 2.0
+  },
+  "token_coverage": {
+    "en": 0.9314,
+    "de": 0.938,
+    "fr": 0.9225,
+    "es": 0.9016,
+    "ja": 0.977,
+    "zh": 0.9718,
+    "ms": 0.9346,
+    "zh-Hant": 0.9858,
+    "mail": 0.9985
+  },
+  "reduction": null,
+  "quantisation": "int8 per row, float32 scale",
+  "build_seconds": 181.1
+}

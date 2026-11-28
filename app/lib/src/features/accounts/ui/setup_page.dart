@@ -14,6 +14,7 @@ import '../../../app/app.dart' show appName;
 import '../../../core/state/validation.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../reader/ui/link_opener.dart';
 import '../state/account_fields.dart';
 import '../state/setup_controller.dart';
@@ -78,18 +79,18 @@ class _SetupPageState extends State<SetupPage> {
   Future<bool> _askMozilla(String domain) async {
     final allowed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CitusDialog(
         title: const Text('Ask Mozilla\'s database?'),
-        content: Text(
-          '$appName couldn\'t find the settings itself. Mozilla keeps a public list of mail settings.\n\n'
-          'Only the domain "$domain" is sent to Mozilla, never your email address.',
-        ),
+        description:
+            '$appName couldn\'t find the settings itself. Mozilla keeps a public list of mail settings.\n\n'
+            'Only the domain "$domain" is sent to Mozilla, never your email address.',
         actions: [
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.outline,
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Don\'t ask'),
           ),
-          FilledButton(
+          CitusButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Ask Mozilla'),
           ),
@@ -127,15 +128,17 @@ class _SetupPageState extends State<SetupPage> {
       case EditingSettings():
         final leave = await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
+          builder: (context) => CitusDialog(
             title: const Text('Leave the server settings?'),
-            content: const Text('What you typed here will be lost.'),
+            description: 'What you typed here will be lost.',
             actions: [
-              TextButton(
+              CitusButton(
+                variant: CitusButtonVariant.outline,
                 onPressed: () => Navigator.pop(context, false),
                 child: const Text('Stay'),
               ),
-              TextButton(
+              CitusButton(
+                variant: CitusButtonVariant.outline,
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text('Leave'),
               ),
@@ -274,11 +277,12 @@ class _SetupPageState extends State<SetupPage> {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
+                child: CitusButton(
                   key: const Key('add-from-phone'),
+                  variant: CitusButtonVariant.outline,
+                  icon: AppIcons.pairing,
                   onPressed: fromPhone,
-                  icon: const Icon(AppIcons.pairing),
-                  label: const Text('Add accounts from your phone'),
+                  child: const Text('Add accounts from your phone'),
                 ),
               ),
             ],
@@ -301,10 +305,10 @@ class _SetupPageState extends State<SetupPage> {
           title: const Text('Add account'),
           automaticallyImplyLeading: false,
           actions: [
-            IconButton(
-              onPressed: widget.onCancel,
-              icon: const Icon(AppIcons.close),
+            CitusButton.icon(
               tooltip: 'Cancel',
+              icon: AppIcons.close,
+              onPressed: widget.onCancel,
             ),
           ],
         ),
@@ -521,8 +525,9 @@ class _CredentialsFormState extends State<_CredentialsForm> {
             if (!provider.configured && widget.canOffer(provider))
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: CitusButton(
                   key: const Key('own-client-required'),
+                  variant: CitusButtonVariant.link,
                   onPressed: () => switch ((_checkedEmail, _checkedName)) {
                     (Valid(value: final email), Valid(value: final name)) =>
                       widget.onOwnClient(provider, email, name),
@@ -564,16 +569,17 @@ class _CredentialsFormState extends State<_CredentialsForm> {
               Text(SetupText.appPasswordHint(known)),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton.icon(
+                child: CitusButton(
                   key: const Key('create-app-password'),
-                  icon: const Icon(AppIcons.openExternal, size: 18),
-                  label: Text(
-                    'Create an app password '
-                    '(${Uri.parse(known.appPasswordUrl!).host})',
-                  ),
+                  variant: CitusButtonVariant.link,
+                  icon: AppIcons.openExternal,
                   onPressed: () => LinkOpener.launch(
                     context,
                     Uri.parse(known.appPasswordUrl!),
+                  ),
+                  child: Text(
+                    'Create an app password '
+                    '(${Uri.parse(known.appPasswordUrl!).host})',
                   ),
                 ),
               ),
@@ -596,7 +602,7 @@ class _CredentialsFormState extends State<_CredentialsForm> {
             ),
           ],
           const SizedBox(height: 24),
-          FilledButton(
+          CitusButton(
             onPressed:
                 _valid &&
                     (_provider == null ||
@@ -614,11 +620,12 @@ class _CredentialsFormState extends State<_CredentialsForm> {
             const SizedBox(height: 12),
             const Text('or', textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
+            CitusButton(
               key: const Key('optional-sign-in'),
-              icon: const Icon(AppIcons.signInWithBrowser),
-              label: Text('Sign in with ${_optional!.name} instead'),
+              variant: CitusButtonVariant.outline,
+              icon: AppIcons.signInWithBrowser,
               onPressed: () => _withProvider(widget.onOptionalOAuth),
+              child: Text('Sign in with ${_optional!.name} instead'),
             ),
             const SizedBox(height: 4),
             Text(
@@ -628,8 +635,9 @@ class _CredentialsFormState extends State<_CredentialsForm> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (!_optional!.configured)
-              TextButton(
+              CitusButton(
                 key: const Key('own-client'),
+                variant: CitusButtonVariant.link,
                 onPressed: () => _withProvider(widget.onOwnClient),
                 child: Text('Use your own ${_optional!.name} client ID'),
               ),
@@ -745,15 +753,16 @@ class _OwnClientFormState extends State<_OwnClientForm> {
           ),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: const Icon(AppIcons.openExternal, size: 18),
-            label: Text(
+          child: CitusButton(
+            variant: CitusButtonVariant.link,
+            icon: AppIcons.openExternal,
+            onPressed: () =>
+                LinkOpener.launch(context, _google ? _googleConsole : _entra),
+            child: Text(
               _google
                   ? 'Open Google Cloud (${_googleConsole.host})'
                   : 'Open Microsoft Entra (${_entra.host})',
             ),
-            onPressed: () =>
-                LinkOpener.launch(context, _google ? _googleConsole : _entra),
           ),
         ),
         const SizedBox(height: 8),
@@ -796,14 +805,18 @@ class _OwnClientFormState extends State<_OwnClientForm> {
           ),
         ],
         const SizedBox(height: 24),
-        FilledButton(
+        CitusButton(
           onPressed: _problem == null
               ? () => widget.onSubmit(_registration)
               : null,
           child: Text('Continue with $name'),
         ),
         const SizedBox(height: 8),
-        OutlinedButton(onPressed: widget.onBack, child: const Text('Back')),
+        CitusButton(
+          variant: CitusButtonVariant.outline,
+          onPressed: widget.onBack,
+          child: const Text('Back'),
+        ),
       ],
     );
   }
@@ -914,14 +927,18 @@ class _ReviewSettings extends StatelessWidget {
         title: Text('User name: ${settings.username}'),
       ),
       const SizedBox(height: 16),
-      FilledButton(
+      CitusButton(
         onPressed: onContinue,
         child: Text(
           settings.needsConfirmation ? 'I\'ve checked, continue' : 'Continue',
         ),
       ),
       const SizedBox(height: 8),
-      OutlinedButton(onPressed: onEdit, child: const Text('Edit settings')),
+      CitusButton(
+        variant: CitusButtonVariant.outline,
+        onPressed: onEdit,
+        child: const Text('Edit settings'),
+      ),
     ],
   );
 }
@@ -964,7 +981,7 @@ class _Failed extends StatelessWidget {
         warning: true,
       ),
       if (onUseSuggested != null) ...[
-        FilledButton(
+        CitusButton(
           onPressed: onUseSuggested,
           child: Text(
             hostingServer != null
@@ -975,19 +992,27 @@ class _Failed extends StatelessWidget {
         const SizedBox(height: 8),
       ],
       if (result.problem == VerificationProblem.appPasswordRequired)
-        FilledButton(
+        CitusButton(
           onPressed: onRestart,
           child: const Text('Enter an app password'),
         )
       else if (result.problem == VerificationProblem.credentials)
-        FilledButton(
+        CitusButton(
           onPressed: onRestart,
           child: const Text('Enter the password again'),
         )
       else
-        OutlinedButton(onPressed: onRestart, child: const Text('Start over')),
+        CitusButton(
+          variant: CitusButtonVariant.outline,
+          onPressed: onRestart,
+          child: const Text('Start over'),
+        ),
       const SizedBox(height: 8),
-      OutlinedButton(onPressed: onEdit, child: const Text('Edit settings')),
+      CitusButton(
+        variant: CitusButtonVariant.outline,
+        onPressed: onEdit,
+        child: const Text('Edit settings'),
+      ),
     ],
   );
 }
@@ -1124,22 +1149,16 @@ class _SettingsFormState extends State<_SettingsForm> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: DropdownButtonFormField<ConnectionSecurity>(
-                initialValue: security,
-                // Long labels shorten instead of overflowing a narrow column.
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Security'),
-                items: [
+              // Long labels shorten instead of overflowing a narrow column.
+              child: CitusSelect<ConnectionSecurity>(
+                variant: CitusSelectVariant.field,
+                label: 'Security',
+                value: security,
+                options: [
                   for (final s in ConnectionSecurity.values)
-                    DropdownMenuItem(
-                      value: s,
-                      child: Text(
-                        SetupText.security(s),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    CitusSelectOption(s, SetupText.security(s)),
                 ],
-                onChanged: (s) => setState(() => onSecurity(s!)),
+                onChanged: (s) => setState(() => onSecurity(s)),
               ),
             ),
           ],
@@ -1188,12 +1207,16 @@ class _SettingsFormState extends State<_SettingsForm> {
           autocorrect: false,
         ),
         const SizedBox(height: 24),
-        FilledButton(
+        CitusButton(
           onPressed: _settings == null ? null : _submit,
           child: const Text('Check and continue'),
         ),
         const SizedBox(height: 8),
-        OutlinedButton(onPressed: widget.onBack, child: const Text('Back')),
+        CitusButton(
+          variant: CitusButtonVariant.outline,
+          onPressed: widget.onBack,
+          child: const Text('Back'),
+        ),
       ],
     ),
   );

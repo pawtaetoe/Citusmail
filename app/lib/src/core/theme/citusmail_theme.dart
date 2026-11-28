@@ -2,9 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../widgets/ui/button.dart';
+import '../widgets/ui/input.dart';
+import '../widgets/ui/menu.dart';
+import '../widgets/ui/ui_tokens.dart';
 
 /// The app's colours, in one place: "paper and lagoon". Warm, paper-like
 /// neutrals for everything you read, a deep spruce sidebar as the one cool
@@ -145,10 +149,14 @@ abstract final class CitusmailTheme {
     focusedErrorBorder: InputBorder.none,
   );
 
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+  /// The light theme; [platform] (this device's unless given) sets the
+  /// density of controls: [CitusDensity.mouse] on desktops.
+  static ThemeData light({TargetPlatform? platform}) =>
+      _build(Brightness.light, platform ?? defaultTargetPlatform);
+  static ThemeData dark({TargetPlatform? platform}) =>
+      _build(Brightness.dark, platform ?? defaultTargetPlatform);
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(Brightness brightness, TargetPlatform platform) {
     final light = brightness == Brightness.light;
     final colors =
         ColorScheme.fromSeed(
@@ -200,13 +208,21 @@ abstract final class CitusmailTheme {
       useMaterial3: true,
       colorScheme: colors,
       brightness: brightness,
+      platform: platform,
       fontFamily: fontFamily,
       visualDensity: VisualDensity.standard,
     );
     final text = _text(base.textTheme, colors);
-    final rounded = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(radius),
+    // The shared components' tokens: Material's own widgets get the same
+    // shapes, heights and colours below, so one left somewhere matches.
+    final tokens = CitusTokens.build(
+      colors,
+      CitusDensity.forPlatform(platform),
     );
+    ButtonStyle button(CitusButtonVariant variant) =>
+        CitusButton.styleFor(colors, text, tokens, variant);
+    final menu = CitusMenu.styleFor(colors, tokens);
+    final menuItem = CitusMenuItem.styleFor(colors, text, tokens);
 
     return base.copyWith(
       textTheme: text,
@@ -248,97 +264,126 @@ abstract final class CitusmailTheme {
         titleTextStyle: text.titleLarge,
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          shape: rounded,
-          minimumSize: const Size(64, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          textStyle: text.labelLarge,
-        ),
+        style: button(CitusButtonVariant.primary),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          shape: rounded,
-          minimumSize: const Size(64, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          side: BorderSide(color: colors.outlineVariant),
-          foregroundColor: colors.onSurface,
-          textStyle: text.labelLarge,
+        style: button(CitusButtonVariant.outline),
+      ),
+      // Text buttons: ghost buttons in lagoon (an inline action).
+      textButtonTheme: TextButtonThemeData(
+        style: button(CitusButtonVariant.ghost).copyWith(
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.disabled)
+                ? colors.primary.withValues(alpha: 0.5)
+                : colors.primary,
+          ),
+          iconColor: WidgetStatePropertyAll(colors.primary),
+          minimumSize: WidgetStatePropertyAll(Size(0, tokens.height())),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: CitusSpace.m),
+          ),
         ),
       ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusSmall),
+      // Icon buttons: square ghost buttons, as tall as the others.
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size.square(tokens.height())),
+          shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(
+                Radius.circular(CitusTokens.radiusControl),
+              ),
+            ),
           ),
-          textStyle: text.labelLarge,
+          overlayColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.pressed)) return tokens.pressed;
+            if (states.contains(WidgetState.hovered)) return tokens.hover;
+            if (states.contains(WidgetState.focused)) return tokens.hover;
+            return null;
+          }),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
-          shape: rounded,
-          side: BorderSide(color: colors.outlineVariant),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(
+              Radius.circular(CitusTokens.radiusControl),
+            ),
+          ),
+          side: BorderSide(color: tokens.input),
           selectedBackgroundColor: colors.primaryContainer,
           selectedForegroundColor: colors.onPrimaryContainer,
           foregroundColor: colors.onSurfaceVariant,
           textStyle: text.labelLarge,
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: colors.surfaceContainer,
-        hoverColor: Colors.transparent,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: colors.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: colors.primary, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: colors.error),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: colors.error, width: 2),
-        ),
-      ),
+      inputDecorationTheme: CitusInput.decorationTheme(colors, text, tokens),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusMark),
         ),
       ),
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusSmall),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(CitusTokens.radiusItem),
+          ),
         ),
-        side: BorderSide(color: colors.outlineVariant),
-        labelStyle: text.labelLarge,
+        side: BorderSide(color: tokens.border),
+        backgroundColor: tokens.muted,
+        selectedColor: colors.primaryContainer,
+        labelStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w500),
+        padding: const EdgeInsets.symmetric(horizontal: CitusSpace.xs),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: colors.surface,
+        backgroundColor: tokens.popover,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusLarge),
+          borderRadius: const BorderRadius.all(
+            Radius.circular(CitusTokens.radiusCard),
+          ),
+          side: BorderSide(color: tokens.border),
         ),
-        titleTextStyle: text.titleLarge,
+        titleTextStyle: text.titleMedium?.copyWith(fontSize: 18),
+        contentTextStyle: text.bodyMedium?.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
+      ),
+      // Menus: the shared popover (see CitusMenu).
+      menuTheme: MenuThemeData(style: menu),
+      menuButtonTheme: MenuButtonThemeData(style: menuItem),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: menu,
+        inputDecorationTheme: CitusInput.decorationTheme(colors, text, tokens),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: colors.surface,
+        color: tokens.popover,
+        surfaceTintColor: Colors.transparent,
         elevation: 6,
+        menuPadding: const EdgeInsets.all(CitusTokens.popoverPadding),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(color: colors.outlineVariant),
+          borderRadius: const BorderRadius.all(
+            Radius.circular(CitusTokens.radiusPopover),
+          ),
+          side: BorderSide(color: tokens.border),
         ),
         textStyle: text.bodyMedium,
+      ),
+      // Switches: a lagoon track when on, a quiet one when off, a white
+      // thumb, no outline.
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? colors.onPrimary
+              : (light ? Colors.white : colors.onSurfaceVariant),
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? colors.primary
+              : colors.surfaceContainerHighest,
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -403,6 +448,7 @@ abstract final class CitusmailTheme {
           indicator: CitusPalette.citrus,
           problem: const Color(0xFFFFB4A8),
         ),
+        tokens,
         ListColors(
           background: colors.surfaceContainerLow,
           selected: colors.primaryContainer,

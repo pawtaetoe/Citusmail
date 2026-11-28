@@ -16,6 +16,7 @@ import '../services/ai_sorter.dart';
 import '../services/app_services.dart';
 import '../services/app_settings.dart';
 import '../services/auto_reader.dart';
+import '../services/embedding_model.dart';
 import '../services/latest_code.dart';
 import '../services/mail_notifier.dart';
 import '../services/secret_store.dart';
@@ -153,6 +154,22 @@ abstract final class BackgroundMail {
   /// none has run yet.
   static ({DateTime at, bool ok})? lastCheck(MailStore store) =>
       lastCheckSetting.read(store.settings);
+
+  /// Android: whether the phone charges and is in battery saving (for the
+  /// vectors' catch-up of recent mail); unknown elsewhere.
+  static Future<PowerState> power() async {
+    if (!Platform.isAndroid) return PowerState.unknown;
+    try {
+      final p = await _app.invokeMapMethod<String, Object?>('power');
+      return PowerState(
+        charging: p?['charging'] as bool?,
+        powerSave: p?['powerSave'] as bool? ?? false,
+        batteryLow: p?['batteryLow'] as bool? ?? false,
+      );
+    } on Object {
+      return PowerState.unknown;
+    }
+  }
 
   /// Whether Android limits this app's background work to save battery
   /// (then checks may wait until the device wakes). False elsewhere.

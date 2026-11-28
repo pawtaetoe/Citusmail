@@ -553,4 +553,38 @@ const List<Migration> schemaMigrations = [
   Migration(19, [
     'CREATE INDEX message_headers_reports ON message_headers (message_id) WHERE ${SectionSql.reportHeader}',
   ]),
+
+  // What each email is about, as a vector of the on-device embedding
+  // (package:mail_embed): 256 signed bytes made from the sender's name,
+  // the subject and the start of the text (the preview until the body is
+  // downloaded), with the model's tag, so a new model makes them again.
+  // Made on the device, kept only here, deleted with the email.
+  //
+  // learned_vectors: the vectors of the emails the user corrected ("Not
+  // a booking": label -1; "List again": +1), per kind, so emails like
+  // them are judged by how alike they are. Kept with what was learned
+  // (until "Forget what it learned"), also after the email is gone; the
+  // vector is filled in from message_vectors when the email had none
+  // yet. A row of label 0 marks a kind corrected before there were
+  // vectors. Never synced to other devices.
+  Migration(20, [
+    '''
+    CREATE TABLE message_vectors (
+      message_id INTEGER PRIMARY KEY REFERENCES messages (id) ON DELETE CASCADE,
+      model TEXT NOT NULL,
+      from_body INTEGER NOT NULL CHECK (from_body IN (0, 1)),
+      vector BLOB NOT NULL
+    ) STRICT''',
+    '''
+    CREATE TABLE learned_vectors (
+      id INTEGER PRIMARY KEY,
+      kind TEXT NOT NULL,
+      label INTEGER NOT NULL CHECK (label IN (-1, 0, 1)),
+      domain TEXT,
+      message_id INTEGER,
+      model TEXT,
+      vector BLOB
+    ) STRICT''',
+    'CREATE INDEX learned_vectors_by_kind ON learned_vectors (kind, label)',
+  ]),
 ];

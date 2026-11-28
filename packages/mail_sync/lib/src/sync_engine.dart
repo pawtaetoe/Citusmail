@@ -15,6 +15,7 @@ import 'connection_budget.dart';
 import 'connector.dart';
 import 'folder_rules.dart';
 import 'idle_watcher.dart';
+import 'mail_vectors.dart';
 import 'mailbox_synchronizer.dart';
 import 'message_loader.dart';
 import 'on_demand_connections.dart';
@@ -71,6 +72,7 @@ final class SyncEngine {
       Duration(seconds: 5),
     ],
     Backoff? backoff,
+    this.vectors,
   }) : connections = connections ?? ConnectionBudget(_connector),
        _backoff = backoff ?? Backoff(),
        appData = syncCodes == null ? null : AppDataSync(_store, syncCodes),
@@ -86,8 +88,9 @@ final class SyncEngine {
                ),
          ),
          settings: settings,
+         vectors: vectors,
        ),
-       _loader = MessageLoader(_store),
+       _loader = MessageLoader(_store, vectors: vectors),
        _files = FileLookup(_store) {
     _onDemand = OnDemandConnections(
       _connector,
@@ -130,6 +133,10 @@ final class SyncEngine {
 
   /// App data sync between the user's devices; null without a code source.
   final AppDataSync? appData;
+
+  /// Makes each email's vector as it is stored (and again when its body
+  /// arrives); null to make none here (the Android background checks).
+  final MailVectors? vectors;
   final MailboxSynchronizer _mailboxSync;
   final MessageLoader _loader;
   final FileLookup _files;
@@ -477,8 +484,29 @@ final class SyncEngine {
     }
   }
 
+  /// Embeds stored emails that have no vector yet (see [VectorBackfill]):
+  /// as fast as [policy] allows, until it says stop, [stopped] is true or
+  /// [max] are done; with [since], only mail received since then. Null
+  /// without [vectors].
+  Future<BackfillResult?> backfillVectors({
+    required BackfillPolicy policy,
+    bool Function()? stopped,
+    int? max,
+    DateTime? since,
+  }) async {
+    final v = vectors;
+    if (v == null || _disposed) return null;
+    return VectorBackfill(_store, v).run(
+      policy: policy,
+      stopped: () => _disposed || (stopped?.call() ?? false),
+      max: max,
+      since: since,
+    );
+  }
+
   Future<void> dispose() async {
     _disposed = true;
+    vectors?.model.drop();
     await stop();
     await _onDemand.closeAll();
     await _background.closeAll();

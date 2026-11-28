@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/compose/state/compose_controller.dart';
 import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/compose/ui/recipient_field.dart';
@@ -86,7 +87,7 @@ void main() {
       expect(find.text('Not an email address'), findsNothing);
       expect(
         find.descendant(
-          of: find.byType(InputChip),
+          of: find.byType(CitusChip),
           matching: find.text('Carol'),
         ),
         findsOneWidget,
@@ -112,7 +113,7 @@ void main() {
     // Typing an address and a comma makes a chip.
     await tester.enterText(toField(), 'Bob <bob@x.example>,');
     await tester.pump();
-    expect(find.widgetWithText(InputChip, 'Bob'), findsOneWidget);
+    expect(find.widgetWithText(CitusChip, 'Bob'), findsOneWidget);
     await tester.enterText(field('Subject'), 'Plans');
     await tester.enterText(field('Write your message'), 'See you at 7.');
     await tester.tap(find.text('Send'));
@@ -136,7 +137,7 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(app.store.outbox.sends(), isEmpty);
-    expect(find.widgetWithText(InputChip, 'Bob'), findsOneWidget);
+    expect(find.widgetWithText(CitusChip, 'Bob'), findsOneWidget);
     final body = tester.widget<TextField>(field('Write your message'));
     expect(body.controller!.text, 'See you at 7.');
   });
@@ -191,9 +192,9 @@ void main() {
     await show(tester);
     await tester.tap(find.text('Hello there'));
     await settle(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Reply'));
+    await tester.tap(find.widgetWithText(CitusButton, 'Reply'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(InputChip, 'Stranger Danger'), findsOneWidget);
+    expect(find.widgetWithText(CitusChip, 'Stranger Danger'), findsOneWidget);
     expect(find.text('Re: Hello there'), findsWidgets);
     // The reply is written above the quote.
     final body = tester.widget<TextField>(field('Write your message'));
@@ -238,7 +239,7 @@ void main() {
     await settle(tester);
     final body = tester.widget<TextField>(field('Write your message'));
     expect(body.controller!.text.trim(), 'Started this earlier');
-    expect(find.widgetWithText(InputChip, 'carol@x.example'), findsOneWidget);
+    expect(find.widgetWithText(CitusChip, 'carol@x.example'), findsOneWidget);
   });
 
   testWidgets('a failed send shows in the Outbox with Try again', (

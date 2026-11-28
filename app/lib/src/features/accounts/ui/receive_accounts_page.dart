@@ -12,6 +12,7 @@ import 'package:mail_pairing/mail_pairing.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../state/account_export.dart';
 import '../state/account_import.dart';
@@ -225,7 +226,7 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
     if (_startProblem case final problem?) {
       return _Message(
         text: problem,
-        action: FilledButton(onPressed: _start, child: const Text('Try again')),
+        action: CitusButton(onPressed: _start, child: const Text('Try again')),
       );
     }
     final host = _host;
@@ -233,7 +234,7 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
     if (host == null || state == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final newCode = FilledButton(
+    final newCode = CitusButton(
       onPressed: _start,
       child: const Text('Show a new code'),
     );
@@ -371,10 +372,11 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
         const SizedBox(height: 12),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
+          child: CitusButton(
+            variant: CitusButtonVariant.outline,
+            icon: AppIcons.openFile,
             onPressed: _openFile,
-            icon: const Icon(AppIcons.openFile),
-            label: const Text('Open a file from your phone'),
+            child: const Text('Open a file from your phone'),
           ),
         ),
         if (_fileProblem case final problem?) ...[
@@ -385,7 +387,8 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
+            child: CitusButton(
+              variant: CitusButtonVariant.link,
               onPressed: _start,
               child: const Text('Show a new code'),
             ),
@@ -410,7 +413,8 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
             ResultTile(
               result: r,
               trailing: switch (needs[r.email]) {
-                final need? => FilledButton.tonal(
+                final need? => CitusButton(
+                  variant: CitusButtonVariant.secondary,
                   onPressed: () => _signIn(need),
                   child: Text('Sign in with ${need.provider.name}'),
                 ),
@@ -427,7 +431,7 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
         const SizedBox(height: 20),
         Align(
           alignment: Alignment.centerRight,
-          child: FilledButton(
+          child: CitusButton(
             onPressed: () => Navigator.of(context).pop(_added),
             child: const Text('Done'),
           ),

@@ -20,6 +20,7 @@ import 'repository/settings_repository.dart';
 import 'repository/sign_off_repository.dart';
 import 'repository/snooze_repository.dart';
 import 'repository/unsubscribe_repository.dart';
+import 'repository/vector_repository.dart';
 
 /// The app's local mail storage: one encrypted database with a repository
 /// per kind of data.
@@ -40,7 +41,8 @@ final class MailStore {
       screener = ScreenerRepository(database),
       snoozes = SnoozeRepository(database),
       signOffs = SignOffRepository(database),
-      searchWords = SearchWordsRepository(database);
+      searchWords = SearchWordsRepository(database),
+      vectors = VectorRepository(database);
 
   /// Opens (or creates) the store at [path], encrypted with [key].
   /// See [MailDatabase.open] for the errors it can raise.
@@ -66,6 +68,10 @@ final class MailStore {
 
   /// The words search corrects typos against.
   final SearchWordsRepository searchWords;
+
+  /// What each email is about, as on-device embedding vectors, and those
+  /// the user's corrections keep.
+  final VectorRepository vectors;
 
   /// Runs [action] atomically across repositories.
   T transaction<T>(T Function() action) => database.transaction(action);

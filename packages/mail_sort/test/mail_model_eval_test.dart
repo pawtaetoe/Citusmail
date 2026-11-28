@@ -31,7 +31,8 @@ const _fixtureKinds = {
 final _tags = RegExp(r'<[^>]*>');
 final _space = RegExp(r'[ \t]+');
 
-List<Labelled> _fixtures() {
+/// The fixtures of test-data/mail, labelled.
+List<Labelled> fixtureMail() {
   final dir = Directory('../../test-data/mail');
   final out = <Labelled>[];
   final files =
@@ -74,7 +75,8 @@ List<Labelled> _fixtures() {
 /// appointments.
 const _evalAppointments = {'hello@snipstudio.com', 'appointments@movewell.com'};
 
-List<Labelled> _eval() => [
+/// The classifier evaluation's sample, labelled by kind.
+List<Labelled> evalMail() => [
   for (final m in eval.evaluationSample)
     Labelled(
       _evalAppointments.contains(m.sample.address)
@@ -225,7 +227,7 @@ String _cell(_Score s) =>
     '(${s.tp}/${s.fp}/${s.fn})';
 
 void main() {
-  final mail = [..._fixtures(), ..._eval(), ...heldOut];
+  final mail = [...fixtureMail(), ...evalMail(), ...heldOut];
   final model = MailModel.standard;
   final predictions = [for (final m in mail) model.classify(m.sample)];
   final rules = _rules(mail);

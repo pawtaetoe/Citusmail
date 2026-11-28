@@ -8,6 +8,7 @@ import 'package:mail_view/mail_view.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import 'calendar_files.dart';
 import 'link_opener.dart';
@@ -161,7 +162,9 @@ final class InvitationCard extends StatelessWidget {
               runSpacing: 4,
               children: [
                 if (link != null && !cancelled)
-                  TextButton.icon(
+                  CitusButton(
+                    variant: CitusButtonVariant.link,
+                    icon: AppIcons.videoCall,
                     onPressed: () => LinkOpener.open(
                       context,
                       link,
@@ -169,27 +172,28 @@ final class InvitationCard extends StatelessWidget {
                       trust: reader.trust,
                       safety: controller.services.linkSafety.check,
                     ),
-                    icon: const Icon(AppIcons.videoCall, size: 18),
-                    label: Text(switch (MeetingLinks.service(link)) {
+                    child: Text(switch (MeetingLinks.service(link)) {
                       final name? => 'Join on $name',
                       null => 'Join online meeting',
                     }),
                   ),
                 if (!isReply && CalendarFiles.canOpen)
-                  TextButton.icon(
+                  CitusButton(
+                    variant: CitusButtonVariant.link,
+                    icon: AppIcons.openInCalendar,
                     onPressed: () => _openInCalendar(context),
-                    icon: const Icon(AppIcons.openInCalendar, size: 18),
-                    label: Text(
+                    child: Text(
                       cancelled
                           ? 'Remove in calendar app'
                           : 'Open in calendar app',
                     ),
                   ),
                 if (!isReply)
-                  TextButton.icon(
+                  CitusButton(
+                    variant: CitusButtonVariant.link,
+                    icon: AppIcons.save,
                     onPressed: () => _save(context),
-                    icon: const Icon(AppIcons.save, size: 18),
-                    label: const Text('Save .ics'),
+                    child: const Text('Save .ics'),
                   ),
               ],
             ),
@@ -390,11 +394,13 @@ final class _AnswerButtons extends StatelessWidget {
       Widget button(CalendarAnswer answer, String label) {
         final picked = chosen == answer;
         final Widget child = picked
-            ? FilledButton.tonal(
+            ? CitusButton(
+                variant: CitusButtonVariant.secondary,
                 onPressed: () => onAnswer(answer),
                 child: Text(label),
               )
-            : OutlinedButton(
+            : CitusButton(
+                variant: CitusButtonVariant.outline,
                 onPressed: () => onAnswer(answer),
                 child: Text(label),
               );
@@ -408,10 +414,11 @@ final class _AnswerButtons extends StatelessWidget {
         const SizedBox(width: 8),
         button(CalendarAnswer.declined, 'Decline'),
       ];
-      final note = TextButton.icon(
+      final note = CitusButton(
+        variant: CitusButtonVariant.link,
+        icon: AppIcons.note,
         onPressed: onNote,
-        icon: const Icon(AppIcons.note, size: 18),
-        label: const Text('Add a note'),
+        child: const Text('Add a note'),
       );
       if (narrow) {
         return Column(
@@ -450,44 +457,42 @@ final class _NoteDialogState extends State<_NoteDialog> {
       Navigator.pop(context, (answer, _note.text));
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('Answer with a note'),
-    content: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Only ${widget.organizer} gets your answer and note.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _note,
-            autofocus: true,
-            minLines: 2,
-            maxLines: 5,
-            maxLength: 500,
-            decoration: const InputDecoration(
-              hintText: 'Your note',
-              border: OutlineInputBorder(),
-            ),
-          ),
-        ],
-      ),
+    width: 420,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Only ${widget.organizer} gets your answer and note.'),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _note,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 500,
+          decoration: const InputDecoration(hintText: 'Your note'),
+        ),
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      OutlinedButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => _send(CalendarAnswer.declined),
         child: const Text('Decline'),
       ),
-      OutlinedButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => _send(CalendarAnswer.tentative),
         child: const Text('Maybe'),
       ),
-      FilledButton(
+      CitusButton(
         onPressed: () => _send(CalendarAnswer.accepted),
         child: const Text('Accept'),
       ),

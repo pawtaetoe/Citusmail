@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_ai/mail_ai.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../state/ai_reader_mail.dart';
 import '../state/ai_task.dart';
@@ -57,11 +58,12 @@ final class QuickReplySection extends StatelessWidget {
         final Widget content = switch (s?.state) {
           null || AiIdle() || AiStopped() => Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
+            child: CitusButton(
               key: const ValueKey('suggest-replies'),
+              variant: CitusButtonVariant.outline,
+              icon: AppIcons.quickReply,
               onPressed: ask,
-              icon: const Icon(AppIcons.quickReply, size: 18),
-              label: const Text('Suggest replies'),
+              child: const Text('Suggest replies'),
             ),
           ),
           AiRunning() => Row(
@@ -77,7 +79,8 @@ final class QuickReplySection extends StatelessWidget {
                   style: TextStyle(color: muted),
                 ),
               ),
-              TextButton(
+              CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: () => suggestions.stop(id),
                 child: const Text('Stop'),
               ),
@@ -102,8 +105,8 @@ final class QuickReplySection extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   for (final reply in replies)
-                    ActionChip(
-                      avatar: const Icon(AppIcons.reply, size: 18),
+                    CitusChip(
+                      icon: AppIcons.reply,
                       // Only text: a chip starts a reply, never sends one.
                       label: Text(reply),
                       tooltip: 'Start a reply with this text',
@@ -125,7 +128,11 @@ final class QuickReplySection extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(message, style: TextStyle(color: muted)),
-              TextButton(onPressed: ask, child: const Text('Try again')),
+              CitusButton(
+                variant: CitusButtonVariant.link,
+                onPressed: ask,
+                child: const Text('Try again'),
+              ),
             ],
           ),
         };

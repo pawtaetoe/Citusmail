@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +53,7 @@ void main() {
 
   /// The shops listed under "Can still be returned", in order.
   List<String> returnShops(WidgetTester tester) => [
-    for (final card in tester.widgetList<Card>(find.byType(Card)))
+    for (final card in tester.widgetList<CitusCard>(find.byType(CitusCard)))
       if (card.key case ValueKey<String>(:final value)
           when value.startsWith('return-'))
         value,

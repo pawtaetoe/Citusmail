@@ -12,7 +12,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
-import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../security/state/app_lock.dart';
 import '../../security/ui/pin_dialogs.dart';
@@ -315,10 +315,11 @@ final class _SendAccountsPageState extends State<SendAccountsPage> {
       const SizedBox(height: 12),
       Text(_problem ?? '', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 20),
-      FilledButton(onPressed: _scanAgain, child: const Text('Scan again')),
+      CitusButton(onPressed: _scanAgain, child: const Text('Scan again')),
       if (_fileOffered && _offer != null) ...[
         const SizedBox(height: 8),
-        OutlinedButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: _chooseFile,
           child: const Text('Send as a file instead'),
         ),
@@ -343,32 +344,29 @@ final class _SendAccountsPageState extends State<SendAccountsPage> {
             padding: const EdgeInsets.only(bottom: 8),
             children: [
               if (connection != null)
-                Card(
+                CitusCard(
                   margin: const EdgeInsets.all(16),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Connected to ${connection.computerName}',
-                          style: theme.textTheme.titleMedium,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Connected to ${connection.computerName}',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Check that your computer shows the same code:',
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        connection.checkCode,
+                        key: const Key('check-code'),
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 2,
                         ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Check that your computer shows the same code:',
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          connection.checkCode,
-                          key: const Key('check-code'),
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 )
               else
@@ -430,7 +428,7 @@ final class _SendAccountsPageState extends State<SendAccountsPage> {
           padding: const EdgeInsets.all(16),
           child: SizedBox(
             width: double.infinity,
-            child: FilledButton(
+            child: CitusButton(
               onPressed: count == 0 ? null : _send,
               child: Text(
                 _asFile
@@ -456,7 +454,7 @@ final class _SendAccountsPageState extends State<SendAccountsPage> {
       const SizedBox(height: 8),
       for (final r in _results) ResultTile(result: r),
       const SizedBox(height: 16),
-      FilledButton(
+      CitusButton(
         onPressed: () => Navigator.of(context).maybePop(),
         child: const Text('Done'),
       ),
@@ -483,7 +481,7 @@ final class _SendAccountsPageState extends State<SendAccountsPage> {
         'computer is closed or expires (after 15 minutes).',
       ),
       const SizedBox(height: 16),
-      FilledButton(
+      CitusButton(
         onPressed: () => Navigator.of(context).maybePop(),
         child: const Text('Done'),
       ),

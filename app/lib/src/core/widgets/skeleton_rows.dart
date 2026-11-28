@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/citusmail_theme.dart';
+import 'ui/ui_tokens.dart';
 
 /// Grey stand-ins for rows that are on their way: a circle where the
 /// picture goes and two bars where the text goes. Shown while a list
@@ -88,7 +89,7 @@ final class _SkeletonRowsState extends State<SkeletonRows>
         height: height,
         decoration: BoxDecoration(
           color: fill,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusBadge),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
         ),
       ),
     );

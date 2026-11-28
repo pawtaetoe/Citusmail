@@ -4,7 +4,8 @@
 
 import 'package:flutter/material.dart';
 
-import '../theme/citusmail_theme.dart';
+import '../../theme/citusmail_theme.dart';
+import 'ui_tokens.dart';
 
 /// What a badge says by its colour.
 enum BadgeTone {
@@ -23,8 +24,8 @@ enum BadgeTone {
 
 /// A small label on a card or a row: one shape (6dp corners, 2x8dp
 /// padding, small semibold text) everywhere, coloured by [tone].
-final class AppBadge extends StatelessWidget {
-  const AppBadge(
+final class CitusBadge extends StatelessWidget {
+  const CitusBadge(
     this.label, {
     super.key,
     this.tone = BadgeTone.neutral,
@@ -73,7 +74,7 @@ final class AppBadge extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusBadge),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
       ),
       child: icon == null
           ? Text(label, style: style)
@@ -81,7 +82,7 @@ final class AppBadge extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, size: 12, color: foreground),
-                const SizedBox(width: 3),
+                const SizedBox(width: CitusSpace.xs),
                 Text(label, style: style),
               ],
             ),

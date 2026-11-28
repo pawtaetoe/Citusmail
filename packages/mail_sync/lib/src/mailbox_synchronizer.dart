@@ -5,6 +5,7 @@
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'mail_vectors.dart';
 import 'summary_mapper.dart';
 import 'sync_lease.dart';
 import 'write_steps.dart';
@@ -163,6 +164,7 @@ final class MailboxSynchronizer {
     this._mapper, {
     this.settings = const SyncSettings(),
     WriteSteps? writes,
+    this.vectors,
   }) : writes =
            writes ??
            WriteSteps(initial: settings.writeBatch, pause: writePause);
@@ -171,6 +173,10 @@ final class MailboxSynchronizer {
   final SummaryMapper _mapper;
   final SyncSettings settings;
 
+  /// Makes each stored email's vector in the same write step, when the
+  /// model can be loaded.
+  final MailVectors? vectors;
+
   /// How the cache is written: short transactions sized by time, so the
   /// screen's own writes never wait long for the lock. Shared with
   /// [another], so what one learns of the device's speed the others use.
@@ -178,8 +184,13 @@ final class MailboxSynchronizer {
 
   /// Another synchronizer like this one, for a second connection: one
   /// instance syncs one folder at a time.
-  MailboxSynchronizer another() =>
-      MailboxSynchronizer(_store, _mapper, settings: settings, writes: writes);
+  MailboxSynchronizer another() => MailboxSynchronizer(
+    _store,
+    _mapper,
+    settings: settings,
+    writes: writes,
+    vectors: vectors,
+  );
 
   /// UIDs whose flags must not be overwritten during the current sync.
   Set<int> _pending = const {};
@@ -827,10 +838,19 @@ final class MailboxSynchronizer {
         for (final m in fetched.messages)
           ?_mapper.map(m, mailboxUse: mailbox.specialUse),
       ];
-      await writes.run(
-        summaries,
-        (part) => _store.messages.upsertSummaries(mailbox.id, part),
-      );
+      // Each email's vector is made in the step that stores it, and the
+      // step's size counts that time too.
+      final embedder = summaries.isEmpty ? null : await vectors?.ready();
+      await writes.run(summaries, (part) {
+        if (embedder == null) {
+          _store.messages.upsertSummaries(mailbox.id, part);
+          return;
+        }
+        _store.transaction(() {
+          final ids = _store.messages.upsertSummaries(mailbox.id, part);
+          vectors!.stored(embedder, ids, part);
+        });
+      });
       stored += summaries.length;
       lease.advanced();
     }

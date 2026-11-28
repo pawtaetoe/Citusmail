@@ -8,6 +8,7 @@ import 'package:mail_sync/mail_sync.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/state/message_list_model.dart';
 import '../state/follow_up_times.dart';
@@ -317,7 +318,8 @@ final class FollowUpTile extends StatelessWidget {
                     ),
                   ),
                   if (returned)
-                    TextButton(
+                    CitusButton(
+                      variant: CitusButtonVariant.link,
                       onPressed: () => controller.endFollowUp(_f),
                       child: const Text('Done'),
                     )
@@ -328,43 +330,41 @@ final class FollowUpTile extends StatelessWidget {
                       color: muted,
                       onPressed: () => controller.endFollowUp(_f),
                     ),
-                  PopupMenuButton<_Action>(
+                  CitusMenuButton(
                     tooltip: 'Reminder options',
-                    icon: Icon(AppIcons.more, color: muted),
-                    onSelected: (a) => _act(context, a),
-                    itemBuilder: (_) => returned
-                        ? const [
-                            PopupMenuItem(
-                              value: _Action.remindAgain,
-                              child: ListTile(
-                                leading: Icon(AppIcons.remind),
-                                title: Text('Remind me again…'),
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: _Action.notNeeded,
-                              child: ListTile(
-                                leading: Icon(AppIcons.notNeeded),
-                                title: Text('Not needed'),
-                              ),
-                            ),
-                          ]
-                        : const [
-                            PopupMenuItem(
-                              value: _Action.changeTime,
-                              child: ListTile(
-                                leading: Icon(AppIcons.reminder),
-                                title: Text('Change time…'),
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: _Action.cancel,
-                              child: ListTile(
-                                leading: Icon(AppIcons.remindOff),
-                                title: Text('Cancel reminder'),
-                              ),
-                            ),
-                          ],
+                    items: [
+                      for (final (action, icon, label)
+                          in returned
+                              ? const [
+                                  (
+                                    _Action.remindAgain,
+                                    AppIcons.remind,
+                                    'Remind me again…',
+                                  ),
+                                  (
+                                    _Action.notNeeded,
+                                    AppIcons.notNeeded,
+                                    'Not needed',
+                                  ),
+                                ]
+                              : const [
+                                  (
+                                    _Action.changeTime,
+                                    AppIcons.reminder,
+                                    'Change time…',
+                                  ),
+                                  (
+                                    _Action.cancel,
+                                    AppIcons.remindOff,
+                                    'Cancel reminder',
+                                  ),
+                                ])
+                        CitusMenuItem(
+                          icon: icon,
+                          onSelected: () => _act(context, action),
+                          child: Text(label),
+                        ),
+                    ],
                   ),
                 ],
               ),

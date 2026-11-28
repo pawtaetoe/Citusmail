@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/ui/ui.dart';
 import '../theme/app_icons.dart';
 
 /// The "?" next to a page's title: what it opens and what it is called.
@@ -85,9 +86,9 @@ final class PageScaffold extends StatelessWidget {
                         ),
                       ),
                       if (help case final help?)
-                        IconButton(
+                        CitusButton.icon(
                           tooltip: help.tooltip,
-                          icon: const Icon(AppIcons.help),
+                          icon: AppIcons.help,
                           onPressed: help.onPressed,
                         ),
                     ],

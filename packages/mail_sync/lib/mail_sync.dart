@@ -18,6 +18,7 @@ export 'src/folder_rules.dart';
 export 'src/follow_ups.dart';
 export 'src/idle_watcher.dart';
 export 'src/mail_actions.dart';
+export 'src/mail_vectors.dart';
 export 'src/mailbox_synchronizer.dart';
 export 'src/message_loader.dart';
 export 'src/new_mail.dart';

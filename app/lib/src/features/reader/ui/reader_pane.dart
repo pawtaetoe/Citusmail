@@ -21,6 +21,7 @@ import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/delete_confirm.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_sort_notice.dart';
 import '../../ai/ui/ai_translate.dart';
 import '../../ai/ui/quick_replies_section.dart';
@@ -306,7 +307,8 @@ final class _Header extends StatelessWidget {
           _Notice(icon: AppIcons.offline, text: reason),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
+            child: CitusButton(
+              variant: CitusButtonVariant.link,
               onPressed: () => controller.open(message),
               child: const Text('Try again'),
             ),
@@ -568,17 +570,13 @@ final class _Toolbar extends StatelessWidget {
                 onPressed: controller.closeMessage,
               ),
               if (replying)
-                Tooltip(
-                  message: 'Reply (R)',
-                  child: FilledButton.tonalIcon(
-                    key: const ValueKey('reply'),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                    onPressed: () => controller.reply(ready),
-                    icon: const Icon(AppIcons.reply, size: 18),
-                    label: const Text('Reply'),
-                  ),
+                CitusButton(
+                  key: const ValueKey('reply'),
+                  tooltip: 'Reply (R)',
+                  variant: CitusButtonVariant.secondary,
+                  icon: AppIcons.reply,
+                  onPressed: () => controller.reply(ready),
+                  child: const Text('Reply'),
                 ),
               const Spacer(),
               for (final (i, a) in shown.indexed) ...[
@@ -591,21 +589,13 @@ final class _Toolbar extends StatelessWidget {
                 ),
               ],
               if (more.isNotEmpty)
-                PopupMenuButton<VoidCallback>(
-                  tooltip: 'More',
-                  icon: const Icon(AppIcons.more),
-                  onSelected: (action) => action(),
-                  itemBuilder: (_) => [
+                CitusMenuButton(
+                  items: [
                     for (final a in more)
-                      PopupMenuItem(
-                        value: a.onPressed,
-                        child: Row(
-                          children: [
-                            Icon(a.icon, size: 20),
-                            const SizedBox(width: 12),
-                            Flexible(child: Text(a.label)),
-                          ],
-                        ),
+                      CitusMenuItem(
+                        icon: a.icon,
+                        onSelected: a.onPressed,
+                        child: Text(a.label),
                       ),
                   ],
                 ),
@@ -721,9 +711,9 @@ final class _OriginalDialog extends StatelessWidget {
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
-                    IconButton(
+                    CitusButton.icon(
                       tooltip: 'Copy',
-                      icon: const Icon(AppIcons.copy),
+                      icon: AppIcons.copy,
                       onPressed: () async {
                         final messenger = ScaffoldMessenger.maybeOf(context);
                         await Clipboard.setData(ClipboardData(text: text));
@@ -732,14 +722,14 @@ final class _OriginalDialog extends StatelessWidget {
                         );
                       },
                     ),
-                    IconButton(
+                    CitusButton.icon(
                       tooltip: 'Save as .eml',
-                      icon: const Icon(AppIcons.save),
+                      icon: AppIcons.save,
                       onPressed: onSave,
                     ),
-                    IconButton(
+                    CitusButton.icon(
                       tooltip: 'Close',
-                      icon: const Icon(AppIcons.close),
+                      icon: AppIcons.close,
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -941,19 +931,22 @@ final class _PrivacyNotice extends StatelessWidget {
                     spacing: 4,
                     children: [
                       if (canLoad) ...[
-                        TextButton(
+                        CitusButton(
+                          variant: CitusButtonVariant.link,
                           onPressed: () => controller.showImages(reader),
                           child: const Text('Load images'),
                         ),
                         if (reader.trust.verified)
-                          TextButton(
+                          CitusButton(
+                            variant: CitusButtonVariant.link,
                             onPressed: () =>
                                 controller.showImages(reader, always: true),
                             child: const Text('Always from this sender'),
                           ),
                       ],
                       // The senders whose images load, where images are.
-                      TextButton(
+                      CitusButton(
+                        variant: CitusButtonVariant.link,
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) =>
@@ -1010,7 +1003,8 @@ final class _BlockedNotice extends StatelessWidget {
               style: TextStyle(color: colors.onSurfaceVariant),
             ),
           ),
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.link,
             onPressed: () => controller.unblock(block),
             child: const Text('Unblock'),
           ),
@@ -1063,11 +1057,13 @@ final class _SnoozedNotice extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextButton(
+              CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: () => controller.unsnooze([message]),
                 child: const Text('Unsnooze'),
               ),
-              TextButton(
+              CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: () =>
                     SnoozeSheet.show(context, controller, [message]),
                 child: const Text('Change time'),
@@ -1136,23 +1132,27 @@ final class _FollowUpNotice extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: returned
                 ? [
-                    TextButton(
+                    CitusButton(
+                      variant: CitusButtonVariant.link,
                       onPressed: () =>
                           FollowUpSheet.show(context, controller, message),
                       child: const Text('Remind me again'),
                     ),
-                    TextButton(
+                    CitusButton(
+                      variant: CitusButtonVariant.link,
                       onPressed: () => controller.endFollowUp(followUp),
                       child: const Text('Done'),
                     ),
                   ]
                 : [
-                    TextButton(
+                    CitusButton(
+                      variant: CitusButtonVariant.link,
                       onPressed: () =>
                           FollowUpSheet.show(context, controller, message),
                       child: const Text('Change'),
                     ),
-                    TextButton(
+                    CitusButton(
+                      variant: CitusButtonVariant.link,
                       onPressed: () => controller.endFollowUp(followUp),
                       child: const Text('Cancel'),
                     ),
@@ -1224,16 +1224,12 @@ final class _Attachments extends StatelessWidget {
     final style = verdict == null
         ? null
         : TrustStyle.of(context, verdict.level);
-    return ActionChip(
-      avatar: Icon(
-        style?.icon ?? AppIcons.attachment,
-        size: 18,
-        color: style?.foreground,
-      ),
-      backgroundColor: style?.background,
+    return CitusChip(
+      icon: style?.icon ?? AppIcons.attachment,
+      background: style?.background,
+      foreground: style?.foreground,
       label: Text(
         '${attachment.displayName} · ${MailText.size(attachment.approximateSize)}',
-        style: style == null ? null : TextStyle(color: style.foreground),
       ),
       tooltip: verdict == null ? 'Save to Downloads' : verdict.reason,
       onPressed: () => _save(context, attachment, verdict),
@@ -1281,37 +1277,18 @@ final class _ReplyBar extends StatelessWidget {
             bool main = false,
           }) {
             // Phones: the three share the width, without icons to fit.
-            final style = narrow
-                ? const ButtonStyle(
-                    padding: WidgetStatePropertyAll(
-                      EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                  )
-                : null;
-            final Widget child = switch ((main, narrow)) {
-              (true, true) => FilledButton.tonal(
-                style: style,
-                onPressed: onPressed,
-                child: Text(label),
-              ),
-              (true, false) => FilledButton.tonalIcon(
-                onPressed: onPressed,
-                icon: Icon(icon, size: 18),
-                label: Text(label),
-              ),
-              (false, true) => OutlinedButton(
-                style: style,
-                onPressed: onPressed,
-                child: Text(label),
-              ),
-              (false, false) => OutlinedButton.icon(
-                onPressed: onPressed,
-                icon: Icon(icon, size: 18),
-                label: Text(label),
-              ),
-            };
-            final tip = Tooltip(message: tooltip, child: child);
-            return narrow ? Expanded(child: tip) : tip;
+            final Widget child = CitusButton(
+              variant: main
+                  ? CitusButtonVariant.secondary
+                  : CitusButtonVariant.outline,
+              size: narrow ? CitusSize.sm : CitusSize.md,
+              icon: narrow ? null : icon,
+              expand: narrow,
+              tooltip: tooltip,
+              onPressed: onPressed,
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            );
+            return narrow ? Expanded(child: child) : child;
           }
 
           final buttons = [
