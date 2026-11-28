@@ -297,7 +297,6 @@ final class WhatsNewDialog extends StatelessWidget {
       contentPadding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
       actions: [
         CitusButton(
-          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
         ),

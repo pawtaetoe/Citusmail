@@ -262,6 +262,8 @@ final class _SenderCard extends StatelessWidget {
                   children: [
                     CitusButton(
                       variant: CitusButtonVariant.link,
+                      // On the edge of the preview above it.
+                      flush: true,
                       onPressed: onRead,
                       child: Text(
                         count == 1 ? 'Read it' : 'Read the first email',

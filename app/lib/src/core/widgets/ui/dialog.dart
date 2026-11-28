@@ -58,35 +58,49 @@ final class CitusDialog extends StatelessWidget {
           style: theme.textTheme.titleMedium?.copyWith(fontSize: 18),
           child: Semantics(header: true, child: title),
         ),
-      if (description case final description?) ...[
-        const SizedBox(height: 6),
-        Text(
-          description,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: tokens.mutedForeground,
+    ];
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: tokens.mutedForeground,
+    );
+    // The description and the content scroll when the window is short;
+    // the title and the actions stay.
+    final scrolled = [
+      if (description case final description?)
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            _padding,
+            head.isEmpty ? _padding : 6,
+            _padding,
+            0,
+          ),
+          child: Text(description, style: muted),
+        ),
+      if (content case final content?)
+        Padding(
+          padding:
+              contentPadding ??
+              EdgeInsets.fromLTRB(
+                _padding,
+                head.isEmpty && description == null ? _padding : CitusSpace.l,
+                _padding,
+                0,
+              ),
+          child: DefaultTextStyle.merge(
+            style: theme.textTheme.bodyMedium,
+            child: content,
           ),
         ),
-      ],
     ];
-    Widget? body = content == null
+    final body = scrolled.isEmpty
         ? null
-        : Padding(
-            padding:
-                contentPadding ??
-                EdgeInsets.fromLTRB(
-                  _padding,
-                  head.isEmpty ? _padding : CitusSpace.l,
-                  _padding,
-                  0,
-                ),
-            child: DefaultTextStyle.merge(
-              style: theme.textTheme.bodyMedium,
-              child: content!,
+        : Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: scrolled,
+              ),
             ),
           );
-    if (body != null) {
-      body = Flexible(child: SingleChildScrollView(child: body));
-    }
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(
         horizontal: CitusSpace.l,

@@ -119,6 +119,25 @@ final class CitusButton extends StatelessWidget {
 
   final bool _iconOnly;
 
+  /// The fill (none for outline, ghost and link) and the text colour of
+  /// a [variant] button; also for what is a button in other clothes (the
+  /// phone's floating New message).
+  static (Color?, Color) colorsFor(
+    ColorScheme colors,
+    CitusButtonVariant variant,
+  ) => switch (variant) {
+    CitusButtonVariant.primary => (colors.primary, colors.onPrimary),
+    CitusButtonVariant.secondary => (
+      colors.surfaceContainerHigh,
+      colors.onSurface,
+    ),
+    CitusButtonVariant.outline => (null, colors.onSurface),
+    CitusButtonVariant.ghost => (null, colors.onSurface),
+    CitusButtonVariant.destructive => (colors.error, colors.onError),
+    CitusButtonVariant.accent => (CitusPalette.citrus, CitusPalette.onCitrus),
+    CitusButtonVariant.link => (null, colors.primary),
+  };
+
   /// The style of a [variant] button of [size]: also the theme's default
   /// for Material's own buttons (see `CitusmailTheme`).
   static ButtonStyle styleFor(
@@ -129,18 +148,7 @@ final class CitusButton extends StatelessWidget {
     CitusSize size = CitusSize.md,
     bool iconOnly = false,
   }) {
-    final (Color? background, Color foreground) = switch (variant) {
-      CitusButtonVariant.primary => (colors.primary, colors.onPrimary),
-      CitusButtonVariant.secondary => (
-        colors.surfaceContainerHigh,
-        colors.onSurface,
-      ),
-      CitusButtonVariant.outline => (null, colors.onSurface),
-      CitusButtonVariant.ghost => (null, colors.onSurface),
-      CitusButtonVariant.destructive => (colors.error, colors.onError),
-      CitusButtonVariant.accent => (CitusPalette.citrus, CitusPalette.onCitrus),
-      CitusButtonVariant.link => (null, colors.primary),
-    };
+    final (background, foreground) = colorsFor(colors, variant);
     final filled = background != null;
     final (Color hover, Color pressed) = filled
         ? (

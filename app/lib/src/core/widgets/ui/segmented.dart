@@ -64,6 +64,7 @@ final class CitusSegmented<T> extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final s in segments)
+              // Short of room, they share it equally (labels wrap).
               Flexible(
                 fit: expand ? FlexFit.tight : FlexFit.loose,
                 child: _Segment(
@@ -155,9 +156,12 @@ final class _Segment<T> extends StatelessWidget {
                   const SizedBox(width: 6),
                 ],
                 Flexible(
+                  // A long label takes a second line rather than being
+                  // cut short.
                   child: Text(
                     segment.label,
-                    maxLines: 1,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: text.labelLarge?.copyWith(
                       color: foreground,

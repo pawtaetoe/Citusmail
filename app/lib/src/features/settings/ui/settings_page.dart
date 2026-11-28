@@ -687,7 +687,6 @@ final class _SettingsPageState extends State<SettingsPage> {
         content: const Text(SettingsPage.codeTileHowTo),
         actions: [
           CitusButton(
-            variant: CitusButtonVariant.outline,
             onPressed: () => Navigator.pop(context),
             child: const Text('OK'),
           ),
@@ -1901,7 +1900,6 @@ final class _CodeCleanupDialogState extends State<_CodeCleanupDialog> {
       contentPadding: const EdgeInsets.only(top: 12, bottom: 8),
       actions: [
         CitusButton(
-          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
           child: const Text('Done'),
         ),

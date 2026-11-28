@@ -108,7 +108,7 @@ are uses in `app/lib`.
 | Segmented | 3 `SegmentedButton` | Outlined pills with a tinted selection. | `CitusSegmented`. |
 | Cards | 30 `Card` (18 files) | Paddings of 14–18dp, margins of 4–8dp; the Screener card replaced the border with none or a 2dp primary one and 10dp corners. | `CitusCard`. |
 | Dialogs | 41 `AlertDialog` (30 files), `confirmDialog` | 20dp corners; each set its width with a `SizedBox` or `ConstrainedBox` (420–480); Cancel a text button, the main action filled, the destructive one re-styled in place. | `CitusDialog` (512dp unless given, `description`, outline Cancel; the content scrolls when the window is short); `confirmDialog` and `noticeDialog` built on it. |
-| Badges | 19 `AppBadge` (10 files) | Already shared. | `CitusBadge` (the calendar still says `AppBadge`, an alias). |
+| Badges | 19 `AppBadge` (10 files) | Already shared. | `CitusBadge`. |
 | One-off buttons | the compose sign-off (`Container` in a `PopupMenuButton`), "Not right?" (`Padding` + `Text` in a `PopupMenuButton`), 22 `InkWell`s (16 files) | Filled grey blocks or bare text that acted as buttons. | The two buttons are a `CitusSelectTrigger` and a link `CitusButton`; the `InkWell`s are whole rows and cards (list rows, the sidebar), kept. |
 | Switches | 25 `SwitchListTile` (5 files) | Material 3 switches with an outlined track. | Themed (no outline, lagoon track). |
 
@@ -121,19 +121,13 @@ From is a small outline `CitusSelect`; recipients are `CitusChip`s
 centred on the same lines; the sign-off is a small `CitusSelectTrigger`
 over a `CitusMenu`, so the three read as one family.
 
-### Not migrated yet
+### Kept on purpose
 
-Changed on other branches at the time, so left for a follow-up:
-
-- `app/lib/src/features/calendar/**`: `calendar_view.dart` still uses an
-  `InputChip` (use `CitusChip`), two `Card`s (`CitusCard`), an
-  `AlertDialog` with a `TextButton` (`CitusDialog`, outline Cancel),
-  text and icon buttons (`CitusButton`) and `AppBadge` (an alias of
-  `CitusBadge`, kept only for it: remove the alias once it moves).
-- `app/lib/src/features/inbox/ui/phone_home.dart`: the citrus floating
-  "New message" button sets its own colours and corners (use the
-  `accent` colours from `CitusButtonVariant.accent` and
-  `CitusTokens.radiusCard`), and the Tools list's icon tiles use
-  `CitusmailTheme.radius` (use `CitusTokens.radiusControl`).
-- `app/lib/src/core/widgets/skeleton_rows.dart`: uses
-  `CitusmailTheme.radiusBadge` (use `CitusTokens.radiusItem`).
+- The calendar's day cells and the items listed in them (wide windows)
+  stay their own `InkWell`s: they are the grid, not controls. Its fold
+  button keeps a Material `IconButton` for its turning chevron.
+- The phone's floating "New message" stays a `FloatingActionButton` (it
+  floats, with a shadow) in the accent button's colours
+  (`CitusButton.colorsFor`) and card corners.
+- Whole list rows and cards that open something (`ListTile`, `InkWell`)
+  are not buttons and keep their own shapes.

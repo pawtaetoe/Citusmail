@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ask_mail_panel.dart';
 import '../../calendar/ui/calendar_view.dart';
 import '../../discover/ui/discover_page.dart';
@@ -442,20 +443,29 @@ final class _ComposeButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => PressScale(
-    child: FloatingActionButton(
-      tooltip: 'New message (C)',
-      // No flight between pages (it also goes while one leaves).
-      heroTag: null,
-      backgroundColor: CitusPalette.citrus,
-      foregroundColor: CitusPalette.onCitrus,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusCard),
+  Widget build(BuildContext context) {
+    // The accent button's colours, floating (it keeps its shadow).
+    final (background, foreground) = CitusButton.colorsFor(
+      Theme.of(context).colorScheme,
+      CitusButtonVariant.accent,
+    );
+    return PressScale(
+      child: FloatingActionButton(
+        tooltip: 'New message (C)',
+        // No flight between pages (it also goes while one leaves).
+        heroTag: null,
+        backgroundColor: background,
+        foregroundColor: foreground,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(CitusTokens.radiusCard),
+          ),
+        ),
+        onPressed: onPressed,
+        child: const Icon(AppIcons.compose),
       ),
-      onPressed: onPressed,
-      child: const Icon(AppIcons.compose),
-    ),
-  );
+    );
+  }
 }
 
 /// A bar at the bottom in the navigation bar's place (the open message's
@@ -526,7 +536,7 @@ final class ToolsHub extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(
-                        CitusmailTheme.radius,
+                        CitusTokens.radiusControl,
                       ),
                     ),
                     child: Icon(f.icon, color: colors.primary),

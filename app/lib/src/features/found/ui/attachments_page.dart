@@ -712,7 +712,6 @@ final class _HowDialog extends StatelessWidget {
         'other risky files ask first. Nothing is sent anywhere.',
     actions: [
       CitusButton(
-        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),

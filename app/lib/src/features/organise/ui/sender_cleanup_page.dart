@@ -714,7 +714,6 @@ final class _HowDialog extends StatelessWidget {
         'them again at the bottom.',
     actions: [
       CitusButton(
-        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),

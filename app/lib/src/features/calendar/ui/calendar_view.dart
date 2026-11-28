@@ -12,9 +12,9 @@ import 'package:mail_view/mail_view.dart';
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/reminders.dart';
 import '../../found/state/prices.dart';
 import '../../found/ui/add_to_calendar.dart';
@@ -78,10 +78,9 @@ final class CalendarView extends StatefulWidget {
   /// What the calendar shows, and where it comes from.
   static Future<void> explain(BuildContext context) => showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => CitusDialog(
       title: const Text('What is on the calendar?'),
-      content: const SingleChildScrollView(
-        child: Text(
+      description:
           'Everything with a date that Citusmail found in your mail, on this '
           'device: flights, trains and hotel stays from Trips, appointments, '
           'and tickets, tours, meetings and interviews from Events.\n\n'
@@ -90,10 +89,8 @@ final class CalendarView extends StatefulWidget {
           'its page is left out here too.\n\n'
           'Tap an item to read its email. "Add to calendar" hands it to your '
           'own calendar app; nothing is sent anywhere.',
-        ),
-      ),
       actions: [
-        TextButton(
+        CitusButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('OK'),
         ),
@@ -232,10 +229,10 @@ final class _CalendarViewState extends State<CalendarView> {
           padding: const EdgeInsets.only(top: 8),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: InputChip(
+            child: CitusChip(
               label: Text(_dayLabel(picked, now: now)),
               onDeleted: () => setState(() => _picked = null),
-              deleteButtonTooltipMessage: 'Show every day',
+              deleteTooltip: 'Show every day',
             ),
           ),
         ),
@@ -257,8 +254,9 @@ final class _CalendarViewState extends State<CalendarView> {
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
+            child: CitusButton(
               key: const ValueKey('calendar-past'),
+              variant: CitusButtonVariant.link,
               onPressed: () => setState(() => _showPast = !_showPast),
               child: Text(_showPast ? 'Hide past' : 'Show past'),
             ),
@@ -501,9 +499,9 @@ final class _ItemTile extends StatelessWidget {
     final cancelled = item.cancelled;
     final detail = _detail(context);
     final title = _title;
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 3),
-      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.zero,
       child: ListTile(
         key: ValueKey('calendar-${item.key}'),
         contentPadding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
@@ -515,7 +513,7 @@ final class _ItemTile extends StatelessWidget {
             color: over || cancelled
                 ? colors.surfaceContainerHighest
                 : colors.primaryContainer,
-            borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+            borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           ),
           child: Icon(
             _icon,
@@ -542,12 +540,12 @@ final class _ItemTile extends StatelessWidget {
             // Clear of the edge, where the button's own padding would be.
             ? const Padding(
                 padding: EdgeInsets.only(right: 8),
-                child: AppBadge('Cancelled', tone: BadgeTone.danger),
+                child: CitusBadge('Cancelled', tone: BadgeTone.danger),
               )
             : CalendarFiles.canOpen && !over && item.item is! Reminder
-            ? IconButton(
+            ? CitusButton.icon(
                 tooltip: 'Add to calendar',
-                icon: const Icon(AppIcons.addToCalendar),
+                icon: AppIcons.addToCalendar,
                 onPressed: () => addToCalendar(context, _invite()),
               )
             : null,
@@ -631,86 +629,84 @@ final class _MonthGrid extends StatelessWidget {
       ],
     ];
     final fold = onFold;
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
-        child: Column(
-          children: [
-            Row(
-              children: [
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CitusButton.icon(
+                tooltip: week == null ? 'Previous month' : 'Previous week',
+                icon: AppIcons.chevronLeft,
+                onPressed: () => week == null
+                    ? onMonth(DateTime(month.year, month.month - 1))
+                    : onWeek(DateTime(week.year, week.month, week.day - 7)),
+              ),
+              Expanded(
+                child: Text(
+                  material.formatMonthYear(first),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              CitusButton.icon(
+                tooltip: week == null ? 'Next month' : 'Next week',
+                icon: AppIcons.chevron,
+                onPressed: () => week == null
+                    ? onMonth(DateTime(month.year, month.month + 1))
+                    : onWeek(DateTime(week.year, week.month, week.day + 7)),
+              ),
+              if (fold != null)
                 IconButton(
-                  tooltip: week == null ? 'Previous month' : 'Previous week',
-                  icon: const Icon(AppIcons.chevronLeft),
-                  onPressed: () => week == null
-                      ? onMonth(DateTime(month.year, month.month - 1))
-                      : onWeek(DateTime(week.year, week.month, week.day - 7)),
-                ),
-                Expanded(
-                  child: Text(
-                    material.formatMonthYear(first),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
+                  key: const ValueKey('calendar-fold'),
+                  tooltip: week == null ? 'Show one week' : 'Show the month',
+                  icon: AnimatedRotation(
+                    turns: week == null ? 0.5 : 0,
+                    duration: CitusMotion.of(context, CitusMotion.fold),
+                    child: const Icon(AppIcons.expand),
                   ),
+                  onPressed: fold,
                 ),
-                IconButton(
-                  tooltip: week == null ? 'Next month' : 'Next week',
-                  icon: const Icon(AppIcons.chevron),
-                  onPressed: () => week == null
-                      ? onMonth(DateTime(month.year, month.month + 1))
-                      : onWeek(DateTime(week.year, week.month, week.day + 7)),
-                ),
-                if (fold != null)
-                  IconButton(
-                    key: const ValueKey('calendar-fold'),
-                    tooltip: week == null ? 'Show one week' : 'Show the month',
-                    icon: AnimatedRotation(
-                      turns: week == null ? 0.5 : 0,
-                      duration: CitusMotion.of(context, CitusMotion.fold),
-                      child: const Icon(AppIcons.expand),
-                    ),
-                    onPressed: fold,
-                  ),
-              ],
-            ),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth / 7;
-                return Wrap(
-                  children: [
-                    for (final w in _weekdays)
-                      SizedBox(
-                        width: width,
-                        height: phoneCellHeight,
-                        // Over the day numbers: centred, or at the
-                        // start of each wide day.
-                        child: Align(
-                          alignment: itemsOn == null
-                              ? Alignment.center
-                              : AlignmentDirectional.centerStart,
-                          child: Padding(
-                            padding: EdgeInsetsDirectional.only(
-                              start: itemsOn == null ? 0 : 10,
-                            ),
-                            child: ExcludeSemantics(
-                              child: Text(
-                                w,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
+            ],
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth / 7;
+              return Wrap(
+                children: [
+                  for (final w in _weekdays)
+                    SizedBox(
+                      width: width,
+                      height: phoneCellHeight,
+                      // Over the day numbers: centred, or at the
+                      // start of each wide day.
+                      child: Align(
+                        alignment: itemsOn == null
+                            ? Alignment.center
+                            : AlignmentDirectional.centerStart,
+                        child: Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            start: itemsOn == null ? 0 : 10,
+                          ),
+                          child: ExcludeSemantics(
+                            child: Text(
+                              w,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSurfaceVariant,
                               ),
                             ),
                           ),
                         ),
                       ),
-                    for (final c in cells)
-                      SizedBox(width: width, height: cellHeight, child: c),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
+                    ),
+                  for (final c in cells)
+                    SizedBox(width: width, height: cellHeight, child: c),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -767,7 +763,7 @@ final class _DayCell extends StatelessWidget {
     final decoration = BoxDecoration(
       color: picked ? colors.primary : null,
       border: isToday && !picked ? Border.all(color: colors.primary) : null,
-      borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+      borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
     );
     final label =
         '${material.formatFullDate(day)}'
@@ -785,7 +781,7 @@ final class _DayCell extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           key: ValueKey('calendar-cell-${day.toIso8601String()}'),
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: () => onTap(day),
           child: Container(
             margin: const EdgeInsets.all(2),
@@ -829,7 +825,7 @@ final class _DayCell extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 key: ValueKey('calendar-cell-${day.toIso8601String()}'),
-                borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+                borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
                 onTap: () => onTap(day),
                 // A faint edge, so each day's items read as its own.
                 child: Ink(
@@ -840,7 +836,7 @@ final class _DayCell extends StatelessWidget {
                             color: colors.outlineVariant.withValues(alpha: 0.5),
                           ),
                           borderRadius: BorderRadius.circular(
-                            CitusmailTheme.radius,
+                            CitusTokens.radiusControl,
                           ),
                         ),
                 ),
