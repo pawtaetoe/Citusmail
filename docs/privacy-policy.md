@@ -1,6 +1,6 @@
 # Citusmail Privacy Policy
 
-Effective date: 10 November 2026
+Effective date: 28 November 2026
 
 Citusmail is an email app published by **Fluminaris**. This policy explains
 what the app does with your information. Questions or requests:
