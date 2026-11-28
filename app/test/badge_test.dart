@@ -3,13 +3,13 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
-import 'package:citusmail/src/core/widgets/badge.dart';
+import 'package:citusmail/src/core/widgets/ui/badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// One badge shape everywhere; the tone picks the colours.
 void main() {
-  Future<Container> pump(WidgetTester tester, AppBadge badge) async {
+  Future<Container> pump(WidgetTester tester, CitusBadge badge) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: CitusmailTheme.light(),
@@ -22,7 +22,7 @@ void main() {
   }
 
   testWidgets('6dp corners, 2x8 padding, small semibold text', (tester) async {
-    final box = await pump(tester, const AppBadge('today'));
+    final box = await pump(tester, const CitusBadge('today'));
     final decoration = box.decoration! as BoxDecoration;
     expect(decoration.borderRadius, BorderRadius.circular(6));
     expect(box.padding, const EdgeInsets.symmetric(horizontal: 8, vertical: 2));
@@ -46,7 +46,7 @@ void main() {
     };
     for (final MapEntry(key: tone, value: (background, foreground))
         in expected.entries) {
-      final box = await pump(tester, AppBadge('x', tone: tone));
+      final box = await pump(tester, CitusBadge('x', tone: tone));
       expect(
         (box.decoration! as BoxDecoration).color,
         background,
@@ -61,7 +61,7 @@ void main() {
     // Warning: a wash of citrus under ink.
     final warn = await pump(
       tester,
-      const AppBadge('x', tone: BadgeTone.warning),
+      const CitusBadge('x', tone: BadgeTone.warning),
     );
     expect((warn.decoration! as BoxDecoration).color?.a, lessThan(0.5));
     expect(tester.widget<Text>(find.text('x')).style?.color, colors.onSurface);
@@ -71,7 +71,7 @@ void main() {
     const pink = Color(0xFFD6409F);
     final box = await pump(
       tester,
-      const AppBadge('Snoozed', icon: Icons.snooze, tint: pink),
+      const CitusBadge('Snoozed', icon: Icons.snooze, tint: pink),
     );
     expect(
       (box.decoration! as BoxDecoration).color,

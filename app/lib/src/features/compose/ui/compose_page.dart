@@ -13,7 +13,7 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_confirm_dialog.dart';
 import '../../inbox/ui/mail_shell.dart';
 import '../../organise/ui/follow_up_sheet.dart';

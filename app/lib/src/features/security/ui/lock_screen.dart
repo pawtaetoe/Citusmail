@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
-import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../state/app_lock.dart';
 
 /// Which lock is in charge, set by the home screen once the app's

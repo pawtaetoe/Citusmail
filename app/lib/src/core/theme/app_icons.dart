@@ -108,6 +108,7 @@ abstract final class AppIcons {
   static const sendLater = Icons.schedule_send;
   static const cancelSend = Icons.cancel_schedule_send_outlined;
   static const dropDown = Icons.arrow_drop_down;
+  static const sort = Icons.sort;
   static const note = Icons.edit_note;
 
   // When: snooze, send later, follow-up reminders.
