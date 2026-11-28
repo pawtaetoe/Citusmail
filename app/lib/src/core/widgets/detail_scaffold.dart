@@ -4,6 +4,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/ui/ui.dart';
+
 /// The page of one thing found in the mail (a delivery, a subscription,
 /// a booking, an appointment, an online account): [title] in the app
 /// bar, then a [header] card, the page's own [children] (its emails, say)
@@ -95,50 +97,47 @@ final class DetailHeader extends StatelessWidget {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: colors.onSurfaceVariant,
     );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                leading,
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: titleColor,
-                          decoration: struck
-                              ? TextDecoration.lineThrough
-                              : null,
-                        ),
+    return CitusCard(
+      margin: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              leading,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: titleColor,
+                        decoration: struck ? TextDecoration.lineThrough : null,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: subtitleColor ?? colors.onSurfaceVariant,
-                        ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: subtitleColor ?? colors.onSurfaceVariant,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            for (final note in notes) ...[
-              const SizedBox(height: 12),
-              Text(note, style: muted),
+              ),
             ],
-            const Divider(height: 28),
-            ...facts,
-            ...footer,
+          ),
+          for (final note in notes) ...[
+            const SizedBox(height: 12),
+            Text(note, style: muted),
           ],
-        ),
+          const Divider(height: 28),
+          ...facts,
+          ...footer,
+        ],
       ),
     );
   }
@@ -239,8 +238,9 @@ final class DetailSection extends StatelessWidget {
               ),
             ),
           ),
-        Card(
-          clipBehavior: Clip.antiAlias,
+        CitusCard(
+          margin: const EdgeInsets.all(4),
+          padding: EdgeInsets.zero,
           child: Column(
             children: [
               for (final (i, child) in children.indexed) ...[

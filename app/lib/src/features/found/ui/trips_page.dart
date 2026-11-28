@@ -8,9 +8,9 @@ import 'package:mail_sort/mail_sort.dart';
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/motion.dart';
-import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../settings/ui/feature_settings.dart';
@@ -168,7 +168,8 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: CitusButton(
+                  variant: CitusButtonVariant.link,
                   onPressed: () => setState(() => _showPast = !_showPast),
                   child: Text(
                     _showPast
@@ -240,36 +241,34 @@ final class _Overview extends StatelessWidget {
       (0, final n) => '${bookings(n)} coming up',
       (final n, _) => '$n trip${n == 1 ? '' : 's'} coming up',
     };
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Icon(AppIcons.trips, size: 32, color: theme.colorScheme.primary),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: theme.textTheme.titleLarge),
-                  if (next != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        'Next: ${BookingText.tripTitle(next)}, $when',
-                        if (away > 0 && other > 0) '${bookings(other)} at home',
-                      ].join(' · '),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          Icon(AppIcons.trips, size: 32, color: theme.colorScheme.primary),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleLarge),
+                if (next != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      'Next: ${BookingText.tripTitle(next)}, $when',
+                      if (away > 0 && other > 0) '${bookings(other)} at home',
+                    ].join(' · '),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -302,66 +301,62 @@ final class TripCard extends StatelessWidget {
     final range = BookingText.range(t.start.day, t.lastDay, now: now);
     // One booking at home: its own line says it all.
     final header = away || t.bookings.length > 1;
-    return Card(
+    return CitusCard(
       key: ValueKey('trip-${t.key}'),
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(0, header ? 14 : 6, 0, 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (header) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        away ? BookingText.tripTitle(t) : range,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: over ? colors.onSurfaceVariant : null,
-                          decoration: t.cancelled
-                              ? TextDecoration.lineThrough
-                              : null,
-                        ),
+      padding: EdgeInsets.fromLTRB(0, header ? 14 : 6, 0, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (header) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: Text(
+                      away ? BookingText.tripTitle(t) : range,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: over ? colors.onSurfaceVariant : null,
+                        decoration: t.cancelled
+                            ? TextDecoration.lineThrough
+                            : null,
                       ),
                     ),
-                    if (away) ...[
-                      const SizedBox(width: 10),
-                      Text(
-                        range,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                  ),
+                  if (away) ...[
+                    const SizedBox(width: 10),
+                    Text(
+                      range,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
-                    ],
-                    if (t.cancelled) ...[
-                      const SizedBox(width: 10),
-                      const AppBadge('Cancelled', tone: BadgeTone.danger),
-                    ],
+                    ),
                   ],
-                ),
+                  if (t.cancelled) ...[
+                    const SizedBox(width: 10),
+                    const CitusBadge('Cancelled', tone: BadgeTone.danger),
+                  ],
+                ],
               ),
-              const SizedBox(height: 6),
-            ],
-            for (final (i, b) in t.bookings.indexed)
-              _TimelineRow(
-                booking: b,
-                first: i == 0,
-                last: i == t.bookings.length - 1,
-                muted: over,
-                // The whole trip says it was cancelled.
-                badge: !t.cancelled,
-                onTap: () => onSelect(b),
-              ),
+            ),
+            const SizedBox(height: 6),
           ],
-        ),
+          for (final (i, b) in t.bookings.indexed)
+            _TimelineRow(
+              booking: b,
+              first: i == 0,
+              last: i == t.bookings.length - 1,
+              muted: over,
+              // The whole trip says it was cancelled.
+              badge: !t.cancelled,
+              onTap: () => onSelect(b),
+            ),
+        ],
       ),
     );
   }
@@ -479,11 +474,11 @@ final class _TimelineRow extends StatelessWidget {
               ),
               if (badge && b.cancelled)
                 const Center(
-                  child: AppBadge('Cancelled', tone: BadgeTone.danger),
+                  child: CitusBadge('Cancelled', tone: BadgeTone.danger),
                 )
               else if (badge && b.changed)
                 const Center(
-                  child: AppBadge('Changed', tone: BadgeTone.warning),
+                  child: CitusBadge('Changed', tone: BadgeTone.warning),
                 ),
               const Center(child: Icon(AppIcons.chevron)),
             ],
@@ -537,34 +532,33 @@ final class _HowDialog extends StatelessWidget {
       showDialog<void>(context: context, builder: (_) => _HowDialog(services));
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('How is this found?'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Citusmail looks at booking emails from the last year, on this '
-            'device. Many airlines, hotels and booking sites add the booking '
-            'details to their emails for mail apps to read; for some others, '
-            'the booking reference, flight numbers, airports, dates and '
-            'check-in and check-out are read from the email. When unsure, it '
-            'leaves the email out.\n\n'
-            'Bookings a few days apart in the same place are put together as '
-            'one trip. Times are the local times of the place, as the booking '
-            'gives them. A cancellation or a schedule change updates the '
-            'booking. Nothing is sent anywhere. If something listed is not a '
-            'booking, open it and choose "Not a booking".',
-          ),
-          const SizedBox(height: 12),
-          // Its own switch, here where it fills the page.
-          AutoReadSwitch(services: services),
-        ],
-      ),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Citusmail looks at booking emails from the last year, on this '
+          'device. Many airlines, hotels and booking sites add the booking '
+          'details to their emails for mail apps to read; for some others, '
+          'the booking reference, flight numbers, airports, dates and '
+          'check-in and check-out are read from the email. When unsure, it '
+          'leaves the email out.\n\n'
+          'Bookings a few days apart in the same place are put together as '
+          'one trip. Times are the local times of the place, as the booking '
+          'gives them. A cancellation or a schedule change updates the '
+          'booking. Nothing is sent anywhere. If something listed is not a '
+          'booking, open it and choose "Not a booking".',
+        ),
+        const SizedBox(height: 12),
+        // Its own switch, here where it fills the page.
+        AutoReadSwitch(services: services),
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),

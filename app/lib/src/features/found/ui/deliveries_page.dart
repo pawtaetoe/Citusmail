@@ -10,9 +10,9 @@ import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
-import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../settings/ui/feature_settings.dart';
@@ -187,7 +187,8 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: CitusButton(
+                  variant: CitusButtonVariant.link,
                   onPressed: () => setState(() => _showOlder = !_showOlder),
                   child: Text(
                     _showOlder
@@ -302,45 +303,39 @@ final class _Overview extends StatelessWidget {
     final collect = onTheWay
         .where((d) => d.status == DeliveryStatus.readyForPickup)
         .length;
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Icon(
-              AppIcons.deliveries,
-              size: 32,
-              color: theme.colorScheme.primary,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    onTheWay.isEmpty
-                        ? 'Nothing on the way'
-                        : '${onTheWay.length} on the way',
-                    style: theme.textTheme.titleLarge,
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          Icon(AppIcons.deliveries, size: 32, color: theme.colorScheme.primary),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  onTheWay.isEmpty
+                      ? 'Nothing on the way'
+                      : '${onTheWay.length} on the way',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (today > 0) '$today out for delivery',
+                    if (collect > 0) '$collect ready to collect',
+                    '${delivered.length} delivered in the last 30 days',
+                    if (returnable > 0) '$returnable can still be returned',
+                  ].join(' · '),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      if (today > 0) '$today out for delivery',
-                      if (collect > 0) '$collect ready to collect',
-                      '${delivered.length} delivered in the last 30 days',
-                      if (returnable > 0) '$returnable can still be returned',
-                    ].join(' · '),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -367,9 +362,9 @@ final class DeliveryTile extends StatelessWidget {
       color: colors.onSurfaceVariant,
     );
     final problem = d.status == DeliveryStatus.problem;
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.zero,
       child: ListTile(
         key: ValueKey('delivery-${d.key}'),
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
@@ -410,7 +405,7 @@ final class DeliveryTile extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (d.status == DeliveryStatus.outForDelivery)
-              const AppBadge('today', tone: BadgeTone.accent)
+              const CitusBadge('today', tone: BadgeTone.accent)
             else if (problem)
               Icon(AppIcons.problem, color: colors.error, size: 20),
             const SizedBox(width: 4),
@@ -463,40 +458,39 @@ final class _HowDialog extends StatelessWidget {
       showDialog<void>(context: context, builder: (_) => _HowDialog(services));
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('How is this found?'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Citusmail looks at order and shipping emails from the last year, on '
-            'this device. Many shops and delivery companies add order details to '
-            'their emails for mail apps to read; for the others, tracking '
-            'numbers, order numbers and words such as "shipped" or "out for '
-            'delivery" are read from the email. Emails with the same tracking '
-            'number, or the same order number from the same shop, are one '
-            'delivery.\n\n'
-            'An order is listed once it ships. One with no news for a month is '
-            'moved to Delivered as "probably delivered". Nothing is sent '
-            'anywhere: tracking pages open only when you choose "Track", after '
-            'asking. If something listed is not a delivery, open it and choose '
-            '"Not a delivery".\n\n'
-            'Return deadlines come from the return policy an order confirmation, '
-            'receipt or delivery email states, such as "return within 30 days of '
-            'delivery" or "free returns until 15 Dec". None is guessed when the '
-            'email doesn\'t say. Orders marked final sale, and those returned or '
-            'refunded, are left out.',
-          ),
-          const SizedBox(height: 12),
-          // Its own switch, here where it fills the page.
-          AutoReadSwitch(services: services),
-        ],
-      ),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Citusmail looks at order and shipping emails from the last year, on '
+          'this device. Many shops and delivery companies add order details to '
+          'their emails for mail apps to read; for the others, tracking '
+          'numbers, order numbers and words such as "shipped" or "out for '
+          'delivery" are read from the email. Emails with the same tracking '
+          'number, or the same order number from the same shop, are one '
+          'delivery.\n\n'
+          'An order is listed once it ships. One with no news for a month is '
+          'moved to Delivered as "probably delivered". Nothing is sent '
+          'anywhere: tracking pages open only when you choose "Track", after '
+          'asking. If something listed is not a delivery, open it and choose '
+          '"Not a delivery".\n\n'
+          'Return deadlines come from the return policy an order confirmation, '
+          'receipt or delivery email states, such as "return within 30 days of '
+          'delivery" or "free returns until 15 Dec". None is guessed when the '
+          'email doesn\'t say. Orders marked final sale, and those returned or '
+          'refunded, are left out.',
+        ),
+        const SizedBox(height: 12),
+        // Its own switch, here where it fills the page.
+        AutoReadSwitch(services: services),
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),

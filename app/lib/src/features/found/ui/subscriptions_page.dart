@@ -10,9 +10,9 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
-import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../../services/reminders.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -297,48 +297,46 @@ final class _Overview extends StatelessWidget {
     final currencies = byCurrency.keys.toList()
       ..sort((a, b) => total(byCurrency[b]!).compareTo(total(byCurrency[a]!)));
 
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Your subscriptions', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Your subscriptions', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            [
+              '${active.length} active',
+              if (soon > 0) '$soon renewing within a week',
+              if (unpriced > 0) '$unpriced without a known price',
+            ].join(' · '),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          for (final (i, currency) in currencies.indexed) ...[
+            if (i > 0)
+              const Divider(height: 32)
+            else
+              const SizedBox(height: 18),
+            _Spend(
+              yearly: Money(total(byCurrency[currency]!), currency),
+              subscriptions: byCurrency[currency]!,
+              onSelect: onSelect,
+              today: today,
+            ),
+          ],
+          if (currencies.length > 1) ...[
+            const SizedBox(height: 12),
             Text(
-              [
-                '${active.length} active',
-                if (soon > 0) '$soon renewing within a week',
-                if (unpriced > 0) '$unpriced without a known price',
-              ].join(' · '),
-              style: theme.textTheme.bodyMedium?.copyWith(
+              'Prices in different currencies are added up separately.',
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
             ),
-            for (final (i, currency) in currencies.indexed) ...[
-              if (i > 0)
-                const Divider(height: 32)
-              else
-                const SizedBox(height: 18),
-              _Spend(
-                yearly: Money(total(byCurrency[currency]!), currency),
-                subscriptions: byCurrency[currency]!,
-                onSelect: onSelect,
-                today: today,
-              ),
-            ],
-            if (currencies.length > 1) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Prices in different currencies are added up separately.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
@@ -490,7 +488,7 @@ final class _Spend extends StatelessWidget {
                   if (part.s case final sub? when _thisWeek(sub))
                     const Padding(
                       padding: EdgeInsets.only(right: 8),
-                      child: AppBadge('this week', tone: BadgeTone.accent),
+                      child: CitusBadge('this week', tone: BadgeTone.accent),
                     ),
                   Text(
                     '${Prices.format(Money(part.minor, c))} a year',
@@ -603,9 +601,9 @@ final class _SubscriptionTile extends StatelessWidget {
     ];
     final days = s.nextCharge?.difference(today).inDays;
 
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.zero,
       child: ListTile(
         key: ValueKey('subscription-${s.company}'),
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
@@ -645,7 +643,7 @@ final class _SubscriptionTile extends StatelessWidget {
                 if (soon && days != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: AppBadge(
+                    child: CitusBadge(
                       days <= 0
                           ? 'today'
                           : days == 1
@@ -697,9 +695,9 @@ final class _ReminderTile extends StatelessWidget {
       ReminderKind.appointment => (AppIcons.appointments, 'Appointment'),
     };
     final overdue = days < 0;
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.zero,
       child: ListTile(
         key: ValueKey('reminder-${r.key}'),
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 0, 6),
@@ -750,7 +748,7 @@ final class _ReminderTile extends StatelessWidget {
                   ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: AppBadge(
+                  child: CitusBadge(
                     ReminderWords.when(days),
                     tone: overdue
                         ? BadgeTone.danger
@@ -761,21 +759,22 @@ final class _ReminderTile extends StatelessWidget {
                 ),
               ],
             ),
-            PopupMenuButton<String>(
+            CitusMenuButton(
               tooltip: 'Done or not needed',
-              onSelected: (_) => onDismiss(),
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'Done',
+              items: [
+                CitusMenuItem(
+                  icon: AppIcons.done,
+                  onSelected: onDismiss,
                   child: Text(
                     r.kind == ReminderKind.billDue
                         ? 'Done, it\'s paid'
                         : 'Done',
                   ),
                 ),
-                const PopupMenuItem(
-                  value: 'Not needed',
-                  child: Text('Not needed'),
+                CitusMenuItem(
+                  icon: AppIcons.notNeeded,
+                  onSelected: onDismiss,
+                  child: const Text('Not needed'),
                 ),
               ],
             ),
@@ -827,37 +826,36 @@ final class _HowDialog extends StatelessWidget {
       showDialog<void>(context: context, builder: (_) => _HowDialog(services));
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('How is this found?'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Citusmail looks at receipts, invoices, bills and renewal emails from '
-            'the last two years, on this device. A company is listed once it has '
-            'charged you, and when its mail speaks of a subscription, membership, '
-            'renewal or billing period, or it charged you at a regular interval at '
-            'least three times. A free trial shows once it charges; one-off '
-            'orders and account statements are left out.\n\n'
-            'Prices, how often you pay and the next charge are read from those '
-            'emails, so they are estimates: check the receipt when it matters. '
-            'Nothing is sent anywhere. If something listed is not a subscription, '
-            'open it and choose "Not a subscription".\n\n'
-            'Coming up lists bills that say when they are due (until a payment '
-            'to the same company arrives), free trials that say when they end, '
-            'and yearly subscriptions renewing within a week. Choose "Done" or '
-            '"Not needed" to remove one.',
-          ),
-          const SizedBox(height: 12),
-          // Its own switch, here where it fills the page.
-          AutoReadSwitch(services: services),
-        ],
-      ),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Citusmail looks at receipts, invoices, bills and renewal emails from '
+          'the last two years, on this device. A company is listed once it has '
+          'charged you, and when its mail speaks of a subscription, membership, '
+          'renewal or billing period, or it charged you at a regular interval at '
+          'least three times. A free trial shows once it charges; one-off '
+          'orders and account statements are left out.\n\n'
+          'Prices, how often you pay and the next charge are read from those '
+          'emails, so they are estimates: check the receipt when it matters. '
+          'Nothing is sent anywhere. If something listed is not a subscription, '
+          'open it and choose "Not a subscription".\n\n'
+          'Coming up lists bills that say when they are due (until a payment '
+          'to the same company arrives), free trials that say when they end, '
+          'and yearly subscriptions renewing within a week. Choose "Done" or '
+          '"Not needed" to remove one.',
+        ),
+        const SizedBox(height: 12),
+        // Its own switch, here where it fills the page.
+        AutoReadSwitch(services: services),
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),

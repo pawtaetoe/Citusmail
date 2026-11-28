@@ -10,6 +10,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
@@ -264,26 +265,29 @@ final class BookingDetailPage extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (CalendarFiles.canOpen && !b.cancelled)
-                FilledButton.tonalIcon(
+                CitusButton(
+                  variant: CitusButtonVariant.secondary,
+                  icon: AppIcons.addToCalendar,
                   onPressed: () => _addToCalendar(context),
-                  icon: const Icon(AppIcons.addToCalendar, size: 18),
-                  label: const Text('Add to calendar'),
+                  child: const Text('Add to calendar'),
                 ),
               if (url != null)
-                OutlinedButton.icon(
+                CitusButton(
+                  variant: CitusButtonVariant.outline,
+                  icon: AppIcons.openExternal,
                   onPressed: () => _openPage(context, url),
-                  icon: const Icon(AppIcons.openExternal, size: 18),
-                  label: const Text('Manage booking'),
+                  child: const Text('Manage booking'),
                 ),
             ],
           ),
         ],
       ),
       actions: [
-        TextButton.icon(
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.hide,
           onPressed: () => Navigator.pop(context, BookingAction.notABooking),
-          icon: const Icon(AppIcons.hide, size: 18),
-          label: const Text('Not a booking'),
+          child: const Text('Not a booking'),
         ),
       ],
       children: [
