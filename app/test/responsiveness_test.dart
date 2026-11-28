@@ -276,64 +276,71 @@ void main() {
     controller.goTo(const InboxLocation());
   });
 
-  test('found pages, the summary line and reading ahead', () async {
-    final services = app.services;
-    Future<void> page(PageModel<Object?> model) async {
-      await model.load();
-      expect(model.state, isA<Loaded<Object?>>());
-      model.dispose();
-    }
+  test(
+    'found pages, the summary line and reading ahead',
+    () async {
+      final services = app.services;
+      Future<void> page(PageModel<Object?> model) async {
+        await model.load();
+        expect(model.state, isA<Loaded<Object?>>());
+        model.dispose();
+      }
 
-    await measure(
-      'Deliveries',
-      () => page(DeliveriesModel(services)),
-      statements: 100,
-    );
-    await measure(
-      'Subscriptions',
-      () => page(SubscriptionsModel(services)),
-      statements: 40,
-    );
-    await measure('Trips', () => page(TripsModel(services)), statements: 40);
-    await measure(
-      'Appointments',
-      () => page(AppointmentsModel(services)),
-      statements: 40,
-    );
-    await measure(
-      'Online accounts',
-      () => page(AccountsModel(services)),
-      statements: 40,
-    );
-    await measure(
-      'Deliveries again',
-      () => page(DeliveriesModel(services)),
-      statements: 40,
-    );
-    await measure(
-      'Clean up',
-      () => page(SenderCleanupModel(controller)),
-      statements: 20,
-    );
-    await measure(
-      'Privacy report',
-      () => page(PrivacyReportModel(services)),
-      statements: 40,
-    );
-    await measure('Files', () async {
-      final files = AttachmentsModel(services);
-      await files.load();
-      files.dispose();
-    }, statements: 40);
-    final summary = controller.summary..watch();
-    await measure('summary line: today', () async {
-      await summary.debugRead();
-    }, statements: 40);
-    summary.unwatch();
-    await measure('reading ahead: what to read', () async {
-      await services.autoRead.debugWanted();
-    }, statements: 40);
-  });
+      await measure(
+        'Deliveries',
+        () => page(DeliveriesModel(services)),
+        statements: 100,
+      );
+      await measure(
+        'Subscriptions',
+        () => page(SubscriptionsModel(services)),
+        statements: 40,
+      );
+      await measure('Trips', () => page(TripsModel(services)), statements: 40);
+      await measure(
+        'Appointments',
+        () => page(AppointmentsModel(services)),
+        statements: 40,
+      );
+      await measure(
+        'Online accounts',
+        () => page(AccountsModel(services)),
+        statements: 40,
+      );
+      await measure(
+        'Deliveries again',
+        () => page(DeliveriesModel(services)),
+        statements: 40,
+      );
+      await measure(
+        'Clean up',
+        () => page(SenderCleanupModel(controller)),
+        statements: 20,
+      );
+      await measure(
+        'Privacy report',
+        () => page(PrivacyReportModel(services)),
+        statements: 40,
+      );
+      await measure('Files', () async {
+        final files = AttachmentsModel(services);
+        await files.load();
+        files.dispose();
+      }, statements: 40);
+      final summary = controller.summary..watch();
+      await measure('summary line: today', () async {
+        await summary.debugRead();
+      }, statements: 40);
+      summary.unwatch();
+      await measure('reading ahead: what to read', () async {
+        await services.autoRead.debugWanted();
+      }, statements: 40);
+    },
+    // Every Found page, the summary line and reading ahead, each over the
+    // 32,000 emails: the bounds are per slice and per statement count, so
+    // a slow runner needs more time in all, not a looser bound.
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 
   test('during a long sync: scrolling, opening and marking read', () async {
     // The sync worker, in its own isolate with its own connection, stores
