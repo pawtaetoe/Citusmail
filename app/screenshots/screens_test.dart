@@ -145,13 +145,16 @@ void main() {
     tester.view.physicalSize = shown * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
+    final platform = size.width >= 900 ? TargetPlatform.linux : null;
     await tester.pumpWidget(
       RepaintBoundary(
         key: boundary,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: CitusmailTheme.light(),
-          darkTheme: CitusmailTheme.dark(),
+          // A window as wide as a computer's: the controls of a mouse
+          // (36dp); phones keep the touch sizes.
+          theme: CitusmailTheme.light(platform: platform),
+          darkTheme: CitusmailTheme.dark(platform: platform),
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
           home: home,
         ),
