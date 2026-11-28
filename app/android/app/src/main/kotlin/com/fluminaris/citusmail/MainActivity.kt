@@ -34,9 +34,14 @@ class MainActivity : FlutterFragmentActivity() {
         oauth = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "citusmail/oauth")
         // The "Latest code" tile's value, and Android's "Add tile" question.
         LatestCode.register(flutterEngine.dartExecutor.binaryMessenger, this)
+        // Where the embedding model is; asked by the background isolates.
+        ModelAsset.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // The periodic check (kept if already scheduled; does nothing until
         // an account exists).
         BackgroundSyncWorker.schedule(this)
+        // Vectors of older mail, made while charging and idle (kept if
+        // already scheduled; ends at once when none is missing).
+        VectorBackfillWorker.schedule(this)
         // Debug builds only, for testing: `adb shell am start ... --ez
         // citusmail.checkNow true` runs one background check at once (Android
         // delays forced periodic work); `--ez citusmail.instant true|false`
@@ -113,6 +118,8 @@ class MainActivity : FlutterFragmentActivity() {
                     // lock measures its waits on it, so changing the date
                     // does not shorten them.
                     "elapsedRealtime" -> result.success(SystemClock.elapsedRealtime())
+                    // Battery saving and charging, for the vectors' catch-up.
+                    "power" -> result.success(VectorBackfillWorker.power(this))
                     // App lock on: the app switcher shows no picture of the
                     // mail (Android 13+; older versions show the app's own
                     // cover).

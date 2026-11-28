@@ -88,6 +88,14 @@ android {
             }
         }
     }
+
+    // The embedding model (assets/models/*.bin) is stored uncompressed, so
+    // the background isolates read it straight from the APK at its offset
+    // (MainActivity's "citusmail/model" channel): no copy on disk and none
+    // through the UI isolate. It barely compresses anyway (15.0 to 13 MB).
+    androidResources {
+        noCompress += "bin"
+    }
 }
 
 dependencies {

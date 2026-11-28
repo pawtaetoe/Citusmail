@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:mail_embed/mail_embed.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
@@ -36,22 +37,43 @@ Future<SubscriptionMail> loadSubscriptionMail(
     snippetWords: SubscriptionFinder.previewWords,
   );
   final texts = await plainTextReads.read(store, candidates);
-  return (
-    messages: candidates,
-    emails: <SubscriptionEmail>[
-      for (final (i, m) in candidates.indexed)
-        if (m.from case final from?)
-          SubscriptionEmail(
-            messageId: m.id,
-            company:
-                Domains.registrable(from.domain) ?? from.domain.toLowerCase(),
-            senderName: from.displayName,
-            subject: m.subject ?? '',
-            text: texts[i],
-            at: m.receivedAt,
-          ),
-    ],
-  );
+  final emails = <SubscriptionEmail>[
+    for (final (i, m) in candidates.indexed)
+      if (m.from case final from?)
+        SubscriptionEmail(
+          messageId: m.id,
+          company:
+              Domains.registrable(from.domain) ?? from.domain.toLowerCase(),
+          senderName: from.displayName,
+          subject: m.subject ?? '',
+          text: texts[i],
+          at: m.receivedAt,
+        ),
+  ];
+  return (messages: candidates, emails: await withServiceVectors(emails));
+}
+
+/// [emails] with the vectors of their sender name and subject where they
+/// may tell one company's services apart
+/// ([SubscriptionFinder.serviceCandidates]; for most mail, none). Made in
+/// the store reader's isolate, which reads the embedding only then
+/// ([StoreReader.embedder]); elsewhere (on the UI isolate, inline) none
+/// are made, and each company's mail stays together as before.
+Future<List<SubscriptionEmail>> withServiceVectors(
+  List<SubscriptionEmail> emails,
+) async {
+  final wanted = SubscriptionFinder.serviceCandidates(emails);
+  if (wanted.isEmpty) return emails;
+  final embedder = await StoreReader.embedder?.acquire();
+  if (embedder == null) return emails;
+  return [
+    for (final e in emails)
+      wanted.contains(e.messageId)
+          ? e.withNameVector(
+              embedder.embedHead(senderName: e.senderName, subject: e.subject),
+            )
+          : e,
+  ];
 }
 
 /// The companies the user said are not subscriptions.
@@ -60,13 +82,13 @@ Set<String> hiddenSubscriptions(MailStore store) => {
 };
 
 /// [hidden] (the keys the user hid) with the lines of a company hidden as
-/// a whole: a company hidden before its mail was told apart by line or
-/// account (`telco.com`) hides each of its lines in [found]
-/// (`telco.com#4821`).
+/// a whole: a company hidden before its mail was told apart by line,
+/// account or service (`telco.com`) hides each of its lines and services
+/// in [found] (`telco.com#4821`, `telco.com#s:prepaid-go`).
 Set<String> hiddenAmong(Set<String> hidden, Iterable<Subscription> found) => {
   ...hidden,
   for (final s in found)
-    if (s.line != null && hidden.contains(s.biller)) s.company,
+    if (s.biller != s.company && hidden.contains(s.biller)) s.company,
 };
 
 /// The companies whose subscription is left out because it looks like

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:mail_embed/mail_embed.dart';
 import 'package:mail_store/mail_store.dart';
 
 /// Work for [StoreReader]: reads what it needs from the store it is given
@@ -35,10 +36,15 @@ sealed class StoreReader {
   /// A helper isolate that opens the database at [path] with [key] when
   /// the first task comes. Should it fail to start, tasks run on this
   /// isolate with [fallback], as before there was one.
+  ///
+  /// With [embeddingModel], tasks in the helper isolate can embed text
+  /// ([embedder]): the model is read there, on the first task that needs
+  /// it, and dropped after a few idle minutes.
   factory StoreReader.isolate(
     String path,
     DatabaseKey key, {
     required MailStore fallback,
+    EmbeddingBytes? embeddingModel,
   }) = _IsolateReader;
 
   /// On this isolate, with [store].
@@ -46,6 +52,11 @@ sealed class StoreReader {
 
   /// Runs [task] and gives its result (or throws its error).
   Future<R> run<R>(StoreTask<R> task);
+
+  /// For a task: the text embedding of the helper isolate it runs in,
+  /// when it has one; null elsewhere (on the UI isolate, inline), where
+  /// tasks do without it.
+  static LazyEmbedder? get embedder => _embedder;
 
   /// Stops the helper isolate: it closes its connection once the tasks
   /// running are done; their results go nowhere.
@@ -61,12 +72,21 @@ final class _InlineReader extends StoreReader {
   Future<R> run<R>(StoreTask<R> task) async => task(_store);
 }
 
+/// The helper isolate's embedding (set in that isolate only).
+LazyEmbedder? _embedder;
+
 final class _IsolateReader extends StoreReader {
-  _IsolateReader(this._path, this._key, {required this._fallback});
+  _IsolateReader(
+    this._path,
+    this._key, {
+    required this._fallback,
+    this.embeddingModel,
+  });
 
   final String _path;
   final DatabaseKey _key;
   final MailStore _fallback;
+  final EmbeddingBytes? embeddingModel;
   bool _failed = false;
   Future<SendPort>? _commands;
   SendPort? _ready;
@@ -78,7 +98,7 @@ final class _IsolateReader extends StoreReader {
     try {
       _isolate = await Isolate.spawn(
         _main,
-        (ready.sendPort, _path, _key),
+        (ready.sendPort, _path, _key, embeddingModel),
         debugName: 'store reader',
         errorsAreFatal: false,
       );
@@ -136,8 +156,11 @@ final class _IsolateReader extends StoreReader {
     Timer(const Duration(seconds: 5), () => isolate?.kill());
   }
 
-  static Future<void> _main((SendPort, String, DatabaseKey) start) async {
-    final (ready, path, key) = start;
+  static Future<void> _main(
+    (SendPort, String, DatabaseKey, EmbeddingBytes?) start,
+  ) async {
+    final (ready, path, key, model) = start;
+    if (model != null) _embedder = LazyEmbedder(model);
     final MailStore store;
     try {
       store = MailStore.open(path, key);
@@ -151,6 +174,7 @@ final class _IsolateReader extends StoreReader {
     var closing = false;
     void closeWhenIdle() {
       if (!closing || running > 0) return;
+      _embedder?.drop();
       commands.close();
       store.close();
       Isolate.exit();

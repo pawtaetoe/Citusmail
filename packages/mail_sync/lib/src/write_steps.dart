@@ -38,11 +38,18 @@ final class WriteSteps {
   int get size => _size;
 
   /// Writes [items] with [write], a part at a time; each call of [write]
-  /// is expected to be one transaction.
-  Future<void> run<T>(List<T> items, void Function(List<T> part) write) async {
+  /// is expected to be one transaction. With [pause], that gap instead
+  /// of this one's; with [stop], no more parts once it is true.
+  Future<void> run<T>(
+    List<T> items,
+    void Function(List<T> part) write, {
+    Duration? pause,
+    bool Function()? stop,
+  }) async {
     final watch = Stopwatch();
     for (var i = 0; i < items.length;) {
-      if (i > 0) await Future<void>.delayed(pause);
+      if (i > 0) await Future<void>.delayed(pause ?? this.pause);
+      if (stop?.call() ?? false) return;
       final end = math.min(i + _size, items.length);
       watch
         ..reset()

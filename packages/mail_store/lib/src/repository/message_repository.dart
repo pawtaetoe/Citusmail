@@ -123,74 +123,78 @@ final class MessageRepository {
         "OR (db.special_use = 'all' AND b.special_use != 'all'))))";
   }();
 
-  /// Inserts or updates summaries by UID, in one transaction.
-  void upsertSummaries(MailboxId mailboxId, List<MessageSummary> summaries) =>
-      _db.transaction(() {
-        final ids = <MessageId>[];
-        for (final s in summaries) {
-          final rowId =
-              _db
-                      .select(
-                        'INSERT INTO messages (mailbox_id, uid, message_id_header, in_reply_to, thread_references, '
-                        'subject, from_name, from_address, sent_at, received_at, size, flags, keywords, mod_seq, '
-                        'has_attachments, category, category_source, list_id, snippet, code, listed_at, from_domain) '
-                        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
-                        'ON CONFLICT (mailbox_id, uid) DO UPDATE SET '
-                        'message_id_header = excluded.message_id_header, in_reply_to = excluded.in_reply_to, '
-                        'thread_references = excluded.thread_references, subject = excluded.subject, '
-                        'from_name = excluded.from_name, from_address = excluded.from_address, '
-                        'from_domain = excluded.from_domain, '
-                        'sent_at = excluded.sent_at, received_at = excluded.received_at, size = excluded.size, '
-                        'flags = excluded.flags, keywords = excluded.keywords, mod_seq = excluded.mod_seq, '
-                        'has_attachments = excluded.has_attachments, snippet = excluded.snippet, '
-                        'category = excluded.category, category_source = excluded.category_source, '
-                        'list_id = excluded.list_id, '
-                        // A code read from the body is kept.
-                        'code = coalesce(excluded.code, messages.code), '
-                        // Mail back from snooze stays where it came back.
-                        'listed_at = CASE WHEN messages.listed_at > messages.received_at '
-                        'THEN max(messages.listed_at, excluded.received_at) '
-                        'ELSE excluded.received_at END '
-                        'RETURNING id',
-                        [
-                          mailboxId.value,
-                          s.uid,
-                          s.messageId,
-                          s.inReplyTo,
-                          s.references.join(' '),
-                          s.subject,
-                          s.from?.displayName,
-                          s.from?.address,
-                          s.sentAt?.toUtc().millisecondsSinceEpoch,
-                          s.receivedAt.toUtc().millisecondsSinceEpoch,
-                          s.size,
-                          s.flags.bits,
-                          s.flags.keywords.join(' '),
-                          s.modSeq,
-                          s.hasAttachments ? 1 : 0,
-                          s.category.storageName,
-                          s.categorySource.name,
-                          s.listId,
-                          s.snippet,
-                          s.code,
-                          s.receivedAt.toUtc().millisecondsSinceEpoch,
-                          _domainOf(s.from),
-                        ],
-                      )
-                      .first
-                      .columnAt(0)
-                  as int;
-          final id = MessageId(rowId);
-          _replaceAddresses(id, s);
-          _replaceHeaders(id, s.headers);
-          _replaceReferences(id, s.references);
-          _indexSummary(id, s);
-          ids.add(id);
-        }
-        _words.addNew();
-        SectionSql.refreshIds(_db, ids);
-        _refreshRelated(mailboxId, summaries);
-      });
+  /// Inserts or updates summaries by UID, in one transaction; gives their
+  /// ids, in the order of [summaries].
+  List<MessageId> upsertSummaries(
+    MailboxId mailboxId,
+    List<MessageSummary> summaries,
+  ) => _db.transaction(() {
+    final ids = <MessageId>[];
+    for (final s in summaries) {
+      final rowId =
+          _db
+                  .select(
+                    'INSERT INTO messages (mailbox_id, uid, message_id_header, in_reply_to, thread_references, '
+                    'subject, from_name, from_address, sent_at, received_at, size, flags, keywords, mod_seq, '
+                    'has_attachments, category, category_source, list_id, snippet, code, listed_at, from_domain) '
+                    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+                    'ON CONFLICT (mailbox_id, uid) DO UPDATE SET '
+                    'message_id_header = excluded.message_id_header, in_reply_to = excluded.in_reply_to, '
+                    'thread_references = excluded.thread_references, subject = excluded.subject, '
+                    'from_name = excluded.from_name, from_address = excluded.from_address, '
+                    'from_domain = excluded.from_domain, '
+                    'sent_at = excluded.sent_at, received_at = excluded.received_at, size = excluded.size, '
+                    'flags = excluded.flags, keywords = excluded.keywords, mod_seq = excluded.mod_seq, '
+                    'has_attachments = excluded.has_attachments, snippet = excluded.snippet, '
+                    'category = excluded.category, category_source = excluded.category_source, '
+                    'list_id = excluded.list_id, '
+                    // A code read from the body is kept.
+                    'code = coalesce(excluded.code, messages.code), '
+                    // Mail back from snooze stays where it came back.
+                    'listed_at = CASE WHEN messages.listed_at > messages.received_at '
+                    'THEN max(messages.listed_at, excluded.received_at) '
+                    'ELSE excluded.received_at END '
+                    'RETURNING id',
+                    [
+                      mailboxId.value,
+                      s.uid,
+                      s.messageId,
+                      s.inReplyTo,
+                      s.references.join(' '),
+                      s.subject,
+                      s.from?.displayName,
+                      s.from?.address,
+                      s.sentAt?.toUtc().millisecondsSinceEpoch,
+                      s.receivedAt.toUtc().millisecondsSinceEpoch,
+                      s.size,
+                      s.flags.bits,
+                      s.flags.keywords.join(' '),
+                      s.modSeq,
+                      s.hasAttachments ? 1 : 0,
+                      s.category.storageName,
+                      s.categorySource.name,
+                      s.listId,
+                      s.snippet,
+                      s.code,
+                      s.receivedAt.toUtc().millisecondsSinceEpoch,
+                      _domainOf(s.from),
+                    ],
+                  )
+                  .first
+                  .columnAt(0)
+              as int;
+      final id = MessageId(rowId);
+      _replaceAddresses(id, s);
+      _replaceHeaders(id, s.headers);
+      _replaceReferences(id, s.references);
+      _indexSummary(id, s);
+      ids.add(id);
+    }
+    _words.addNew();
+    SectionSql.refreshIds(_db, ids);
+    _refreshRelated(mailboxId, summaries);
+    return ids;
+  });
 
   /// Mail in Sent or the Important folder changes the section of other
   /// messages: those from the people written to, replies to the sent

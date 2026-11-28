@@ -5,12 +5,14 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:mail_embed/mail_embed.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'account_synchronizer.dart';
 import 'app_data/app_data_sync.dart';
 import 'connector.dart';
+import 'mail_vectors.dart';
 import 'message_loader.dart';
 import 'sync_engine.dart';
 
@@ -31,12 +33,17 @@ final class SyncWorkerConfig {
     this.connector = _defaultConnector,
     this.fullSyncInterval = const Duration(minutes: 5),
     this.inboxCheckInterval = const Duration(minutes: 1),
+    this.embeddingModel,
   });
 
   final String databasePath;
   final DatabaseKey key;
   final ConnectorFactory connector;
   final Duration fullSyncInterval;
+
+  /// Reads the embedding model's bytes inside the worker, when there is
+  /// mail to embed (never before); null to make no vectors.
+  final EmbeddingBytes? embeddingModel;
 
   /// How often inboxes are checked besides IDLE, while the app runs.
   final Duration? inboxCheckInterval;
@@ -171,6 +178,19 @@ final class SyncWorker {
     String text,
   ) async => (await _request(_SearchServer(accountId, text)) as List<Object?>)
       .cast<MessageId>();
+
+  /// Embeds stored mail that has no vector yet (see
+  /// [SyncEngine.backfillVectors]), here in the worker, as fast as
+  /// [policy] allows (it is asked before each page, in the worker); with
+  /// [recentOnly], only mail of the last week, at most 500. Returns what
+  /// it did (how many were embedded, how many are left), or null without
+  /// a model. Resumable: what is done stays done.
+  Future<BackfillResult?> backfillVectors({
+    required BackfillPolicy policy,
+    bool recentOnly = false,
+  }) async =>
+      await _request(_BackfillVectors(policy, recentOnly: recentOnly))
+          as BackfillResult?;
 
   /// Loads older mail of a folder; returns how many messages were added.
   Future<int> fetchOlder(MailboxId mailboxId, {int count = 100}) async =>
@@ -338,12 +358,16 @@ Future<void> _workerMain(_Boot boot) async {
   final credentials = _RemoteCredentials(reply);
   final syncCodes = _RemoteSyncCodes(reply);
   final store = MailStore.open(boot.config.databasePath, boot.config.key);
+  final model = boot.config.embeddingModel;
   final engine = SyncEngine(
     store,
     boot.config.connector(credentials),
     fullSyncInterval: boot.config.fullSyncInterval,
     inboxCheckInterval: boot.config.inboxCheckInterval,
     syncCodes: syncCodes,
+    // The model is read here, in the worker, and only when there is
+    // mail to embed.
+    vectors: model == null ? null : MailVectors(store, LazyEmbedder(model)),
   );
   final events = engine.events.listen((e) => reply.send(_Event(e)));
   var running = false;
@@ -405,6 +429,16 @@ Future<void> _workerMain(_Boot boot) async {
           await Future<void>.delayed(const Duration(milliseconds: 5));
         }
         return counted;
+      case _BackfillVectors(:final policy, :final recentOnly):
+        final result = await engine.backfillVectors(
+          policy: policy,
+          stopped: () => closing,
+          max: recentOnly ? 500 : null,
+          since: recentOnly
+              ? DateTime.now().toUtc().subtract(const Duration(days: 7))
+              : null,
+        );
+        return result;
       case _AccountsChanged():
         await engine.accountsChanged();
         if (running) {
@@ -660,6 +694,13 @@ final class _CreateFolder extends _Command {
 
   final AccountId accountId;
   final String name;
+}
+
+final class _BackfillVectors extends _Command {
+  const _BackfillVectors(this.policy, {required this.recentOnly});
+
+  final BackfillPolicy policy;
+  final bool recentOnly;
 }
 
 final class _AccountsChanged extends _Command {

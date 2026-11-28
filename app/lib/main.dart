@@ -11,12 +11,16 @@ import 'package:flutter/services.dart';
 
 import 'src/app/app.dart';
 import 'src/background/background_mail.dart';
+import 'src/background/background_vectors.dart';
 import 'src/features/accounts/state/oauth_browser.dart';
+import 'src/services/embedding_model.dart';
 
 export 'src/app/app.dart' show CitusmailApp, appName;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // The embedding model is only ever read in background isolates.
+  EmbeddingModel.markUiIsolate();
   if (Platform.isAndroid) {
     OAuthBrowser.listenForAndroidAnswers();
     // Edge to edge on every Android version, as Android 15 and later
@@ -26,6 +30,7 @@ void main() {
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   }
   LicenseRegistry.addLicense(_fontLicense);
+  LicenseRegistry.addLicense(_embeddingLicense);
   runApp(const CitusmailApp());
 }
 
@@ -36,11 +41,27 @@ Stream<LicenseEntry> _fontLicense() async* {
   ], await rootBundle.loadString('assets/fonts/IBMPlexSans/OFL.txt'));
 }
 
+/// The bundled text embedding's licence (read only when the licences
+/// page is opened; the model itself is never read here).
+Stream<LicenseEntry> _embeddingLicense() async* {
+  yield LicenseEntryWithLineBreaks(const [
+    'potion-multilingual-128M (on-device text embedding)',
+  ], await rootBundle.loadString('assets/models/LICENSE.txt'));
+}
+
 /// Android: the periodic background check (started by BackgroundSyncWorker).
 @pragma('vm:entry-point')
 Future<void> backgroundSyncMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   await BackgroundMail.runOnce();
+}
+
+/// Android: the vectors of older mail, while charging and idle (started
+/// by VectorBackfillWorker).
+@pragma('vm:entry-point')
+Future<void> vectorBackfillMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await BackgroundVectors.runOnce();
 }
 
 /// Android: "Instant mail" (started by InstantMailService).

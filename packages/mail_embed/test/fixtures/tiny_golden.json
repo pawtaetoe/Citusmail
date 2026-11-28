@@ -1,0 +1,879 @@
+{
+ "asset_sha256": "88eac806c86924f174e6f3f35a217a6ef881aee09b82715d11b1e2b2f3afcf12",
+ "texts": [
+  {
+   "text": "Your booking is confirmed",
+   "normalised": "\u2581Your\u2581booking\u2581is\u2581confirmed",
+   "ids": [
+    2,
+    66,
+    30,
+    36,
+    33,
+    117,
+    119,
+    120
+   ],
+   "pieces": [
+    "\u2581",
+    "Y",
+    "o",
+    "u",
+    "r",
+    "\u2581booking",
+    "\u2581is",
+    "\u2581confirmed"
+   ],
+   "vector": [
+    -0.1324631,
+    -0.1110611,
+    -0.0082384,
+    -0.1264387,
+    -0.7155456,
+    -0.49763,
+    -0.4152651,
+    -0.1482503
+   ]
+  },
+  {
+   "text": "your BOOKING is confirmed!!",
+   "normalised": "\u2581your\u2581BOOKING\u2581is\u2581confirmed\u2581!\u2581!",
+   "ids": [
+    116,
+    2,
+    43,
+    56,
+    56,
+    52,
+    50,
+    55,
+    48,
+    119,
+    120,
+    2,
+    5,
+    2,
+    5
+   ],
+   "pieces": [
+    "\u2581your",
+    "\u2581",
+    "B",
+    "O",
+    "O",
+    "K",
+    "I",
+    "N",
+    "G",
+    "\u2581is",
+    "\u2581confirmed",
+    "\u2581",
+    "!",
+    "\u2581",
+    "!"
+   ],
+   "vector": [
+    0.1796241,
+    0.4985456,
+    0.2477937,
+    -0.4576408,
+    -0.281858,
+    -0.0586652,
+    -0.0710536,
+    0.600347
+   ]
+  },
+  {
+   "text": "\uff39\uff4f\uff55\uff52\u3000\uff42\uff4f\uff4f\uff4b\uff49\uff4e\uff47\u3000\uff49\uff53\u3000\uff43\uff4f\uff4e\uff46\uff49\uff52\uff4d\uff45\uff44\uff01",
+   "normalised": "\u2581Your\u2581booking\u2581is\u2581confirmed\u2581!",
+   "ids": [
+    2,
+    66,
+    30,
+    36,
+    33,
+    117,
+    119,
+    120,
+    2,
+    5
+   ],
+   "pieces": [
+    "\u2581",
+    "Y",
+    "o",
+    "u",
+    "r",
+    "\u2581booking",
+    "\u2581is",
+    "\u2581confirmed",
+    "\u2581",
+    "!"
+   ],
+   "vector": [
+    0.0258926,
+    0.2126546,
+    0.2333066,
+    -0.335018,
+    -0.669609,
+    -0.5063641,
+    -0.1926323,
+    0.2134259
+   ]
+  },
+  {
+   "text": "\ufb01nance at the caf\u00e9",
+   "normalised": "\u2581finance\u2581at\u2581the\u2581caf\u00e9",
+   "ids": [
+    143,
+    29,
+    16,
+    29,
+    18,
+    20,
+    139,
+    134,
+    142
+   ],
+   "pieces": [
+    "\u2581fi",
+    "n",
+    "a",
+    "n",
+    "c",
+    "e",
+    "\u2581at",
+    "\u2581the",
+    "\u2581caf\u00e9"
+   ],
+   "vector": [
+    -0.2995909,
+    -0.4051121,
+    -0.1562222,
+    -0.488124,
+    0.0872867,
+    -0.1053261,
+    0.6752097,
+    0.0940132
+   ]
+  },
+  {
+   "text": "cafe\u0301 and caf\u00e9 are the same",
+   "normalised": "\u2581caf\u00e9\u2581and\u2581caf\u00e9\u2581are\u2581the\u2581same",
+   "ids": [
+    142,
+    80,
+    29,
+    19,
+    142,
+    80,
+    161,
+    134,
+    98,
+    16,
+    28,
+    20
+   ],
+   "pieces": [
+    "\u2581caf\u00e9",
+    "\u2581a",
+    "n",
+    "d",
+    "\u2581caf\u00e9",
+    "\u2581a",
+    "re",
+    "\u2581the",
+    "\u2581s",
+    "a",
+    "m",
+    "e"
+   ],
+   "vector": [
+    -0.2624418,
+    0.0409549,
+    -0.1870195,
+    0.021518,
+    -0.0044749,
+    0.0819701,
+    0.7819692,
+    0.5251597
+   ]
+  },
+  {
+   "text": "Save 30% off now: flights from $49",
+   "normalised": "\u2581Save\u258130\u2581%\u2581off\u2581now\u2581:\u2581flights\u2581from\u2581$\u258149",
+   "ids": [
+    2,
+    60,
+    16,
+    37,
+    20,
+    109,
+    68,
+    2,
+    8,
+    131,
+    133,
+    2,
+    7,
+    122,
+    34,
+    136,
+    2,
+    9,
+    110,
+    77
+   ],
+   "pieces": [
+    "\u2581",
+    "S",
+    "a",
+    "v",
+    "e",
+    "\u25813",
+    "0",
+    "\u2581",
+    "%",
+    "\u2581off",
+    "\u2581now",
+    "\u2581",
+    ":",
+    "\u2581flight",
+    "s",
+    "\u2581from",
+    "\u2581",
+    "$",
+    "\u25814",
+    "9"
+   ],
+   "vector": [
+    0.3460692,
+    -0.0841653,
+    0.6502838,
+    -0.4103912,
+    -0.2992475,
+    -0.405913,
+    0.1594894,
+    -0.0459471
+   ]
+  },
+  {
+   "text": "  spaced\t\tout \n\n text  ",
+   "normalised": "\u2581spaced\u2581out\u2581text",
+   "ids": [
+    98,
+    31,
+    16,
+    18,
+    157,
+    94,
+    36,
+    35,
+    99,
+    20,
+    39,
+    35
+   ],
+   "pieces": [
+    "\u2581s",
+    "p",
+    "a",
+    "c",
+    "ed",
+    "\u2581o",
+    "u",
+    "t",
+    "\u2581t",
+    "e",
+    "x",
+    "t"
+   ],
+   "vector": [
+    -0.4601979,
+    0.0089597,
+    0.0076442,
+    -0.2680082,
+    0.7766595,
+    -0.2933692,
+    0.1640404,
+    -0.0087181
+   ]
+  },
+  {
+   "text": "",
+   "normalised": "",
+   "ids": [],
+   "pieces": [],
+   "vector": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "text": "   ",
+   "normalised": "",
+   "ids": [],
+   "pieces": [],
+   "vector": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "text": "\u60a8\u7684\u4e88\u7d04\u5df2\u786e\u8ba4 \u822a\u73ed \u5df2\u53d1\u8d27",
+   "normalised": "\u2581\u60a8\u7684\u4e88\u7d04\u5df2\u786e\u8ba4\u2581\u822a\u73ed\u2581\u5df2\u53d1\u8d27",
+   "ids": [
+    2,
+    173,
+    174,
+    191,
+    170,
+    197,
+    2,
+    170,
+    193
+   ],
+   "pieces": [
+    "\u2581",
+    "\u60a8",
+    "\u7684",
+    "\u4e88\u7d04",
+    "\u5df2",
+    "\u2581\u822a\u73ed",
+    "\u2581",
+    "\u5df2",
+    "\u53d1\u8d27"
+   ],
+   "vector": [
+    0.5075536,
+    -0.4165162,
+    0.5611581,
+    -0.2595389,
+    -0.3213523,
+    -0.1035628,
+    -0.2666745,
+    0.0392033
+   ]
+  },
+  {
+   "text": "\u8a02\u55ae\u51fa\u8ca8 \u3042\u308a\u304c\u3068\u3046\u3054\u3056\u3044\u307e\u3059",
+   "normalised": "\u2581\u8a02\u55ae\u51fa\u8ca8\u2581\u3042\u308a\u304c\u3068\u3046\u3054\u3056\u3044\u307e\u3059",
+   "ids": [
+    199,
+    177,
+    178,
+    200,
+    179
+   ],
+   "pieces": [
+    "\u2581\u8a02\u55ae",
+    "\u51fa",
+    "\u8ca8",
+    "\u2581\u3042\u308a\u304c\u3068\u3046",
+    "\u3054"
+   ],
+   "vector": [
+    0.0880558,
+    -0.5539322,
+    0.2213126,
+    -0.2941297,
+    0.5388142,
+    -0.5046973,
+    0.036609,
+    0.0594416
+   ]
+  },
+  {
+   "text": "Ihre Buchung / votre r\u00e9servation / su reserva / tempahan anda",
+   "normalised": "\u2581Ihre\u2581Buchung\u2581/\u2581votre\u2581r\u00e9servation\u2581/\u2581su\u2581reserva\u2581/\u2581tempahan\u2581anda",
+   "ids": [
+    145,
+    146,
+    2,
+    10,
+    148,
+    149,
+    2,
+    10,
+    153,
+    152,
+    2,
+    10,
+    150,
+    151
+   ],
+   "pieces": [
+    "\u2581Ihre",
+    "\u2581Buchung",
+    "\u2581",
+    "/",
+    "\u2581votre",
+    "\u2581r\u00e9servation",
+    "\u2581",
+    "/",
+    "\u2581su",
+    "\u2581reserva",
+    "\u2581",
+    "/",
+    "\u2581tempahan",
+    "\u2581anda"
+   ],
+   "vector": [
+    -0.0469631,
+    0.0829507,
+    0.7410485,
+    0.078196,
+    -0.5351084,
+    -0.2408448,
+    0.2558299,
+    -0.1607794
+   ]
+  },
+  {
+   "text": "unknown \u0175 \u0177 letters \u03b6",
+   "normalised": "\u2581unknown\u2581\u0175\u2581\u0177\u2581letters\u2581\u03b6",
+   "ids": [
+    2,
+    160,
+    26,
+    29,
+    30,
+    38,
+    29,
+    2,
+    2,
+    91,
+    20,
+    35,
+    35,
+    158,
+    34,
+    2
+   ],
+   "pieces": [
+    "\u2581",
+    "un",
+    "k",
+    "n",
+    "o",
+    "w",
+    "n",
+    "\u2581",
+    "\u2581",
+    "\u2581l",
+    "e",
+    "t",
+    "t",
+    "er",
+    "s",
+    "\u2581"
+   ],
+   "vector": [
+    -0.1589469,
+    -0.3355992,
+    0.3890021,
+    -0.1797296,
+    0.0562257,
+    -0.3648458,
+    0.6929426,
+    0.2490794
+   ]
+  },
+  {
+   "text": "emoji \ud83d\ude00 and \u2460 \u2461 \u2462",
+   "normalised": "\u2581emoji\u2581\ud83d\ude00\u2581and\u25811\u25812\u25813",
+   "ids": [
+    84,
+    28,
+    30,
+    25,
+    24,
+    2,
+    80,
+    29,
+    19,
+    107,
+    108,
+    109
+   ],
+   "pieces": [
+    "\u2581e",
+    "m",
+    "o",
+    "j",
+    "i",
+    "\u2581",
+    "\u2581a",
+    "n",
+    "d",
+    "\u25811",
+    "\u25812",
+    "\u25813"
+   ],
+   "vector": [
+    -0.1288681,
+    -0.4473571,
+    0.1024192,
+    -0.0061095,
+    -0.4045148,
+    -0.4921557,
+    0.4257534,
+    -0.4308388
+   ]
+  },
+  {
+   "text": "zero\u200bwidth and bom\ufeff",
+   "normalised": "\u2581zero\u2581width\u2581and\u2581bom",
+   "ids": [
+    105,
+    158,
+    30,
+    102,
+    24,
+    19,
+    35,
+    23,
+    80,
+    29,
+    19,
+    81,
+    30,
+    28
+   ],
+   "pieces": [
+    "\u2581z",
+    "er",
+    "o",
+    "\u2581w",
+    "i",
+    "d",
+    "t",
+    "h",
+    "\u2581a",
+    "n",
+    "d",
+    "\u2581b",
+    "o",
+    "m"
+   ],
+   "vector": [
+    -0.4890122,
+    -0.1328478,
+    -0.2886969,
+    0.5698905,
+    -0.3853073,
+    -0.1050645,
+    0.1056128,
+    -0.4055159
+   ]
+  },
+  {
+   "text": "\u2581already marked",
+   "normalised": "\u2581already\u2581marked",
+   "ids": [
+    80,
+    27,
+    161,
+    16,
+    19,
+    40,
+    92,
+    16,
+    33,
+    26,
+    157
+   ],
+   "pieces": [
+    "\u2581a",
+    "l",
+    "re",
+    "a",
+    "d",
+    "y",
+    "\u2581m",
+    "a",
+    "r",
+    "k",
+    "ed"
+   ],
+   "vector": [
+    0.1706527,
+    0.5432203,
+    -0.4995897,
+    0.2271929,
+    -0.3477982,
+    0.4892276,
+    0.0672754,
+    0.0987404
+   ]
+  },
+  {
+   "text": "a\u0000b\u0007c\u007fd",
+   "normalised": "\u2581a\u0000bcd",
+   "ids": [
+    80,
+    17,
+    18,
+    19
+   ],
+   "pieces": [
+    "\u2581a",
+    "b",
+    "c",
+    "d"
+   ],
+   "vector": [
+    -0.5036416,
+    0.0299938,
+    -0.2976499,
+    0.0501773,
+    -0.1940483,
+    -0.0445511,
+    0.7803512,
+    0.0757941
+   ]
+  },
+  {
+   "text": "\ud83d lone",
+   "normalised": "\u2581lone",
+   "ids": [
+    91,
+    30,
+    29,
+    20
+   ],
+   "pieces": [
+    "\u2581l",
+    "o",
+    "n",
+    "e"
+   ],
+   "vector": [
+    0.1866663,
+    -0.6860725,
+    -0.4238246,
+    0.0373053,
+    0.219365,
+    -0.141104,
+    0.4835886,
+    0.1074805
+   ]
+  },
+  {
+   "text": "re-booking re:booking (booking) [booking]",
+   "normalised": "\u2581re\u2581-\u2581booking\u2581re\u2581:\u2581booking\u2581(\u2581booking\u2581)\u2581[\u2581booking\u2581]",
+   "ids": [
+    97,
+    20,
+    2,
+    11,
+    117,
+    97,
+    20,
+    2,
+    7,
+    117,
+    2,
+    12,
+    117,
+    2,
+    13,
+    2,
+    14,
+    117,
+    2,
+    15
+   ],
+   "pieces": [
+    "\u2581r",
+    "e",
+    "\u2581",
+    "-",
+    "\u2581booking",
+    "\u2581r",
+    "e",
+    "\u2581",
+    ":",
+    "\u2581booking",
+    "\u2581",
+    "(",
+    "\u2581booking",
+    "\u2581",
+    ")",
+    "\u2581",
+    "[",
+    "\u2581booking",
+    "\u2581",
+    "]"
+   ],
+   "vector": [
+    0.2596827,
+    -0.1772838,
+    0.4623254,
+    -0.2054799,
+    0.096725,
+    -0.1677929,
+    -0.1073195,
+    0.7721016
+   ]
+  }
+ ],
+ "mails": [
+  {
+   "sender_name": "Example Rail",
+   "subject": "Your train tickets",
+   "body": "Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world ",
+   "body_tokens": 4,
+   "vector": [
+    -0.3461039,
+    0.1035724,
+    0.5603154,
+    -0.0541047,
+    -0.2043187,
+    -0.7007062,
+    0.0218565,
+    -0.1392523
+   ]
+  },
+  {
+   "sender_name": "Example Rail",
+   "subject": "Your train tickets",
+   "body": "Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world ",
+   "body_tokens": 16,
+   "vector": [
+    -0.1826906,
+    -0.0074849,
+    0.6099577,
+    0.0987318,
+    -0.2866793,
+    -0.6805354,
+    -0.1331301,
+    0.1474268
+   ]
+  },
+  {
+   "sender_name": "Example Rail",
+   "subject": "Your train tickets",
+   "body": "Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world Your booking is confirmed. Hello world ",
+   "body_tokens": 128,
+   "vector": [
+    0.1680166,
+    -0.1490494,
+    0.4444414,
+    0.0298701,
+    -0.3393098,
+    -0.6562287,
+    -0.4411966,
+    0.1035019
+   ]
+  },
+  {
+   "sender_name": null,
+   "subject": "Save now",
+   "body": "Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train ",
+   "body_tokens": 4,
+   "vector": [
+    0.2225936,
+    0.1579452,
+    0.7189398,
+    -0.4258503,
+    0.0348541,
+    -0.2895288,
+    0.0922535,
+    0.3656913
+   ]
+  },
+  {
+   "sender_name": null,
+   "subject": "Save now",
+   "body": "Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train ",
+   "body_tokens": 16,
+   "vector": [
+    0.2538782,
+    0.0220677,
+    0.7134259,
+    -0.3377724,
+    0.0370916,
+    -0.3677345,
+    0.191517,
+    0.3724365
+   ]
+  },
+  {
+   "sender_name": null,
+   "subject": "Save now",
+   "body": "Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train Sale: 50% off flights from the hotel to the train ",
+   "body_tokens": 128,
+   "vector": [
+    0.3173926,
+    0.1335006,
+    0.6986659,
+    -0.1120033,
+    0.1580637,
+    -0.2498189,
+    0.0286463,
+    0.5408757
+   ]
+  },
+  {
+   "sender_name": "\u822a\u73ed",
+   "subject": "\u4e88\u7d04\u78ba\u8a8d",
+   "body": "\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046",
+   "body_tokens": 4,
+   "vector": [
+    0.1111508,
+    0.2354898,
+    0.2732501,
+    -0.2331138,
+    -0.7071368,
+    -0.1387141,
+    -0.1069239,
+    0.5219824
+   ]
+  },
+  {
+   "sender_name": "\u822a\u73ed",
+   "subject": "\u4e88\u7d04\u78ba\u8a8d",
+   "body": "\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046",
+   "body_tokens": 16,
+   "vector": [
+    0.7213152,
+    0.1482002,
+    0.3319573,
+    0.0794369,
+    0.0065226,
+    0.0716288,
+    -0.3171527,
+    -0.4852588
+   ]
+  },
+  {
+   "sender_name": "\u822a\u73ed",
+   "subject": "\u4e88\u7d04\u78ba\u8a8d",
+   "body": "\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046\u60a8\u7684\u822a\u73ed\u5df2\u786e\u8ba4\u3002\u3042\u308a\u304c\u3068\u3046",
+   "body_tokens": 128,
+   "vector": [
+    0.6596456,
+    0.0390517,
+    0.2763405,
+    0.1789091,
+    0.1157748,
+    0.0506703,
+    -0.3454047,
+    -0.5654153
+   ]
+  }
+ ]
+}

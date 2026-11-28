@@ -9,6 +9,8 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
 
+import 'mail_vectors.dart';
+
 /// Why a message body could not be downloaded.
 enum BodyProblem {
   /// Larger than [MessageLoader.maxMessageBytes].
@@ -34,9 +36,16 @@ final class BodyUnavailableException implements Exception {
 /// indexes their text for search. Uses BODY.PEEK, so opening a message
 /// never marks it read on the server by itself.
 final class MessageLoader {
-  MessageLoader(this._store, {this.maxMessageBytes = 50 * 1024 * 1024});
+  MessageLoader(
+    this._store, {
+    this.maxMessageBytes = 50 * 1024 * 1024,
+    this.vectors,
+  });
 
   final MailStore _store;
+
+  /// The email's vector is made again from its body once downloaded.
+  final MailVectors? vectors;
 
   /// Bigger messages are not downloaded whole.
   final int maxMessageBytes;
@@ -86,6 +95,12 @@ final class MessageLoader {
       searchableText: view.searchableText,
     );
     findCode(messageId, raw, view: view);
+    // Never fails the download: the vector waits for the backfill then.
+    try {
+      await vectors?.bodyStored(messageId);
+    } on Object {
+      // Made again later.
+    }
     if (message.hasAttachments) {
       // The reader's list of files, for the attachments page.
       _store.messages.setHeader(messageId, FilePart.storedHeader, [

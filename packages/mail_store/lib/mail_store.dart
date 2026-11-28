@@ -43,3 +43,4 @@ export 'src/repository/sign_off_repository.dart';
 export 'src/repository/snooze_repository.dart';
 export 'src/repository/synced_preferences.dart';
 export 'src/repository/unsubscribe_repository.dart';
+export 'src/repository/vector_repository.dart';

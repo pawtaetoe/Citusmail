@@ -12,6 +12,7 @@ workspace:
   - packages/mail_ai
   - packages/mail_appsync
   - packages/mail_compose
+  - packages/mail_embed
   - packages/mail_extract
   - packages/mail_lookup
   - packages/mail_oauth

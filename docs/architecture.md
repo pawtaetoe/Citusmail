@@ -163,6 +163,9 @@ elsewhere, so a tap shows at once and scrolling stays smooth:
   (`MessageActions`), and the spinners shown while mail is checked
   repaint on their own (`RepaintBoundary`).
 
+- **The text embedding** (below) is read only by background isolates:
+  the sync worker, the store reader and Android's backfill engine.
+
 `app/test/responsiveness_test.dart` measures all of this on a store of
 32,000 emails in five accounts (`test/support/big_mailbox.dart`) and
 prints a table of the longest slice each interaction keeps the UI
@@ -574,6 +577,15 @@ and later each finder can switch over where it beats the rules
   is out of date with the trainer and its data; retrain after changing
   the features, the generator or the trainer, and bump the features'
   version when they change.
+- **With vectors**: an email whose vector is stored (see "The text
+  embedding") is read by a second set of weights
+  (`mail_model_vector_weights.g.dart`): the same hashed features plus the
+  vector's 256 numbers, trained on the same mail plus made-up mail in
+  Chinese, Japanese, Spanish and Malay
+  (`tool/mail_model/synthetic_multilingual.dart`). Without a vector the
+  first set reads it, unchanged. `test/mail_model_vectors_eval_test.dart`
+  prints both on the English, German and French held-out mail and on
+  `test/mail_model_multilingual_heldout.dart`.
 - **Corrections** (`mail_learning.dart`): `MailLearning` is what the app
   stores in the `learning.model` setting. It holds the
   `MailTypeClassifier` that leaves out items like rejected ones, exactly
@@ -585,3 +597,50 @@ and later each finder can switch over where it beats the rules
   `l…:` corrections stored before the model, kept as they were). A text
   stored by an older version is read in full: its corrections still
   veto, and shift the model through the classifier's score.
+
+## The text embedding
+
+A small multilingual static embedding (`packages/mail_embed`; the model
+`app/assets/models/mail-embed-54k-256d.bin`, 15 MB, MIT, from
+potion-multilingual-128M; how it was chosen and built:
+`docs/embedding-spike.md`, `tool/embeddings/`) turns an email's sender
+name, subject and first 128 pieces of text (the preview until the body
+is downloaded) into 256 numbers. Pure Dart, no network, no native code.
+
+- **Where it runs.** Only in background isolates, each reading the
+  model itself when it first has something to embed, and dropping it
+  after three idle minutes (`LazyEmbedder`, about 16 MB while loaded):
+  the sync worker, the store reader (`StoreReader.embedder`) and, on
+  Android, the backfill engine. `EmbeddingModel.loader()`
+  (`app/lib/src/services/embedding_model.dart`) is a closure made on the
+  UI isolate that reads nothing: on a desktop it reads the asset next to
+  the executable (`data/flutter_assets/`), on Android it asks the
+  platform where the asset is in the APK (stored uncompressed) and reads
+  it from there. It refuses to run on the UI isolate, which `main()`
+  marks. Start-up reads nothing.
+- **Each email once.** The vector (256 signed bytes) is stored with the
+  model's tag in `message_vectors` (schema 20), deleted with the email;
+  another model's tag makes it again, lazily. `MailVectors` makes it in
+  the sync's own write step, the one that stores the summary
+  (`WriteSteps` sizes steps to about 8 ms with the embedding in them),
+  and again when `MessageLoader` downloads the body.
+- **Backfill.** `VectorBackfill` embeds stored mail without a vector,
+  newest first, in yielding write steps, asking its policy before each
+  page how fast it may go; it is resumable. On a desktop the sync worker
+  runs it after start-up, briskly on mains power, slowly when the power
+  can't be told, not on battery (`/sys/class/power_supply`,
+  `GetSystemPowerStatus`), trying again every 15 minutes. On Android the
+  app catches up only the last week (not in battery saving); the rest is
+  `VectorBackfillWorker` (WorkManager: charging, battery not low, device
+  idle; no permission), which asks the phone's power before each batch
+  and stops when unplugged or in battery saving. The Android background
+  checks embed nothing.
+- **What uses it.** `MailModel` (above). "Not a …" corrections: the
+  corrected emails' vectors are kept in `learned_vectors` and an email is
+  like a rejected one when from the same domain at cosine 0.6, or from
+  anyone at 0.7 (`CorrectionNeighbours`); without vectors the classifier
+  decides as before. Subscriptions: within a company whose mail names no
+  line or account, sender-name-and-subject vectors split it into
+  services only when the groups are clearly apart.
+- **Privacy.** Vectors are made on the device, stored only in the
+  encrypted store, never synced and never sent anywhere.

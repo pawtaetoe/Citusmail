@@ -7,9 +7,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
-
 import 'package:mail_ai/mail_ai.dart';
 import 'package:mail_compose/mail_compose.dart';
+import 'package:mail_embed/mail_embed.dart' show EmbeddingBytes;
 import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_sort/mail_sort.dart';
@@ -19,6 +19,7 @@ import 'package:mail_unsubscribe/mail_unsubscribe.dart';
 import 'package:mail_web/mail_web.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../background/background_mail.dart';
 import '../features/reader/state/summaries.dart';
 import '../features/security/state/app_lock.dart';
 import '../features/security/state/pin_hasher.dart';
@@ -27,6 +28,7 @@ import 'ai_sorter.dart';
 import 'app_settings.dart';
 import 'auto_reader.dart';
 import 'device_sync.dart';
+import 'embedding_model.dart';
 import 'link_safety.dart';
 import 'remote_images.dart';
 import 'secret_store.dart';
@@ -49,6 +51,7 @@ final class AppServices {
     DatabaseKey? databaseKey,
     int pinRounds = PinHasher.iterations,
     AiProviderFactory? aiProviders,
+    EmbeddingBytes? embeddingModel,
   }) => AppServices._(
     store,
     secrets,
@@ -58,7 +61,12 @@ final class AppServices {
     databasePath,
     AiAssistant(store, secrets, providers: aiProviders),
     databasePath != null && databaseKey != null
-        ? StoreReader.isolate(databasePath, databaseKey, fallback: store)
+        ? StoreReader.isolate(
+            databasePath,
+            databaseKey,
+            fallback: store,
+            embeddingModel: embeddingModel,
+          )
         : StoreReader.inline(store),
   );
 
@@ -205,6 +213,55 @@ final class AppServices {
     } on Object catch (e) {
       // Tried again at the next start; search still finds exact matches.
       debugPrint('search words: ${e.runtimeType}');
+      return 0;
+    }
+  }
+
+  /// Makes the vectors of stored mail that has none yet (mail from
+  /// before this version, or stored by the Android background check), in
+  /// the sync worker, after the first frame and [idle] more:
+  ///
+  /// - on a desktop, all of it, newest first, at a pace set by its power
+  ///   ([desktopBackfillPolicy]: briskly on mains, slowly when it can't be
+  ///   told, not on battery), asked before each page; tried again every
+  ///   [every] while the app runs, until none is left;
+  /// - on Android only the last week's (at most 500), and not in battery
+  ///   saving: the rest is done by WorkManager while the phone charges
+  ///   ([BackgroundMail.runVectorBackfill]).
+  ///
+  /// Returns how many were embedded.
+  Future<int> embedWhenIdle({
+    Duration idle = const Duration(seconds: 5),
+    Duration every = const Duration(minutes: 15),
+    @visibleForTesting BackfillPolicy? policy,
+  }) async {
+    try {
+      await SchedulerBinding.instance.endOfFrame;
+      await Future<void>.delayed(idle);
+      if (Platform.isAndroid) {
+        if (_disposing != null || (await BackgroundMail.power()).powerSave) {
+          return 0;
+        }
+        final result = await worker.backfillVectors(
+          policy: policy ?? catchUpPolicy,
+          recentOnly: true,
+        );
+        return result?.embedded ?? 0;
+      }
+      // The worker counts what is left: nothing is read here.
+      var embedded = 0;
+      while (_disposing == null) {
+        final result = await worker.backfillVectors(
+          policy: policy ?? desktopBackfillPolicy,
+        );
+        embedded += result?.embedded ?? 0;
+        if (result == null || result.left <= 0) break;
+        await Future<void>.delayed(every);
+      }
+      return embedded;
+    } on Object catch (e) {
+      // Tried again at the next start; nothing needs the vectors.
+      debugPrint('vectors: ${e.runtimeType}');
       return 0;
     }
   }
@@ -423,13 +480,20 @@ abstract final class AppStartup {
         key = DatabaseKey.fromBytes(_hexToBytes(stored));
       }
       final store = MailStore.open(path, key);
+      // How the background isolates read the model; nothing is read now.
+      final embeddingModel = EmbeddingModel.loader();
       final SyncWorker worker;
       try {
         // Drafts left on the device (the app stopped while writing) go to
         // the server's Drafts folder with the next sync.
         DraftStore(store).moveLeftoversToServer();
         worker = await SyncWorker.spawn(
-          SyncWorkerConfig(databasePath: path, key: key),
+          SyncWorkerConfig(
+            databasePath: path,
+            key: key,
+            // Read in the worker, when there is mail to embed.
+            embeddingModel: embeddingModel,
+          ),
           credentials: KeychainCredentials(keychain),
           syncCodes: KeychainSyncCodes(keychain),
         );
@@ -443,14 +507,16 @@ abstract final class AppStartup {
         worker,
         databasePath: path,
         databaseKey: key,
+        embeddingModel: embeddingModel,
       );
       await services.lock.start();
       // Mail stored by an older version (or with older rules) is sorted
       // again once the mail screen is up, then its search words counted.
       unawaited(
-        services.resortWhenIdle().then(
-          (_) => services.countSearchWordsWhenIdle(),
-        ),
+        services
+            .resortWhenIdle()
+            .then((_) => services.countSearchWordsWhenIdle())
+            .then((_) => services.embedWhenIdle()),
       );
       return StartupReady(services);
     } on SecretStoreUnavailableException catch (e) {

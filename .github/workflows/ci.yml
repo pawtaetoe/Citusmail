@@ -77,6 +77,10 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Dependency policy
         run: dart run repo_tools:check_dependencies
+      # The bundled embedding model must be the file its manifest
+      # describes (built by tool/embeddings/build_asset.py).
+      - name: Embedding model matches its manifest
+        run: tool/embeddings/check_asset.sh
       - name: No network libraries in shipped code
         run: dart run repo_tools:check_imports
       - name: Formatting
@@ -131,6 +135,9 @@ jobs:
         run: dart test
       - name: Test mail_ai
         working-directory: packages/mail_ai
+        run: dart test
+      - name: Test mail_embed
+        working-directory: packages/mail_embed
         run: dart test
       - name: Test background_clipboard
         working-directory: packages/background_clipboard
@@ -244,6 +251,7 @@ jobs:
         run: >-
           shellcheck packaging/linux/build-deb.sh packaging/flatpak/build-flatpak.sh
           packaging/android/build-aab.sh packaging/android/check-play-bundle.sh
+          tool/embeddings/check_asset.sh
       - uses: ./.github/actions/setup-flutter
       - run: flutter pub get --enforce-lockfile
       - working-directory: app

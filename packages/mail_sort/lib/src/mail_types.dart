@@ -5,6 +5,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mail_store/mail_store.dart' show MessageId;
+
+import 'mail_model.dart' show MailModel;
 import 'mail_type_seeds.dart';
 import 'subscriptions.dart';
 
@@ -35,6 +38,8 @@ final class MailSample {
     this.domain,
     this.senderName,
     this.bulk = false,
+    this.messageId,
+    this.embedding,
   });
 
   /// The sender's address (`notifications@github.com`).
@@ -52,6 +57,26 @@ final class MailSample {
 
   /// From a mailing list (`List-Id` or `List-Unsubscribe`).
   final bool bulk;
+
+  /// The stored email it was read from, if any (to find its vector).
+  final MessageId? messageId;
+
+  /// Its vector from the on-device embedding (256 signed bytes, made with
+  /// [MailModel.embeddingTag]), once made; null until then, and the
+  /// model reads the other features alone.
+  final Int8List? embedding;
+
+  /// This email with its [embedding].
+  MailSample withEmbedding(Int8List? embedding) => MailSample(
+    subject: subject,
+    text: text,
+    address: address,
+    domain: domain,
+    senderName: senderName,
+    bulk: bulk,
+    messageId: messageId,
+    embedding: embedding,
+  );
 }
 
 /// Turns a [MailSample] into a few hundred hashed features: subject words

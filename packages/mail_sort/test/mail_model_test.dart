@@ -138,8 +138,9 @@ void main() {
     });
 
     test('the weights are small', () {
-      // Base64 text, as shipped; the decoded weights are a quarter less.
-      expect(MailModel.shippedBytes, lessThan(400 * 1024));
+      // Base64 text, as shipped (both sets: without and with vectors);
+      // the decoded weights are a quarter less.
+      expect(MailModel.shippedBytes, lessThan(800 * 1024));
     });
 
     test('the weights are stored and read back exactly', () {

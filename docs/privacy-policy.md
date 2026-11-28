@@ -39,6 +39,14 @@ emails) and the writing hints while you write, run entirely on the
 device. The optional AI assistant is the
 one exception you can choose: see below.
 
+To tell what an email is about in any language, the app turns each
+email's sender name, subject and first lines into a short list of
+numbers (a "vector") with a small language model that ships with the app
+and runs on the device. The vectors are stored encrypted with your mail
+and deleted with it (those of emails you corrected stay with what the app
+learned, until you choose "Forget what it learned"); they are used only
+on the device and are never synced or sent anywhere.
+
 ## Services the app connects to
 
 | Service | When | What is sent |

@@ -10,6 +10,7 @@ import 'package:citusmail/src/features/discover/ui/whats_new.dart';
 import 'package:citusmail/src/services/app_services.dart';
 import 'package:citusmail/src/services/secret_store.dart';
 import 'package:mail_ai/mail_ai.dart';
+import 'package:mail_embed/mail_embed.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
@@ -86,10 +87,14 @@ final class TestApp {
   /// With [readsInIsolate], long reads run in a helper isolate as in the
   /// app ([AppServices.reads]); dispose such an app with real time
   /// running (in `tester.runAsync` in a widget test).
+  ///
+  /// With [embeddingModel], the sync worker and the helper isolate read
+  /// the text embedding with it (by default they have none).
   static Future<TestApp> create({
     WebClient? web,
     AiProviderFactory? aiProviders,
     bool readsInIsolate = false,
+    EmbeddingBytes? embeddingModel,
   }) async {
     final directory = Directory.systemTemp.createTempSync('citusmail_app_test');
 
@@ -209,7 +214,12 @@ final class TestApp {
       searchableText: 'Visible body text.',
     );
     final worker = await SyncWorker.spawn(
-      SyncWorkerConfig(databasePath: path, key: key, connector: _offline),
+      SyncWorkerConfig(
+        databasePath: path,
+        key: key,
+        connector: _offline,
+        embeddingModel: embeddingModel,
+      ),
       credentials: const _NoPassword(),
     );
     return TestApp._(
@@ -227,6 +237,7 @@ final class TestApp {
         // Fast PIN hashing: the real strength is tested in pin_hasher_test.
         pinRounds: 1000,
         aiProviders: aiProviders ?? _noAi,
+        embeddingModel: embeddingModel,
       ),
       key,
     );
