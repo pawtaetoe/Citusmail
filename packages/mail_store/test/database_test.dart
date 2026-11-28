@@ -476,7 +476,10 @@ void main() {
       temp.store = MailStore.open(temp.path, temp.key);
       final vectors = temp.store.vectors;
       expect(
-        temp.store.database.select('SELECT count(*) FROM messages').first[0],
+        temp.store.database
+            .select('SELECT count(*) FROM messages')
+            .first
+            .columnAt(0),
         2,
       );
       // Nothing is made while opening: every email is waiting, newest first.
@@ -502,7 +505,8 @@ void main() {
       expect(
         temp.store.database
             .select('SELECT count(*) FROM message_vectors')
-            .first[0],
+            .first
+            .columnAt(0),
         0,
       );
     });
