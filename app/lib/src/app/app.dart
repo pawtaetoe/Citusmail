@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/appearance.dart';
 import '../core/theme/citusmail_theme.dart';
+import '../core/widgets/ui/ui.dart';
 import '../features/accounts/state/new_setup.dart';
 import '../features/accounts/state/setup_controller.dart';
 import '../features/accounts/ui/receive_accounts_page.dart';
@@ -268,7 +269,7 @@ class _Problem extends StatelessWidget {
                 Text(message, textAlign: TextAlign.center),
                 if (actionLabel != null) ...[
                   const SizedBox(height: 24),
-                  FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+                  CitusButton(onPressed: onAction, child: Text(actionLabel!)),
                 ],
               ],
             ),

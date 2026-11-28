@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
 import 'accounts_page.dart' show AccountWords;
@@ -43,7 +44,6 @@ final class AccountDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final a = account;
     const date = AccountWords.day;
 
@@ -84,10 +84,11 @@ final class AccountDetailPage extends StatelessWidget {
         ],
       ),
       actions: [
-        TextButton.icon(
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.hide,
           onPressed: () => Navigator.pop(context, true),
-          icon: const Icon(AppIcons.hide, size: 18),
-          label: const Text('Not an account'),
+          child: const Text('Not an account'),
         ),
       ],
       children: [
@@ -111,33 +112,32 @@ final class AccountDetailPage extends StatelessWidget {
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
+          child: CitusButton(
+            variant: CitusButtonVariant.outline,
+            icon: AppIcons.search,
             onPressed: () => _searchAll(context),
-            icon: const Icon(AppIcons.search),
-            label: Text('Search all mail from ${a.name}'),
+            child: Text('Search all mail from ${a.name}'),
           ),
         ),
         const SizedBox(height: 8),
-        Card(
-          color: colors.surfaceContainerHigh,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(AppIcons.tip),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'No longer use it? To close it, sign in on the '
-                    '${a.name} website or app and look for "Delete '
-                    'account" or "Close account" in its settings. '
-                    'Citusmail doesn\'t open their site for you: go '
-                    'there yourself, so you know it is the real one.',
-                  ),
+        CitusCard(
+          margin: const EdgeInsets.all(4),
+          muted: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(AppIcons.tip),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'No longer use it? To close it, sign in on the '
+                  '${a.name} website or app and look for "Delete '
+                  'account" or "Close account" in its settings. '
+                  'Citusmail doesn\'t open their site for you: go '
+                  'there yourself, so you know it is the real one.',
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         for (final MapEntry(key: year, value: records) in byYear.entries)

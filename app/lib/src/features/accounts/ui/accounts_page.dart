@@ -9,9 +9,9 @@ import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
-import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../found/ui/found_parts.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -194,9 +194,9 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
                   prefixIcon: const Icon(AppIcons.search),
                   suffixIcon: _search.text.isEmpty
                       ? null
-                      : IconButton(
+                      : CitusButton.icon(
                           tooltip: 'Clear',
-                          icon: const Icon(AppIcons.close),
+                          icon: AppIcons.close,
                           onPressed: _search.clear,
                         ),
                 ),
@@ -209,27 +209,22 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
                 child: Row(
                   spacing: 8,
                   children: [
-                    SegmentedButton<_Sort>(
-                      showSelectedIcon: false,
+                    CitusSegmented<_Sort>(
                       segments: const [
-                        ButtonSegment(
-                          value: _Sort.recent,
-                          label: Text('Recent'),
-                        ),
-                        ButtonSegment(value: _Sort.name, label: Text('A–Z')),
+                        CitusSegment(_Sort.recent, 'Recent'),
+                        CitusSegment(_Sort.name, 'A–Z'),
                       ],
-                      selected: {_sort},
-                      onSelectionChanged: (s) =>
-                          setState(() => _sort = s.single),
+                      selected: _sort,
+                      onChanged: (s) => setState(() => _sort = s),
                     ),
-                    FilterChip(
+                    CitusChip(
                       label: const Text('Not heard from in 2+ years'),
                       selected: _quietOnly,
                       onSelected: (on) => setState(() => _quietOnly = on),
                     ),
                     if (addresses.length > 1)
                       for (final address in addresses)
-                        FilterChip(
+                        CitusChip(
                           label: Text(address),
                           selected: _address == address,
                           onSelected: (on) =>
@@ -291,33 +286,31 @@ final class _Header extends StatelessWidget {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              count == 1
-                  ? '1 service has an account with your email'
-                  : '$count services have an account with your email',
-              style: theme.textTheme.titleLarge,
-            ),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            count == 1
+                ? '1 service has an account with your email'
+                : '$count services have an account with your email',
+            style: theme.textTheme.titleLarge,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Found in welcome emails, sign-in codes, password resets and '
+            'security alerts on this device. Handy after a data breach, '
+            'when you change your email address, or to close accounts you '
+            'no longer use.',
+            style: muted,
+          ),
+          if (quiet > 0) ...[
             const SizedBox(height: 6),
-            Text(
-              'Found in welcome emails, sign-in codes, password resets and '
-              'security alerts on this device. Handy after a data breach, '
-              'when you change your email address, or to close accounts you '
-              'no longer use.',
-              style: muted,
-            ),
-            if (quiet > 0) ...[
-              const SizedBox(height: 6),
-              Text('$quiet not heard from in over two years.', style: muted),
-            ],
+            Text('$quiet not heard from in over two years.', style: muted),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -344,9 +337,9 @@ final class _AccountTile extends StatelessWidget {
       if (a.has(AccountEvidence.paid)) 'Paid',
       if (a.closed) 'Closed',
     ];
-    return Card(
+    return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      clipBehavior: Clip.antiAlias,
+      padding: EdgeInsets.zero,
       child: InkWell(
         key: ValueKey('account-${a.company}'),
         onTap: onSelect,
@@ -385,7 +378,7 @@ final class _AccountTile extends StatelessWidget {
                         child: Wrap(
                           spacing: 6,
                           runSpacing: 4,
-                          children: [for (final t in tags) AppBadge(t)],
+                          children: [for (final t in tags) CitusBadge(t)],
                         ),
                       ),
                   ],
@@ -442,32 +435,31 @@ final class _HowDialog extends StatelessWidget {
       showDialog<void>(context: context, builder: (_) => _HowDialog(services));
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('How is this found?'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Citusmail looks at the mail on this device for welcome and "confirm '
-            'your email" messages, sign-in codes, password resets, new sign-in '
-            'alerts, account changes and receipts. Each company is listed once, '
-            'with the address its mail was sent to.\n\n'
-            'Mail from people, replies and forwards, newsletters and one-off shop '
-            'receipts are left out. Older mail that is no longer on this device '
-            'cannot be seen, so some accounts may be missing. Nothing is sent '
-            'anywhere. If something listed is not an account, open it and choose '
-            '"Not an account".',
-          ),
-          const SizedBox(height: 12),
-          // Its own switch, here where it fills the page.
-          AutoReadSwitch(services: services),
-        ],
-      ),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Citusmail looks at the mail on this device for welcome and "confirm '
+          'your email" messages, sign-in codes, password resets, new sign-in '
+          'alerts, account changes and receipts. Each company is listed once, '
+          'with the address its mail was sent to.\n\n'
+          'Mail from people, replies and forwards, newsletters and one-off shop '
+          'receipts are left out. Older mail that is no longer on this device '
+          'cannot be seen, so some accounts may be missing. Nothing is sent '
+          'anywhere. If something listed is not an account, open it and choose '
+          '"Not an account".',
+        ),
+        const SizedBox(height: 12),
+        // Its own switch, here where it fills the page.
+        AutoReadSwitch(services: services),
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('OK'),
       ),

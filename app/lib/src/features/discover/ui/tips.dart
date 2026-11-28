@@ -8,6 +8,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../state/feature_id.dart';
@@ -175,12 +176,6 @@ final class _TipCardState extends State<TipCard> {
   /// Where the tip's text starts: the icon (20) and the gap after it.
   static const _textInset = 20 + _iconGap;
 
-  /// A text button whose label sits on the text's edge, still 48 tall.
-  static final _flush = TextButton.styleFrom(
-    padding: EdgeInsets.zero,
-    minimumSize: const Size(0, 48),
-  );
-
   Tips get _tips => Tips(widget.controller.services.store);
 
   @override
@@ -244,16 +239,18 @@ final class _TipCardState extends State<TipCard> {
                 spacing: 20,
                 children: [
                   if (tip.action case final action?)
-                    TextButton(
-                      style: _flush,
+                    CitusButton(
+                      variant: CitusButtonVariant.link,
+                      flush: true,
                       onPressed: () {
                         close();
                         tip.onAction?.call(context, widget.controller);
                       },
                       child: Text(action),
                     ),
-                  TextButton(
-                    style: _flush,
+                  CitusButton(
+                    variant: CitusButtonVariant.link,
+                    flush: true,
                     onPressed: () {
                       close();
                       _tips.enabled = false;

@@ -8,6 +8,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_settings.dart';
 import '../../inbox/state/mail_controller.dart';
 
@@ -104,10 +105,8 @@ final class _NotRight extends StatelessWidget {
   final StoredMessage message;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<MessageCategory>(
-    key: const ValueKey('ai-sort-not-right'),
-    tooltip: 'Choose where it belongs',
-    itemBuilder: (_) => [
+  Widget build(BuildContext context) => CitusMenu(
+    items: [
       for (final category in const [
         MessageCategory.general,
         MessageCategory.notifications,
@@ -115,25 +114,22 @@ final class _NotRight extends StatelessWidget {
         MessageCategory.codes,
       ])
         if (category != message.category)
-          PopupMenuItem(
+          CitusMenuItem(
             key: ValueKey('ai-sort-to-${category.name}'),
-            value: category,
+            onSelected: () => _correct(context, category),
             child: Text(
               'Put it in '
               '${MailText.section(AiSortNotice.sectionOf(category))}',
             ),
           ),
     ],
-    onSelected: (category) => _correct(context, category),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Text(
-        'Not right?',
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.primary,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+    builder: (context, menu) => CitusButton(
+      key: const ValueKey('ai-sort-not-right'),
+      tooltip: 'Choose where it belongs',
+      variant: CitusButtonVariant.link,
+      trailingIcon: AppIcons.expand,
+      onPressed: menu.toggleOpen,
+      child: const Text('Not right?'),
     ),
   );
 

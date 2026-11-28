@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import 'features.dart';
 
@@ -60,7 +61,8 @@ final class DiscoverPage extends StatelessWidget {
                     leading: Icon(f.icon),
                     title: Text(f.title),
                     subtitle: Text(f.sentence),
-                    trailing: TextButton(
+                    trailing: CitusButton(
+                      variant: CitusButtonVariant.link,
                       onPressed: () => f.open(context, controller),
                       child: Text('Open', semanticsLabel: 'Open ${f.title}'),
                     ),

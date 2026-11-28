@@ -9,6 +9,7 @@ import '../../../app/app.dart' show appName;
 import '../../../core/state/validation.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../reader/state/summaries.dart';
 import 'ai_feature_tiles.dart';
@@ -152,18 +153,18 @@ final class _ProviderTile extends StatelessWidget {
   Future<void> _remove(BuildContext context) async {
     final yes = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CitusDialog(
         title: Text('Remove ${kind.label}?'),
-        content: const Text(
-          'Its key is deleted from this device. Features that used it stop '
-          'until you choose another provider.',
-        ),
+        description:
+            'Its key is deleted from this device. Features that used it stop '
+            'until you choose another provider.',
         actions: [
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.outline,
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          CitusButton(
             key: const ValueKey('ai-remove-confirm'),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Remove'),
@@ -190,10 +191,10 @@ final class _ProviderTile extends StatelessWidget {
           [?address, masked == null ? 'No key' : 'Key $masked'].join('\n'),
         ),
         onTap: () => AiProviderDialog.show(context, ai, kind: kind),
-        trailing: IconButton(
+        trailing: CitusButton.icon(
           key: ValueKey('ai-remove-${kind.id}'),
           tooltip: 'Remove ${kind.label}',
-          icon: const Icon(AppIcons.delete),
+          icon: AppIcons.delete,
           onPressed: () => _remove(context),
         ),
       );
@@ -426,151 +427,144 @@ final class _AiProviderDialogState extends State<AiProviderDialog> {
   Widget build(BuildContext context) {
     final models = _models;
     final colors = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return CitusDialog(
       title: Text(
         widget.kind == null ? 'Add a provider' : 'Change ${_kind.label}',
       ),
-      scrollable: true,
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.kind == null)
-              DropdownButtonFormField<AiProviderKind>(
-                isExpanded: true,
-                key: const ValueKey('ai-provider-kind'),
-                initialValue: _kind,
-                decoration: const InputDecoration(
-                  labelText: 'Provider',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  for (final k in AiProviderKind.values)
-                    DropdownMenuItem(value: k, child: Text(k.label)),
-                ],
-                onChanged: _busy
-                    ? null
-                    : (k) {
-                        if (k == null) return;
-                        _kind = k;
-                        _model.clear();
-                        _changed();
-                      },
-              ),
-            if (_kind == AiProviderKind.custom) ...[
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('ai-address'),
-                controller: _address,
-                enabled: !_busy,
-                autocorrect: false,
-                enableSuggestions: false,
-                keyboardType: TextInputType.url,
-                onChanged: (_) => _changed(),
-                decoration: InputDecoration(
-                  labelText: 'Endpoint address',
-                  hintText: 'https://openrouter.ai/api/v1',
-                  helperText:
-                      'Secure https, or http only to your own computer or '
-                      'network',
-                  errorText: _typed(_address, _endpoint),
-                  errorMaxLines: 3,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
+      width: 460,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.kind == null)
+            CitusSelect<AiProviderKind>(
+              key: const ValueKey('ai-provider-kind'),
+              variant: CitusSelectVariant.field,
+              label: 'Provider',
+              value: _kind,
+              options: [
+                for (final k in AiProviderKind.values)
+                  CitusSelectOption(k, k.label),
+              ],
+              onChanged: _busy
+                  ? null
+                  : (k) {
+                      _kind = k;
+                      _model.clear();
+                      _changed();
+                    },
+            ),
+          if (_kind == AiProviderKind.custom) ...[
             const SizedBox(height: 12),
             TextField(
-              key: const ValueKey('ai-key'),
-              controller: _key,
+              key: const ValueKey('ai-address'),
+              controller: _address,
               enabled: !_busy,
-              obscureText: !_showKey,
               autocorrect: false,
               enableSuggestions: false,
+              keyboardType: TextInputType.url,
               onChanged: (_) => _changed(),
               decoration: InputDecoration(
-                labelText: _kind.needsKey ? 'API key' : 'API key (optional)',
-                helperText: _keyHelp,
-                helperMaxLines: 3,
-                errorText: _typed(_key, _keyRule),
-                errorMaxLines: 2,
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  tooltip: _showKey ? 'Hide key' : 'Show key',
-                  icon: Icon(
-                    _showKey ? AppIcons.hidePassword : AppIcons.showPassword,
-                  ),
-                  onPressed: () => setState(() => _showKey = !_showKey),
-                ),
+                labelText: 'Endpoint address',
+                hintText: 'https://openrouter.ai/api/v1',
+                helperText:
+                    'Secure https, or http only to your own computer or '
+                    'network',
+                errorText: _typed(_address, _endpoint),
+                errorMaxLines: 3,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'The key stays in this device\'s keychain. Requests are paid '
-              'from your account with the provider.',
-              style: Theme.of(context).textTheme.bodySmall,
+          ],
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('ai-key'),
+            controller: _key,
+            enabled: !_busy,
+            obscureText: !_showKey,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) => _changed(),
+            decoration: InputDecoration(
+              labelText: _kind.needsKey ? 'API key' : 'API key (optional)',
+              helperText: _keyHelp,
+              helperMaxLines: 3,
+              errorText: _typed(_key, _keyRule),
+              errorMaxLines: 2,
+              suffixIcon: IconButton(
+                tooltip: _showKey ? 'Hide key' : 'Show key',
+                icon: Icon(
+                  _showKey ? AppIcons.hidePassword : AppIcons.showPassword,
+                ),
+                onPressed: () => setState(() => _showKey = !_showKey),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'The key stays in this device\'s keychain. Requests are paid '
+            'from your account with the provider.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CitusButton(
+              key: const ValueKey('ai-test-key'),
+              variant: CitusButtonVariant.outline,
+              icon: AppIcons.apiKey,
+              onPressed: _busy ? null : _test,
+              child: const Text('Test key'),
+            ),
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(),
+          ],
+          if (_error case final error?) ...[
+            const SizedBox(height: 12),
+            Text(error, style: TextStyle(color: colors.error)),
+          ],
+          if (models != null && models.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(AppIcons.success, size: 18, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'The key works: ${models.length} '
+                    'model${models.length == 1 ? '' : 's'}.',
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                key: const ValueKey('ai-test-key'),
-                onPressed: _busy ? null : _test,
-                icon: const Icon(AppIcons.apiKey, size: 18),
-                label: const Text('Test key'),
-              ),
+            DropdownMenu<String>(
+              key: const ValueKey('ai-model'),
+              controller: _model,
+              expandedInsets: EdgeInsets.zero,
+              label: const Text('Model'),
+              helperText:
+                  'Larger models write better; smaller ones cost '
+                  'less.',
+              requestFocusOnTap: false,
+              menuHeight: 320,
+              dropdownMenuEntries: [
+                for (final m in models)
+                  DropdownMenuEntry(value: m.id, label: m.name),
+              ],
+              onSelected: (id) => setState(() => _model.text = id ?? ''),
             ),
-            if (_busy) ...[
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(),
-            ],
-            if (_error case final error?) ...[
-              const SizedBox(height: 12),
-              Text(error, style: TextStyle(color: colors.error)),
-            ],
-            if (models != null && models.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(AppIcons.success, size: 18, color: colors.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'The key works: ${models.length} '
-                      'model${models.length == 1 ? '' : 's'}.',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownMenu<String>(
-                key: const ValueKey('ai-model'),
-                controller: _model,
-                expandedInsets: EdgeInsets.zero,
-                label: const Text('Model'),
-                helperText:
-                    'Larger models write better; smaller ones cost '
-                    'less.',
-                requestFocusOnTap: false,
-                menuHeight: 320,
-                dropdownMenuEntries: [
-                  for (final m in models)
-                    DropdownMenuEntry(value: m.id, label: m.name),
-                ],
-                onSelected: (id) => setState(() => _model.text = id ?? ''),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: _busy ? null : () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        CitusButton(
           key: const ValueKey('ai-save-provider'),
           onPressed: _busy || models == null || models.isEmpty ? null : _save,
           child: const Text('Save'),
@@ -683,75 +677,70 @@ final class _DefaultModelDialogState extends State<_DefaultModelDialog> {
   Widget build(BuildContext context) {
     final ai = widget.ai;
     final models = _models ?? const <AiModel>[];
-    return AlertDialog(
+    return CitusDialog(
       title: const Text('Provider and model'),
-      scrollable: true,
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'What the features use. Larger models write better; smaller '
-              'ones are faster and cost less.',
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<AiProviderKind>(
-              isExpanded: true,
-              key: const ValueKey('ai-default-provider'),
-              initialValue: _kind,
-              decoration: const InputDecoration(
-                labelText: 'Provider',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final k in ai.providerSettings.configured)
-                  DropdownMenuItem(value: k, child: Text(k.label)),
-              ],
-              onChanged: (k) {
-                if (k == null || k == _kind) return;
-                _kind = k;
-                _model.clear();
-                _load();
-              },
-            ),
-            const SizedBox(height: 16),
-            DropdownMenu<String>(
-              key: const ValueKey('ai-default-model-menu'),
-              controller: _model,
-              expandedInsets: EdgeInsets.zero,
-              label: const Text('Model'),
-              errorText: _model.text.trim().isEmpty
-                  ? null
-                  : const ModelId()(_model.text).reason,
-              menuHeight: 320,
-              dropdownMenuEntries: [
-                for (final m in models)
-                  DropdownMenuEntry(value: m.id, label: m.name),
-              ],
-              onSelected: (id) => _model.text = id ?? _model.text,
-            ),
-            if (_busy) ...[
-              const SizedBox(height: 12),
-              const LinearProgressIndicator(),
+      width: 440,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'What the features use. Larger models write better; smaller '
+            'ones are faster and cost less.',
+          ),
+          const SizedBox(height: 16),
+          CitusSelect<AiProviderKind>(
+            key: const ValueKey('ai-default-provider'),
+            variant: CitusSelectVariant.field,
+            label: 'Provider',
+            value: _kind,
+            options: [
+              for (final k in ai.providerSettings.configured)
+                CitusSelectOption(k, k.label),
             ],
-            if (_error case final error?) ...[
-              const SizedBox(height: 12),
-              Text(
-                error,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+            onChanged: (k) {
+              if (k == _kind) return;
+              _kind = k;
+              _model.clear();
+              _load();
+            },
+          ),
+          const SizedBox(height: 16),
+          DropdownMenu<String>(
+            key: const ValueKey('ai-default-model-menu'),
+            controller: _model,
+            expandedInsets: EdgeInsets.zero,
+            label: const Text('Model'),
+            errorText: _model.text.trim().isEmpty
+                ? null
+                : const ModelId()(_model.text).reason,
+            menuHeight: 320,
+            dropdownMenuEntries: [
+              for (final m in models)
+                DropdownMenuEntry(value: m.id, label: m.name),
             ],
+            onSelected: (id) => _model.text = id ?? _model.text,
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(),
           ],
-        ),
+          if (_error case final error?) ...[
+            const SizedBox(height: 12),
+            Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
       ),
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        CitusButton(
           key: const ValueKey('ai-default-save'),
           onPressed: switch (const ModelId()(_model.text)) {
             Valid(:final value) => () {
@@ -1083,7 +1072,7 @@ final class _NumbersDialogState extends State<_NumbersDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: Text(widget.title),
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -1108,7 +1097,6 @@ final class _NumbersDialogState extends State<_NumbersDialog> {
               errorText: _fields[i].text.trim().isEmpty
                   ? null
                   : _check(_fields[i]).reason,
-              border: const OutlineInputBorder(),
             ),
           ),
         ],
@@ -1116,16 +1104,18 @@ final class _NumbersDialogState extends State<_NumbersDialog> {
     ),
     actions: [
       if (widget.canReset)
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: () =>
               Navigator.pop(context, (reset: true, values: <double?>[])),
           child: const Text('Reset'),
         ),
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(
+      CitusButton(
         key: const ValueKey('ai-number-save'),
         onPressed: _values == null ? null : _save,
         child: const Text('Save'),

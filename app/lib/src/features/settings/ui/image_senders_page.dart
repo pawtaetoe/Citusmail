@@ -7,6 +7,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 
 /// Settings > Images: the senders whose images load without asking.
@@ -53,7 +54,8 @@ final class _ImageSendersPageState extends State<ImageSendersPage> {
             ListTile(
               leading: const Icon(AppIcons.image),
               title: Text(sender.address),
-              trailing: TextButton(
+              trailing: CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: () {
                   _senders.remove(sender.id);
                   setState(() {});

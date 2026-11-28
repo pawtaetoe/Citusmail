@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/ui/command_bar.dart';
 import '../../organise/ui/move_dialog.dart';
@@ -137,52 +138,51 @@ final class MailKeyboardShortcuts extends StatelessWidget {
     MailController? controller,
   }) => showDialog<void>(
     context: context,
-    builder: (dialog) => AlertDialog(
+    builder: (dialog) => CitusDialog(
       title: const Text('Keyboard shortcuts'),
-      content: SizedBox(
-        width: 380,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final s in [
-              ...shortcuts,
-              if (controller != null && CommandBar.fits(context))
-                _Shortcut(
-                  CommandBar.keys,
-                  'Command bar: emails, folders, settings, actions',
-                ),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 110,
-                      child: Text(
-                        s.keys,
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w600,
-                        ),
+      width: 380,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final s in [
+            ...shortcuts,
+            if (controller != null && CommandBar.fits(context))
+              _Shortcut(
+                CommandBar.keys,
+                'Command bar: emails, folders, settings, actions',
+              ),
+          ])
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 110,
+                    child: Text(
+                      s.keys,
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Expanded(child: Text(s.description)),
-                  ],
-                ),
+                  ),
+                  Expanded(child: Text(s.description)),
+                ],
               ),
-          ],
-        ),
+            ),
+        ],
       ),
       actions: [
         if (controller != null && CommandBar.fits(context))
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.outline,
             onPressed: () {
               Navigator.pop(dialog);
               unawaited(CommandBar.show(context, controller));
             },
             child: const Text('Open the command bar'),
           ),
-        FilledButton(
+        CitusButton(
           onPressed: () => Navigator.pop(dialog),
           child: const Text('Done'),
         ),

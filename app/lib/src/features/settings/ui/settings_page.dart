@@ -15,6 +15,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/appearance.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../../services/app_services.dart';
 import '../../../services/latest_code.dart';
@@ -654,7 +655,8 @@ final class _SettingsPageState extends State<SettingsPage> {
               'Copy a new code from Quick Settings, without opening the app',
               more: SettingsPage.codeTileExplanation,
             ),
-            trailing: TextButton(
+            trailing: CitusButton(
+              variant: CitusButtonVariant.link,
               onPressed: _addCodeTile,
               child: const Text('Add'),
             ),
@@ -680,11 +682,12 @@ final class _SettingsPageState extends State<SettingsPage> {
     if (answer != TileRequest.unsupported) return;
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CitusDialog(
         title: const Text('Add “Latest code”'),
         content: const Text(SettingsPage.codeTileHowTo),
         actions: [
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.outline,
             onPressed: () => Navigator.pop(context),
             child: const Text('OK'),
           ),
@@ -964,16 +967,13 @@ final class _SettingsPageState extends State<SettingsPage> {
             contentPadding: const EdgeInsets.only(left: 72, right: 16),
             title: const Text('Lock'),
             subtitle: const Text('After leaving the app'),
-            trailing: DropdownButton<LockTimeout>(
+            trailing: CitusSelect<LockTimeout>(
               value: _lock.timeout,
-              underline: const SizedBox.shrink(),
-              items: [
+              options: [
                 for (final t in LockTimeout.values)
-                  DropdownMenuItem(value: t, child: Text(t.label)),
+                  CitusSelectOption(t, t.label),
               ],
-              onChanged: (t) {
-                if (t != null) setState(() => _lock.timeout = t);
-              },
+              onChanged: (t) => setState(() => _lock.timeout = t),
             ),
           ),
         ),
@@ -1108,23 +1108,17 @@ final class _SettingsPageState extends State<SettingsPage> {
           leading: const Icon(AppIcons.theme),
           title: const Text('Theme'),
           subtitle: const Text('Light, dark, or as your device is set'),
-          trailing: DropdownButton<ThemeMode>(
+          trailing: CitusSelect<ThemeMode>(
             value: Appearance.read(store),
-            underline: const SizedBox.shrink(),
-            items: [
+            options: [
               for (final mode in [
                 ThemeMode.system,
                 ThemeMode.light,
                 ThemeMode.dark,
               ])
-                DropdownMenuItem(
-                  value: mode,
-                  child: Text(Appearance.label(mode)),
-                ),
+                CitusSelectOption(mode, Appearance.label(mode)),
             ],
-            onChanged: (mode) {
-              if (mode != null) setState(() => Appearance.choose(store, mode));
-            },
+            onChanged: (mode) => setState(() => Appearance.choose(store, mode)),
           ),
         ),
       ),
@@ -1574,7 +1568,8 @@ final class _SettingsSearchState extends State<_SettingsSearch> {
                     children: [
                       Text('No setting matches "$query".', style: muted),
                       if (widget.canDiscover)
-                        TextButton(
+                        CitusButton(
+                          variant: CitusButtonVariant.link,
                           onPressed: () =>
                               Navigator.pop(context, _SettingsSearch.discover),
                           child: const Text('See all features'),
@@ -1673,19 +1668,20 @@ final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
   Future<void> _forget() async {
     final forget = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CitusDialog(
         title: const Text('Forget what it learned?'),
-        content: const Text(
-          'Things that were left out because they looked like ones you '
-          'corrected are listed again. The ones you marked yourself stay '
-          'hidden.',
-        ),
+        description:
+            'Things that were left out because they looked like ones you '
+            'corrected are listed again. The ones you marked yourself stay '
+            'hidden.',
         actions: [
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.outline,
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          CitusButton(
+            variant: CitusButtonVariant.outline,
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Forget'),
           ),
@@ -1849,64 +1845,63 @@ final class _CodeCleanupDialogState extends State<_CodeCleanupDialog> {
         ),
       ),
     );
-    return AlertDialog(
+    return CitusDialog(
       title: const Text('Clean up old codes'),
-      contentPadding: const EdgeInsets.only(top: 12, bottom: 8),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                CodeCleanupText.explanation,
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-              ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              CodeCleanupText.explanation,
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
-            heading('When'),
-            RadioGroup<CodeCleanupAge>(
-              groupValue: age,
+          ),
+          heading('When'),
+          RadioGroup<CodeCleanupAge>(
+            groupValue: age,
+            onChanged: (a) {
+              if (a == null) return;
+              setState(() {
+                _settings.age = a;
+                if (a != CodeCleanupAge.off) _settings.agree();
+              });
+            },
+            child: Column(
+              children: [
+                for (final a in CodeCleanupAge.values)
+                  RadioListTile<CodeCleanupAge>(
+                    value: a,
+                    title: Text(CodeCleanupText.age(a)),
+                  ),
+              ],
+            ),
+          ),
+          if (age != CodeCleanupAge.off) ...[
+            heading('What happens'),
+            RadioGroup<CodeCleanupAction>(
+              groupValue: _settings.action,
               onChanged: (a) {
-                if (a == null) return;
-                setState(() {
-                  _settings.age = a;
-                  if (a != CodeCleanupAge.off) _settings.agree();
-                });
+                if (a != null) setState(() => _settings.action = a);
               },
               child: Column(
                 children: [
-                  for (final a in CodeCleanupAge.values)
-                    RadioListTile<CodeCleanupAge>(
+                  for (final a in CodeCleanupAction.values)
+                    RadioListTile<CodeCleanupAction>(
                       value: a,
-                      title: Text(CodeCleanupText.age(a)),
+                      title: Text(CodeCleanupText.action(a)),
                     ),
                 ],
               ),
             ),
-            if (age != CodeCleanupAge.off) ...[
-              heading('What happens'),
-              RadioGroup<CodeCleanupAction>(
-                groupValue: _settings.action,
-                onChanged: (a) {
-                  if (a != null) setState(() => _settings.action = a);
-                },
-                child: Column(
-                  children: [
-                    for (final a in CodeCleanupAction.values)
-                      RadioListTile<CodeCleanupAction>(
-                        value: a,
-                        title: Text(CodeCleanupText.action(a)),
-                      ),
-                  ],
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
+      contentPadding: const EdgeInsets.only(top: 12, bottom: 8),
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
           child: const Text('Done'),
         ),
@@ -2006,14 +2001,11 @@ final class _ExplainedState extends State<SettingExplained> {
         Text(widget.summary),
         if (_open)
           Padding(padding: const EdgeInsets.only(top: 4), child: Text(more)),
-        TextButton(
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 0),
-            minimumSize: const Size(0, 36),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-            textStyle: Theme.of(context).textTheme.labelMedium,
-          ),
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          size: CitusSize.sm,
+          flush: true,
+          compact: true,
           onPressed: () => setState(() => _open = !_open),
           child: Text(
             _open ? 'Show less' : 'Learn more',
@@ -2105,65 +2097,62 @@ final class _SafeBrowsingDialogState extends State<SafeBrowsingDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('Check links with Google Safe Browsing?'),
-    scrollable: true,
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    width: 420,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '$appName downloads Google\'s lists of dangerous sites and checks links you open '
+          'against them on this device. Only when a link looks like one on the lists is a '
+          'short piece of its fingerprint sent to Google to confirm; the link itself never is. '
+          'Google sees your IP address when the lists are downloaded.',
+        ),
+        if (!widget.safety.hasBuiltInKey) ...[
+          const SizedBox(height: 16),
           const Text(
-            '$appName downloads Google\'s lists of dangerous sites and checks links you open '
-            'against them on this device. Only when a link looks like one on the lists is a '
-            'short piece of its fingerprint sent to Google to confirm; the link itself never is. '
-            'Google sees your IP address when the lists are downloaded.',
+            'This copy of $appName needs your own Google API key with the Safe Browsing API '
+            'turned on (free, from Google Cloud). It stays in this device\'s keychain.',
           ),
-          if (!widget.safety.hasBuiltInKey) ...[
-            const SizedBox(height: 16),
-            const Text(
-              'This copy of $appName needs your own Google API key with the Safe Browsing API '
-              'turned on (free, from Google Cloud). It stays in this device\'s keychain.',
+          const SizedBox(height: 8),
+          TextField(
+            controller: _key,
+            enabled: !_busy,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'API key',
+              errorText: _key.text.trim().isEmpty
+                  ? null
+                  : LinkSafety.keyRule(_key.text).reason,
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _key,
-              enabled: !_busy,
-              autocorrect: false,
-              enableSuggestions: false,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: 'API key',
-                errorText: _key.text.trim().isEmpty
-                    ? null
-                    : LinkSafety.keyRule(_key.text).reason,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ],
-          if (_busy) ...[
-            const SizedBox(height: 16),
-            const LinearProgressIndicator(),
-            const SizedBox(height: 8),
-            const Text('Downloading the lists…'),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
+          ),
         ],
-      ),
+        if (_busy) ...[
+          const SizedBox(height: 16),
+          const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          const Text('Downloading the lists…'),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 16),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: _busy ? null : () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(
+      CitusButton(
         onPressed:
             _busy ||
                 (!widget.safety.hasBuiltInKey &&
@@ -2215,66 +2204,63 @@ final class _VirusTotalDialogState extends State<VirusTotalDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => CitusDialog(
     title: const Text('Ask VirusTotal?'),
-    scrollable: true,
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'When $appName flags an attachment or a link as risky, it can ask VirusTotal what '
-            'dozens of security vendors think of it, only when you tap "Check with VirusTotal".',
+    width: 420,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'When $appName flags an attachment or a link as risky, it can ask VirusTotal what '
+          'dozens of security vendors think of it, only when you tap "Check with VirusTotal".',
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'For a file, only its fingerprint (SHA-256) is sent; the file never is. For a link, '
+          'the address itself is sent. VirusTotal (Google) keeps what it is asked and sees your '
+          'IP address.',
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Use your own free API key from virustotal.com (your profile, "API key"). It stays in '
+          'this device\'s keychain.',
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _key,
+          enabled: !_busy,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: 'API key',
+            errorText: _key.text.trim().isEmpty
+                ? null
+                : VirusTotalChecks.keyRule(_key.text).reason,
+            errorMaxLines: 2,
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'For a file, only its fingerprint (SHA-256) is sent; the file never is. For a link, '
-            'the address itself is sent. VirusTotal (Google) keeps what it is asked and sees your '
-            'IP address.',
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Use your own free API key from virustotal.com (your profile, "API key"). It stays in '
-            'this device\'s keychain.',
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _key,
-            enabled: !_busy,
-            autocorrect: false,
-            enableSuggestions: false,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'API key',
-              errorText: _key.text.trim().isEmpty
-                  ? null
-                  : VirusTotalChecks.keyRule(_key.text).reason,
-              errorMaxLines: 2,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          if (_busy) ...[
-            const SizedBox(height: 16),
-            const LinearProgressIndicator(),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 16),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
+        ),
+        if (_busy) ...[
+          const SizedBox(height: 16),
+          const LinearProgressIndicator(),
         ],
-      ),
+        if (_error != null) ...[
+          const SizedBox(height: 16),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      ],
     ),
     actions: [
-      TextButton(
+      CitusButton(
+        variant: CitusButtonVariant.outline,
         onPressed: _busy ? null : () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(
+      CitusButton(
         onPressed: _busy || !VirusTotalChecks.keyRule(_key.text).isValid
             ? null
             : _turnOn,
@@ -2346,7 +2332,8 @@ final class _BackgroundChecksState extends State<_BackgroundChecks> {
           if (_limited)
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
+              child: CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: BackgroundMail.askToRunInBackground,
                 child: const Text('Allow in background'),
               ),

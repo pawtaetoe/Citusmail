@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../reader/ui/link_opener.dart';
 import '../state/reconnect.dart';
 
@@ -82,90 +83,84 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
   Widget build(BuildContext context) {
     final oauth = _account.usesOAuth;
     final appPassword = _known?.appPasswordUrl;
-    return AlertDialog(
+    return CitusDialog(
       title: Text(oauth ? 'Sign in again' : 'Update password'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      width: 400,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_account.email, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          if (oauth)
             Text(
-              _account.email,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            if (oauth)
-              Text(
-                'Your browser opens $_providerName\'s page. Sign in as ${_account.email}; '
-                '$appName never sees your password. Your mail stays as it is.',
-              )
-            else ...[
-              TextField(
-                controller: _password,
-                enabled: !_busy,
-                autofocus: true,
-                obscureText: !_showPassword,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: appPassword == null
-                      ? 'New password'
-                      : 'New app password',
-                  border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    tooltip: _showPassword ? 'Hide password' : 'Show password',
-                    icon: Icon(
-                      _showPassword
-                          ? AppIcons.hidePassword
-                          : AppIcons.showPassword,
-                    ),
-                    onPressed: () =>
-                        setState(() => _showPassword = !_showPassword),
-                  ),
-                ),
-                onSubmitted: (_) => _submitPassword(),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'It is checked with your mail server before it replaces the old one.',
-              ),
-              if (appPassword != null)
-                TextButton.icon(
-                  icon: const Icon(AppIcons.openExternal, size: 18),
-                  label: Text(
-                    'Create an app password (${Uri.parse(appPassword).host})',
+              'Your browser opens $_providerName\'s page. Sign in as ${_account.email}; '
+              '$appName never sees your password. Your mail stays as it is.',
+            )
+          else ...[
+            TextField(
+              controller: _password,
+              enabled: !_busy,
+              autofocus: true,
+              obscureText: !_showPassword,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: appPassword == null
+                    ? 'New password'
+                    : 'New app password',
+                suffixIcon: IconButton(
+                  tooltip: _showPassword ? 'Hide password' : 'Show password',
+                  icon: Icon(
+                    _showPassword
+                        ? AppIcons.hidePassword
+                        : AppIcons.showPassword,
                   ),
                   onPressed: () =>
-                      LinkOpener.launch(context, Uri.parse(appPassword)),
+                      setState(() => _showPassword = !_showPassword),
                 ),
-            ],
-            if (_busy) ...[
-              const SizedBox(height: 16),
-              const LinearProgressIndicator(),
-              const SizedBox(height: 8),
-              Text(
-                oauth
-                    ? 'Waiting for the sign-in in your browser…'
-                    : 'Checking…',
               ),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              onSubmitted: (_) => _submitPassword(),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'It is checked with your mail server before it replaces the old one.',
+            ),
+            if (appPassword != null)
+              CitusButton(
+                variant: CitusButtonVariant.link,
+                icon: AppIcons.openExternal,
+                onPressed: () =>
+                    LinkOpener.launch(context, Uri.parse(appPassword)),
+                child: Text(
+                  'Create an app password (${Uri.parse(appPassword).host})',
+                ),
               ),
-            ],
           ],
-        ),
+          if (_busy) ...[
+            const SizedBox(height: 16),
+            const LinearProgressIndicator(),
+            const SizedBox(height: 8),
+            Text(
+              oauth ? 'Waiting for the sign-in in your browser…' : 'Checking…',
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+        ],
       ),
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        CitusButton(
           onPressed: _busy
               ? null
               : oauth

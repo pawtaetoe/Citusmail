@@ -11,6 +11,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/state/mail_location.dart';
 import '../state/ask_mail_model.dart';
@@ -95,23 +96,21 @@ final class _AskMailPanelState extends State<AskMailPanel> {
   Future<bool> _confirm(String recipient) async =>
       await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => CitusDialog(
           title: Text('Send to $recipient?'),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: Text(
+          width: 440,
+          description:
               'Ask your mail sends ${AiFeatures.ask.sends} to $recipient, '
               'with your key. It looks for the matches on this device; '
               'nothing else from your mailbox is sent. You are asked this '
               'once.',
-            ),
-          ),
           actions: [
-            TextButton(
+            CitusButton(
+              variant: CitusButtonVariant.outline,
               onPressed: () => Navigator.pop(context, false),
               child: const Text('Cancel'),
             ),
-            FilledButton(
+            CitusButton(
               onPressed: () => Navigator.pop(context, true),
               child: const Text('Send'),
             ),
@@ -185,9 +184,9 @@ final class _Offer extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        ActionChip(
+        CitusChip(
           key: const ValueKey('ask-ai'),
-          avatar: const Icon(AppIcons.assistant, size: 18),
+          icon: AppIcons.assistant,
           label: const Text('Ask AI'),
           onPressed: onAsk,
         ),
@@ -388,10 +387,11 @@ final class _Working extends StatelessWidget {
       ),
       const SizedBox(width: 10),
       Expanded(child: Text(text)),
-      TextButton.icon(
+      CitusButton(
+        variant: CitusButtonVariant.link,
+        icon: AppIcons.stop,
         onPressed: onStop,
-        icon: const Icon(AppIcons.stop, size: 18),
-        label: const Text('Stop'),
+        child: const Text('Stop'),
       ),
     ],
   );
