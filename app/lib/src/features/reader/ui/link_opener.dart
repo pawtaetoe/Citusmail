@@ -7,6 +7,7 @@ import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_trust/mail_trust.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/widgets/ui/ui.dart';
 import 'trust_banner.dart';
 import 'virus_total_check.dart';
 
@@ -75,7 +76,7 @@ abstract final class LinkOpener {
 
     final open = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CitusDialog(
         title: Text(risky ? 'Open this link anyway?' : 'Open this link?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -117,22 +118,24 @@ abstract final class LinkOpener {
         // The safe choice is the prominent one when something is wrong.
         actions: risky
             ? [
-                TextButton(
+                CitusButton(
+                  variant: CitusButtonVariant.outline,
                   onPressed: () => Navigator.pop(context, true),
                   child: const Text('Open anyway'),
                 ),
-                FilledButton(
-                  autofocus: true,
+                CitusButton(
                   onPressed: () => Navigator.pop(context, false),
+                  autofocus: true,
                   child: const Text('Don\'t open'),
                 ),
               ]
             : [
-                TextButton(
+                CitusButton(
+                  variant: CitusButtonVariant.outline,
                   onPressed: () => Navigator.pop(context, false),
                   child: const Text('Cancel'),
                 ),
-                FilledButton(
+                CitusButton(
                   onPressed: () => Navigator.pop(context, true),
                   child: const Text('Open in browser'),
                 ),

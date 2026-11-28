@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_lookup/mail_lookup.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 
 /// "Check with VirusTotal" in a warning dialog: asks only when tapped,
 /// then says what VirusTotal knows.
@@ -82,10 +83,11 @@ class _VirusTotalCheckState extends State<VirusTotalCheck> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             )
-          : TextButton.icon(
-              icon: const Icon(AppIcons.virusTotal, size: 18),
-              label: const Text('Check with VirusTotal'),
+          : CitusButton(
+              variant: CitusButtonVariant.link,
+              icon: AppIcons.virusTotal,
               onPressed: _check,
+              child: const Text('Check with VirusTotal'),
             ),
     );
   }

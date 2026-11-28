@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../ai/state/ai_task.dart';
 import '../../ai/ui/ai_confirm_dialog.dart';
@@ -219,17 +220,17 @@ final class _SummaryPanelState extends State<SummaryPanel> {
                 const SizedBox(width: 10),
                 Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
                 if (running)
-                  IconButton(
+                  CitusButton.icon(
                     key: const ValueKey('summary-stop'),
                     tooltip: 'Stop',
-                    icon: const Icon(AppIcons.stop),
+                    icon: AppIcons.stop,
                     onPressed: _close,
                   )
                 else
-                  IconButton(
+                  CitusButton.icon(
                     key: const ValueKey('summary-close'),
                     tooltip: 'Close summary',
-                    icon: const Icon(AppIcons.close),
+                    icon: AppIcons.close,
                     onPressed: _close,
                   ),
               ],
@@ -282,7 +283,8 @@ final class _SummaryPanelState extends State<SummaryPanel> {
                   if (state is AiFailed)
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: TextButton(
+                      child: CitusButton(
+                        variant: CitusButtonVariant.link,
                         onPressed: () => _start(scope),
                         child: const Text('Try again'),
                       ),

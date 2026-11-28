@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_trust/mail_trust.dart';
 
+import '../../../core/widgets/ui/ui.dart';
 import 'attachment_saver.dart';
 import 'trust_banner.dart';
 import 'virus_total_check.dart';
@@ -50,7 +51,7 @@ abstract final class AttachmentSaveFlow {
   ) async =>
       await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => CitusDialog(
           title: const Text('Save this file anyway?'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -77,13 +78,14 @@ abstract final class AttachmentSaveFlow {
             ],
           ),
           actions: [
-            TextButton(
+            CitusButton(
+              variant: CitusButtonVariant.outline,
               onPressed: () => Navigator.pop(context, true),
               child: const Text('Save anyway'),
             ),
-            FilledButton(
-              autofocus: true,
+            CitusButton(
               onPressed: () => Navigator.pop(context, false),
+              autofocus: true,
               child: const Text('Don\'t save'),
             ),
           ],
