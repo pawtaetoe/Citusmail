@@ -10,6 +10,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 
 /// What the sign-off editor returns.
@@ -107,84 +108,80 @@ final class _SignOffEditorState extends State<SignOffEditor> {
   Widget build(BuildContext context) {
     final editing = widget.initial != null;
     final named = !widget.offerSaveForLater || _save;
-    return AlertDialog(
+    return CitusDialog(
       title: Text(editing ? 'Edit sign-off' : 'New sign-off'),
-      scrollable: true,
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (named) ...[
-              TextField(
-                key: const ValueKey('sign-off-name'),
-                controller: _name,
-                autofocus: !editing,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: 'Name',
-                  hintText: 'Work, Casual…',
-                  errorText: _checkedName.reason,
-                ),
-              ),
-              const SizedBox(height: CitusSpace.m),
-            ],
+      width: 420,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (named) ...[
             TextField(
-              key: const ValueKey('sign-off-text'),
-              controller: _text,
-              autofocus: !named,
-              minLines: 3,
-              maxLines: 8,
-              keyboardType: TextInputType.multiline,
+              key: const ValueKey('sign-off-name'),
+              controller: _name,
+              autofocus: !editing,
               textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'Sign-off',
-                hintText: 'Best regards,\nYour name',
-                helperText: 'Plain text, like a signature',
-                // An empty one only turns Add off: nothing typed yet is
-                // not a mistake.
-                errorText: _text.text.trim().isEmpty
-                    ? null
-                    : _checkedText.reason,
-                alignLabelWithHint: true,
+                labelText: 'Name',
+                hintText: 'Work, Casual…',
+                errorText: _checkedName.reason,
               ),
             ),
-            const SizedBox(height: CitusSpace.s),
+            const SizedBox(height: CitusSpace.m),
+          ],
+          TextField(
+            key: const ValueKey('sign-off-text'),
+            controller: _text,
+            autofocus: !named,
+            minLines: 3,
+            maxLines: 8,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Sign-off',
+              hintText: 'Best regards,\nYour name',
+              helperText: 'Plain text, like a signature',
+              // An empty one only turns Add off: nothing typed yet is
+              // not a mistake.
+              errorText: _text.text.trim().isEmpty ? null : _checkedText.reason,
+              alignLabelWithHint: true,
+            ),
+          ),
+          const SizedBox(height: CitusSpace.s),
+          CheckboxListTile(
+            key: const ValueKey('sign-off-separator'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _separator,
+            onChanged: (on) => setState(() => _separator = on ?? false),
+            title: const Text('Use the standard signature separator (-- )'),
+            subtitle: const Text(
+              'A line many mail apps recognise, and leave out of replies',
+            ),
+          ),
+          if (widget.offerSaveForLater)
             CheckboxListTile(
-              key: const ValueKey('sign-off-separator'),
+              key: const ValueKey('sign-off-save'),
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              value: _separator,
-              onChanged: (on) => setState(() => _separator = on ?? false),
-              title: const Text('Use the standard signature separator (-- )'),
+              value: _save,
+              onChanged: (on) => setState(() => _save = on ?? false),
+              title: const Text('Save for later'),
               subtitle: const Text(
-                'A line many mail apps recognise, and leave out of replies',
+                'Add it to your sign-offs; untick to use it for this '
+                'email only',
               ),
             ),
-            if (widget.offerSaveForLater)
-              CheckboxListTile(
-                key: const ValueKey('sign-off-save'),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _save,
-                onChanged: (on) => setState(() => _save = on ?? false),
-                title: const Text('Save for later'),
-                subtitle: const Text(
-                  'Add it to your sign-offs; untick to use it for this '
-                  'email only',
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
       actions: [
-        TextButton(
+        CitusButton(
+          variant: CitusButtonVariant.outline,
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
+        CitusButton(
           onPressed: _ready ? _done : null,
           child: Text(
             editing
@@ -360,15 +357,20 @@ final class _SignOffsPageState extends State<SignOffsPage> {
             ),
             isThreeLine: true,
             onTap: () => _edit(s),
-            trailing: PopupMenuButton<String>(
+            trailing: CitusMenuButton(
               tooltip: 'More for ${s.name}',
-              onSelected: (action) => switch (action) {
-                'edit' => _edit(s),
-                _ => _delete(s),
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              items: [
+                CitusMenuItem(
+                  icon: AppIcons.compose,
+                  onSelected: () => _edit(s),
+                  child: const Text('Edit'),
+                ),
+                CitusMenuItem(
+                  icon: AppIcons.delete,
+                  destructive: true,
+                  onSelected: () => _delete(s),
+                  child: const Text('Delete'),
+                ),
               ],
             ),
           );
@@ -380,10 +382,11 @@ final class _SignOffsPageState extends State<SignOffsPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.tonalIcon(
+                child: CitusButton(
+                  variant: CitusButtonVariant.secondary,
                   onPressed: _add,
-                  icon: const Icon(AppIcons.add),
-                  label: const Text('Add a sign-off'),
+                  icon: AppIcons.add,
+                  child: const Text('Add a sign-off'),
                 ),
               ),
             ),
@@ -446,30 +449,18 @@ final class _AccountDefaults extends StatelessWidget {
       required bool offerSame,
       required ValueChanged<String> onSelected,
     }) => Padding(
-      padding: const EdgeInsets.only(top: CitusSpace.s),
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label, isDense: true),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            key: key,
-            value: value,
-            isDense: true,
-            isExpanded: true,
-            items: [
-              if (offerSame)
-                const DropdownMenuItem(
-                  value: _same,
-                  child: Text('Same as new mail'),
-                ),
-              const DropdownMenuItem(value: _none, child: Text('None')),
-              for (final s in signOffs)
-                DropdownMenuItem(value: s.id, child: Text(s.name)),
-            ],
-            onChanged: (v) {
-              if (v != null) onSelected(v);
-            },
-          ),
-        ),
+      padding: const EdgeInsets.only(top: CitusSpace.m),
+      child: CitusSelect<String>(
+        key: key,
+        label: label,
+        value: value,
+        expand: true,
+        options: [
+          if (offerSame) const CitusSelectOption(_same, 'Same as new mail'),
+          const CitusSelectOption(_none, 'None'),
+          for (final s in signOffs) CitusSelectOption(s.id, s.name),
+        ],
+        onChanged: onSelected,
       ),
     );
 

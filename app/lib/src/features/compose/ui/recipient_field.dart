@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../state/compose_controller.dart';
 
 /// "To", "Cc" or "Bcc": addresses as chips, typed text turned into
@@ -81,112 +82,191 @@ final class _RecipientFieldState extends State<RecipientField> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = CitusTokens.of(context);
+    final line = ComposeFieldRow.lineHeight(tokens);
     return ListenableBuilder(
       listenable: widget.list,
-      builder: (context, _) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+      builder: (context, _) => ComposeFieldRow(
+        label: widget.label,
+        trailing: widget.trailing,
+        child: Wrap(
+          spacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.start,
           children: [
-            SizedBox(
-              width: 44,
-              child: Text(
-                widget.label,
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            for (final address in widget.list.addresses)
+              SizedBox(
+                height: line,
+                child: Align(
+                  widthFactor: 1,
+                  child: CitusChip(
+                    label: Text(
+                      address.displayName?.trim().isNotEmpty == true
+                          ? address.displayName!
+                          : address.address,
+                    ),
+                    tooltip: address.address,
+                    deleteTooltip: 'Remove ${address.address}',
+                    onDeleted: () => widget.list.remove(address),
+                  ),
+                ),
               ),
-            ),
-            Expanded(
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final address in widget.list.addresses)
-                    InputChip(
-                      label: Text(
-                        address.displayName?.trim().isNotEmpty == true
-                            ? address.displayName!
-                            : address.address,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 160, maxWidth: 520),
+              child: RawAutocomplete<MailAddress>(
+                textEditingController: _text,
+                focusNode: _focus,
+                optionsBuilder: _options,
+                displayStringForOption: (a) => a.address,
+                onSelected: (address) {
+                  widget.list
+                    ..pending = ''
+                    ..add(address);
+                  _text.clear();
+                },
+                // As wide as what is typed (at least 160): it stays on the
+                // chips' line while there is room.
+                fieldViewBuilder: (context, controller, focus, onSubmit) =>
+                    IntrinsicWidth(
+                      child: TextField(
+                        controller: controller,
+                        focusNode: focus,
+                        autofocus: widget.autofocus,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        onChanged: _onChanged,
+                        onSubmitted: (_) => _commit(),
+                        style: ComposeFieldRow.textStyle(theme),
+                        decoration: ComposeFieldRow.fieldDecoration(
+                          tokens,
+                          errorText: widget.list.invalid == null
+                              ? null
+                              : widget.list.problem ?? 'Not an email address',
+                        ),
                       ),
-                      tooltip: address.address,
-                      onDeleted: () => widget.list.remove(address),
-                      visualDensity: VisualDensity.compact,
                     ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 160,
-                      maxWidth: 520,
-                    ),
-                    child: RawAutocomplete<MailAddress>(
-                      textEditingController: _text,
-                      focusNode: _focus,
-                      optionsBuilder: _options,
-                      displayStringForOption: (a) => a.address,
-                      onSelected: (address) {
-                        widget.list
-                          ..pending = ''
-                          ..add(address);
-                        _text.clear();
-                      },
-                      fieldViewBuilder:
-                          (context, controller, focus, onSubmit) => TextField(
-                            controller: controller,
-                            focusNode: focus,
-                            autofocus: widget.autofocus,
-                            keyboardType: TextInputType.emailAddress,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            onChanged: _onChanged,
-                            onSubmitted: (_) => _commit(),
-                            decoration: CitusmailTheme.bareField(
-                              isDense: true,
-                              errorText: widget.list.invalid == null
+                optionsViewBuilder: (context, onSelected, options) => Align(
+                  alignment: Alignment.topLeft,
+                  child: CitusPopover(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: 420,
+                        maxHeight: 260,
+                      ),
+                      child: ListView(
+                        shrinkWrap: true,
+                        padding: EdgeInsets.zero,
+                        children: [
+                          for (final option in options)
+                            ListTile(
+                              dense: true,
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(CitusTokens.radiusItem),
+                                ),
+                              ),
+                              hoverColor: tokens.hover,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              title: Text(option.displayName ?? option.address),
+                              subtitle: option.displayName == null
                                   ? null
-                                  : widget.list.problem ??
-                                        'Not an email address',
-                              errorMaxLines: 3,
+                                  : Text(option.address),
+                              onTap: () => onSelected(option),
                             ),
-                          ),
-                      optionsViewBuilder: (context, onSelected, options) =>
-                          Align(
-                            alignment: Alignment.topLeft,
-                            child: Material(
-                              elevation: 4,
-                              borderRadius: BorderRadius.circular(
-                                CitusmailTheme.radiusSmall,
-                              ),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 420,
-                                  maxHeight: 260,
-                                ),
-                                child: ListView(
-                                  shrinkWrap: true,
-                                  children: [
-                                    for (final option in options)
-                                      ListTile(
-                                        dense: true,
-                                        title: Text(
-                                          option.displayName ?? option.address,
-                                        ),
-                                        subtitle: option.displayName == null
-                                            ? null
-                                            : Text(option.address),
-                                        onTap: () => onSelected(option),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-            ?widget.trailing,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A line of the compose header ("From", "To", "Cc", "Bcc"): a muted
+/// label in a column of its own, then the field, so every line starts
+/// its field on the same left edge and is as tall as the others.
+final class ComposeFieldRow extends StatelessWidget {
+  const ComposeFieldRow({
+    super.key,
+    required this.label,
+    required this.child,
+    this.trailing,
+  });
+
+  final String label;
+  final Widget child;
+  final Widget? trailing;
+
+  /// The width of the label column.
+  static const labelWidth = 56.0;
+
+  /// The height of a line of the header (and of each line of chips):
+  /// a control's, plus a little air.
+  static double lineHeight(CitusTokens tokens) => tokens.height() + 4;
+
+  /// The text typed into a header field.
+  static TextStyle? textStyle(ThemeData theme) => theme.textTheme.bodyMedium;
+
+  /// A header field: no box, as tall as a [lineHeight].
+  static InputDecoration fieldDecoration(
+    CitusTokens tokens, {
+    String? hintText,
+    String? errorText,
+  }) => InputDecoration(
+    hintText: hintText,
+    errorText: errorText,
+    errorMaxLines: 3,
+    isDense: true,
+    filled: false,
+    // 14 x 1.45 of text, the rest padding.
+    contentPadding: EdgeInsets.symmetric(
+      vertical: (lineHeight(tokens) - 20.3) / 2,
+    ),
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    errorBorder: InputBorder.none,
+    focusedErrorBorder: InputBorder.none,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = CitusTokens.of(context);
+    final line = lineHeight(tokens);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: CitusSpace.l,
+        vertical: CitusSpace.xs,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: labelWidth,
+            height: line,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: tokens.mutedForeground),
+              ),
+            ),
+          ),
+          Expanded(child: child),
+          if (trailing case final trailing?)
+            SizedBox(
+              height: line,
+              child: Align(widthFactor: 1, child: trailing),
+            ),
+        ],
       ),
     );
   }

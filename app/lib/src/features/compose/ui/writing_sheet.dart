@@ -8,6 +8,7 @@ import 'package:mail_ai/mail_ai.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../ai/state/ai_task.dart';
 import '../../organise/ui/snooze_sheet.dart';
@@ -182,9 +183,9 @@ final class _WritingPanelState extends State<WritingPanel> {
     return Row(
       children: [
         if (onBack != null)
-          IconButton(
+          CitusButton.icon(
             tooltip: 'Back',
-            icon: const Icon(AppIcons.back),
+            icon: AppIcons.back,
             onPressed: onBack,
           )
         else
@@ -231,18 +232,17 @@ final class _WritingPanelState extends State<WritingPanel> {
             onSubmitted: (_) => _draft(),
             decoration: const InputDecoration(
               hintText: 'Optional: what to say, like "yes, but on Friday"',
-              border: OutlineInputBorder(),
               isDense: true,
             ),
           ),
           const SizedBox(height: CitusSpace.s),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton.icon(
+            child: CitusButton(
               key: const ValueKey('writing-draft'),
+              icon: AppIcons.writeWithAi,
               onPressed: _draft,
-              icon: const Icon(AppIcons.writeWithAi, size: 18),
-              label: Text(widget.forward ? 'Write the note' : 'Draft reply'),
+              child: Text(widget.forward ? 'Write the note' : 'Draft reply'),
             ),
           ),
         ],
@@ -258,25 +258,25 @@ final class _WritingPanelState extends State<WritingPanel> {
                 RewriteStyle.formal,
                 RewriteStyle.fix,
               ])
-                ActionChip(
+                CitusChip(
                   label: Text(style.label),
                   onPressed: () => _rewrite(style),
                 ),
-              PopupMenuButton<String>(
-                key: const ValueKey('writing-translate'),
-                tooltip: 'Translate into another language',
-                onSelected: (language) =>
-                    _rewrite(RewriteStyle.translate, language: language),
-                itemBuilder: (_) => [
+              CitusMenu(
+                items: [
                   for (final language in WritingHelp.languages)
-                    PopupMenuItem(value: language, child: Text(language)),
+                    CitusMenuItem(
+                      onSelected: () =>
+                          _rewrite(RewriteStyle.translate, language: language),
+                      child: Text(language),
+                    ),
                 ],
-                child: IgnorePointer(
-                  child: ActionChip(
-                    avatar: const Icon(AppIcons.translate, size: 18),
-                    label: Text(RewriteStyle.translate.label),
-                    onPressed: () {},
-                  ),
+                builder: (context, menu) => CitusChip(
+                  key: const ValueKey('writing-translate'),
+                  tooltip: 'Translate into another language',
+                  icon: AppIcons.translate,
+                  label: Text(RewriteStyle.translate.label),
+                  onPressed: menu.toggleOpen,
                 ),
               ),
             ],
@@ -289,11 +289,10 @@ final class _WritingPanelState extends State<WritingPanel> {
             onSubmitted: (_) => _rewrite(RewriteStyle.custom),
             decoration: InputDecoration(
               hintText: 'Or say how to change it',
-              border: const OutlineInputBorder(),
               isDense: true,
-              suffixIcon: IconButton(
+              suffixIcon: CitusButton.icon(
                 tooltip: 'Rewrite',
-                icon: const Icon(AppIcons.send),
+                icon: AppIcons.send,
                 onPressed: () => _rewrite(RewriteStyle.custom),
               ),
             ),
@@ -387,29 +386,33 @@ final class _WritingPanelState extends State<WritingPanel> {
           runSpacing: CitusSpace.s,
           children: [
             if (running)
-              TextButton.icon(
+              CitusButton(
+                variant: CitusButtonVariant.link,
+                icon: AppIcons.stop,
                 onPressed: run.stop,
-                icon: const Icon(AppIcons.stop, size: 18),
-                label: const Text('Stop'),
+                child: const Text('Stop'),
               )
             else ...[
-              TextButton(
+              CitusButton(
+                variant: CitusButtonVariant.link,
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text('Discard'),
               ),
-              TextButton.icon(
+              CitusButton(
+                variant: CitusButtonVariant.link,
+                icon: AppIcons.retry,
                 onPressed: () => _start(run.task, fresh: true),
-                icon: const Icon(AppIcons.retry, size: 18),
-                label: const Text('Try again'),
+                child: const Text('Try again'),
               ),
             ],
             if (usable) ...[
-              OutlinedButton(
+              CitusButton(
                 key: const ValueKey('writing-insert'),
+                variant: CitusButtonVariant.outline,
                 onPressed: () => _use(replace: false),
                 child: const Text('Insert below'),
               ),
-              FilledButton(
+              CitusButton(
                 key: const ValueKey('writing-replace'),
                 onPressed: () => _use(replace: true),
                 child: const Text('Replace'),

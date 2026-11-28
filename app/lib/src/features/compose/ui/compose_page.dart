@@ -59,7 +59,7 @@ final class _ComposePageState extends State<ComposePage> {
     text: widget.controller.draft.quote,
   );
   final _bodyFocus = FocusNode();
-  final _signOffMenu = GlobalKey<PopupMenuButtonState<Object>>();
+  final _signOffMenu = MenuController();
 
   ComposeController get _c => widget.controller;
 
@@ -146,20 +146,11 @@ final class _ComposePageState extends State<ComposePage> {
     final provider = await ai.providerFor(AiFeatures.writing.id);
     if (!mounted) return;
     if (provider == null) {
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Writing help isn\'t ready'),
-          content: const Text(
+      await noticeDialog(
+        context,
+        title: 'Writing help isn\'t ready',
+        message:
             'Its provider or key is missing. Check Settings, AI assistant.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
       );
       return;
     }
@@ -300,109 +291,117 @@ final class _ComposePageState extends State<ComposePage> {
               final phone =
                   MediaQuery.sizeOf(context).width < MailShell.mediumWidth;
               final width = MediaQuery.sizeOf(context).width;
+              // Phones: buttons that take taps only where they show, so
+              // the toggles, Attach, Discard and Send fit in one row.
+              final compact = phone;
+              // The narrowest phones: smaller buttons still.
+              final size = phone && width < 400 ? CitusSize.sm : CitusSize.md;
               final actions = Padding(
                 padding: phone
-                    ? const EdgeInsets.fromLTRB(4, 8, 8, 4)
+                    ? const EdgeInsets.fromLTRB(4, 8, 4, 4)
                     : const EdgeInsets.fromLTRB(8, 8, 12, 4),
-                child: IconButtonTheme(
-                  // Phones: slightly tighter buttons, so the toggles,
-                  // Attach, Discard and Send fit in one row.
-                  data: IconButtonThemeData(
-                    style: phone
-                        ? IconButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                          )
-                        : null,
-                  ),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Close (keeps the draft)',
-                        icon: const Icon(AppIcons.close),
-                        onPressed: _close,
-                      ),
-                      if (!phone) const SizedBox(width: 4),
-                      // Phones: no room for a title next to the buttons
-                      // (the subject field shows it); Send keeps the edge.
-                      if (phone)
-                        const Spacer()
-                      else
-                        Expanded(
-                          child: Text(
-                            draft.subject.trim().isEmpty
-                                ? 'New message'
-                                : draft.subject,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                child: Row(
+                  children: [
+                    CitusButton.icon(
+                      tooltip: 'Close (keeps the draft)',
+                      icon: AppIcons.close,
+                      compact: compact,
+                      size: size,
+                      onPressed: _close,
+                    ),
+                    if (!phone) const SizedBox(width: 4),
+                    // Phones: no room for a title next to the buttons
+                    // (the subject field shows it); Send keeps the edge.
+                    if (phone)
+                      const Spacer()
+                    else
+                      Expanded(
+                        child: Text(
+                          draft.subject.trim().isEmpty
+                              ? 'New message'
+                              : draft.subject,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
+                      ),
+                    _Toggle(
+                      tooltip: draft.requestReceipt
+                          ? 'Read receipt requested (tap to cancel)'
+                          : 'Ask for a read receipt',
+                      label: 'Receipt',
+                      labelled: !phone,
+                      compact: compact,
+                      size: size,
+                      selected: draft.requestReceipt,
+                      icon: AppIcons.receipt,
+                      selectedIcon: AppIcons.receiptOn,
+                      onPressed: () =>
+                          _c.setRequestReceipt(!draft.requestReceipt),
+                    ),
+                    _Toggle(
+                      key: const ValueKey('compose-follow-up'),
+                      tooltip: switch (_c.followUp?.at) {
+                        final at? =>
+                          '${FollowUpSheet.remindsAt(context, at)} '
+                              '(tap to change)',
+                        null => 'Remind me if no reply',
+                      },
+                      label: 'Remind me',
+                      labelled: !phone,
+                      compact: compact,
+                      size: size,
+                      selected: _c.followUp != null,
+                      icon: AppIcons.remind,
+                      selectedIcon: AppIcons.remindOn,
+                      onPressed: _chooseFollowUp,
+                    ),
+                    if (writing)
                       _Toggle(
-                        tooltip: draft.requestReceipt
-                            ? 'Read receipt requested (tap to cancel)'
-                            : 'Ask for a read receipt',
-                        label: 'Receipt',
+                        key: const ValueKey('compose-write-with-ai'),
+                        tooltip: 'Write with AI',
+                        label: 'Write with AI',
                         labelled: !phone,
-                        selected: draft.requestReceipt,
-                        icon: AppIcons.receipt,
-                        selectedIcon: AppIcons.receiptOn,
-                        onPressed: () =>
-                            _c.setRequestReceipt(!draft.requestReceipt),
+                        compact: compact,
+                        size: size,
+                        selected: false,
+                        icon: AppIcons.writeWithAi,
+                        selectedIcon: AppIcons.writeWithAi,
+                        onPressed: _writeWithAi,
                       ),
-                      _Toggle(
-                        key: const ValueKey('compose-follow-up'),
-                        tooltip: switch (_c.followUp?.at) {
-                          final at? =>
-                            '${FollowUpSheet.remindsAt(context, at)} '
-                                '(tap to change)',
-                          null => 'Remind me if no reply',
-                        },
-                        label: 'Remind me',
-                        labelled: !phone,
-                        selected: _c.followUp != null,
-                        icon: AppIcons.remind,
-                        selectedIcon: AppIcons.remindOn,
-                        onPressed: _chooseFollowUp,
-                      ),
-                      if (writing)
-                        _Toggle(
-                          key: const ValueKey('compose-write-with-ai'),
-                          tooltip: 'Write with AI',
-                          label: 'Write with AI',
-                          labelled: !phone,
-                          selected: false,
-                          icon: AppIcons.writeWithAi,
-                          selectedIcon: AppIcons.writeWithAi,
-                          onPressed: _writeWithAi,
-                        ),
-                      IconButton(
-                        tooltip: 'Attach files',
-                        icon: const Icon(AppIcons.attachment),
-                        onPressed: _attach,
-                      ),
-                      IconButton(
-                        tooltip: 'Discard',
-                        icon: const Icon(AppIcons.delete),
-                        onPressed: _discard,
-                      ),
-                      SizedBox(width: phone ? 2 : 8),
-                      _SendButton(
-                        onSend: _send,
-                        onSendLater: _sendLater,
-                        // The narrowest phones: the paper plane alone
-                        // (wider ones too with "Write with AI", or with
-                        // larger text).
-                        iconOnly:
-                            width <
-                            (writing ? 430 : 380) *
-                                MediaQuery.textScalerOf(context)
-                                    .scale(1)
-                                    .clamp(1, 2),
-                      ),
-                    ],
-                  ),
+                    CitusButton.icon(
+                      tooltip: 'Attach files',
+                      icon: AppIcons.attachment,
+                      compact: compact,
+                      size: size,
+                      onPressed: _attach,
+                    ),
+                    CitusButton.icon(
+                      tooltip: 'Discard',
+                      icon: AppIcons.delete,
+                      compact: compact,
+                      size: size,
+                      onPressed: _discard,
+                    ),
+                    SizedBox(width: phone ? 2 : 8),
+                    _SendButton(
+                      compact: compact,
+                      size: size,
+                      onSend: _send,
+                      onSendLater: _sendLater,
+                      // The narrowest phones: the paper plane alone
+                      // (wider ones too with "Write with AI", or with
+                      // larger text).
+                      iconOnly:
+                          width <
+                          (writing ? 430 : 380) *
+                              MediaQuery.textScalerOf(context)
+                                  .scale(1)
+                                  .clamp(1, 2),
+                    ),
+                  ],
                 ),
               );
               // On a wide window the fields stay a readable column in the
@@ -411,34 +410,26 @@ final class _ComposePageState extends State<ComposePage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (accounts.length > 1)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 44,
-                            child: Text(
-                              'From',
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          DropdownButton<AccountId>(
+                    ComposeFieldRow(
+                      label: 'From',
+                      child: SizedBox(
+                        height: ComposeFieldRow.lineHeight(
+                          CitusTokens.of(context),
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: CitusSelect<AccountId>(
+                            key: const ValueKey('compose-from'),
                             value: draft.accountId,
-                            underline: const SizedBox.shrink(),
-                            items: [
+                            size: CitusSize.sm,
+                            tooltip: 'Send from',
+                            options: [
                               for (final a in accounts)
-                                DropdownMenuItem(
-                                  value: a.id,
-                                  child: Text(a.email),
-                                ),
+                                CitusSelectOption(a.id, a.email),
                             ],
-                            onChanged: (id) {
-                              if (id != null) _c.setAccount(id);
-                            },
+                            onChanged: _c.setAccount,
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   RecipientField(
@@ -446,19 +437,19 @@ final class _ComposePageState extends State<ComposePage> {
                     list: _c.to,
                     suggest: _c.suggest,
                     autofocus: draft.to.isEmpty,
-                    trailing: TextButton(
+                    trailing: CitusButton(
+                      variant: CitusButtonVariant.ghost,
+                      size: CitusSize.sm,
                       onPressed: _c.toggleCopies,
                       child: const Text('Cc · Bcc'),
                     ),
                   ),
                   if (_c.showCopies) ...[
-                    const Divider(indent: 16),
                     RecipientField(
                       label: 'Cc',
                       list: _c.cc,
                       suggest: _c.suggest,
                     ),
-                    const Divider(indent: 16),
                     RecipientField(
                       label: 'Bcc',
                       list: _c.bcc,
@@ -472,7 +463,7 @@ final class _ComposePageState extends State<ComposePage> {
                       onSendLater: _sendLater,
                       onUseAddress: _c.useSuggestedAddress,
                     ),
-                  const Divider(indent: 16),
+                  const CitusSeparator(indent: CitusSpace.l, spacing: 4),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: TextField(
@@ -518,13 +509,16 @@ final class _ComposePageState extends State<ComposePage> {
                               ),
                             ),
                           ),
-                          TextButton(
+                          CitusButton(
+                            variant: CitusButtonVariant.ghost,
+                            size: CitusSize.sm,
                             onPressed: _undoWriting,
                             child: const Text('Undo'),
                           ),
-                          IconButton(
+                          CitusButton.icon(
                             tooltip: 'Keep it',
-                            icon: const Icon(AppIcons.close, size: 18),
+                            icon: AppIcons.close,
+                            size: CitusSize.sm,
                             onPressed: _c.keepWriting,
                           ),
                         ],
@@ -538,11 +532,12 @@ final class _ComposePageState extends State<ComposePage> {
                         runSpacing: 8,
                         children: [
                           for (final file in draft.attachments)
-                            InputChip(
-                              avatar: const Icon(AppIcons.attachment, size: 18),
+                            CitusChip(
+                              icon: AppIcons.attachment,
                               label: Text(
                                 '${file.fileName} · ${MailText.size(file.bytes.length)}',
                               ),
+                              deleteTooltip: 'Remove ${file.fileName}',
                               onDeleted: () => _c.removeAttachment(file),
                             ),
                         ],
@@ -574,7 +569,7 @@ final class _ComposePageState extends State<ComposePage> {
                                 ),
                               ),
                               _SignOffBlock(
-                                menuKey: _signOffMenu,
+                                menu: _signOffMenu,
                                 signOff: draft.signOff,
                                 signOffs: _c.signOffs,
                                 onSelected: _pickSignOff,
@@ -642,18 +637,18 @@ final class _ComposePageState extends State<ComposePage> {
 
 enum _SignOffAction { none, write, manage }
 
-/// The sign-off at the end of the message, marked as such: a small
-/// button above it says which it is and offers the others, none, a new
-/// one, or managing the list.
+/// The sign-off at the end of the message, marked as such: a select
+/// above it says which it is and offers the others, none, a new one, or
+/// managing the list (tapping the text opens it too).
 final class _SignOffBlock extends StatelessWidget {
   const _SignOffBlock({
-    required this.menuKey,
+    required this.menu,
     required this.signOff,
     required this.signOffs,
     required this.onSelected,
   });
 
-  final GlobalKey<PopupMenuButtonState<Object>> menuKey;
+  final MenuController menu;
   final SignOff? signOff;
   final List<SignOff> signOffs;
   final ValueChanged<Object> onSelected;
@@ -661,7 +656,7 @@ final class _SignOffBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final tokens = CitusTokens.of(context);
     final current = signOff;
     final label = switch (current) {
       null => signOffs.isEmpty ? 'Add a sign-off' : 'No sign-off',
@@ -672,69 +667,52 @@ final class _SignOffBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: CitusSpace.s),
-        PopupMenuButton<Object>(
-          key: menuKey,
-          tooltip: 'Choose the sign-off (signature)',
-          onSelected: onSelected,
-          itemBuilder: (_) => [
+        CitusMenu(
+          controller: menu,
+          items: [
             for (final s in signOffs)
-              CheckedPopupMenuItem<Object>(
-                value: s,
+              CitusMenuItem(
                 checked: current?.id == s.id,
+                onSelected: () => onSelected(s),
                 child: Text(s.name),
               ),
-            CheckedPopupMenuItem<Object>(
-              value: _SignOffAction.none,
+            CitusMenuItem(
               checked: current == null,
+              onSelected: () => onSelected(_SignOffAction.none),
               child: const Text('None'),
             ),
-            const PopupMenuDivider(),
-            const PopupMenuItem<Object>(
-              value: _SignOffAction.write,
-              child: Text('Write a new sign-off…'),
+            const CitusMenuSeparator(),
+            CitusMenuItem(
+              icon: AppIcons.add,
+              onSelected: () => onSelected(_SignOffAction.write),
+              child: const Text('Write a new sign-off…'),
             ),
-            const PopupMenuItem<Object>(
-              value: _SignOffAction.manage,
-              child: Text('Manage sign-offs…'),
+            CitusMenuItem(
+              icon: AppIcons.settings,
+              onSelected: () => onSelected(_SignOffAction.manage),
+              child: const Text('Manage sign-offs…'),
             ),
           ],
-          child: Container(
-            key: const ValueKey('compose-sign-off'),
-            padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  AppIcons.signOff,
-                  size: 16,
-                  color: colors.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                Icon(AppIcons.dropDown, color: colors.onSurfaceVariant),
-              ],
-            ),
+          builder: (context, controller) => CitusSelectTrigger(
+            buttonKey: const ValueKey('compose-sign-off'),
+            tooltip: 'Choose the sign-off (signature)',
+            icon: AppIcons.signOff,
+            size: CitusSize.sm,
+            label: label,
+            open: controller.isOpen,
+            onPressed: controller.toggleOpen,
           ),
         ),
         if (current != null)
           GestureDetector(
-            onTap: () => menuKey.currentState?.showButtonMenu(),
+            onTap: menu.open,
             child: Container(
               key: const ValueKey('compose-sign-off-text'),
               margin: const EdgeInsets.only(top: CitusSpace.s, bottom: 4),
               padding: const EdgeInsets.only(left: CitusSpace.m),
               decoration: BoxDecoration(
                 border: Border(
-                  left: BorderSide(color: colors.outlineVariant, width: 2),
+                  left: BorderSide(color: tokens.border, width: 2),
                 ),
               ),
               child: Text(
@@ -762,6 +740,8 @@ final class _Toggle extends StatelessWidget {
     required this.icon,
     required this.selectedIcon,
     required this.onPressed,
+    this.compact = false,
+    this.size = CitusSize.md,
   });
 
   final String tooltip;
@@ -771,32 +751,35 @@ final class _Toggle extends StatelessWidget {
   final IconData icon;
   final IconData selectedIcon;
   final VoidCallback onPressed;
+  final bool compact;
+  final CitusSize size;
 
   @override
   Widget build(BuildContext context) {
-    if (!labelled) {
-      return IconButton(
-        tooltip: tooltip,
-        isSelected: selected,
-        icon: Icon(icon),
-        selectedIcon: Icon(selectedIcon),
-        onPressed: onPressed,
-      );
-    }
-    final colors = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: tooltip,
-      child: TextButton.icon(
-        style: selected
-            ? TextButton.styleFrom(
-                backgroundColor: colors.primaryContainer,
-                foregroundColor: colors.onPrimaryContainer,
-              )
-            : TextButton.styleFrom(foregroundColor: colors.onSurfaceVariant),
-        onPressed: onPressed,
-        icon: Icon(selected ? selectedIcon : icon, size: 20),
-        label: Text(label),
-      ),
+    // On: the quiet fill of a secondary button.
+    final variant = selected
+        ? CitusButtonVariant.secondary
+        : CitusButtonVariant.ghost;
+    return Semantics(
+      toggled: selected,
+      child: labelled
+          ? CitusButton(
+              tooltip: tooltip,
+              variant: variant,
+              compact: compact,
+              size: size,
+              icon: selected ? selectedIcon : icon,
+              onPressed: onPressed,
+              child: Text(label),
+            )
+          : CitusButton.icon(
+              tooltip: tooltip,
+              variant: variant,
+              compact: compact,
+              size: size,
+              icon: selected ? selectedIcon : icon,
+              onPressed: onPressed,
+            ),
     );
   }
 }
@@ -808,64 +791,60 @@ final class _SendButton extends StatelessWidget {
     required this.onSend,
     required this.onSendLater,
     this.iconOnly = false,
+    this.compact = false,
+    this.size = CitusSize.md,
   });
 
   final VoidCallback onSend;
   final VoidCallback onSendLater;
   final bool iconOnly;
+  final bool compact;
+  final CitusSize size;
 
   @override
   Widget build(BuildContext context) {
-    const radius = Radius.circular(CitusmailTheme.radius);
+    const radius = Radius.circular(CitusTokens.radiusControl);
+    const left = RoundedRectangleBorder(
+      borderRadius: BorderRadius.horizontal(left: radius),
+    );
     // One control: both halves give a little under the finger.
     return PressScale(
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (iconOnly)
-            Tooltip(
-              message: 'Send',
-              child: FilledButton(
-                onPressed: onSend,
-                onLongPress: onSendLater,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(52, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.horizontal(left: radius),
-                  ),
-                ),
-                child: const Icon(AppIcons.send, size: 18),
-              ),
-            )
-          else
-            FilledButton.icon(
+            CitusButton.icon(
+              tooltip: 'Send',
+              icon: AppIcons.send,
+              variant: CitusButtonVariant.primary,
+              compact: compact,
+              size: size,
+              shape: left,
               onPressed: onSend,
               onLongPress: onSendLater,
-              style: FilledButton.styleFrom(
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.horizontal(left: radius),
-                ),
-              ),
-              icon: const Icon(AppIcons.send, size: 18),
-              label: const Text('Send'),
+            )
+          else
+            CitusButton(
+              icon: AppIcons.send,
+              compact: compact,
+              size: size,
+              shape: left,
+              onPressed: onSend,
+              onLongPress: onSendLater,
+              child: const Text('Send'),
             ),
           const SizedBox(width: 2),
-          Tooltip(
-            message: 'Send later',
-            child: FilledButton(
-              key: const ValueKey('send-later'),
-              onPressed: onSendLater,
-              style: FilledButton.styleFrom(
-                // As tall as Send (the theme's 44), narrower.
-                minimumSize: const Size(44, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.horizontal(right: radius),
-                ),
-              ),
-              child: const Icon(AppIcons.sendLater, size: 20),
+          CitusButton.icon(
+            key: const ValueKey('send-later'),
+            tooltip: 'Send later',
+            icon: AppIcons.sendLater,
+            variant: CitusButtonVariant.primary,
+            compact: compact,
+            size: size,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.horizontal(right: radius),
             ),
+            onPressed: onSendLater,
           ),
         ],
       ),

@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../state/send_later_times.dart';
 import '../state/writing_hints.dart';
 import 'send_later_sheet.dart';
@@ -103,15 +104,13 @@ final class WritingHintLine extends StatelessWidget {
                   ),
                 ),
                 if (action case (final label, final onPressed))
-                  TextButton(
+                  CitusButton(
                     key: const ValueKey('writing-hint-action'),
-                    onPressed: onPressed,
+                    variant: CitusButtonVariant.link,
+                    size: CitusSize.sm,
                     // Flush with the text when it wraps below it.
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 36),
-                    ),
+                    flush: true,
+                    onPressed: onPressed,
                     child: Text(label),
                   ),
               ],

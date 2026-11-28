@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
@@ -91,14 +92,14 @@ void main() {
     // account, and the From choice lists them in the same order.
     await tester.tap(find.byTooltip('New message (C)'));
     await tester.pumpAndSettle();
-    final from = tester.widget<DropdownButton<AccountId>>(
+    final from = tester.widget<CitusSelect<AccountId>>(
       find.descendant(
         of: find.byType(ComposePage),
-        matching: find.byType(DropdownButton<AccountId>),
+        matching: find.byType(CitusSelect<AccountId>),
       ),
     );
     expect(from.value, bob.id);
-    expect([for (final item in from.items!) item.value], [bob.id, alice.id]);
+    expect([for (final o in from.options) o.value], [bob.id, alice.id]);
     // Lets the draft's autosave run.
     await tester.pump(const Duration(seconds: 10));
   });
