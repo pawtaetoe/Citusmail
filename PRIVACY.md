@@ -17,7 +17,7 @@ no analytics, no crash reporting and no advertising.
 | Your system's DNS resolver | When adding an account | Lookups for your domain's mail records (MX, to recognise Google Workspace and Microsoft 365 and to find your mail host, and SRV); and, only when a mail server's certificate is for another name, that server's address and the name the address points back to (A, AAAA and PTR), to find a shared hosting server's own name |
 | Common server names of your domain | When adding an account, if nothing else found them | A connection test without any login |
 | Mozilla's mail server database | Only if you allow it during setup | Your email domain (and your mail host's domain), never the full address |
-| A newsletter's one-click unsubscribe address | Only when you tap Unsubscribe and confirm | One request with the fixed text `List-Unsubscribe=One-Click` and a generic user agent. No cookies, no referrer, no language. Like any connection, it shows your IP address |
+| A newsletter's one-click unsubscribe address | Only when you tap Unsubscribe and confirm (if you are offline then, once you are back online, within a week; until then the request waits encrypted on the device) | One request with the fixed text `List-Unsubscribe=One-Click` and a generic user agent. No cookies, no referrer, no language. Like any connection, it shows your IP address |
 | A newsletter's unsubscribe email address | Only when you tap Unsubscribe and confirm | An email from your account saying "unsubscribe" (a copy is kept in Sent) |
 | The organizer of a meeting invitation | Only when you tap Accept, Maybe or Decline on the invitation | An email from your account with your answer (and your note, if you wrote one) and the event's calendar details, through your own mail server; a copy is kept in Sent. No one else on the invitation gets it |
 | Your calendar app | Only when you tap "Open in calendar app" on an invitation | The invitation's .ics file, written to a private folder of the app's own data and removed a couple of minutes later, handed to the app your system chooses on this device |
@@ -43,12 +43,24 @@ avatars or other assets are ever downloaded.
 
 ## What stays on your device
 
+**Attachments are only ever downloaded when you open an email or an
+attachment.** Whatever the app downloads on its own (verification codes,
+read receipts, the emails the "Found in your mail" pages read, the
+AI features' other emails, "Available offline", the background checks
+on Android) is an email's text alone: its header, its plain-text and
+HTML versions, and, where the app reads them, an invitation's calendar
+details or a read receipt's few lines. Never an attached file, a picture
+inside an email or a forwarded email; their names, types and sizes come
+with the email's outline, so they are still listed, and each one is
+downloaded only when you open the email or the file, with the same
+safety checks as always.
+
 Mail, contacts, settings and caches are stored encrypted on the device.
 Sorting into Important, General, Verification, Newsletters and
 Notifications runs on the device from a few message headers, the subject
 and your Sent folder. Codes in verification mail are found on the device
-too; for this, new verification mail (from the last day) is downloaded
-from your own mail server, as if you had opened it, but it stays unread. Phishing checks
+too; for this, the text of new verification mail (from the last day)
+is downloaded from your own mail server, and it stays unread. Phishing checks
 (sender verification, lookalike addresses, deceptive links, risky
 attachments, and mail that claims to speak for your own organisation or a
 big company while coming from elsewhere) also run on the device only, using the results your own mail
@@ -58,9 +70,9 @@ Safe Browsing (see above), which still checks links on the device first.
 
 Subscriptions are found the same way, on the device: receipts and
 renewal emails from the last two years are read for the company, price
-and dates. Where a price or date is missing, those receipts are
-downloaded from your own mail server, as if you had opened them, but they
-stay unread: ahead of time with "Read receipts and bookings
+and dates. Where a price or date is missing, the text of those receipts
+is downloaded from your own mail server (never their attachments), and
+they stay unread: ahead of time with "Read receipts and bookings
 automatically" (Settings, on by default), or when you tap "Read
 receipts" with it off. Only their text is read; no remote images load
 and no read receipt is sent.
@@ -107,6 +119,36 @@ services apart on the Subscriptions page), never synced to your other
 devices and never sent anywhere. Older mail gets its vectors in the
 background: on Android only while the phone charges and is idle, on a
 computer while it is on mains power.
+
+## Available offline
+
+So that recent mail reads in full without a connection, the app
+downloads the text of your emails ahead of time from your own mail
+server: those of the last 90 days unless you choose otherwise (Settings,
+Accounts, "Available offline": Off, the last 30 days, 90 days, a year or
+all mail), newest first, from the Inbox, Archive (Gmail's All Mail) and
+Sent. Spam and Trash are left out. The emails stay unread (the app only
+reads, it never marks them).
+
+Only the text is downloaded: the email's header and its plain-text and
+HTML versions, at most 2 MB each. It never downloads attachments, nor
+pictures inside an email, forwarded emails or any other file: so no file
+you didn't ask for reaches your device this way. Their
+names, types and sizes come with the email's outline, so the email
+still lists them, and each one is downloaded only when you open the email
+online or tap it, with the same safety checks as always (a risky file's
+name is flagged already). An invitation's calendar details come with its
+text, so it still shows as an invitation; the attached .ics file does
+not.
+
+The text is kept only in the encrypted store with the rest of your mail,
+never as files, is searchable on the device, and is read by the "Found in
+your mail" pages and turned into its vector (see above) like any email
+you opened. On a phone it is downloaded only on Wi-Fi (a network that
+isn't metered) while the phone charges and its battery isn't low; on a
+computer while the app is open and not on battery. Settings shows the
+space it takes ("Offline mail: 84 MB"); "Free up space" removes it, except
+for the emails you opened in the last 30 days, and "Off" stops it.
 
 Blocking a sender is private: they aren't told, and the block list is kept
 on the device. Their new mail is moved to the Junk folder in your own mail

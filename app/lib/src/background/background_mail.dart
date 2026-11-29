@@ -20,6 +20,7 @@ import '../services/embedding_model.dart';
 import '../services/latest_code.dart';
 import '../services/mail_notifier.dart';
 import '../services/secret_store.dart';
+import 'background_offline.dart';
 
 /// Mail checks while the app is closed (Android). The Kotlin side runs the
 /// entry points in main.dart in a background Flutter engine:
@@ -53,9 +54,13 @@ abstract final class BackgroundMail {
   /// it runs, a periodic check calls [check] (the app's engine checks
   /// every account; true when all went well) instead of connecting
   /// itself, and Instant mail pauses.
+  ///
+  /// Likewise "Available offline" in WorkManager asks the app's engine
+  /// ([prefetch]) to download the text of mail while the app runs.
   static Future<void> setAppSyncing(
     bool on, {
     Future<bool> Function()? check,
+    void Function()? prefetch,
   }) async {
     if (!Platform.isAndroid) return;
     try {
@@ -63,6 +68,10 @@ abstract final class BackgroundMail {
         on && check != null
             ? (call) async {
                 if (call.method == 'checkNow') return check();
+                if (call.method == 'prefetchNow' && prefetch != null) {
+                  prefetch();
+                  return true;
+                }
                 throw MissingPluginException();
               }
             : null,
@@ -165,6 +174,7 @@ abstract final class BackgroundMail {
         charging: p?['charging'] as bool?,
         powerSave: p?['powerSave'] as bool? ?? false,
         batteryLow: p?['batteryLow'] as bool? ?? false,
+        unmetered: p?['unmetered'] as bool?,
       );
     } on Object {
       return PowerState.unknown;
@@ -480,6 +490,10 @@ abstract final class BackgroundMail {
                 ),
           ]);
           return reports.every((r) => r != null);
+        // "Available offline", asked by its WorkManager work: done here
+        // while this runs, on this engine's connections.
+        case 'prefetchNow' when deferral.running:
+          return BackgroundOffline.runInstead(store, engine);
       }
       return null;
     });

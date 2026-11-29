@@ -42,6 +42,10 @@ class MainActivity : FlutterFragmentActivity() {
         // Vectors of older mail, made while charging and idle (kept if
         // already scheduled; ends at once when none is missing).
         VectorBackfillWorker.schedule(this)
+        // "Available offline": the text of recent mail, on Wi-Fi while
+        // charging (kept if already scheduled; ends at once when it is
+        // off or nothing is left).
+        OfflineMailWorker.schedule(this)
         // Debug builds only, for testing: `adb shell am start ... --ez
         // citusmail.checkNow true` runs one background check at once (Android
         // delays forced periodic work); `--ez citusmail.instant true|false`
@@ -118,7 +122,8 @@ class MainActivity : FlutterFragmentActivity() {
                     // lock measures its waits on it, so changing the date
                     // does not shorten them.
                     "elapsedRealtime" -> result.success(SystemClock.elapsedRealtime())
-                    // Battery saving and charging, for the vectors' catch-up.
+                    // Battery saving, charging and Wi-Fi, for the vectors'
+                    // catch-up and "Available offline".
                     "power" -> result.success(VectorBackfillWorker.power(this))
                     // App lock on: the app switcher shows no picture of the
                     // mail (Android 13+; older versions show the app's own

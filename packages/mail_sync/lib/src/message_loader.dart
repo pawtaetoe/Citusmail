@@ -32,9 +32,10 @@ final class BodyUnavailableException implements Exception {
   String toString() => 'BodyUnavailableException(${problem.name})';
 }
 
-/// Downloads full messages (when opened) into the encrypted store and
-/// indexes their text for search. Uses BODY.PEEK, so opening a message
-/// never marks it read on the server by itself.
+/// Downloads messages into the encrypted store and indexes their text
+/// for search: whole when the user opens one ([load]), their text alone
+/// otherwise ([loadText], [storeText]: never an attachment). Uses
+/// BODY.PEEK, so nothing is marked read on the server by itself.
 final class MessageLoader {
   MessageLoader(
     this._store, {
@@ -51,9 +52,10 @@ final class MessageLoader {
   final int maxMessageBytes;
 
   /// The stored body of [messageId], downloading it with [imap] first if
-  /// needed.
+  /// needed: also when only its text is stored ("Available offline"),
+  /// as the whole message replaces it.
   Future<Uint8List> load(ImapClient imap, MessageId messageId) async {
-    final cached = _store.messages.body(messageId);
+    final cached = _store.messages.fullBody(messageId);
     if (cached != null) {
       findCode(messageId, cached);
       return cached;
@@ -106,6 +108,113 @@ final class MessageLoader {
       _store.messages.setHeader(messageId, FilePart.storedHeader, [
         for (final f in FilePart.listFromView(view)) f.encode(),
       ]);
+    }
+    return raw;
+  }
+
+  /// The stored body of [messageId] for what nobody opened (reading
+  /// ahead for the "Found in your mail" pages, the AI features): any
+  /// body stored, else its text alone, downloaded with [imap] through
+  /// [storeText]: never the whole message, never an attachment.
+  Future<Uint8List> loadText(ImapClient imap, MessageId messageId) async {
+    final cached = _store.messages.body(messageId);
+    if (cached != null) {
+      findCode(messageId, cached);
+      return cached;
+    }
+    final message = _store.messages.byId(messageId);
+    if (message == null) throw const BodyUnavailableException(BodyProblem.gone);
+    final mailbox = _store.mailboxes.byId(message.mailboxId);
+    if (mailbox == null) throw const BodyUnavailableException(BodyProblem.gone);
+    final selected = imap.selected?.name == mailbox.encodedName
+        ? imap.selected!
+        : await imap.select(mailbox.encodedName, readOnly: true);
+    if (selected.uidValidity != mailbox.syncState.uidValidity) {
+      throw const BodyUnavailableException(BodyProblem.folderChanged);
+    }
+    final structure = (await structures(imap, [message.uid]))[message.uid];
+    if (structure == null) {
+      throw const BodyUnavailableException(BodyProblem.gone);
+    }
+    final raw = await storeText(imap, message, structure);
+    if (raw == null) throw const BodyUnavailableException(BodyProblem.gone);
+    return raw;
+  }
+
+  /// The BODYSTRUCTURE of [uids] in the folder selected on [imap] (a few
+  /// hundred bytes each; nothing is downloaded or marked read), by UID.
+  static Future<Map<int, ImapBodyPart>> structures(
+    ImapClient imap,
+    List<int> uids,
+  ) async {
+    if (uids.isEmpty) return const {};
+    final fetched = await imap.uidFetch(
+      SequenceSet.of(uids),
+      FetchItems(bodyStructure: true),
+    );
+    return {
+      for (final f in fetched.messages)
+        if (f.uid case final uid? when f.bodyStructure != null)
+          uid: f.bodyStructure!,
+    };
+  }
+
+  /// Downloads the text of [message] (in the folder selected on [imap]),
+  /// whose BODYSTRUCTURE is [structure], and stores it as its text alone
+  /// ([MessageRepository.saveBody] with `textOnly`): one
+  /// `UID FETCH <uid> (UID BODY.PEEK[HEADER] BODY.PEEK[<part>] ...)` with
+  /// only the parts [TextParts.wanted] picks (text/plain and text/html,
+  /// an invitation's text/calendar, a report's status). BODY.PEEK: it
+  /// stays unread. Its files are listed from [structure]
+  /// ([FilePart.storedHeader]), never downloaded. Returns the body now
+  /// stored (the whole message if it was opened meanwhile), or null when
+  /// the server no longer has it or its header is too large.
+  Future<Uint8List?> storeText(
+    ImapClient imap,
+    StoredMessage message,
+    ImapBodyPart structure,
+  ) async {
+    final wanted = TextParts.wanted(structure);
+    final fetched = await imap.uidFetch(
+      SequenceSet.of([message.uid]),
+      FetchItems(header: true, sections: [for (final p in wanted) p.section]),
+    );
+    final got = fetched.messages.where((m) => m.uid == message.uid).firstOrNull;
+    final header = got?.sections['HEADER'];
+    if (got == null ||
+        header == null ||
+        header.length > TextParts.maxHeaderBytes) {
+      return null;
+    }
+    final parts = <String, Uint8List>{
+      for (final p in wanted)
+        if (got.sections[p.section] case final bytes?
+            when bytes.length <= TextParts.maxCalendarBytes)
+          p.section: bytes,
+    };
+    final raw = TextParts.assemble(header, structure, parts);
+    final view = MessageView.parse(raw);
+    // Its files, from the structure: listed, never downloaded.
+    final files = FilePart.listFromImap(structure);
+    if (files.isNotEmpty || message.hasAttachments) {
+      _store.messages.setHeader(message.id, FilePart.storedHeader, [
+        for (final f in files) f.encode(),
+      ]);
+    }
+    if (!_store.messages.saveBody(
+      message.id,
+      raw,
+      searchableText: view.searchableText,
+      textOnly: true,
+    )) {
+      // Opened meanwhile: the whole message is there already.
+      return _store.messages.body(message.id);
+    }
+    findCode(message.id, raw, view: view);
+    try {
+      await vectors?.bodyStored(message.id);
+    } on Object {
+      // Made again by the backfill.
     }
     return raw;
   }

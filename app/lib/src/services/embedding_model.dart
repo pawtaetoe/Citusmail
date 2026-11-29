@@ -94,12 +94,15 @@ abstract final class EmbeddingModel {
   }
 }
 
-/// What the device says of its power, for the vector backfill.
+/// What the device says of its power (and its network), for the work
+/// done only while it can spare them: the vector backfill and "Available
+/// offline".
 final class PowerState {
   const PowerState({
     required this.charging,
     this.powerSave = false,
     this.batteryLow = false,
+    this.unmetered,
   });
 
   /// On mains power or charging; null when it can't be told.
@@ -111,12 +114,16 @@ final class PowerState {
   /// The battery is low.
   final bool batteryLow;
 
+  /// On a network that isn't metered (Wi-Fi, not mobile data), as Android
+  /// says; null when it can't be told (a desktop).
+  final bool? unmetered;
+
   static const unknown = PowerState(charging: null);
 
   @override
   String toString() =>
       'PowerState(charging: $charging, powerSave: $powerSave, '
-      'batteryLow: $batteryLow)';
+      'batteryLow: $batteryLow, unmetered: $unmetered)';
 }
 
 /// How fast the desktop backfill goes for [power]: briskly on mains

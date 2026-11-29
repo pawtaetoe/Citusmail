@@ -224,7 +224,7 @@ final class AttachmentsModel extends ChangeNotifier {
     final result = <MessageId, List<FilePart>>{};
     for (var i = 0; i < ids.length; i += _parseChunk) {
       final chunk = ids.sublist(i, (i + _parseChunk).clamp(0, ids.length));
-      final bodies = [for (final id in chunk) _store.messages.body(id)];
+      final bodies = [for (final id in chunk) _store.messages.fullBody(id)];
       final encoded = await compute(_filesOf, bodies);
       if (_disposed) return result;
       for (final (j, id) in chunk.indexed) {
@@ -278,7 +278,7 @@ final class AttachmentsModel extends ChangeNotifier {
       final bytes = _previews.remove(f.key);
       return _previews[f.key] = bytes; // most recently used last
     }
-    final raw = _store.messages.body(f.message.id);
+    final raw = _store.messages.fullBody(f.message.id);
     if (raw == null) return null;
     final bytes = await compute(_bytesOf, (raw, f.file.name, f.index));
     _previews[f.key] = bytes;
@@ -292,10 +292,12 @@ final class AttachmentsModel extends ChangeNotifier {
   /// stays unread). Throws when the message cannot be downloaded; null
   /// when the file is not in it.
   Future<Uint8List?> content(LibraryFile f) async {
-    if (_store.messages.body(f.message.id) == null) {
+    // Only its text may be on the device ("Available offline"): the
+    // whole message is downloaded for its files.
+    if (_store.messages.fullBody(f.message.id) == null) {
       await _services.worker.loadBody(f.message.id);
     }
-    final raw = _store.messages.body(f.message.id);
+    final raw = _store.messages.fullBody(f.message.id);
     if (raw == null) return null;
     return compute(_bytesOf, (raw, f.file.name, f.index));
   }

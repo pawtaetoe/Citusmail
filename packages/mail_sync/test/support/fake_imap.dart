@@ -11,6 +11,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import 'fake_mail_servers.dart' show fakeServersSkipReason;
+import 'fake_mime.dart';
 
 export 'fake_mail_servers.dart' show fakeServersSkipReason;
 
@@ -711,6 +712,10 @@ final class FakeImap {
       final raw = latin1.decode(m.raw);
       body = ' BODY[] {${m.raw.length}}\r\n$raw';
     }
+    // The text alone: the structure, the header and parts by section.
+    final text = FakeMime.textItems(m.raw, line);
+    if (text.structure case final structure?) items.add(structure);
+    body += text.literals;
     final fields = RegExp(
       r'BODY\.PEEK\[HEADER\.FIELDS \(([^)]*)\)\]',
       caseSensitive: false,

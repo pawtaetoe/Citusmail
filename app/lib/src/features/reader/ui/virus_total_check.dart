@@ -11,9 +11,22 @@ import '../../../core/widgets/ui/ui.dart';
 /// "Check with VirusTotal" in a warning dialog: asks only when tapped,
 /// then says what VirusTotal knows.
 class VirusTotalCheck extends StatefulWidget {
-  const VirusTotalCheck({super.key, required this.lookup, required this.what});
+  const VirusTotalCheck({
+    super.key,
+    required this.lookup,
+    required this.what,
+    this.offline = false,
+  });
 
   final Future<VirusTotalReport> Function() lookup;
+
+  /// No account can connect: it says the check needs a connection instead
+  /// of offering it.
+  final bool offline;
+
+  /// What it says offline.
+  static String needsConnection(String what) =>
+      'Checking this $what with VirusTotal needs a connection.';
 
   /// "file" or "link", for the wording.
   final String what;
@@ -64,6 +77,12 @@ class _VirusTotalCheckState extends State<VirusTotalCheck> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (widget.offline && _result == null) {
+      return Text(
+        VirusTotalCheck.needsConnection(widget.what),
+        style: TextStyle(color: colors.onSurfaceVariant),
+      );
+    }
     if (_result case final result?) {
       return Text(
         result,

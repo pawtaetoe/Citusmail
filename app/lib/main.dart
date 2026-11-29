@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 
 import 'src/app/app.dart';
 import 'src/background/background_mail.dart';
+import 'src/background/background_offline.dart';
 import 'src/background/background_vectors.dart';
 import 'src/features/accounts/state/oauth_browser.dart';
 import 'src/services/embedding_model.dart';
@@ -62,6 +63,14 @@ Future<void> backgroundSyncMain() async {
 Future<void> vectorBackfillMain() async {
   WidgetsFlutterBinding.ensureInitialized();
   await BackgroundVectors.runOnce();
+}
+
+/// Android: the text of recent mail for "Available offline", on Wi-Fi
+/// while charging (started by OfflineMailWorker).
+@pragma('vm:entry-point')
+Future<void> offlineMailMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await BackgroundOffline.runOnce();
 }
 
 /// Android: "Instant mail" (started by InstantMailService).

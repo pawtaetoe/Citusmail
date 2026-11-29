@@ -51,6 +51,7 @@ abstract final class BackgroundVectors {
         charging: p?['charging'] as bool?,
         powerSave: p?['powerSave'] as bool? ?? false,
         batteryLow: p?['batteryLow'] as bool? ?? false,
+        unmetered: p?['unmetered'] as bool?,
       );
     } on Object {
       return PowerState.unknown;

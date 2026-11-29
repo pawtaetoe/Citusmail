@@ -157,3 +157,17 @@ abstract final class MailText {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 }
+
+/// What needs a connection, said the same way wherever it is offered
+/// while no account can connect: a clear message instead of a silent
+/// failure.
+abstract final class NeedsConnection {
+  /// An attachment of an email whose text alone is on the device.
+  static const attachment =
+      'You\'re offline. Attachments download once you\'re back online.';
+
+  /// The text alone was downloaded ahead of time ("Available offline").
+  static const textOnly =
+      'Downloaded for reading offline, without its attachments: they '
+      'download once you\'re back online.';
+}

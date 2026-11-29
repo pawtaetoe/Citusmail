@@ -45,7 +45,8 @@ enum FeatureId {
   instantMail,
   codeTile,
   pairing,
-  deviceSync;
+  deviceSync,
+  availableOffline;
 
   /// The feature named [id] (from outside: a link, an older version),
   /// or null for one this version doesn't know.

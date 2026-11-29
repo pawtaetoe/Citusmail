@@ -434,18 +434,26 @@ final class _ViewHeader extends StatelessWidget {
 }
 
 /// "Updating…", "Offline", "Up to date": what sync is doing, always
-/// visible (and a tap checks again).
+/// visible (and a tap checks again). With no account reachable, how many
+/// changes wait: "Offline · 3 changes will sync".
 final class _StatusLine extends StatelessWidget {
   const _StatusLine({required this.controller});
 
   final MailController controller;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: controller.status,
-    builder: (context, status, _) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([controller.status, controller.offline]),
+    builder: (context, _) {
+      final status = controller.status.value;
+      final offline = controller.offline.value;
       final colors = Theme.of(context).colorScheme;
       final (text, icon, color) = switch (status) {
+        _ when offline.offline && status is! SyncRunning => (
+          offline.line,
+          AppIcons.offline,
+          colors.onSurfaceVariant,
+        ),
         SyncRunning() => ('Updating…', null, colors.onSurfaceVariant),
         SyncProblem(kind: SyncFailureKind.network) => (
           'Offline',
@@ -506,7 +514,7 @@ final class _StatusLine extends StatelessWidget {
                   Icon(icon, size: 14, color: color),
                 const SizedBox(width: 6),
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 200),
+                  constraints: const BoxConstraints(maxWidth: 240),
                   child: Text(
                     text,
                     maxLines: 1,

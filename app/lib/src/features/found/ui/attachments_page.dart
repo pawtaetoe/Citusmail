@@ -123,6 +123,12 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
   Future<void> _save(BuildContext context, LibraryFile f) async {
     if (_saving.contains(f.key)) return;
     final messenger = ScaffoldMessenger.of(context);
+    if (!f.downloaded && widget.controller.offline.value.offline) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text(NeedsConnection.attachment)),
+      );
+      return;
+    }
     setState(() => _saving.add(f.key));
     Uint8List? bytes;
     try {
@@ -153,6 +159,7 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
       bytes: () => bytes!,
       verdict: RiskyFiles.check(f.file.name),
       virusTotal: virusTotal.enabled ? virusTotal.file : null,
+      offline: widget.controller.offline.value.offline,
     );
   }
 

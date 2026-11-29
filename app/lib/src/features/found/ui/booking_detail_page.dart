@@ -86,6 +86,7 @@ final class BookingDetailPage extends StatelessWidget {
     url,
     onMailto: controller.composeTo,
     safety: controller.services.linkSafety.check,
+    offline: controller.offline.value.offline,
     virusTotal: controller.services.virusTotal.enabled
         ? controller.services.virusTotal.link
         : null,

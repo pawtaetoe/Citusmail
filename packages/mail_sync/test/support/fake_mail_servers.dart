@@ -10,6 +10,8 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
+import 'fake_mime.dart';
+
 final _certs = Directory('../../test-server/.generated/certs');
 
 /// Why tests with [FakeMailServers] are skipped (no test certificates),
@@ -141,17 +143,29 @@ final class FakeMailServers {
           return '* SEARCH${found.map((n) => ' $n').join()}\r\n'
               '$tag OK done\r\n';
         case 'UID FETCH':
-          // The whole message, as asked (UIDs are positions here).
-          final uid = int.parse(words[2]);
+          // As asked (UIDs are positions here): the whole message, or its
+          // structure, header and parts.
           final messages = folders[selected] ?? const <Uint8List>[];
-          if (uid < 1 || uid > messages.length) return '$tag OK done\r\n';
-          final raw = latin1.decode(messages[uid - 1]);
-          // As a real server: BODY[] (not BODY.PEEK[]) marks it read.
-          final peek = line.contains('BODY.PEEK[');
-          if (!peek) seen.add('$selected/$uid');
-          final flags = peek ? '' : r' FLAGS (\Seen)';
-          return '* $uid FETCH (UID $uid$flags BODY[] {${raw.length}}\r\n'
-              '$raw)\r\n$tag OK done\r\n';
+          final out = StringBuffer();
+          for (final uid in words[2].split(',').map(int.parse)) {
+            if (uid < 1 || uid > messages.length) continue;
+            final message = messages[uid - 1];
+            final raw = latin1.decode(message);
+            // As a real server: BODY[] (not BODY.PEEK[]) marks it read.
+            final whole =
+                line.contains('BODY.PEEK[]') || line.contains(' BODY[]');
+            final peek = !line.contains(' BODY[');
+            if (!peek) seen.add('$selected/$uid');
+            final flags = peek ? '' : r' FLAGS (\Seen)';
+            final text = FakeMime.textItems(message, line);
+            out.write(
+              '* $uid FETCH (UID $uid$flags'
+              '${text.structure == null ? '' : ' ${text.structure}'}'
+              '${whole ? ' BODY[] {${raw.length}}\r\n$raw' : ''}'
+              '${text.literals})\r\n',
+            );
+          }
+          return '$out$tag OK done\r\n';
         case 'UID STORE' || 'UID EXPUNGE':
           return '$tag OK done\r\n';
         case 'LOGOUT':

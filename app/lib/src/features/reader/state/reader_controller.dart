@@ -66,6 +66,9 @@ final class ReaderController {
       final ready = await readerFor(message);
       if (_disposed || selected?.id != message.id) return;
       reader.value = ready;
+      // For "Free up space": what was opened lately is kept.
+      _store.messages.markOpened(message.id);
+      if (ready.textOnly) unawaited(_downloadWhole(ready));
     } on BodyUnavailableException catch (e) {
       if (_disposed || selected?.id != message.id) return;
       reader.value = ReaderFailed(message, switch (e.problem) {
@@ -91,19 +94,68 @@ final class ReaderController {
     }
   }
 
-  /// [message] read and checked, as the reading pane shows it, without
-  /// opening it (it stays unread): downloads it first if needed. Throws
-  /// [BodyUnavailableException] or [SyncWorkerException].
-  Future<ReaderReady> readerFor(StoredMessage message) async {
-    if (_store.messages.body(message.id) == null) {
+  /// Shown from its text alone ("Available offline"): the whole message,
+  /// with its attachments, is downloaded now, as when any message is
+  /// opened online, and shown once here. Offline, the text stays, and
+  /// the pane says the attachments need a connection.
+  Future<void> _downloadWhole(ReaderReady shown) async {
+    final message = shown.message;
+    try {
       await _services.worker.loadBody(message.id);
+    } on Object {
+      return;
+    }
+    if (_disposed || _store.messages.isTextOnly(message.id)) return;
+    try {
+      final whole = await readerFor(message);
+      if (_disposed) return;
+      if (reader.value case final ReaderReady open
+          when open.message.id == message.id && open.textOnly) {
+        reader.value = whole.imagesShown || !open.imagesShown
+            ? whole
+            : whole.copyWith(imagesShown: true);
+      }
+    } on Object {
+      // The text stays on screen.
+    }
+  }
+
+  /// Downloads the whole message the pane shows from its text alone (to
+  /// open an attachment). Throws [SyncWorkerException] offline.
+  Future<void> downloadWhole(ReaderReady shown) async {
+    await _services.worker.loadBody(shown.message.id);
+    await _downloadWhole(shown);
+  }
+
+  /// [message] read and checked, as the reading pane shows it, without
+  /// opening it (it stays unread): downloads it first if needed. Only
+  /// its text may be stored ("Available offline"): then it shows from
+  /// that ([ReaderReady.textOnly]). Throws [BodyUnavailableException] or
+  /// [SyncWorkerException].
+  ///
+  /// With [opened] false (the message is not shown: Clean up senders'
+  /// Unsubscribe), only its text is downloaded when nothing is stored,
+  /// never its attachments.
+  Future<ReaderReady> readerFor(
+    StoredMessage message, {
+    bool opened = true,
+  }) async {
+    if (_store.messages.body(message.id) == null) {
+      await (opened
+          ? _services.worker.loadBody(message.id)
+          : _services.worker.loadText(message.id));
     }
     final raw = _store.messages.body(message.id);
     if (raw == null) throw const BodyUnavailableException(BodyProblem.gone);
+    final textOnly = _store.messages.isTextOnly(message.id);
+    final files = textOnly ? _files(message.id) : const <FilePart>[];
     // Parsing and checking a large message must not block the UI.
     final (view, trust, plan) = await compute(_parseAndCheck, (
       raw,
       _trustContext(message),
+      // Not downloaded, but checked by name: a risky file still warns
+      // (and still stops Unsubscribe being offered).
+      [for (final f in files) f.name],
     ));
     _findCode(message, view);
     return ReaderReady(
@@ -118,8 +170,18 @@ final class ReaderController {
           trust.level != TrustLevel.danger &&
           trust.verified &&
           _store.imageSenders.isAllowed(message.from?.address),
+      textOnly: textOnly,
+      files: files,
     );
   }
+
+  /// The attachments listed for [id] (from the server's structure).
+  List<FilePart> _files(MessageId id) => [
+    for (final value
+        in _store.messages.headers(id)[FilePart.storedHeader] ??
+            const <String>[])
+      ?FilePart.decode(value),
+  ];
 
   /// A verification email opened before its code was found (older mail
   /// the code reader hasn't reached): the code is read now, so the list
@@ -260,12 +322,12 @@ final class ReaderController {
 
 /// Top level, so [compute] sends only the bytes to the helper isolate.
 (MessageView, TrustReport, UnsubscribePlan) _parseAndCheck(
-  (Uint8List, TrustContext?) input,
+  (Uint8List, TrustContext?, List<String>) input,
 ) {
-  final (raw, context) = input;
+  final (raw, context, fileNames) = input;
   final view = MessageView.parse(raw);
   final trust = context == null
       ? TrustReport.empty
-      : const TrustChecker().check(view, context);
+      : const TrustChecker().check(view, context, fileNames);
   return (view, trust, UnsubscribePlanner.plan(view.message, trust));
 }

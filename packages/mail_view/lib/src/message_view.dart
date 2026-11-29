@@ -11,6 +11,7 @@ import 'document.dart';
 import 'html_converter.dart';
 import 'plain_text_converter.dart';
 import 'safe_file_name.dart';
+import 'text_parts.dart';
 
 /// A downloaded message, ready to show: its body as a safe document and
 /// its attachments with safe names.
@@ -82,6 +83,16 @@ final class MessageView {
       ]),
     );
   }
+
+  /// An email whose text alone was downloaded ("Available offline"):
+  /// [header] (its header section), [root] (its BODYSTRUCTURE) and its
+  /// text parts by section ([TextParts.wanted]). It reads like [parse]
+  /// of the whole message, without the files, which are not there.
+  factory MessageView.fromParts(
+    Uint8List header,
+    ImapBodyPart root,
+    Map<String, Uint8List> parts,
+  ) => MessageView.parse(TextParts.assemble(header, root, parts));
 
   /// The calendar event the message carries (an invitation, a
   /// cancellation or an answer), from its text/calendar part, else an

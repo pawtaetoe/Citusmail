@@ -18,6 +18,7 @@ import '../../reader/ui/reader_pane.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import 'message_list_pane.dart';
+import 'offline_line.dart';
 
 /// The tabs of the phone layout, in the navigation bar's order.
 enum PhoneTab { inbox, pins, calendar, tools, folders }
@@ -235,7 +236,15 @@ final class _PhoneHomeState extends State<PhoneHome>
           : null;
       final Widget body;
       if (hub != null) {
-        body = open ? reader : hub;
+        body = open
+            ? reader
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OfflineLine(controller: _c),
+                  Expanded(child: hub),
+                ],
+              );
       } else {
         // The row grows into the message, and back; the list stays where
         // it was underneath.

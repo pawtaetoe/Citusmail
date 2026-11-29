@@ -47,6 +47,7 @@ extension type const SettingId._(String id) {
   static const accounts = SettingId._('accounts');
   static const addAccount = SettingId._('addAccount');
   static const keepMail = SettingId._('keepMail');
+  static const offlineMail = SettingId._('offlineMail');
 
   // Privacy & security.
   static const appLock = SettingId._('appLock');
@@ -115,6 +116,7 @@ extension type const SettingId._(String id) {
     accounts,
     addAccount,
     keepMail,
+    offlineMail,
     appLock,
     lockAfter,
     biometrics,

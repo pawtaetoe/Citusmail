@@ -33,11 +33,15 @@ final class TrustContext {
 final class TrustChecker {
   const TrustChecker();
 
+  /// Checks [view]. [fileNames]: the names of files the message has that
+  /// are not in [view] (only its text was downloaded, its files listed
+  /// from the server's structure), checked like its attachments.
   TrustReport check(
     MessageView view, [
     TrustContext context = const TrustContext(),
+    List<String> fileNames = const [],
   ]) {
-    final check = _Check(view, context)
+    final check = _Check(view, context, fileNames)
       ..sender()
       ..displayName()
       ..links()
@@ -55,7 +59,7 @@ final class TrustChecker {
 
 /// One run of the checks over one message.
 final class _Check {
-  _Check(this.view, this.context)
+  _Check(this.view, this.context, [this.fileNames = const []])
     : from = view.message.from.firstOrNull,
       fromDomain = _domainOf(view.message.from.firstOrNull),
       fromRegistrable = view.message.from.firstOrNull == null
@@ -64,6 +68,9 @@ final class _Check {
 
   final MessageView view;
   final TrustContext context;
+
+  /// Files listed but not downloaded.
+  final List<String> fileNames;
   final MailAddress? from;
   final String? fromDomain;
   final String? fromRegistrable;
@@ -424,9 +431,12 @@ final class _Check {
   // --------------------------------------------------------- attachments
 
   void attachments() {
-    for (final attachment in view.attachments) {
-      final verdict = RiskyFiles.check(attachment.fileName);
-      if (verdict != null) _attachments[attachment.fileName] = verdict;
+    for (final name in [
+      for (final attachment in view.attachments) attachment.fileName,
+      ...fileNames,
+    ]) {
+      final verdict = RiskyFiles.check(name);
+      if (verdict != null) _attachments[name] = verdict;
     }
     if (_attachments.isEmpty) return;
     final worst = _attachments.values.reduce(

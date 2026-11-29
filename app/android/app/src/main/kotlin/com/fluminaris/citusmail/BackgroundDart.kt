@@ -66,6 +66,36 @@ object BackgroundDart {
         engine.destroy()
     }
 
+    /**
+     * Asks the app's engine (while it syncs), else Instant mail's (if it
+     * runs and is not [from]), to do [method]; [result] gets its answer,
+     * or null when none runs or it can't, so [from] does the work itself.
+     */
+    private fun ask(from: FlutterEngine, method: String, result: MethodChannel.Result) {
+        val target = if (appSyncing) app else instant?.takeIf { it != from }?.let { channels[it] }
+        if (target == null) {
+            result.success(null)
+            return
+        }
+        target.invokeMethod(
+            method,
+            null,
+            object : MethodChannel.Result {
+                override fun success(value: Any?) {
+                    result.success(value as? Boolean)
+                }
+
+                override fun error(code: String, message: String?, details: Any?) {
+                    result.success(null)
+                }
+
+                override fun notImplemented() {
+                    result.success(null)
+                }
+            },
+        )
+    }
+
     /** Starts [entryPoint]; [onDone] runs when Dart calls "done" on [CHANNEL]. */
     fun start(context: Context, entryPoint: String, onDone: (Boolean) -> Unit): FlutterEngine {
         val loader = FlutterInjector.instance().flutterLoader()
@@ -83,36 +113,18 @@ object BackgroundDart {
                     onDone(call.arguments as? Boolean ?: false)
                 }
                 "appSyncing" -> result.success(appSyncing)
-                // For the vector backfill: plugged in, battery saving, low.
+                // For the vector backfill and "Available offline": plugged
+                // in, battery saving, low, on Wi-Fi.
                 "power" -> result.success(VectorBackfillWorker.power(context))
+                // "Available offline": the app's engine (else Instant
+                // mail's) downloads the text instead, with its own
+                // connections: true when one took it, null when none runs.
+                "prefetchElsewhere" -> ask(engine, "prefetchNow", result)
                 // The app's engine (else Instant mail's) checks the mail
                 // instead: true or false when it did (whether all went
                 // well), null when none runs (or Instant mail is paused),
                 // so the periodic check does it itself.
-                "checkElsewhere" -> {
-                    val target = if (appSyncing) app else instant?.takeIf { it != engine }?.let { channels[it] }
-                    if (target == null) {
-                        result.success(null)
-                    } else {
-                        target.invokeMethod(
-                            "checkNow",
-                            null,
-                            object : MethodChannel.Result {
-                                override fun success(value: Any?) {
-                                    result.success(value as? Boolean)
-                                }
-
-                                override fun error(code: String, message: String?, details: Any?) {
-                                    result.success(null)
-                                }
-
-                                override fun notImplemented() {
-                                    result.success(null)
-                                }
-                            },
-                        )
-                    }
-                }
+                "checkElsewhere" -> ask(engine, "checkNow", result)
                 // The next scheduled message's time ("Send later").
                 "checkAt" -> {
                     (call.arguments as? Number)?.let {

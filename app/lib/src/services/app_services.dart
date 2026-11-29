@@ -30,6 +30,7 @@ import 'auto_reader.dart';
 import 'device_sync.dart';
 import 'embedding_model.dart';
 import 'link_safety.dart';
+import 'offline_mail.dart';
 import 'remote_images.dart';
 import 'secret_store.dart';
 import 'store_reader.dart';
@@ -96,8 +97,16 @@ final class AppServices {
       sender = Sender(store),
       replies = ReplyBuilder(store),
       settings = AppSettings(store),
-      summaries = MessageSummaries(store, ai, loadBody: worker.loadBody),
+      // The other emails of a conversation: their text alone.
+      summaries = MessageSummaries(store, ai, loadBody: worker.loadText),
       autoRead = AutoReader(store, worker.loadBodyInBackground, reads: reads),
+      offlineMail = OfflineMail(
+        store,
+        prefetch: worker.prefetchText,
+        free: worker.freeTextOnly,
+        power: devicePower,
+        reads: reads,
+      ),
       aiSort = AiSorter(store, ai, worker.loadBodyInBackground) {
     // Summaries are forgotten when the user turns them off.
     ai.whenTurnedOff(AiFeatures.summaries.id, summaries.forgetAll);
@@ -169,6 +178,16 @@ final class AppServices {
   /// The AI assistant's "Sorting backup" (off by default; started by the
   /// mail screen): new mail the rules can't place, sorted after a sync.
   final AiSorter aiSort;
+
+  /// "Available offline": the text of recent mail, never its attachments,
+  /// downloaded ahead of time (started by the mail screen).
+  final OfflineMail offlineMail;
+
+  /// The device's power and network, for the work done only while it
+  /// can spare them: Android's from the platform, a desktop's from the
+  /// system ([DesktopPower]).
+  static Future<PowerState> devicePower() =>
+      Platform.isAndroid ? BackgroundMail.power() : DesktopPower.read();
 
   /// Changes when stored mail was sorted again ([resortWhenIdle]): the
   /// lists and counts are read again.
@@ -369,6 +388,7 @@ final class AppServices {
   Future<void> _close() async {
     await _syncEvents.cancel();
     autoRead.stop();
+    offlineMail.stop();
     aiSort.stop();
     lock.dispose();
     await reads.dispose();

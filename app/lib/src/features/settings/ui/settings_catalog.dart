@@ -334,6 +334,22 @@ abstract final class SettingsCatalog {
         'how far back',
       ],
     ),
+    SettingEntry(
+      SettingId.offlineMail,
+      'accounts',
+      'Available offline',
+      words: [
+        'offline',
+        'without internet',
+        'no connection',
+        'airplane',
+        'download',
+        'storage',
+        'space',
+        'free up space',
+        'wi-fi',
+      ],
+    ),
     // Privacy & security.
     SettingEntry(
       SettingId.appLock,

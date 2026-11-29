@@ -98,9 +98,14 @@ final class MessageReads<T> {
     return [for (final r in results) r as T];
   }
 
-  /// Whether [messageId]'s body is on the device: what the last read
-  /// found (bodies are never removed while the message is stored), else
-  /// a look in the store.
+  /// Bodies were removed from [store] ("Free up space" of the text kept
+  /// for offline reading): [downloaded] looks in the store again. What
+  /// was read from them stays.
+  static void bodiesRemoved(MailStore store) => _bodies[store] = null;
+
+  /// Whether [messageId]'s body (or its text alone) is on the device:
+  /// what the last read found (bodies are removed only by
+  /// [bodiesRemoved]), else a look in the store.
   static bool downloaded(MailStore store, MessageId messageId) {
     final bodies = _bodies[store] ??= {};
     if (bodies[messageId] == true) return true;

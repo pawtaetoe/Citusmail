@@ -42,7 +42,8 @@ app/lib/src/
     ai/           the AI assistant's settings and panels
     discover/     All features, What's new, tips, keyboard shortcuts
     security/     the app lock
-  background/     the Android background check
+  background/     the Android background work: the check for mail, the
+                  vectors' backfill, "Available offline"
 ```
 
 Inside a feature, `ui/` holds widgets (views) and `state/` holds view
@@ -227,7 +228,8 @@ a `SyncEngine` opens counts in one `ConnectionBudget` per account
   2. `open`: opening a message (its body, or the files it has);
   3. `user`: the user's other work: a server search, older mail, a new
      folder, and the moves, deletions and flags they just made;
-  4. `background`: syncs, reading ahead, IDLE.
+  4. `background`: syncs, reading ahead, IDLE, and the text downloaded
+     for "Available offline" (see below).
 
   The next free connection goes to the first tier that waits, and
   within a tier to the one that came first. Each piece of on-demand
@@ -314,6 +316,124 @@ measures five accounts of 30 folders, four changed, at 10 ms a reply
 with IDLE on: about 0.4 s as in 0.6.4 (three connections a sync, no
 budget) and with the budget of 4, 0.65 s with the budget lowered to 2,
 and 0.25 s with LIST-STATUS at either budget.
+
+## Attachments only when opened
+
+Attachments are only ever downloaded when the user opens an email or an
+attachment. Everything else that downloads mail by itself takes the
+email's text alone (`MessageLoader.loadText` / `storeText`: BODYSTRUCTURE,
+then `BODY.PEEK[HEADER]` and the parts `TextParts.wanted` picks: the
+text/plain and text/html parts, an invitation's text/calendar part and a
+report's message/disposition-notification or message/delivery-status
+part, never a file, an inline image or a forwarded message):
+
+| Path | What it downloads |
+| --- | --- |
+| Reading ahead (`AutoReader`, `SyncWorker.loadBodyInBackground`), in the app and the Android background check | text alone |
+| The Found pages' "Read emails" offers, Peek, the AI features' other emails (`SyncWorker.loadText`) | text alone |
+| Verification codes (`CodeReader`) and read receipts (`ReceiptCollector`), in every sync (app, background check, Instant mail) | text alone (with the report's status part) |
+| "Available offline" (`TextPrefetch`) | text alone |
+| Clean up senders' Unsubscribe (planned from the newest email, not opened: `readerFor(opened: false)`) | text alone |
+| Opening an email (the reader, the Found pages' emails, a draft) | the whole message (`BODY.PEEK[]`), as before |
+| Opening an attachment (the reader, Files), forwarding as an attachment, Show original, Save as .eml | the whole message |
+| The app's own sync folder ("Citusmail Sync", `AppDataSync`) | the whole message: the app's own end-to-end encrypted data, written by the user's devices, not mail |
+
+An email whose text alone is stored lists its files from the structure,
+and the trust checks judge their names (`TrustChecker.check`'s
+`fileNames`), so a risky file warns, and Unsubscribe is refused, before
+anything is downloaded.
+
+## Available offline
+
+So that recent mail reads in full without a connection, the text of the
+mail without a stored body is downloaded ahead of time (`TextPrefetch`,
+`mail_sync/lib/src/text_prefetch.dart`): the range the user chose
+(`OfflineRange`, Settings, Accounts: Off, 30 days, 90 days by default, a
+year, all mail), newest first, in the Inbox, Archive (and Gmail's All
+Mail) and Sent; never Spam, Trash, Drafts or the app's sync folder.
+
+- **Only the text, never attachments.** Opening an email downloads the
+  whole message (`BODY.PEEK[]`, attachments included), as it always did;
+  the prefetch never does. For each email, in the folder opened
+  read-only (EXAMINE): `UID FETCH <uids> (UID BODYSTRUCTURE)`, 25 at a
+  time, then `UID FETCH <uid> (UID BODY.PEEK[HEADER] BODY.PEEK[1.1]
+  BODY.PEEK[1.2])` with only its text/plain and text/html parts that are
+  not attachments and not inside a forwarded message, at most 2 MB each
+  and 8 in all (`TextParts.wanted`, `mail_view`). No attachment, inline
+  image, `application/*`, `image/*`, `audio/*`, `video/*` or `message/*`
+  part, no `BODY[]` and no `RFC822` is ever asked for, and BODY.PEEK sets
+  no `\Seen`. An invitation's text/calendar part and a report's status
+  part come with the text, so invitations, the Events page and read
+  receipts read it as before; an attached .ics file
+  (`application/ics`) does not.
+  The files are listed from the structure (`FilePart.storedHeader`), so
+  the reader and Files show them; each downloads with the whole message
+  only when the user opens the email online or taps it, through the usual
+  path and its checks.
+- **Stored as a body of its own kind.** `TextParts.assemble` makes a
+  message of the original header and those parts, in the original's shape
+  (charsets and transfer encodings untouched), which `MessageView.parse`
+  (or `MessageView.fromParts`) reads like any email. It goes in
+  `message_bodies` with `text_only = 1` (schema 21), in the encrypted store
+  only, never in a file: `body()` returns it (the finders, search, the AI
+  features and the vectors read it as any body: `MailVectors` makes the
+  email's vector again from it), `fullBody()` does not (opening files,
+  forwarding as an attachment, Files' previews), and a whole message
+  replaces it, never the other way round. The reader shows it at once
+  (`ReaderReady.textOnly`, with its files listed) and downloads the whole
+  message behind it; offline it says the attachments need a connection.
+  `opened_at` records when the user opened it; "Free up space"
+  (`removeTextOnly`, in the worker in steps of 200) removes the text of
+  emails not opened in the last 30 days, and the Settings line reads
+  `textOnlySpace()` in the store reader.
+- **Background work.** `SyncEngine.prefetchText` takes a batch (10 emails
+  per account in turn) on the background tier of the account's
+  `ConnectionBudget` (`OnDemandConnections` with
+  `ConnectionPriority.background`, within the per-account cap), gives
+  the connection back after each batch, and stops before the next email
+  as soon as anything else waits for one of the account's connections
+  (`ConnectionBudget.contended`: the user's work and syncs go first; at
+  least one email a batch, so it always moves on). An unreachable account
+  waits for the next run. Resumable: what is stored stays, and the next
+  run starts with the newest email still without a body.
+  `text_prefetch_test.dart` checks the commands against the fake server,
+  the range, Spam and Trash, resuming, and that a message opened during
+  it waits for one email at most (about 50 ms at 15 ms a reply, at a
+  budget of 1).
+- **When it runs.** `offlinePace` (`services/offline_mail.dart`) decides:
+  on Android only on an unmetered network, charging, battery not low and
+  battery saving off; on a desktop not on battery or in battery saving
+  (the vectors' power detection), slowly when the power can't be told.
+  In the app, `OfflineMail` asks it before each call to the worker (25
+  emails), a little after start-up, after each sync that brings new mail
+  (so new mail on Wi-Fi while charging gets its text at once) and when an
+  account comes back online. On Android the rest is `OfflineMailWorker`
+  (WorkManager: `NetworkType.UNMETERED`, charging, battery not low; every
+  6 hours at most; no new permission, `ACCESS_NETWORK_STATE` was declared
+  already), sharing `DartWorker` with the vectors' backfill: Dart asks
+  the phone before each round (`BackgroundVectors.power`, now with
+  `unmetered`) and stops when told to. One engine per process: while the
+  app's engine syncs the worker asks it to do the work, while Instant
+  mail runs its engine does it (`prefetchElsewhere`), and only with
+  neither does the worker connect.
+
+## Offline
+
+`OfflineStatus` (`features/inbox/state/offline_status.dart`) says the app
+is offline when every account's last sync that ended could not reach its
+server, with the changes waiting to sync (`outbox.waitingCount()`: due
+entries and those tried already, not "Send later" messages still to come,
+plus one-click unsubscriptions waiting). The list header shows "Offline ·
+3 changes will sync", and the phone's Calendar, Tools and Folders tabs a
+line of their own (`OfflineLine`). Online, nothing is read for it. What
+needs a connection says so rather than failing quietly: a one-click
+unsubscribe that can't reach its server while offline waits
+(`QueuedUnsubscribes`, encrypted settings, a week at most) and goes,
+the same request through the same hardened client, when an account comes
+back online; link checks with Google Safe Browsing and VirusTotal say
+they need a connection; a file of an email whose text alone is stored,
+or one in Files not downloaded, says so; a search on the server already
+did.
 
 ## Concurrency: what is guaranteed, and where it is tested
 
@@ -623,7 +743,9 @@ is downloaded) into 256 numbers. Pure Dart, no network, no native code.
   another model's tag makes it again, lazily. `MailVectors` makes it in
   the sync's own write step, the one that stores the summary
   (`WriteSteps` sizes steps to about 8 ms with the embedding in them),
-  and again when `MessageLoader` downloads the body.
+  and again when `MessageLoader` downloads the body or `TextPrefetch`
+  its text ("Available offline"; in Instant mail's engine, which has no
+  model, the backfill does it).
 - **Backfill.** `VectorBackfill` embeds stored mail without a vector,
   newest first, in yielding write steps, asking its policy before each
   page how fast it may go; it is resumable. On a desktop the sync worker

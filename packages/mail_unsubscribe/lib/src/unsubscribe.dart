@@ -260,10 +260,14 @@ final class OneClickDone extends OneClickResult {
 }
 
 final class OneClickFailed extends OneClickResult {
-  const OneClickFailed(this.reason);
+  const OneClickFailed(this.reason, {this.unreachable = false});
 
   /// For the user ("shop.example didn't accept the request").
   final String reason;
+
+  /// The server couldn't be reached or its name found (offline, or it
+  /// timed out): the same request may work later.
+  final bool unreachable;
 }
 
 /// Sends RFC 8058 one-click requests.
@@ -288,7 +292,12 @@ final class OneClickUnsubscriber {
             : '${url.host} didn\'t accept the request (error ${response.statusCode}).',
       );
     } on WebException catch (e) {
-      return OneClickFailed(switch (e.problem) {
+      // Offline, the name lookup fails too.
+      final unreachable =
+          e.problem == WebProblem.unreachable ||
+          e.problem == WebProblem.timeout ||
+          e.problem == WebProblem.notFound;
+      return OneClickFailed(unreachable: unreachable, switch (e.problem) {
         WebProblem.unsafeUrl || WebProblem.privateAddress =>
           'The unsubscribe address isn\'t safe to use.',
         WebProblem.notFound => '${url.host} doesn\'t exist.',

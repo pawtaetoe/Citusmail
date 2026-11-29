@@ -15,6 +15,7 @@ import 'connector.dart';
 import 'mail_vectors.dart';
 import 'message_loader.dart';
 import 'sync_engine.dart';
+import 'text_prefetch.dart';
 
 /// Builds the connector inside the worker. Must be a top-level or static
 /// function, or a closure over plain data, so it can be sent to it.
@@ -142,15 +143,23 @@ final class SyncWorker {
     _request(_SyncAt(accountId, at)).catchError((Object _) => null),
   );
 
-  /// Downloads a message body into the store. Throws
-  /// [BodyUnavailableException] or [SyncWorkerException].
+  /// Downloads the whole message the user opens into the store (with its
+  /// attachments). Throws [BodyUnavailableException] or
+  /// [SyncWorkerException].
   Future<void> loadBody(MessageId messageId) => _request(_LoadBody(messageId));
 
-  /// Downloads a message body nobody is waiting for (reading receipts
-  /// ahead of time), on its own connection: messages the user opens never
-  /// wait behind it.
+  /// Downloads the text of a message nobody is waiting for (reading
+  /// receipts ahead of time), never its attachments, on its own
+  /// connection: messages the user opens never wait behind it.
   Future<void> loadBodyInBackground(MessageId messageId) =>
       _request(_LoadBody(messageId, background: true));
+
+  /// Downloads the text of a message the user asked to have read but
+  /// did not open (the Found pages' "Read emails", the AI features),
+  /// never its attachments. Throws [BodyUnavailableException] or
+  /// [SyncWorkerException].
+  Future<void> loadText(MessageId messageId) =>
+      _request(_LoadBody(messageId, textOnly: true));
 
   /// Looks up which files messages have, without downloading them (see
   /// [SyncEngine.lookUpFiles]). Throws [SyncWorkerException].
@@ -191,6 +200,19 @@ final class SyncWorker {
   }) async =>
       await _request(_BackfillVectors(policy, recentOnly: recentOnly))
           as BackfillResult?;
+
+  /// "Available offline" (see [SyncEngine.prefetchText]): downloads the
+  /// text of up to [max] emails received since [since] (all with null)
+  /// that have none stored, newest first, here in the worker, as
+  /// background work. Returns what it did; resumable.
+  Future<PrefetchResult> prefetchText({DateTime? since, int? max}) async =>
+      await _request(_PrefetchText(since, max)) as PrefetchResult;
+
+  /// "Free up space": removes the text stored ahead of time of the emails
+  /// not opened since [keepOpenedSince], here in the worker, in short
+  /// steps. Returns how many were removed.
+  Future<int> freeTextOnly(DateTime keepOpenedSince) async =>
+      await _request(_FreeTextOnly(keepOpenedSince)) as int;
 
   /// Loads older mail of a folder; returns how many messages were added.
   Future<int> fetchOlder(MailboxId mailboxId, {int count = 100}) async =>
@@ -400,8 +422,12 @@ Future<void> _workerMain(_Boot boot) async {
         engine.reconnect();
       case _SyncAt(:final accountId, :final at):
         engine.syncAt(accountId, at);
-      case _LoadBody(:final messageId, :final background):
-        await engine.loadBody(messageId, background: background);
+      case _LoadBody(:final messageId, :final background, :final textOnly):
+        await engine.loadBody(
+          messageId,
+          background: background,
+          textOnly: textOnly,
+        );
       case _LookUpFiles(:final messageIds):
         await engine.lookUpFiles(messageIds);
       case _FetchOlder(:final mailboxId, :final count):
@@ -439,6 +465,24 @@ Future<void> _workerMain(_Boot boot) async {
               : null,
         );
         return result;
+      case _PrefetchText(:final since, :final max):
+        return engine.prefetchText(
+          since: since,
+          max: max,
+          stopped: () => closing,
+        );
+      case _FreeTextOnly(:final keepOpenedSince):
+        // Steps of 200 with a short gap, as for re-sorting.
+        var removed = 0;
+        while (!closing) {
+          final n = store.messages.removeTextOnly(
+            keepOpenedSince: keepOpenedSince,
+          );
+          if (n == 0) break;
+          removed += n;
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        return removed;
       case _AccountsChanged():
         await engine.accountsChanged();
         if (running) {
@@ -655,10 +699,15 @@ final class _SyncAt extends _Command {
 }
 
 final class _LoadBody extends _Command {
-  const _LoadBody(this.messageId, {this.background = false});
+  const _LoadBody(
+    this.messageId, {
+    this.background = false,
+    this.textOnly = false,
+  });
 
   final MessageId messageId;
   final bool background;
+  final bool textOnly;
 }
 
 final class _Resort extends _Command {
@@ -701,6 +750,19 @@ final class _BackfillVectors extends _Command {
 
   final BackfillPolicy policy;
   final bool recentOnly;
+}
+
+final class _PrefetchText extends _Command {
+  const _PrefetchText(this.since, this.max);
+
+  final DateTime? since;
+  final int? max;
+}
+
+final class _FreeTextOnly extends _Command {
+  const _FreeTextOnly(this.keepOpenedSince);
+
+  final DateTime keepOpenedSince;
 }
 
 final class _AccountsChanged extends _Command {
