@@ -287,6 +287,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Show tips'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Show tips'));
       await tester.pump();
       expect(Tips(app.store).enabled, isFalse);

@@ -38,6 +38,7 @@ import 'mail_counts.dart';
 import 'mail_location.dart';
 import 'message_actions.dart';
 import 'message_list_model.dart';
+import 'offline_status.dart';
 import 'selection_controller.dart';
 import 'sync_status.dart';
 
@@ -45,6 +46,7 @@ export '../../organise/state/blocking_controller.dart' show BlockChoice;
 export '../../reader/state/reader_state.dart'
     show ReaderEmpty, ReaderFailed, ReaderLoading, ReaderReady, ReaderState;
 export 'mail_counts.dart' show MailCounts;
+export 'offline_status.dart' show OfflineState;
 export 'sync_status.dart' show SyncIdle, SyncProblem, SyncRunning, SyncStatus;
 
 /// The mail screen's state, as one object for the screens to hold.
@@ -73,6 +75,7 @@ final class MailController {
         services.worker,
       ) {
     countsController = CountsController(_store, list, followUps);
+    offlineStatus = OfflineStatus(_store);
     composeStarter = ComposeStarter(
       services,
       accountInView: () => location.value.accountId,
@@ -153,7 +156,14 @@ final class MailController {
       readerController,
       messageActions,
       notify: _notify,
+      offline: () => offlineStatus.offline,
+      onQueueChanged: offlineStatus.update,
     );
+    // Back online: what waited for a connection goes now.
+    offlineStatus.onBackOnline = () {
+      unawaited(unsubscribeController.sendQueued());
+      services.offlineMail.request();
+    };
     blockingController = BlockingController(
       _store,
       messageActions,
@@ -212,6 +222,9 @@ final class MailController {
   /// Sidebar and section counts.
   late final CountsController countsController;
 
+  /// "Offline", with the changes waiting to sync.
+  late final OfflineStatus offlineStatus;
+
   /// New messages, replies, forwards and drafts in the compose window.
   late final ComposeStarter composeStarter;
 
@@ -268,6 +281,9 @@ final class MailController {
   ValueNotifier<ReaderState> get reader => readerController.reader;
   ValueNotifier<Set<MessageId>> get selection => selectionController.selection;
   ValueNotifier<SyncStatus> get status => syncStatusController.status;
+
+  /// Whether no account can connect, and how many changes wait to sync.
+  ValueNotifier<OfflineState> get offline => offlineStatus.state;
 
   /// While an action on thousands of messages runs in steps: what it
   /// does and how far it got ("Moving to Trash… 2,400 of 7,080").
@@ -367,6 +383,7 @@ final class MailController {
     countsController.refresh();
     readerController.refreshOpen(quiet: quiet);
     oldCodesController.refreshOffer();
+    offlineStatus.update();
     wakeTimer.schedule();
   }
 
@@ -392,8 +409,8 @@ final class MailController {
   /// [message] read and checked, as the reading pane shows it, without
   /// opening it (it stays unread): downloads it first if needed. Throws
   /// [BodyUnavailableException] or [SyncWorkerException].
-  Future<ReaderReady> readerFor(StoredMessage message) =>
-      readerController.readerFor(message);
+  Future<ReaderReady> readerFor(StoredMessage message, {bool opened = true}) =>
+      readerController.readerFor(message, opened: opened);
 
   /// When the user unsubscribed from [message]'s list, if they did.
   Unsubscription? unsubscriptionFor(StoredMessage message) =>
@@ -766,6 +783,7 @@ final class MailController {
 
   /// After each sync event (the status line is up to date by then).
   void _onSyncEvent(SyncEvent event) {
+    offlineStatus.record(event);
     if (event is AccountSynced) {
       tidyCodes();
       wakeSnoozes();
@@ -789,6 +807,7 @@ final class MailController {
     _refreshSoon?.cancel();
     wakeTimer.dispose();
     syncStatusController.dispose();
+    offlineStatus.dispose();
     services.resorted.removeListener(refresh);
     invitationController.dispose();
     accountOrder.dispose();

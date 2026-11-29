@@ -507,5 +507,16 @@ abstract final class Features {
           'your mail is handled, the same on all your devices.',
       open: (context, c) => _setting(context, c, SettingId.deviceSync),
     ),
+    Feature(
+      id: FeatureId.availableOffline,
+      group: FeatureGroup.devices,
+      icon: AppIcons.availableOffline,
+      title: 'Available offline',
+      sentence:
+          'Recent mail reads in full without a connection. Only the text '
+          'is downloaded ahead of time, never attachments, and only on '
+          'Wi-Fi while your phone charges.',
+      open: (context, c) => _setting(context, c, SettingId.offlineMail),
+    ),
   ];
 }

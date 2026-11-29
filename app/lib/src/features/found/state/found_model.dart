@@ -179,7 +179,8 @@ abstract base class FoundModel<T, F> extends PageModel<FoundPage<T, F>> {
     for (final id in ids) {
       if (_stop) break;
       try {
-        await services.worker.loadBody(id);
+        // Their text alone: never an attachment.
+        await services.worker.loadText(id);
       } on Object {
         // Gone, too large or offline: read from its preview only.
       }

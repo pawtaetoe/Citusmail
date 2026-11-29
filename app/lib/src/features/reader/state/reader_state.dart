@@ -36,6 +36,8 @@ final class ReaderReady extends ReaderState {
     required this.unsubscribe,
     this.unsubscribed,
     this.imagesShown = false,
+    this.textOnly = false,
+    this.files = const [],
   });
 
   @override
@@ -55,6 +57,15 @@ final class ReaderReady extends ReaderState {
   /// this message or for this verified sender).
   final bool imagesShown;
 
+  /// Only the text of the message is on the device ("Available
+  /// offline"): its attachments are [files], listed from the server's
+  /// structure, and download with the whole message when it is opened
+  /// online.
+  final bool textOnly;
+
+  /// With [textOnly], the message's attachments (names, types, sizes).
+  final List<FilePart> files;
+
   /// Whether images may be loaded at all: never for mail that looks like
   /// a scam.
   bool get imagesAllowed => trust.level != TrustLevel.danger;
@@ -72,6 +83,8 @@ final class ReaderReady extends ReaderState {
     unsubscribe: unsubscribe,
     unsubscribed: unsubscribed ?? this.unsubscribed,
     imagesShown: imagesShown ?? this.imagesShown,
+    textOnly: textOnly,
+    files: files,
   );
   final List<MailAddress> to;
   final List<MailAddress> cc;

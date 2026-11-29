@@ -26,10 +26,11 @@ abstract final class AttachmentSaveFlow {
     required List<int> Function() bytes,
     AttachmentVerdict? verdict,
     Future<VirusTotalReport> Function(List<int> bytes)? virusTotal,
+    bool offline = false,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     if (verdict != null &&
-        !await _confirm(context, verdict, bytes, virusTotal)) {
+        !await _confirm(context, verdict, bytes, virusTotal, offline)) {
       return;
     }
     try {
@@ -48,6 +49,7 @@ abstract final class AttachmentSaveFlow {
     AttachmentVerdict verdict,
     List<int> Function() bytes,
     Future<VirusTotalReport> Function(List<int> bytes)? virusTotal,
+    bool offline,
   ) async =>
       await showDialog<bool>(
         context: context,
@@ -73,6 +75,7 @@ abstract final class AttachmentSaveFlow {
                 VirusTotalCheck(
                   what: 'file',
                   lookup: () => virusTotal(bytes()),
+                  offline: offline,
                 ),
               ],
             ],

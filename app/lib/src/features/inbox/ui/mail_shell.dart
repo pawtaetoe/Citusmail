@@ -109,12 +109,17 @@ final class _MailShellState extends State<MailShell> {
     // mail leave the mail to it (one set of connections per account).
     unawaited(
       widget.services.worker.start().then(
-        (_) => BackgroundMail.setAppSyncing(true, check: _checkForBackground),
+        (_) => BackgroundMail.setAppSyncing(
+          true,
+          check: _checkForBackground,
+          prefetch: widget.services.offlineMail.request,
+        ),
         onError: (Object _) {},
       ),
     );
     widget.services.linkSafety.start();
     widget.services.autoRead.start(widget.services.worker.events);
+    widget.services.offlineMail.start(widget.services.worker.events);
     widget.services.aiSort.start(widget.services.worker.events);
     if (widget.notifications) {
       unawaited(_startNotifications());
@@ -141,6 +146,7 @@ final class _MailShellState extends State<MailShell> {
     _lifecycle.dispose();
     widget.services.linkSafety.stop();
     widget.services.autoRead.stop();
+    widget.services.offlineMail.stop();
     widget.services.aiSort.stop();
     _controller.dispose();
     _searchFocus.dispose();

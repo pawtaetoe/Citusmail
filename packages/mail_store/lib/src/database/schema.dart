@@ -102,7 +102,8 @@ const List<Migration> schemaMigrations = [
       PRIMARY KEY (message_id, name, position)
     ) STRICT''',
 
-    // Full raw messages that have been downloaded (opened or prefetched).
+    // Full raw messages that have been downloaded (opened or prefetched;
+    // since version 21 also the text alone, see there).
     '''
     CREATE TABLE message_bodies (
       message_id INTEGER PRIMARY KEY REFERENCES messages (id) ON DELETE CASCADE,
@@ -586,5 +587,18 @@ const List<Migration> schemaMigrations = [
       vector BLOB
     ) STRICT''',
     'CREATE INDEX learned_vectors_by_kind ON learned_vectors (kind, label)',
+  ]),
+
+  // "Available offline": the text of recent mail is downloaded ahead of
+  // time, its text/plain and text/html parts only, never its attachments
+  // (text_only = 1; the body is a message of the original header and
+  // those parts). Opening it online downloads the whole message as
+  // before, which replaces it (text_only = 0). opened_at: when the user
+  // last opened it, so "Free up space" keeps what was read lately. Kept
+  // only in this encrypted store, like every body.
+  Migration(21, [
+    'ALTER TABLE message_bodies ADD COLUMN text_only INTEGER NOT NULL DEFAULT 0 CHECK (text_only IN (0, 1))',
+    'ALTER TABLE message_bodies ADD COLUMN opened_at INTEGER',
+    'CREATE INDEX message_bodies_text_only ON message_bodies (message_id) WHERE text_only = 1',
   ]),
 ];

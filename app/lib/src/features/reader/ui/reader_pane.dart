@@ -25,6 +25,7 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_sort_notice.dart';
 import '../../ai/ui/ai_translate.dart';
 import '../../ai/ui/quick_replies_section.dart';
+import '../../compose/state/compose_starter.dart';
 import '../../discover/ui/tips.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/block_dialog.dart';
@@ -122,6 +123,7 @@ final class ReaderPane extends StatelessWidget {
                 onMailto: controller.composeTo,
                 trust: trust,
                 safety: controller.services.linkSafety.check,
+                offline: controller.offline.value.offline,
                 virusTotal: controller.services.virusTotal.enabled
                     ? controller.services.virusTotal.link
                     : null,
@@ -179,6 +181,15 @@ final class ReaderPane extends StatelessWidget {
                                     controller.services.virusTotal.enabled
                                     ? controller.services.virusTotal.file
                                     : null,
+                                offline: controller.offline.value.offline,
+                              ),
+                            ] else if (reader is ReaderReady &&
+                                reader.textOnly &&
+                                reader.files.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              _FilesNotDownloaded(
+                                controller: controller,
+                                reader: reader,
                               ),
                             ],
                             if (reader is ReaderReady)
@@ -316,6 +327,12 @@ final class _Header extends StatelessWidget {
         ],
         final ReaderReady ready => [
           TrustBanner(report: ready.trust),
+          // Only its text is here, and it can't be downloaded whole now.
+          if (ready.textOnly && controller.offline.value.offline)
+            const _Notice(
+              icon: AppIcons.availableOffline,
+              text: NeedsConnection.textOnly,
+            ),
           // Only while summaries are on, and once asked for (or kept).
           SummaryPanel(controller: controller, message: ready.message),
           // One tip, now and then, when a feature could help here; never
@@ -633,7 +650,7 @@ final class _Toolbar extends StatelessWidget {
   Future<void> _saveEml(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final raw = controller.rawMessage(message);
-    if (raw == null) return;
+    if (raw == null) return _needsWholeMessage(messenger);
     try {
       final file = await AttachmentSaver.saveBytes(
         ReplyBuilder.emlName(message.subject),
@@ -651,7 +668,7 @@ final class _Toolbar extends StatelessWidget {
   /// came from. Shown as plain text: nothing in it is run or loaded.
   Future<void> _showOriginal(BuildContext context) async {
     final raw = controller.rawMessage(message);
-    if (raw == null) return;
+    if (raw == null) return _needsWholeMessage(ScaffoldMessenger.of(context));
     const shown = 512 * 1024;
     final text = utf8.decode(
       raw.length > shown ? raw.sublist(0, shown) : raw,
@@ -664,6 +681,15 @@ final class _Toolbar extends StatelessWidget {
         cut: raw.length > shown,
         onSave: () => _saveEml(context),
       ),
+    );
+  }
+
+  /// Only the text of the message is on the device ("Available
+  /// offline"): what needs the whole one says so.
+  void _needsWholeMessage(ScaffoldMessengerState messenger) {
+    if (!controller.services.store.messages.isTextOnly(message.id)) return;
+    messenger.showSnackBar(
+      const SnackBar(content: Text(ComposeStarter.needsWholeMessage)),
     );
   }
 
@@ -1193,15 +1219,69 @@ final class _Notice extends StatelessWidget {
   }
 }
 
+/// The files of an email whose text alone is on the device ("Available
+/// offline"), listed from the server's structure: a tap downloads the
+/// whole email (online; then they show as usual, checked), or says it
+/// needs a connection.
+final class _FilesNotDownloaded extends StatelessWidget {
+  const _FilesNotDownloaded({required this.controller, required this.reader});
+
+  final MailController controller;
+  final ReaderReady reader;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final file in reader.files)
+        if (!file.isLayoutImage)
+          _chip(context, file, reader.trust.attachment(file.name)),
+    ],
+  );
+
+  /// A file, marked as the checks judged its name.
+  Widget _chip(BuildContext context, FilePart file, AttachmentVerdict? risky) {
+    final style = risky == null ? null : TrustStyle.of(context, risky.level);
+    return CitusChip(
+      icon: style?.icon ?? AppIcons.attachment,
+      background: style?.background,
+      foreground: style?.foreground,
+      label: Text('${file.name} · ${MailText.size(file.size)}'),
+      tooltip: controller.offline.value.offline
+          ? NeedsConnection.attachment
+          : risky?.reason ?? 'Download',
+      onPressed: () => _download(context),
+    );
+  }
+
+  Future<void> _download(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void needsConnection() => messenger.showSnackBar(
+      const SnackBar(content: Text(NeedsConnection.attachment)),
+    );
+    if (controller.offline.value.offline) return needsConnection();
+    try {
+      await controller.readerController.downloadWhole(reader);
+    } on Object {
+      needsConnection();
+    }
+  }
+}
+
 final class _Attachments extends StatelessWidget {
   const _Attachments({
     required this.attachments,
     required this.trust,
     this.virusTotal,
+    this.offline = false,
   });
 
   final List<AttachmentView> attachments;
   final TrustReport trust;
+
+  /// No account can connect (VirusTotal needs one).
+  final bool offline;
 
   /// VirusTotal by file hash, when the user turned it on.
   final Future<VirusTotalReport> Function(List<int> bytes)? virusTotal;
@@ -1246,6 +1326,7 @@ final class _Attachments extends StatelessWidget {
     bytes: attachment.bytes,
     verdict: verdict,
     virusTotal: virusTotal,
+    offline: offline,
   );
 }
 

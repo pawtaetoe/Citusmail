@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:citusmail/src/core/text/mail_text.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/found/ui/attachments_page.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
@@ -291,7 +292,9 @@ void main() {
     );
     await openPage(tester);
 
-    // Not on the device, and the server can't be reached.
+    // Not on the device, and the server can't be reached: the app is
+    // offline, and says the file needs a connection (were it not known,
+    // the download is tried and fails as clearly).
     await tester.tap(
       find.descendant(
         of: find.ancestor(
@@ -303,7 +306,12 @@ void main() {
     );
     await settle(tester);
     expect(
-      find.textContaining('Couldn\'t download this email'),
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            (w.data == NeedsConnection.attachment ||
+                (w.data ?? '').startsWith('Couldn\'t download this email')),
+      ),
       findsOneWidget,
     );
     // Saving never marks it read.

@@ -23,6 +23,10 @@ abstract final class LinkOpener {
   /// (lookalike and imitating hosts, hidden destinations), so a link that
   /// came from a message's data rather than its text, such as a tracking
   /// or booking page, gets the same warning as it would in the reader.
+  ///
+  /// [offline]: no account can connect. The checks on the device still
+  /// run; Google Safe Browsing's confirmation and VirusTotal need a
+  /// connection, and the dialog says so rather than waiting for them.
   static Future<void> open(
     BuildContext context,
     Uri link, {
@@ -30,6 +34,7 @@ abstract final class LinkOpener {
     TrustReport? trust,
     Future<SafeBrowsingVerdict?> Function(Uri link)? safety,
     Future<VirusTotalReport> Function(Uri link)? virusTotal,
+    bool offline = false,
   }) async {
     if (link.scheme == 'mailto') return onMailto(link);
     final reasons = <String>[];
@@ -42,8 +47,9 @@ abstract final class LinkOpener {
       }
     }
     // Google Safe Browsing, when the user turned it on: checked on the
-    // device, so this is quick unless a match must be confirmed.
-    if (safety != null) {
+    // device, so this is quick unless a match must be confirmed (which
+    // needs a connection: offline, it isn't tried).
+    if (safety != null && !offline) {
       final verdict = await safety(link);
       if (!context.mounted) return;
       if (verdict?.threat case final threat?) {
@@ -71,6 +77,10 @@ abstract final class LinkOpener {
     }
     if (link.scheme == 'http') reasons.add('This link is not encrypted.');
     final risky = level != TrustLevel.ok;
+    final needsConnection = offline && safety != null
+        ? 'You\'re offline, so Google Safe Browsing can\'t check this link. '
+              'It needs a connection.'
+        : null;
     // Opened without the parameters that only report the click.
     final (link: cleaned, :removed) = LinkCleaner.clean(link);
 
@@ -108,10 +118,18 @@ abstract final class LinkOpener {
               else
                 for (final reason in reasons) Text(reason),
             ],
+            if (needsConnection != null) ...[
+              const SizedBox(height: 12),
+              Text(needsConnection),
+            ],
             // Only for a link the checks flagged, and only when asked.
             if (risky && virusTotal != null) ...[
               const SizedBox(height: 8),
-              VirusTotalCheck(what: 'link', lookup: () => virusTotal(cleaned)),
+              VirusTotalCheck(
+                what: 'link',
+                lookup: () => virusTotal(cleaned),
+                offline: offline,
+              ),
             ],
           ],
         ),

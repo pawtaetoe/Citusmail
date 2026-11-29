@@ -43,6 +43,7 @@ import '../../security/ui/pin_dialogs.dart';
 import 'device_sync_page.dart';
 import 'feature_settings.dart';
 import 'image_senders_page.dart';
+import 'offline_settings.dart';
 import 'settings_catalog.dart';
 
 /// One account's server rules, in words.
@@ -935,6 +936,14 @@ final class _SettingsPageState extends State<SettingsPage> {
           ),
           trailing: const Icon(AppIcons.chevron),
           onTap: _chooseKeepMail,
+        ),
+      ),
+      _find(
+        SettingId.offlineMail,
+        OfflineMailSettings(
+          offline: widget.services.offlineMail,
+          explained: (summary, more) =>
+              SettingExplained(about: 'Available offline', summary, more: more),
         ),
       ),
     ];

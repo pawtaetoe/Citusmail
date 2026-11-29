@@ -7,11 +7,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/organise/state/queued_unsubscribes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
+import 'package:mail_sync/mail_sync.dart';
+import 'package:mail_unsubscribe/mail_unsubscribe.dart';
 import 'package:mail_web/mail_web.dart';
 
 import 'support/settle.dart';
@@ -30,6 +34,9 @@ final class _UnsubscribeServer {
   final requests = <String>[];
   String reply = 'HTTP/1.1 200 OK\r\n\r\n';
 
+  /// The network is down: nothing reaches the server.
+  bool down = false;
+
   void _listen() => _socket.listen((client) {
     final got = BytesBuilder();
     client.listen((data) {
@@ -45,7 +52,10 @@ final class _UnsubscribeServer {
 
   /// Every name looks public; connections go to this server, unencrypted.
   WebClient get client => WebClient(
-    resolver: (_) async => [InternetAddress('93.184.216.34')],
+    resolver: (_) async {
+      if (down) throw const SocketException('offline (test)');
+      return [InternetAddress('93.184.216.34')];
+    },
     connector: (host, address, port, timeout) => MailSocket.connect(
       ServerEndpoint(
         host,
@@ -149,6 +159,64 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Unsubscribe from Shop Weekly?'), findsNothing);
+  });
+
+  test('offline, one-click waits and is sent once back online', () async {
+    final message = app.seedFixture(
+      'newsletters/one-click-unsubscribe.eml',
+      subject: '50% off everything this week',
+      uid: 70,
+    );
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    final notices = <String>[];
+    controller.onNotice = (text, {undo}) => notices.add(text);
+    final status = controller.syncStatusController;
+    status.debugEvent(
+      AccountSyncFailed(
+        accountId(),
+        const SyncFailure(SyncFailureKind.network, 'offline'),
+      ),
+    );
+    expect(controller.offline.value.offline, isTrue);
+    final ready = await controller.readerFor(message);
+    final oneClick = ready.unsubscribe.methods.whereType<OneClickMethod>();
+    expect(oneClick, isNotEmpty);
+
+    server.down = true;
+    expect(await controller.unsubscribe(ready, oneClick.first), isNull);
+    expect(server.requests, isEmpty);
+    expect(QueuedUnsubscribes(app.store).all, hasLength(1));
+    expect(notices.last, contains('once you\'re back online'));
+    expect(controller.offline.value.line, 'Offline · 1 change will sync');
+    expect(
+      app.store.unsubscriptions.find(accountId(), 'list:weekly.shop.example'),
+      isNull,
+      reason: 'not done yet',
+    );
+
+    // Back online: the same request goes now.
+    server.down = false;
+    status.debugEvent(
+      AccountSynced(
+        accountId(),
+        AccountSyncReport(replay: const ReplayResult(), mailboxes: const {}),
+      ),
+    );
+    final end = DateTime.now().add(const Duration(seconds: 5));
+    while (server.requests.isEmpty && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(server.requests.single, startsWith('POST /unsub/abc123?u=alice '));
+    expect(QueuedUnsubscribes(app.store).all, isEmpty);
+    expect(
+      app.store.unsubscriptions
+          .find(accountId(), 'list:weekly.shop.example')
+          ?.kind,
+      UnsubscribeKind.oneClick,
+    );
+    expect(notices.last, 'Unsubscribed from Shop Weekly');
   });
 
   testWidgets('when one-click fails, an unsubscribe email is offered', (

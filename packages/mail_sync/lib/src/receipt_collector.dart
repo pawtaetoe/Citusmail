@@ -6,8 +6,8 @@ import 'dart:typed_data';
 
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
-import 'package:mail_view/mail_view.dart';
 
+import 'message_loader.dart';
 import 'sync_lease.dart';
 
 /// Reads read receipts (RFC 8098 reports) that arrived in the inbox and
@@ -22,13 +22,17 @@ import 'sync_lease.dart';
 /// carries `Disposition-Notification-To`).
 ///
 /// A report's few KB are read from the device when it is already there
-/// (opened, or read ahead); otherwise it is downloaded from the user's
-/// own server with BODY.PEEK (it stays unread) and kept like an opened
-/// message, so it opens instantly from the sent message.
+/// (opened, or read ahead); otherwise its text and its notification part
+/// are downloaded from the user's own server with BODY.PEEK (it stays
+/// unread; never the forwarded original or a file, see
+/// [MessageLoader.storeText]) and kept, so it opens instantly from the
+/// sent message.
 final class ReceiptCollector {
-  const ReceiptCollector(this._store);
+  ReceiptCollector(this._store, {MessageLoader? loader})
+    : _loader = loader ?? MessageLoader(_store);
 
   final MailStore _store;
+  final MessageLoader _loader;
 
   /// Reports larger than this are not read (a receipt is a few KB).
   static const maxReportBytes = 256 * 1024;
@@ -85,23 +89,14 @@ final class ReceiptCollector {
         i,
         i + perFetch > uids.length ? uids.length : i + perFetch,
       );
-      final fetched = await (await on.resume(
-        inbox.encodedName,
-        selected.uidValidity,
-      )).uidFetch(SequenceSet.of(part), FetchItems(fullMessage: true));
-      for (final item in fetched.messages) {
-        final message = byUid[item.uid];
-        final raw = item.sections[''];
-        if (message == null || raw == null) continue;
-        if (raw.length > maxReportBytes) {
-          _store.receipts.markReportRead(message.id);
-          continue;
-        }
-        _store.messages.saveBody(
-          message.id,
-          raw,
-          searchableText: MessageView.parse(raw).searchableText,
-        );
+      final imap = await on.resume(inbox.encodedName, selected.uidValidity);
+      final structures = await MessageLoader.structures(imap, part);
+      for (final uid in part) {
+        final message = byUid[uid];
+        final structure = structures[uid];
+        if (message == null || structure == null) continue;
+        final raw = await _loader.storeText(imap, message, structure);
+        if (raw == null) continue;
         if (read(account, message, raw) != null) recorded++;
       }
       on.advanced();
@@ -117,6 +112,7 @@ final class ReceiptCollector {
     _upgrade(account, inbox);
     var recorded = 0;
     for (final id in _store.receipts.unreadReports(inbox.id, limit: 500)) {
+      // Whole (opened), or its text with the notification part.
       final raw = _store.messages.body(id);
       final message = raw == null ? null : _store.messages.byId(id);
       if (raw != null &&

@@ -1,6 +1,6 @@
 # Citusmail Privacy Policy
 
-Effective date: 28 November 2026
+Effective date: 29 November 2026
 
 Citusmail is an email app published by **Fluminaris**. This policy explains
 what the app does with your information. Questions or requests:
@@ -19,6 +19,14 @@ what the app does with your information. Questions or requests:
   when you send it your accounts.
 
 ## The data the app handles
+
+**Attachments are only ever downloaded when you open an email or an
+attachment.** What the app downloads on its own (verification codes,
+read receipts, emails read for the "Found in your mail" pages,
+"Available offline", background checks) is only an email's text, with an
+invitation's calendar details or a read receipt's few lines where the app
+reads them: never an attached file, a picture inside an email or a
+forwarded email.
 
 To work as an email app, Citusmail handles on your device:
 
@@ -47,6 +55,20 @@ and deleted with it (those of emails you corrected stay with what the app
 learned, until you choose "Forget what it learned"); they are used only
 on the device and are never synced or sent anywhere.
 
+So that recent mail reads in full without a connection ("Available
+offline", on for the last 90 days unless you choose otherwise in
+Settings, Accounts), the app downloads the **text** of your emails ahead
+of time from your own mail provider: their header and their plain-text
+and HTML versions, from the Inbox, Archive and Sent (never Spam or
+Trash), and they stay unread. **This never downloads attachments**, nor
+pictures inside emails or forwarded emails: each attachment is downloaded
+only when you open the email or the file yourself. The text
+is stored only in the encrypted store on the device, never as separate
+files. On a phone this happens only on Wi-Fi while the phone charges; on
+a computer while the app is open and not on battery. Settings shows the
+space it takes; "Free up space" removes it (except for emails you opened
+in the last 30 days), and "Off" stops it.
+
 ## Services the app connects to
 
 | Service | When | What is sent |
@@ -64,7 +86,7 @@ on the device and are never synced or sent anywhere.
 | The AI provider you chose (your own key) | Only if you turn on Ask AI to tidy (Settings > AI assistant), when you ask it to tidy | Your request, your folder names, and the sender, subject, date and status (read, pinned, folder) of the emails it should look at, never their text |
 | The same AI provider, for "Ask your mail" | Only if you turn on "Ask your mail" (Settings > AI assistant) and search with a question | Your question, and the few emails that match it best on your device (8, at most 15): their senders, dates, subjects and part of their text. Never your whole mailbox |
 | The AI provider you choose ("Sorting backup") | Only if you turn it on with your own key (Settings > AI assistant) and agree to what is sent, after new mail comes | For new mail the sorting rules can't place: the sender, the subject, the first 1,500 characters of the text and whether it comes from a mailing list; never attachments or other mail |
-| Newsletter senders | Only when you tap Unsubscribe and confirm | The unsubscribe request the newsletter asked for |
+| Newsletter senders | Only when you tap Unsubscribe and confirm (if you are offline then, once you are back online) | The unsubscribe request the newsletter asked for |
 | The organizer of a meeting invitation | Only when you tap Accept, Maybe or Decline | An email from your own account with your answer and any note you add, sent through your own mail server |
 | Images and links in an email | Only when you choose to load images or open a link | A request for the image or page, without cookies; like any connection, it shows your IP address |
 
@@ -130,7 +152,7 @@ instead that only that computer can open, while its code is showing.
 
 | Permission | Why |
 | --- | --- |
-| Internet, network state | To connect to your mail provider |
+| Internet, network state | To connect to your mail provider, and to download the text of mail for "Available offline" only on Wi-Fi |
 | Notifications | To tell you about new mail (sender, subject and, unless you turn previews off, the first lines and any verification code; on the lock screen only that there is new mail) |
 | Foreground service, start at boot | To keep a live connection to your mail server ("Instant mail", on unless you turn it off), or check for new mail in the background |
 | Run in the background without battery limits | Asked once, with Android's own dialog, so Instant mail keeps its connection while the phone sleeps |

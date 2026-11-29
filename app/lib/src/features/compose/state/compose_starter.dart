@@ -48,18 +48,36 @@ final class ComposeStarter {
   void replyAll(ReaderReady r) =>
       onCompose?.call(_services.replies.replyAll(r.message, r.view));
 
-  void forward(ReaderReady r) =>
-      onCompose?.call(_services.replies.forward(r.message, r.view));
+  void forward(ReaderReady r) {
+    onCompose?.call(_services.replies.forward(r.message, r.view));
+    // Only its text is on the device: the files can't go with it.
+    if (r.textOnly && r.files.any((f) => !f.isLayoutImage)) {
+      _notify(
+        'Forwarded without its attachments: only the text of this email '
+        'is on the device.',
+      );
+    }
+  }
 
   /// The open message exactly as the server sent it (stored when opened),
-  /// or null if it is not on the device.
+  /// or null if it is not on the device, or only its text is
+  /// ("Available offline").
   Uint8List? rawMessage(StoredMessage message) =>
-      _store.messages.body(message.id);
+      _store.messages.fullBody(message.id);
+
+  /// What is said when only the text of a message is on the device and
+  /// the whole one is needed.
+  static const needsWholeMessage =
+      'Only the text of this email is on the device. The whole email '
+      'downloads once you\'re back online.';
 
   /// Forward the whole message as an attached email.
   void forwardAsAttachment(ReaderReady r) {
     final raw = rawMessage(r.message);
-    if (raw == null) return;
+    if (raw == null) {
+      if (r.textOnly) _notify(needsWholeMessage);
+      return;
+    }
     onCompose?.call(_services.replies.forwardAsAttachment(r.message, raw));
   }
 

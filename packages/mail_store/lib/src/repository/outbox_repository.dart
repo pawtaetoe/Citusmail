@@ -187,6 +187,21 @@ final class OutboxRepository {
               .columnAt(0)
           as int;
 
+  /// How many changes of every account wait to reach their servers: the
+  /// pending entries that are due by [now] or were tried already (a
+  /// message scheduled with "Send later", or still in its undo delay,
+  /// is not one yet).
+  int waitingCount({DateTime? now}) =>
+      _db
+              .select(
+                "SELECT count(*) FROM outbox WHERE state = 'pending' "
+                'AND (not_before <= ? OR attempts > 0)',
+                [(now ?? DateTime.now()).toUtc().millisecondsSinceEpoch],
+              )
+              .first
+              .columnAt(0)
+          as int;
+
   OutboxEntry? _byId(int id) {
     final rows = _db.select('SELECT $_columns FROM outbox WHERE id = ?', [id]);
     return rows.isEmpty ? null : _tryFromRow(rows.first);

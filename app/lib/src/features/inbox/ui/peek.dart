@@ -177,8 +177,9 @@ final class _PeekCardState extends State<PeekCard> {
   Future<void> _load() async {
     try {
       if (!MessageReads.downloaded(_store, _m.id)) {
-        // BODY.PEEK: it stays unread on the server.
-        await _c.services.worker.loadBody(_m.id);
+        // Its text alone, with BODY.PEEK: it stays unread on the server
+        // and no attachment is downloaded.
+        await _c.services.worker.loadText(_m.id);
       }
       if (!mounted) return;
       // The same text the pages read, kept per message.

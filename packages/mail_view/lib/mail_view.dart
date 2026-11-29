@@ -19,4 +19,5 @@ export 'src/image_header.dart';
 export 'src/message_view.dart';
 export 'src/plain_text_converter.dart';
 export 'src/safe_file_name.dart';
+export 'src/text_parts.dart';
 export 'src/trackers.dart';

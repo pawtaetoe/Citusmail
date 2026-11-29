@@ -26,6 +26,7 @@ import 'server_rules.dart';
 import 'server_search.dart';
 import 'summary_mapper.dart';
 import 'sync_connections.dart';
+import 'text_prefetch.dart';
 
 /// Something the UI may want to show.
 sealed class SyncEvent {
@@ -92,6 +93,7 @@ final class SyncEngine {
        ),
        _loader = MessageLoader(_store, vectors: vectors),
        _files = FileLookup(_store) {
+    _prefetch = TextPrefetch(_store, vectors: vectors, loader: _loader);
     _onDemand = OnDemandConnections(
       _connector,
       budget: this.connections,
@@ -140,6 +142,14 @@ final class SyncEngine {
   final MailboxSynchronizer _mailboxSync;
   final MessageLoader _loader;
   final FileLookup _files;
+
+  /// "Available offline": the text of recent mail, ahead of time.
+  late final TextPrefetch _prefetch;
+
+  /// Emails the prefetch could not download in this engine's life (gone
+  /// from the server, a folder reset): not tried again until it starts
+  /// again; the syncs meanwhile tidy up what is gone.
+  final Set<MessageId> _prefetchSkipped = {};
   late final OnDemandConnections _onDemand;
 
   /// A second on-demand connection per account for work nobody waits on
@@ -504,6 +514,96 @@ final class SyncEngine {
     );
   }
 
+  /// "Available offline" ([TextPrefetch]): downloads the text, never the
+  /// attachments, of the mail received since [since] (all with null)
+  /// that has no body stored, newest first, [batch] emails at a time per
+  /// account in turn, until none is left, [max] are done, [stopped] is
+  /// true or [policy] (asked before each round) says stop.
+  ///
+  /// It is background work: each batch takes its own connection from the
+  /// account's budget at [ConnectionPriority.background] and gives it
+  /// back, stops before the next email once anything else waits for one
+  /// of the account's connections (the user's work and syncs go first),
+  /// and pauses [policy]'s pace (or [pause]) between rounds. An account
+  /// whose server can't be reached is left for the next run. Resumable:
+  /// what is stored stays, and the next run starts with the newest email
+  /// still without its text.
+  Future<PrefetchResult> prefetchText({
+    DateTime? since,
+    int? max,
+    int batch = 10,
+    Duration pause = const Duration(milliseconds: 200),
+    bool Function()? stopped,
+    BackfillPolicy? policy,
+  }) async {
+    bool halt() => _disposed || (stopped?.call() ?? false);
+    var fetched = 0;
+    var early = false;
+    final unreachable = <AccountId>{};
+    final accounts = _store.accounts.all();
+    outer:
+    while (true) {
+      if (halt()) {
+        early = true;
+        break;
+      }
+      var wait = pause;
+      if (policy != null) {
+        final pace = await policy();
+        if (pace == null || halt()) {
+          early = true;
+          break;
+        }
+        wait = pace > pause ? pace : pause;
+      }
+      var progressed = false;
+      for (final account in accounts) {
+        if (halt()) {
+          early = true;
+          break outer;
+        }
+        if (unreachable.contains(account.id)) continue;
+        final room = max == null ? batch : (max - fetched).clamp(0, batch);
+        if (room == 0) break outer;
+        final next = _prefetch.next(
+          account.id,
+          since: since,
+          limit: room,
+          skip: _prefetchSkipped,
+        );
+        if (next.isEmpty) continue;
+        try {
+          final stored = await _background.run(
+            account,
+            (imap) => _prefetch.fetch(
+              imap,
+              next,
+              stop: () => halt() || connections.contended(account.id),
+              skipped: _prefetchSkipped,
+            ),
+          );
+          fetched += stored.length;
+          progressed = true;
+        } on Object {
+          // Offline, signed out or refused: the next run tries again.
+          unreachable.add(account.id);
+        }
+        if (wait > Duration.zero) await Future<void>.delayed(wait);
+      }
+      if (!progressed) break;
+    }
+    var left = 0;
+    for (final account in accounts) {
+      left += _prefetch.left(account.id, since: since);
+    }
+    return PrefetchResult(
+      fetched: fetched,
+      left: left,
+      stoppedEarly: early,
+      unreachable: unreachable.length,
+    );
+  }
+
   Future<void> dispose() async {
     _disposed = true;
     vectors?.model.drop();
@@ -514,25 +614,48 @@ final class SyncEngine {
     await _events.close();
   }
 
-  /// The full message [messageId], downloaded now if it is not stored
-  /// yet. Throws [BodyUnavailableException], or a [MailException] when the
-  /// server cannot be reached. [background] downloads (nobody waiting)
-  /// use their own connection, so they never hold up one the user opened.
+  /// [messageId]'s body, downloaded now if it is not stored yet. Throws
+  /// [BodyUnavailableException], or a [MailException] when the server
+  /// cannot be reached.
+  ///
+  /// By default the user opens it: the whole message (`BODY.PEEK[]`,
+  /// attachments included), also when only its text is stored, on a
+  /// connection taken with [ConnectionPriority.open].
+  ///
+  /// With [textOnly], for what nobody opened (the Found pages' "Read
+  /// emails", the AI features), and always with [background] (reading
+  /// ahead, nobody waiting): any body stored, else its text alone
+  /// ([MessageLoader.loadText]: never an attachment). [background]
+  /// downloads use their own connection at
+  /// [ConnectionPriority.background], so they never hold up one the user
+  /// opened; the others take one at [ConnectionPriority.user].
   Future<Uint8List> loadBody(
     MessageId messageId, {
     bool background = false,
+    bool textOnly = false,
   }) async {
-    final cached = _store.messages.body(messageId);
+    final text = textOnly || background;
+    final cached = text
+        ? _store.messages.body(messageId)
+        : _store.messages.fullBody(messageId);
     if (cached != null) {
       _loader.findCode(messageId, cached);
       return cached;
     }
     final account = _accountOfMessage(messageId);
     try {
-      Future<Uint8List> load(ImapClient imap) => _loader.load(imap, messageId);
+      Future<Uint8List> load(ImapClient imap) => text
+          ? _loader.loadText(imap, messageId)
+          : _loader.load(imap, messageId);
       return await (background
           ? _background.run(account, load)
-          : _onDemand.run(account, load, priority: ConnectionPriority.open));
+          : _onDemand.run(
+              account,
+              load,
+              priority: text
+                  ? ConnectionPriority.user
+                  : ConnectionPriority.open,
+            ));
     } on BodyUnavailableException catch (e) {
       // The cache is out of date: let a sync catch up.
       if (e.problem != BodyProblem.tooLarge) requestSync(account.id);

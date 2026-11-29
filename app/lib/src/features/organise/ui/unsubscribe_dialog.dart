@@ -228,6 +228,16 @@ final class UnsubscribeStatus extends StatelessWidget {
         ],
       );
     }
+    // Asked for while offline: it goes once back online.
+    if (controller.unsubscribeController.waitsForConnection(reader)) {
+      return Text(
+        'You\'ll be unsubscribed once you\'re back online.',
+        key: const ValueKey('unsubscribe-queued'),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
     if (!reader.unsubscribe.available) {
       final reason = reader.unsubscribe.reason;
       if (reason == null) return const SizedBox.shrink();

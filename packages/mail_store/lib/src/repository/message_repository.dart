@@ -791,16 +791,43 @@ final class MessageRepository {
   ];
 
   /// Stores the full raw message and indexes its text for search.
-  void saveBody(
+  ///
+  /// With [textOnly], [raw] is the message's text alone (its header and
+  /// its text/plain and text/html parts, downloaded ahead of time for
+  /// "Available offline"): it never replaces a whole message already
+  /// stored (false then). A whole message replaces it. When it was
+  /// opened stays as it was.
+  bool saveBody(
     MessageId messageId,
     Uint8List raw, {
     required String searchableText,
+    bool textOnly = false,
   }) => _db.transaction(() {
+    if (textOnly &&
+        _db.select(
+          'SELECT 1 FROM message_bodies WHERE message_id = ? AND text_only = 0',
+          [messageId.value],
+        ).isNotEmpty) {
+      return false;
+    }
     _db.execute(
-      'INSERT INTO message_bodies (message_id, raw, fetched_at) VALUES (?, ?, ?) '
-      'ON CONFLICT (message_id) DO UPDATE SET raw = excluded.raw, fetched_at = excluded.fetched_at',
-      [messageId.value, raw, DateTime.now().toUtc().millisecondsSinceEpoch],
+      'INSERT INTO message_bodies (message_id, raw, fetched_at, text_only) VALUES (?, ?, ?, ?) '
+      'ON CONFLICT (message_id) DO UPDATE SET raw = excluded.raw, '
+      'fetched_at = excluded.fetched_at, text_only = excluded.text_only',
+      [
+        messageId.value,
+        raw,
+        DateTime.now().toUtc().millisecondsSinceEpoch,
+        textOnly ? 1 : 0,
+      ],
     );
+    _indexBody(messageId, searchableText);
+    return true;
+  });
+
+  /// Indexes [text] as [messageId]'s body text, keeping its subject and
+  /// participants.
+  void _indexBody(MessageId messageId, String text) {
     final existing = _db.select(
       'SELECT subject, participants FROM message_search WHERE rowid = ?',
       [messageId.value],
@@ -816,17 +843,123 @@ final class MessageRepository {
     ]);
     _db.execute(
       'INSERT INTO message_search (rowid, subject, participants, body) VALUES (?, ?, ?, ?)',
-      [messageId.value, subject, participants, searchableText],
+      [messageId.value, subject, participants, text],
     );
-  });
+  }
 
-  /// The full raw message, if downloaded.
+  /// The stored raw message, if downloaded: the whole message, or its
+  /// text alone ([isTextOnly]). What needs the files in it reads
+  /// [fullBody].
   Uint8List? body(MessageId messageId) {
     final rows = _db.select(
       'SELECT raw FROM message_bodies WHERE message_id = ?',
       [messageId.value],
     );
     return rows.isEmpty ? null : rows.first.columnAt(0) as Uint8List;
+  }
+
+  /// The whole raw message, with its attachments, if downloaded; null
+  /// when only its text is stored.
+  Uint8List? fullBody(MessageId messageId) {
+    final rows = _db.select(
+      'SELECT raw FROM message_bodies WHERE message_id = ? AND text_only = 0',
+      [messageId.value],
+    );
+    return rows.isEmpty ? null : rows.first.columnAt(0) as Uint8List;
+  }
+
+  /// Whether only [messageId]'s text is stored (downloaded ahead of time,
+  /// without its attachments).
+  bool isTextOnly(MessageId messageId) => _db.select(
+    'SELECT 1 FROM message_bodies WHERE message_id = ? AND text_only = 1',
+    [messageId.value],
+  ).isNotEmpty;
+
+  /// The user opened [messageId] (its stored body, whole or text).
+  void markOpened(MessageId messageId, {DateTime? at}) => _db.execute(
+    'UPDATE message_bodies SET opened_at = ? WHERE message_id = ?',
+    [(at ?? DateTime.now()).toUtc().millisecondsSinceEpoch, messageId.value],
+  );
+
+  /// How many emails have only their text stored, and how many bytes
+  /// that text takes (the bodies, not the search index).
+  ({int count, int bytes}) textOnlySpace() {
+    final row = _db
+        .select(
+          'SELECT COUNT(*) AS n, COALESCE(SUM(length(raw)), 0) AS bytes '
+          'FROM message_bodies WHERE text_only = 1',
+        )
+        .first;
+    return (count: row['n'] as int, bytes: row['bytes'] as int);
+  }
+
+  /// "Free up space": removes up to [limit] bodies stored as text alone
+  /// that were not opened since [keepOpenedSince], with their indexed
+  /// text; the emails stay, with their previews, and their text is
+  /// downloaded again when opened. Returns how many were removed (call
+  /// again until 0).
+  int removeTextOnly({
+    required DateTime keepOpenedSince,
+    int limit = 200,
+  }) => _db.transaction(() {
+    final ids = [
+      for (final row in _db.select(
+        'SELECT message_id FROM message_bodies WHERE text_only = 1 '
+        'AND (opened_at IS NULL OR opened_at < ?) LIMIT ?',
+        [keepOpenedSince.toUtc().millisecondsSinceEpoch, limit.clamp(1, 5000)],
+      ))
+        row['message_id'] as int,
+    ];
+    if (ids.isEmpty) return 0;
+    _db.execute(
+      'DELETE FROM message_bodies WHERE message_id IN (${_placeholders(ids.length)})',
+      ids,
+    );
+    for (final id in ids) {
+      _indexBody(MessageId(id), '');
+    }
+    return ids.length;
+  });
+
+  /// Up to [limit] messages of [mailboxId] received since [since] (all
+  /// with null) whose body is not stored, newest first, leaving out
+  /// [skip]: what "Available offline" downloads the text of next.
+  List<StoredMessage> withoutBody(
+    MailboxId mailboxId, {
+    DateTime? since,
+    int limit = 50,
+    Set<MessageId> skip = const {},
+  }) {
+    final rows = _db.select(
+      'SELECT $_columns $_from WHERE m.mailbox_id = ? AND m.received_at >= ? '
+      'AND NOT EXISTS (SELECT 1 FROM message_bodies x WHERE x.message_id = m.id) '
+      'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
+      [
+        mailboxId.value,
+        since?.toUtc().millisecondsSinceEpoch ?? -8640000000000000,
+        (limit + skip.length).clamp(1, 5000),
+      ],
+    );
+    return [
+      for (final row in rows)
+        if (!skip.contains(MessageId(row['id'] as int))) _fromRow(row),
+    ].take(limit).toList();
+  }
+
+  /// How many messages of [mailboxIds] received since [since] (all with
+  /// null) have no body stored.
+  int countWithoutBody(List<MailboxId> mailboxIds, {DateTime? since}) {
+    if (mailboxIds.isEmpty) return 0;
+    return _db.select(
+          'SELECT COUNT(*) AS n FROM messages m WHERE m.mailbox_id IN '
+          '(${_placeholders(mailboxIds.length)}) AND m.received_at >= ? '
+          'AND NOT EXISTS (SELECT 1 FROM message_bodies x WHERE x.message_id = m.id)',
+          [
+            for (final id in mailboxIds) id.value,
+            since?.toUtc().millisecondsSinceEpoch ?? -8640000000000000,
+          ],
+        ).first['n']
+        as int;
   }
 
   /// Up to [limit] messages with an id above [afterId], in id order, with
@@ -1413,7 +1546,7 @@ final class MessageRepository {
     final messages = _db
         .select(
           'SELECT $_columns, EXISTS (SELECT 1 FROM message_bodies x '
-          'WHERE x.message_id = m.id) AS downloaded $_from '
+          'WHERE x.message_id = m.id AND x.text_only = 0) AS downloaded $_from '
           'WHERE ${where.join(' AND ')} '
           'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
           [...args, limit.clamp(1, 1000)],

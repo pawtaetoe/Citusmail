@@ -267,6 +267,7 @@ abstract final class AppIcons {
   static const addAccount = Icons.person_add_alt;
   static const folderRules = Icons.filter_alt_outlined;
   static const offline = Icons.cloud_off_outlined;
+  static const availableOffline = Icons.offline_pin_outlined;
   static const problem = Icons.error_outline;
   static const retry = Icons.refresh;
   static const openExternal = Icons.open_in_new;

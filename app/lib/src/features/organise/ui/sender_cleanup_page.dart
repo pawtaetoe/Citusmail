@@ -216,7 +216,8 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
     String? problem;
     ReaderReady? ready;
     try {
-      ready = await _c.readerFor(message);
+      // Not opened: only its text is downloaded if need be.
+      ready = await _c.readerFor(message, opened: false);
     } on BodyUnavailableException {
       problem = 'Their latest email is no longer on the server.';
     } on SyncWorkerException {

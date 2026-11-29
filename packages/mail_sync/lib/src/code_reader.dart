@@ -7,19 +7,26 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
 
+import 'message_loader.dart';
 import 'sync_lease.dart';
 
 /// Finds the code in new verification mail, so the list can show it
 /// without the message being opened. Most servers (Gmail, Outlook) send
-/// no preview text, so fresh Codes mail is downloaded (BODY.PEEK: it stays
-/// unread) from the user's own server, kept like an opened message, and
-/// read on the device. Each message is read once; nothing else is
+/// no preview text, so the text of fresh Codes mail is downloaded
+/// (BODY.PEEK: it stays unread; never its attachments, see
+/// [MessageLoader.storeText]) from the user's own server, kept, and read
+/// on the device. Each message is read once; nothing else is
 /// contacted.
 final class CodeReader {
-  CodeReader(this._store, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  CodeReader(this._store, {DateTime Function()? now, MessageLoader? loader})
+    : _now = now ?? DateTime.now,
+      _loader = loader ?? MessageLoader(_store);
 
   final MailStore _store;
+
+  /// Downloads the text alone ([MessageLoader.storeText]): a code is in
+  /// the text, and nothing is downloaded that the user didn't open.
+  final MessageLoader _loader;
   final DateTime Function() _now;
 
   /// Mail this new is read first; older verification mail only fills the
@@ -79,27 +86,20 @@ final class CodeReader {
         i,
         i + perFetch > uids.length ? uids.length : i + perFetch,
       );
-      final fetched = await (await on.resume(
-        inbox.encodedName,
-        selected.uidValidity,
-      )).uidFetch(SequenceSet.of(part), FetchItems(fullMessage: true));
-      for (final item in fetched.messages) {
-        final message = byUid[item.uid];
-        final raw = item.sections[''];
-        if (message == null || raw == null || raw.length > maxBytes) continue;
+      final imap = await on.resume(inbox.encodedName, selected.uidValidity);
+      final structures = await MessageLoader.structures(imap, part);
+      for (final uid in part) {
+        final message = byUid[uid];
+        final structure = structures[uid];
+        if (message == null || structure == null) continue;
+        final raw = await _loader.storeText(imap, message, structure);
+        if (raw == null || raw.length > maxBytes) continue;
         seen.add(message.id);
         final view = MessageView.parse(raw);
         final code =
             VerificationCodes.inMessage(message.subject, view.body.plainText) ??
             '';
-        _store.transaction(() {
-          _store.messages.saveBody(
-            message.id,
-            raw,
-            searchableText: view.searchableText,
-          );
-          _store.messages.setCode(message.id, code);
-        });
+        _store.messages.setCode(message.id, code);
         if (code.isNotEmpty) found++;
       }
       on.advanced();
