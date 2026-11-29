@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'support/event_mail.dart';
 import 'support/settle.dart';
 import 'support/test_app.dart';
 
@@ -272,6 +273,63 @@ void main() {
       expect(tabOpacity(tester, shown), 1, reason: label);
       expect(tabAsItWas, findsNothing, reason: label);
     }
+  });
+
+  testWidgets('back on Calendar: what was found shows at once, news after', (
+    tester,
+  ) async {
+    await show(tester);
+    await settle(tester);
+    await tab(tester, 'Calendar');
+    expect(find.text('Nothing on the calendar'), findsOneWidget);
+
+    // Away and back, nothing new: no loading again, nothing to look for.
+    await tab(tester, 'Inbox');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Calendar'),
+      ),
+    );
+    await tester.pump();
+    final calendar = find.byType(CalendarView);
+    expect(
+      find.descendant(of: calendar, matching: find.byType(SkeletonRows)),
+      findsNothing,
+    );
+    expect(find.text('Nothing on the calendar'), findsOneWidget);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('calendar-refreshing')), findsNothing);
+    await tester.pumpAndSettle();
+
+    // New mail meanwhile: the calendar as it was shows at once, a thin line
+    // says it looks for news, and then the news is in.
+    await tab(tester, 'Inbox');
+    seedEvents(app.store, now: DateTime.now().toUtc());
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Calendar'),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.descendant(of: calendar, matching: find.byType(SkeletonRows)),
+      findsNothing,
+    );
+    expect(find.text('Nothing on the calendar'), findsOneWidget);
+    await tester.pump();
+    final refreshing = find.byKey(const ValueKey('calendar-refreshing'));
+    expect(refreshing, findsOneWidget);
+    // The new mail is read in real isolates: wait for them, not the clock.
+    for (var i = 0; i < 20 && refreshing.evaluate().isNotEmpty; i++) {
+      await settle(tester);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing on the calendar'), findsNothing);
+    expect(find.text('Design review'), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-refreshing')), findsNothing);
   });
 
   testWidgets('with less motion, tabs change at once', (tester) async {

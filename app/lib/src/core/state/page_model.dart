@@ -39,6 +39,9 @@ abstract base class PageModel<T> extends ChangeNotifier {
 
   bool get isDisposed => _disposed;
 
+  /// A load is under way (the first, or a reload while [data] stays).
+  bool get busy => _running != null;
+
   /// Reads the page's data.
   @protected
   Future<T> fetch();
@@ -55,6 +58,10 @@ abstract base class PageModel<T> extends ChangeNotifier {
     _again = true;
     if (_running case final running?) return running.future;
     final done = _running = Completer<void>();
+    // A reload keeps the data shown: tell the page, so it can show that it
+    // is checking for news.
+    // (Told a moment later: load() may be called while a page is built.)
+    if (_state is Loaded<T>) scheduleMicrotask(notify);
     unawaited(_run(done));
     return done.future;
   }
@@ -84,6 +91,8 @@ abstract base class PageModel<T> extends ChangeNotifier {
       notifyListeners();
     }
     _running = null;
+    // No longer busy (a failed reload changed nothing else).
+    if (!_disposed) notifyListeners();
     done.complete();
   }
 
