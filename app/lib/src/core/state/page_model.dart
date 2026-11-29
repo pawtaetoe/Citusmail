@@ -28,6 +28,9 @@ abstract base class PageModel<T> extends ChangeNotifier {
   bool _again = false;
   bool _disposed = false;
 
+  /// A fetch is under way or asked for; cleared before the result is told.
+  bool _fetching = false;
+
   /// Where loading stands; a page shows it with a `switch`.
   LoadState<T> get state => _state;
 
@@ -40,7 +43,7 @@ abstract base class PageModel<T> extends ChangeNotifier {
   bool get isDisposed => _disposed;
 
   /// A load is under way (the first, or a reload while [data] stays).
-  bool get busy => _running != null;
+  bool get busy => _fetching;
 
   /// Reads the page's data.
   @protected
@@ -56,6 +59,7 @@ abstract base class PageModel<T> extends ChangeNotifier {
   Future<void> load() {
     if (_disposed) return Future.value();
     _again = true;
+    _fetching = true;
     if (_running case final running?) return running.future;
     final done = _running = Completer<void>();
     // A reload keeps the data shown: tell the page, so it can show that it
@@ -67,6 +71,7 @@ abstract base class PageModel<T> extends ChangeNotifier {
   }
 
   Future<void> _run(Completer<void> done) async {
+    var told = false;
     while (_again && !_disposed) {
       _again = false;
       LoadState<T> next;
@@ -85,14 +90,18 @@ abstract base class PageModel<T> extends ChangeNotifier {
       }
       // A newer load was asked for meanwhile: this result is stale.
       if (_again || _disposed) continue;
+      // The last fetch: no longer busy once its result is told.
+      _fetching = false;
       // A failed reload keeps what was loaded before.
       if (next is LoadFailed<T> && _state is Loaded<T>) continue;
       _state = next;
+      told = true;
       notifyListeners();
     }
+    _fetching = false;
     _running = null;
-    // No longer busy (a failed reload changed nothing else).
-    if (!_disposed) notifyListeners();
+    // No longer busy, and nothing else was told (a failed reload).
+    if (!told && !_disposed) notifyListeners();
     done.complete();
   }
 
