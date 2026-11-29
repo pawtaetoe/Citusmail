@@ -103,10 +103,11 @@ final class CalendarView extends StatefulWidget {
 }
 
 final class _CalendarViewState extends State<CalendarView> {
-  late final CalendarModel _model = CalendarModel(
-    widget.controller.services,
-    now: widget.now,
-  );
+  /// The app's calendar, kept between visits (a fixed [CalendarView.now],
+  /// in tests, gets one of its own).
+  late final CalendarModel _model = widget.now == null
+      ? CalendarModel.of(widget.controller.services)
+      : CalendarModel(widget.controller.services, now: widget.now);
   bool _showPast = false;
 
   /// The month shown above the list (its first day).
@@ -125,12 +126,16 @@ final class _CalendarViewState extends State<CalendarView> {
   @override
   void initState() {
     super.initState();
-    _model.load();
+    // What was found before shows at once; news is looked for meanwhile,
+    // and again when new mail changes the counts while this is open.
+    _model.refresh();
+    widget.controller.counts.addListener(_model.refresh);
   }
 
   @override
   void dispose() {
-    _model.dispose();
+    widget.controller.counts.removeListener(_model.refresh);
+    if (widget.now != null) _model.dispose();
     super.dispose();
   }
 
@@ -152,12 +157,27 @@ final class _CalendarViewState extends State<CalendarView> {
           label: 'Putting the calendar together…',
           maxWidth: PageScaffold.width,
         ),
-        Loaded() => LayoutBuilder(
-          builder: (context, constraints) =>
-              _model.items.isNotEmpty &&
-                  constraints.maxWidth >= CalendarView.twoPaneWidth
-              ? _sideBySide(context, constraints.maxWidth)
-              : _list(context),
+        Loaded() => Stack(
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) =>
+                  _model.items.isNotEmpty &&
+                      constraints.maxWidth >= CalendarView.twoPaneWidth
+                  ? _sideBySide(context, constraints.maxWidth)
+                  : _list(context),
+            ),
+            // A thin line while looking for news; what was found stays.
+            if (_model.busy)
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LinearProgressIndicator(
+                  key: ValueKey('calendar-refreshing'),
+                  minHeight: 2,
+                ),
+              ),
+          ],
         ),
       },
     ),

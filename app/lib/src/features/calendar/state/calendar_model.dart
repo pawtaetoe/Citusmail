@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
@@ -14,6 +16,7 @@ import '../../found/state/events_model.dart';
 import '../../found/state/found_model.dart' show Finds;
 import '../../found/state/subscriptions_model.dart';
 import '../../found/state/trips_model.dart';
+import '../../inbox/state/store_changes.dart';
 
 /// Which page of "Found in your mail" an item on the calendar comes from
 /// ([money]: Subscriptions' renewals, bills due and free trials ending).
@@ -203,8 +206,19 @@ final class CalendarModel extends PageModel<List<CalendarItem>> {
   CalendarModel(this.services, {DateTime Function()? now})
     : _now = now ?? DateTime.now;
 
+  /// The app's calendar, kept between visits to the Calendar tab: going
+  /// back to it shows what was found at once, and [refresh] looks for
+  /// news in the background. One per [services] (gone with them).
+  static CalendarModel of(AppServices services) =>
+      _shared[services] ??= CalendarModel(services);
+  static final _shared = Expando<CalendarModel>('calendar');
+
   final AppServices services;
   final DateTime Function() _now;
+
+  /// The store and the day as they were when the data was last read.
+  (int, int)? _readStamp;
+  DateTime? _readDay;
 
   /// Past items are listed this long.
   static const pastFor = Duration(days: 365);
@@ -217,8 +231,24 @@ final class CalendarModel extends PageModel<List<CalendarItem>> {
   }
 
   @override
-  Future<List<CalendarItem>> fetch() =>
-      services.reads.run(_calendarTask(now()));
+  Future<List<CalendarItem>> fetch() {
+    // Taken before reading: a change made meanwhile is read next time.
+    _readStamp = StoreChanges(services.store).stamp;
+    _readDay = today;
+    return services.reads.run(_calendarTask(now()));
+  }
+
+  /// Loads the first time; after that, loads again (keeping what is shown)
+  /// only when something was written to the store or the day turned since
+  /// the last read. Two tiny queries decide.
+  void refresh() {
+    if (busy) return;
+    if (loading ||
+        _readDay != today ||
+        _readStamp != StoreChanges(services.store).stamp) {
+      unawaited(load());
+    }
+  }
 
   /// Every item, soonest first.
   List<CalendarItem> get items => data ?? const [];
