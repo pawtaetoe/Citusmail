@@ -12,6 +12,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../reader/ui/link_opener.dart';
 import '../state/reconnect.dart';
+import 'gmail_reconnect_page.dart';
 
 /// Asks for an account's new password, or runs its OAuth sign-in again.
 /// Pops with true once the new secret is checked and saved.
@@ -79,8 +80,33 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
     }
   }
 
+  /// The account reconnects through the guided Gmail setup instead.
+  bool get _guideOnly => widget.reconnector.needsAppPasswordGuide(_account);
+
+  static const guideNotice =
+      'Google sign-in isn\'t available in this version. Reconnect with an '
+      'app password — it takes 2 minutes.';
+
+  /// The same, on the guide's first screen (which says how long it takes).
+  static const pageNotice =
+      'Google sign-in isn\'t available in this version, so Gmail now '
+      'connects with an app password. Your mail stays as it is.';
+
+  /// The guided Gmail setup, on its own page; this closes too once it
+  /// has saved the new app password.
+  Future<void> _openGuide() async {
+    final fixed = await GmailReconnectPage.show(
+      context,
+      _account,
+      widget.reconnector,
+      notice: _guideOnly ? pageNotice : null,
+    );
+    if (fixed && mounted) Navigator.pop(context, true);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_guideOnly) return _guideDialog(context);
     final oauth = _account.usesOAuth;
     final appPassword = _known?.appPasswordUrl;
     return CitusDialog(
@@ -136,6 +162,14 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
                   'Create an app password (${Uri.parse(appPassword).host})',
                 ),
               ),
+            if (Reconnector.isGmail(_account))
+              CitusButton(
+                key: const Key('reconnect-guide'),
+                variant: CitusButtonVariant.link,
+                icon: AppIcons.help,
+                onPressed: _busy ? null : _openGuide,
+                child: const Text('Show me how, step by step'),
+              ),
           ],
           if (_busy) ...[
             const SizedBox(height: 16),
@@ -171,6 +205,35 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
       ],
     );
   }
+
+  /// A Google sign-in this build doesn't offer: why, and the way back in.
+  Widget _guideDialog(BuildContext context) => CitusDialog(
+    title: const Text('Reconnect Gmail'),
+    width: 400,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(_account.email, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 12),
+        const Text(guideNotice),
+        const SizedBox(height: 8),
+        const Text('Your mail stays as it is.'),
+      ],
+    ),
+    actions: [
+      CitusButton(
+        variant: CitusButtonVariant.outline,
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Not now'),
+      ),
+      CitusButton(
+        key: const Key('reconnect-with-app-password'),
+        onPressed: _openGuide,
+        child: const Text('Reconnect with an app password'),
+      ),
+    ],
+  );
 
   void _submitPassword() {
     if (_busy) return;

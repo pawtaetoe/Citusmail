@@ -93,6 +93,18 @@ final class AccountRepository {
     );
   }
 
+  /// Changes how the account signs in: with [oauthProvider] (`google`),
+  /// or with a password when null. The caller writes the matching secret
+  /// to the keychain.
+  void setSignIn(AccountId id, {String? oauthProvider}) =>
+      _db.execute('UPDATE accounts SET sign_in = ? WHERE id = ?', [
+        switch (oauthProvider) {
+          final provider? => 'oauth:$provider',
+          null => 'password',
+        },
+        id.value,
+      ]);
+
   /// Puts the accounts in the order of [ids] (any others keep their order,
   /// after them). The first is the "top" account: new messages are sent
   /// from it unless another is chosen.

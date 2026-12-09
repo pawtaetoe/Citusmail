@@ -1,6 +1,6 @@
 # Citusmail Privacy Policy
 
-Effective date: 29 November 2026
+Effective date: 9 December 2026
 
 Citusmail is an email app published by **Fluminaris**. This policy explains
 what the app does with your information. Questions or requests:
@@ -74,7 +74,8 @@ in the last 30 days), and "Off" stops it.
 | Service | When | What is sent |
 | --- | --- | --- |
 | Your mail provider (IMAP, SMTP) | Always, to read and send mail | Your login and your mail, over encrypted connections (TLS) |
-| Google sign-in (Gmail) | Only if you add a Gmail account with "Sign in with Google" | Sign-in happens on Google's page in your browser; the app then receives a token to access your mail. Your password never passes through the app |
+| Your mail provider: Gmail with an app password | When you add a Gmail or Google Workspace account | Gmail connects like any other mail provider (IMAP and SMTP), with an app password you create in your Google Account; it is stored only in your device's keychain. The setup guide opens Google's own pages in your browser, and reads your clipboard on the device only when you tap Paste or come back from Google's page, to offer the code you copied |
+| Google sign-in (Gmail) | Only in tester builds, or for a Gmail account added with "Sign in with Google" in an earlier version | Sign-in happens on Google's page in your browser; the app then receives a token to access your mail. Your password never passes through the app |
 | Microsoft sign-in (Outlook, Microsoft 365) | Only if you add such an account | As for Google: sign-in on Microsoft's page, then a token for your mail |
 | Your mail provider's setup service (your domain's own servers, or those of the mail host your domain's records point to), your DNS resolver | When you add an account | Your email address, over an encrypted connection, to your provider's own settings service (some providers need it to answer); your DNS resolver sees your domain only (and, when a mail server's certificate is for another name, that server's name and address, to find a shared hosting server's own name) |
 | Mozilla's mail server database | Only if you allow it during setup | Your email domain and your mail host's domain (never your full address) |
@@ -93,6 +94,11 @@ in the last 30 days), and "Off" stops it.
 Each of these services handles data under its own privacy policy.
 
 ## Google user data
+
+Citusmail connects Gmail with an app password, not with Google sign-in,
+so it receives no data from Google APIs for those accounts. The rest of
+this section applies only to Gmail accounts signed in with Google (tester
+builds, and accounts added that way in an earlier version).
 
 When you sign in with Google, Citusmail asks for access to your Gmail
 mailbox (IMAP and SMTP) so it can show and send your mail. This data is
@@ -142,7 +148,7 @@ app can't read the synced data once it holds these preferences.
 
 If you choose "Send accounts to a computer" on your phone and scan the
 code your computer shows, the accounts you pick (address, name, server
-settings and password, or Google sign-in tokens) go straight from your
+settings and password or app password, or sign-in tokens) go straight from your
 phone to your computer over your own local network, end-to-end encrypted,
 after you confirm. Nothing goes through the internet or a server of ours.
 If the phone can't reach the computer, it can make an encrypted file

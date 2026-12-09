@@ -34,6 +34,8 @@ local.properties
 *.pem
 *.key
 *.p12
+*.pfx
+*.cer
 test-data/private/
 
 # Claude Code local settings

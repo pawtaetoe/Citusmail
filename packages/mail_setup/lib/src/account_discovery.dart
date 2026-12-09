@@ -64,12 +64,12 @@ final class DiscoveryResult {
 ///
 /// 1. the domain's own settings file over HTTPS
 ///    (`autoconfig.<domain>`, then `<domain>/.well-known`);
-/// 2. Mozilla's database, only if [askMozillaConsent] allows it (asked
-///    once per discovery);
-/// 3. DNS MX records: Google Workspace or Microsoft 365 are recognised;
-///    any other mail host's base domain gets steps 1 and 2 again, which
-///    is what finds the settings of a custom domain hosted with a
-///    provider;
+/// 2. DNS MX records: Google Workspace or Microsoft 365 are recognised
+///    here, before anything is asked of Mozilla;
+/// 3. Mozilla's database, only if [askMozillaConsent] allows it (asked
+///    once per discovery); then any other mail host's base domain (from
+///    the MX records) gets steps 1 and 3 again, which is what finds the
+///    settings of a custom domain hosted with a provider;
 /// 4. the domain's own settings file over plain HTTP (cPanel often
 ///    serves only this), used only when it names servers of the domain
 ///    or of its mail host, each with a valid certificate;
@@ -198,10 +198,10 @@ final class AccountDiscovery {
     onStep?.call(DiscoveryStep.providerFileSecure);
     final own = await providerFiles(domain);
     if (own != null) return DiscoveryResult(own);
-    final fromMozilla = await mozilla(domain);
-    if (fromMozilla != null) return DiscoveryResult(fromMozilla);
 
-    // 3: where the domain's mail really goes.
+    // 3: where the domain's mail really goes. Asked before Mozilla's
+    // database: a domain at Google or Microsoft needs nothing from it,
+    // and the user isn't asked to share the domain for no reason.
     onStep?.call(DiscoveryStep.dnsRecords);
     final mx = await _mx.lookupMx(domain);
     switch (MailHost.fromMx(mx)) {
@@ -218,6 +218,8 @@ final class AccountDiscovery {
       case null:
         break;
     }
+    final fromMozilla = await mozilla(domain);
+    if (fromMozilla != null) return DiscoveryResult(fromMozilla);
     final hostDomain = mailHostDomain(domain, mx);
     if (hostDomain != null) {
       onStep?.call(DiscoveryStep.mailHostProviderFile);

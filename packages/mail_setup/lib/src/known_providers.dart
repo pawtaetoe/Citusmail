@@ -116,12 +116,41 @@ final class KnownProvider {
   );
 
   /// App passwords are shown in groups (`abcd efgh ijkl mnop`); the
-  /// spaces are not part of the password. Anything else is kept as typed.
+  /// spaces are not part of the password, and the letters are always
+  /// lowercase. A typed or pasted code is put back in that form; anything
+  /// else is kept as typed.
   String normalizePassword(String password) {
     if (!needsAppPassword) return password;
-    final grouped = RegExp(r'^\s*[a-zA-Z]{4}( [a-zA-Z]{4}){3}\s*$');
-    return grouped.hasMatch(password)
-        ? password.replaceAll(RegExp(r'\s'), '')
-        : password;
+    return AppPasswordCode.parse(password) ?? password;
   }
+
+  /// Whether [settings] go to this provider's own servers (a Google
+  /// Workspace domain found through its MX records or its settings file).
+  bool serves(DiscoveredSettings settings) =>
+      settings.imap.host.toLowerCase() == imap.host;
+}
+
+/// Google's app passwords: 16 letters, shown as four groups of four
+/// (`abcd efgh ijkl mnop`) in Google's account page.
+abstract final class AppPasswordCode {
+  static const length = 16;
+
+  // Spaces of any kind (a copied code may carry no-break or thin spaces)
+  // and the hyphens some people type between the groups.
+  static final _separators = RegExp(r'[\s\u00a0\u2000-\u200b\u202f-]');
+  static final _letters = RegExp(r'^[a-z]+$');
+
+  /// [text] as an app password (16 lowercase letters), whatever the
+  /// spacing and case it was typed or pasted with; null when it isn't one.
+  static String? parse(String text) {
+    final code = strip(text);
+    return code.length == length && _letters.hasMatch(code) ? code : null;
+  }
+
+  /// [text] without separators, in lowercase: what [parse] looks at.
+  static String strip(String text) =>
+      text.replaceAll(_separators, '').toLowerCase();
+
+  /// How many letters [text] has towards a code, for a hint while typing.
+  static int lettersIn(String text) => strip(text).length;
 }

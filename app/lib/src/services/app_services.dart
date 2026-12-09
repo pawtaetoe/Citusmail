@@ -368,6 +368,29 @@ final class AppServices {
     }
   }
 
+  /// Moves an account that signed in with OAuth (Google, in a build
+  /// without Google sign-in) to [password], already checked with a real
+  /// login: the store says "password" and the keychain holds it, in place
+  /// of the tokens. Mail, folders and settings stay. If the keychain write
+  /// fails, the account keeps its OAuth sign-in.
+  Future<void> useAppPassword(Account account, String password) async {
+    if (!account.usesOAuth) return replaceSecret(account, password);
+    final previous = account.oauthProvider;
+    store.accounts.setSignIn(account.id);
+    try {
+      await secrets.write(account.keychainKey, password);
+    } on Object {
+      store.accounts.setSignIn(account.id, oauthProvider: previous);
+      rethrow;
+    }
+    await worker.accountsChanged();
+    try {
+      await worker.syncNow(account.id);
+    } on SyncWorkerException {
+      // Shown through the account's sync status.
+    }
+  }
+
   /// Removes an account, everything stored for it, and its password.
   Future<void> removeAccount(Account account) async {
     store.transaction(() {

@@ -766,3 +766,59 @@ is downloaded) into 256 numbers. Pure Dart, no network, no native code.
   services only when the groups are clearly apart.
 - **Privacy.** Vectors are made on the device, stored only in the
   encrypted store, never synced and never sent anywhere.
+
+## The Microsoft Store (MSIX) build
+
+The Store build is the same Windows app, packed as an MSIX
+(`packaging/windows/build-msix.ps1`, docs/microsoft-store.md). It is a
+full-trust desktop app (`Windows.FullTrustApplication`, `runFullTrust`):
+an ordinary medium-integrity process, not an app container. Windows
+gives it a package identity, installs it read-only under
+`C:\Program Files\WindowsApps\<package>`, and virtualises some of what
+it writes. `WindowsPackage` (`app/lib/src/services/windows_package.dart`)
+tells packaged from not (`GetCurrentPackageFamilyName`); only one thing
+needs it.
+
+- **Its data.** `getApplicationSupportDirectory()` is still
+  `%APPDATA%\Fluminaris\Citusmail`, but new files there (the encrypted
+  database, its `-wal` and `-shm`, `flutter_secure_storage.dat`) are
+  written to the package's private copy of AppData and merged back for
+  the app alone; Windows deletes them when the app is uninstalled.
+  Nothing in the app changes. Existing files of an earlier installer
+  version are opened where they are (Windows' rule for AppData), so the
+  Store version can pick up its data; running both versions side by
+  side is not supported (their new files would not see each other).
+- **Keychain.** The database key and passwords are in Credential
+  Manager, which is not virtualised: they outlive an uninstall, as with
+  the installer. A reinstall then finds a key without a database and
+  starts empty, as after deleting local data.
+- **Files for other apps.** Another program given a path in the private
+  AppData finds nothing, so the one file the app hands over, an event's
+  `.ics` for the calendar app (`CalendarFiles`), goes to
+  `%LOCALAPPDATA%\Packages\<family>\LocalState\events` when packaged
+  (`WindowsPackage.folderForOtherApps`): the package's own folder, at a
+  real path any of the user's programs can open, still private to the
+  user. Attachments are saved to Downloads, which is not virtualised.
+- **The embedding model** is read next to the executable
+  (`data/flutter_assets/`, `EmbeddingModel.bundledFile`), which
+  `Platform.resolvedExecutable` gives inside the package as it does in
+  the installer's folder; reading the package is allowed. The MSIX
+  script fails the build if the model isn't packed.
+- **Sign-in and pairing listeners.** The OAuth loopback receiver binds
+  127.0.0.1 and the pairing host the local network addresses. Network
+  isolation (and the loopback exemption) applies to app-container apps
+  only, so neither needs one; the manifest declares `internetClient` and
+  `privateNetworkClientServer` to describe them. Windows Firewall asks
+  about the pairing listener as it does for the installer version.
+- **Notifications.** With a package identity the notification plugin
+  uses the package's own app id (not the shortcut id the installer sets
+  up) and can list and remove shown notifications. The manifest
+  registers the notification COM class (`F3792BC8-…`, the `guid` of
+  `MailNotifier`) so a click starts the app when it is closed.
+- **Links, mail and the rest.** Links open through `ShellExecute`
+  (url_launcher), Windows Hello through `UserConsentVerifier`, the file
+  dialog through `IFileDialog`: all as unpackaged. The app has no
+  single-instance check, no start-at-login and doesn't register for
+  `mailto:` on Windows (it reads no command line), so the manifest
+  declares none of them. The Visual C++ runtime the build used is
+  packed next to the executable.
