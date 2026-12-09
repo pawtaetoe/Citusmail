@@ -259,10 +259,10 @@ void main() {
         password: 'abcd efgh ijkl mnop',
         askMozillaConsent: noMozilla,
       );
-      await s.controller.useSettings(
-        KnownProvider.gmail.settingsFor('me@gmail.com'),
-      );
+      // A code already typed is checked straight away, on Gmail's servers.
       expect(s.verified.single.$2, 'abcdefghijklmnop');
+      expect(s.verified.single.$1.imap.host, 'imap.gmail.com');
+      expect(s.controller.state, isA<SetupDone>());
 
       final other = Script();
       await other.controller.start(
@@ -449,25 +449,23 @@ void main() {
       expect(find.text('Edit settings'), findsOneWidget);
     });
 
-    testWidgets('a Gmail address asks for an app password and links to it', (
+    testWidgets('a Gmail address has no password field: the guide follows', (
       tester,
     ) async {
       await pump(tester);
-      expect(find.byKey(const Key('create-app-password')), findsNothing);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Email address'),
         'me@gmail.com',
       );
       await tester.pump();
-      expect(
-        find.widgetWithText(TextFormField, 'App password'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('needs an app password'), findsOneWidget);
-      expect(
-        find.text('Create an app password (myaccount.google.com)'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(TextFormField, 'Password'), findsNothing);
+      expect(find.byKey(const Key('gmail-hint')), findsOneWidget);
+      // No Google sign-in in this build.
+      expect(find.byKey(const Key('optional-sign-in')), findsNothing);
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Connect your Gmail'), findsOneWidget);
     });
 
     testWidgets('an app password refusal offers to enter one', (tester) async {
@@ -480,13 +478,11 @@ void main() {
         ),
       );
       await s.controller.start(
-        email: 'me@gmail.com',
-        password: 'my-google-password',
+        email: 'me@foglane.cc',
+        password: 'my-password',
         askMozillaConsent: noMozilla,
       );
-      await s.controller.useSettings(
-        KnownProvider.gmail.settingsFor('me@gmail.com'),
-      );
+      await s.controller.useSettings(found());
       await tester.pumpAndSettle();
       expect(find.text('Enter an app password'), findsOneWidget);
     });

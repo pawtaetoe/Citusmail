@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_pairing/mail_pairing.dart';
 
 import '../../../app/app.dart' show appName;
@@ -16,6 +17,7 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../state/account_export.dart';
 import '../state/account_import.dart';
+import '../state/google_sign_in.dart';
 import '../state/new_setup.dart';
 import '../state/setup_controller.dart';
 import 'qr_code.dart';
@@ -416,7 +418,12 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
                 final need? => CitusButton(
                   variant: CitusButtonVariant.secondary,
                   onPressed: () => _signIn(need),
-                  child: Text('Sign in with ${need.provider.name}'),
+                  child: Text(
+                    need.provider.id == OAuthProvider.google.id &&
+                            !googleSignInEnabled
+                        ? 'Connect with an app password'
+                        : 'Sign in with ${need.provider.name}',
+                  ),
                 ),
                 null => null,
               },

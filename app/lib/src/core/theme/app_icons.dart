@@ -99,6 +99,7 @@ abstract final class AppIcons {
   static const blockDomain = Icons.domain_disabled_outlined;
   static const blockSender = Icons.person_off_outlined;
   static const copy = Icons.copy;
+  static const paste = Icons.content_paste_outlined;
   static const selectAll = Icons.select_all;
   static const notNeeded = Icons.do_not_disturb_on_outlined;
 
@@ -262,6 +263,7 @@ abstract final class AppIcons {
   static const close = Icons.close;
   static const back = Icons.arrow_back;
   static const expand = Icons.expand_more;
+  static const collapse = Icons.expand_less;
   static const chevron = Icons.chevron_right;
   static const chevronLeft = Icons.chevron_left;
   static const addAccount = Icons.person_add_alt;
