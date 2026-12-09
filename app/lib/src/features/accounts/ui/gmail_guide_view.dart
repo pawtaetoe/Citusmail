@@ -490,7 +490,11 @@ class _Header extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
+        // Side by side; the step count wraps under Back when the text is
+        // large.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             CitusButton(
               key: const Key('gmail-back'),
@@ -500,7 +504,6 @@ class _Header extends StatelessWidget {
               onPressed: onBack,
               child: const Text('Back'),
             ),
-            const Spacer(),
             if (number != null)
               ExcludeSemantics(
                 child: Text(

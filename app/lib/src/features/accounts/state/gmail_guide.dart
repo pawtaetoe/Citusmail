@@ -205,9 +205,6 @@ final class GmailGuide extends ChangeNotifier {
     _go(GmailStep.paste);
   }
 
-  /// To step 1 (app passwords not offered: 2-Step Verification is off).
-  void toTwoStep() => _go(GmailStep.twoStep);
-
   void setCode(String text) {
     if (text == _code) return;
     _code = text;
