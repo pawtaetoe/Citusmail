@@ -125,8 +125,13 @@ void main() {
         'with them (${run.turns} turns)',
       );
       // Steps are sized to about 8 ms, embedding included: a stretch is
-      // one step and its store work, never a whole FETCH of 100.
-      expect(run.longest, lessThan(const Duration(milliseconds: 80)));
+      // one step and its store work, never a whole FETCH of 100. A busy
+      // machine stalls both syncs alike, so the bound also scales with
+      // the same sync without vectors.
+      final bound = without.longest * 2 > const Duration(milliseconds: 80)
+          ? without.longest * 2
+          : const Duration(milliseconds: 80);
+      expect(run.longest, lessThan(bound));
       expect(run.turns, greaterThan(50));
     });
 

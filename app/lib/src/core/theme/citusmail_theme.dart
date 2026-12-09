@@ -179,8 +179,11 @@ abstract final class CitusmailTheme {
           // sit on top of the page rather than sinking into it.
           surface: light ? const Color(0xFFFCFBF8) : const Color(0xFF171C1B),
           onSurface: light ? CitusPalette.ink : const Color(0xFFECEAE4),
+          // Secondary text (senders, times, hints, descriptions). Dark
+          // enough to stay legible where thin strokes render lighter, as
+          // on Windows at 100% scaling: about 8.8:1 on the surface.
           onSurfaceVariant: light
-              ? const Color(0xFF5C5A53)
+              ? const Color(0xFF4A4842)
               : const Color(0xFFA9A79F),
           surfaceContainerLowest: light
               ? Colors.white
