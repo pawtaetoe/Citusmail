@@ -248,6 +248,7 @@ directly.
 | **Linux** | `.deb` | Ubuntu, Debian, Mint and more |
 | **Linux** | `.flatpak` | Any Linux with Flatpak |
 | **Windows** | Installer (`.exe`) | Windows 10 and 11 |
+| **Windows** | Microsoft Store package (`.msix`) | Windows 10 and 11, through the Store ([publishing](docs/microsoft-store.md)) |
 
 ## Privacy
 
@@ -354,9 +355,10 @@ flutter analyze                               # static analysis
 ```
 
 Windows builds need a Windows machine; CI builds them on every push.
-Packages (.apk, Google Play .aab, .deb, Flatpak, Windows installer) and
-release signing:
-see [packaging/README.md](packaging/README.md).
+Packages (.apk, Google Play .aab, .deb, Flatpak, Windows installer and
+MSIX) and release signing:
+see [packaging/README.md](packaging/README.md); publishing to the
+Microsoft Store: [docs/microsoft-store.md](docs/microsoft-store.md).
 
 Integration tests use local test mail servers; see
 [test-server/README.md](test-server/README.md):
@@ -448,7 +450,7 @@ run opens the browser to sign in; the tokens are then kept in the keychain
 ├── assets/icon/              App icon (SVG and PNG sizes)
 ├── docs/                     Privacy policy and terms (the website shows them)
 │   └── screenshots/          Demo screens for this README and the website
-├── packaging/                Linux .deb and Flatpak, Windows installer, signing
+├── packaging/                Linux .deb and Flatpak, Windows installer and MSIX, signing
 ├── test-data/mail/           Sample emails shared by tests and the test server
 ├── test-server/              Local Dovecot + Postfix test servers (Podman/Docker)
 ├── site/                     The website (citusmail.fluminaris.com), on Vercel

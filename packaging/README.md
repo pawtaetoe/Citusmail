@@ -13,6 +13,7 @@ publishes the GitHub release with them. Nothing to tag by hand.
 | Linux | `citusmail_<version>-<build>_amd64.deb` | `packaging/linux/build-deb.sh` |
 | Linux | `citusmail-<version>.flatpak` | `packaging/flatpak/build-flatpak.sh` |
 | Windows | `citusmail-setup-<version>.exe` | `packaging/windows/citusmail.iss` (Inno Setup) |
+| Windows (Microsoft Store) | `citusmail-<version>.msix` (x64, unsigned) | `packaging/windows/build-msix.ps1` (MakeAppx) |
 
 The release also has `SHA256SUMS`. The Android files are signed with the
 same key and built with the same `--dart-define`s; the `.aab` is the one
@@ -360,3 +361,8 @@ Inno Setup installs for the current user (no administrator rights) into
 identity Windows needs to show notifications. The installer is **not
 code-signed** (that needs a paid certificate), so SmartScreen shows
 "unknown publisher". Uninstalling keeps local data and keychain entries.
+
+**Microsoft Store**: CI also packs an MSIX, `citusmail-<version>.msix`,
+and after each release submits it to the Store ("Publish to Microsoft
+Store"). Setup (Partner Center, the `MSSTORE_*` secrets)
+and the first submission by hand: [docs/microsoft-store.md](../docs/microsoft-store.md).

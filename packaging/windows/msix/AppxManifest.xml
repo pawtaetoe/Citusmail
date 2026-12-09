@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Citusmail's MSIX package manifest (Microsoft Store), filled in by
+  packaging/windows/build-msix.ps1. The @...@ values are the package
+  identity Partner Center gave the Store product (the script's defaults;
+  the CI variables MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER and
+  MSSTORE_PUBLISHER_DISPLAY_NAME can override them) and the version from
+  app/pubspec.yaml (0.6.11+39 becomes 0.6.11.0); see
+  docs/microsoft-store.md.
+
+  The app is a full-trust desktop app (Windows.FullTrustApplication with
+  runFullTrust): it runs as an ordinary process at medium integrity, not
+  in an app container, so network isolation does not apply to it. The
+  sign-in listener on 127.0.0.1 (RFC 8252 loopback redirect, Outlook and
+  Gmail) and the pairing listener on the local network work as in the
+  installer version, with no loopback exemption. internetClient and
+  privateNetworkClientServer say so to the Store and to people reading the
+  listing; they grant nothing a full-trust app doesn't already have.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap desktop com rescap">
+
+  <Identity
+    Name="@IDENTITY_NAME@"
+    Publisher="@PUBLISHER@"
+    Version="@VERSION@"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Citusmail</DisplayName>
+    <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>A free, open source, privacy-first mail client.</Description>
+  </Properties>
+
+  <Dependencies>
+    <!-- Windows 10 1809 and later, as Flutter. -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="Citusmail" Executable="citusmail.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Citusmail"
+        Description="A free, open source, privacy-first mail client."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- New-mail notifications: a click on one while the app is closed
+             starts it through this COM class. The id is the notification
+             guid of lib/src/services/mail_notifier.dart (and the installer's
+             AppUserModelToastActivatorCLSID). -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="F3792BC8-AF63-47A7-914B-A8425569FC47" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="citusmail.exe" Arguments="-ToastActivated" DisplayName="Citusmail notifications">
+              <com:Class Id="F3792BC8-AF63-47A7-914B-A8425569FC47" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <Capability Name="privateNetworkClientServer" />
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>
