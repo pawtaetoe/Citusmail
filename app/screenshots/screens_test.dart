@@ -9,6 +9,7 @@
 //
 // Files go to build/screens/ (or $SCREEN_OUT).
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -16,9 +17,12 @@ import 'dart:ui' as ui;
 import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/core/widgets/ui/ui.dart';
+import 'package:citusmail/src/features/accounts/state/gmail_guide.dart';
+import 'package:citusmail/src/features/accounts/state/reconnect.dart';
 import 'package:citusmail/src/features/accounts/state/setup_controller.dart';
 import 'package:citusmail/src/features/accounts/ui/accounts_page.dart';
 import 'package:citusmail/src/features/accounts/ui/receive_accounts_page.dart';
+import 'package:citusmail/src/features/accounts/ui/reconnect_dialog.dart';
 import 'package:citusmail/src/features/accounts/ui/send_accounts_page.dart';
 import 'package:citusmail/src/features/accounts/ui/setup_page.dart';
 import 'package:citusmail/src/features/ai/state/ai_tidy_model.dart';
@@ -1394,6 +1398,132 @@ void main() {
       await shoot(tester, '${name}_setup_hosting_server');
     });
   }
+
+  // The guided Gmail setup (app password), each step on a phone and a
+  // computer, light and dark.
+  for (final (name, size) in [
+    ('phone', const Size(390, 844)),
+    ('desktop', const Size(1440, 900)),
+  ]) {
+    for (final dark in [false, true]) {
+      final suffix = dark ? '_dark' : '';
+      testWidgets('gmail guide $name$suffix', (tester) async {
+        var check = Completer<VerificationResult>();
+        final controller = SetupController(
+          discover: (email, {askMozillaConsent, onStep}) async =>
+              const DiscoveryResult(null),
+          verify: (s, p) => check.future,
+          save: (s, p, {displayName}) async => throw UnimplementedError(),
+          readClipboard: () async => 'abcd efgh ijkl mnop',
+        );
+        await controller.startGmail(email: 'robin@gmail.com');
+        final guide = (controller.state as SettingUpGmail).guide;
+        await show(
+          tester,
+          SetupPage(controller: controller, onDone: (_) {}, onCancel: () {}),
+          size: size,
+          dark: dark,
+        );
+        Future<void> step(GmailStep s, String file) async {
+          guide.goToForTest(s);
+          await shoot(tester, '${name}_gmail_$file$suffix');
+        }
+
+        await shoot(tester, '${name}_gmail_0_intro$suffix');
+        await tester.tap(find.text('Why?'));
+        await shoot(tester, '${name}_gmail_0_intro_why$suffix');
+        await step(GmailStep.twoStep, '1_two_step');
+        await step(GmailStep.create, '2_create');
+        await tester.tap(find.text('Don\'t see app passwords?'));
+        await shoot(tester, '${name}_gmail_2_create_help$suffix');
+        // Back from the browser with the code copied.
+        guide.openedCreatePage();
+        await guide.returned();
+        await shoot(tester, '${name}_gmail_2_create_suggestion$suffix');
+        guide.dismissSuggestion();
+        await step(GmailStep.paste, '3_paste');
+        guide.setCode('abcd efgh ijkl');
+        await shoot(tester, '${name}_gmail_3_paste_short$suffix');
+        guide.setCode('abcd efgh ijkl mnop');
+        await tester.tap(find.text('Advanced'));
+        await shoot(tester, '${name}_gmail_3_paste_advanced$suffix');
+        unawaited(guide.connect());
+        await shoot(tester, '${name}_gmail_4_checking$suffix');
+        for (final (file, problem) in [
+          ('normal_password', VerificationProblem.appPasswordRequired),
+          ('wrong_code', VerificationProblem.credentials),
+          ('imap_off', VerificationProblem.imapDisabled),
+          ('offline', VerificationProblem.network),
+        ]) {
+          check.complete(
+            VerificationResult.failure(ServerRole.imap, problem, 'refused'),
+          );
+          await settle(tester);
+          await shoot(tester, '${name}_gmail_4_$file$suffix');
+          check = Completer<VerificationResult>();
+          unawaited(guide.connect());
+        }
+        check.complete(
+          const VerificationResult.failure(
+            ServerRole.imap,
+            VerificationProblem.network,
+            'x',
+          ),
+        );
+        await settle(tester);
+      });
+    }
+  }
+
+  // Reconnecting an account that signed in with Google, in a build
+  // without Google sign-in.
+  testWidgets('gmail reconnect', (tester) async {
+    final account = Account(
+      id: AccountId(9),
+      email: 'robin@gmail.com',
+      username: 'robin@gmail.com',
+      imap: ServerSettings(
+        host: 'imap.gmail.com',
+        port: 993,
+        security: ConnectionSecurity.implicitTls,
+      ),
+      smtp: ServerSettings(
+        host: 'smtp.gmail.com',
+        port: 587,
+        security: ConnectionSecurity.startTls,
+      ),
+      sortOrder: 0,
+      createdAt: DateTime.utc(2026),
+      oauthProvider: 'google',
+    );
+    final reconnector = Reconnector(
+      googleSignIn: false,
+      verify: (s, p) async => const VerificationResult.success(),
+      verifyOAuth: (s, p) async => const VerificationResult.success(),
+      oauthSignIn: (p, e) async => throw UnimplementedError(),
+      readSecret: (k) async => null,
+      save: (a, s) async {},
+    );
+    await show(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: CitusButton(
+              onPressed: () =>
+                  ReconnectDialog.show(context, account, reconnector),
+              child: const Text('Reconnect'),
+            ),
+          ),
+        ),
+      ),
+      size: const Size(390, 844),
+    );
+    await tester.tap(find.text('Reconnect'));
+    await shoot(tester, 'phone_gmail_reconnect_dialog');
+    await tester.tap(find.text('Reconnect with an app password'));
+    await shoot(tester, 'phone_gmail_reconnect_intro');
+  });
 
   // Old verification codes: the question in the Verification section,
   // the notice after tidying up, and the setting.

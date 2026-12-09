@@ -247,6 +247,7 @@ final class _MailShellState extends State<MailShell> {
       readSecret: services.secrets.read,
       save: services.replaceSecret,
       ownClient: OwnOAuthClients(services.secrets).read,
+      useAppPassword: services.useAppPassword,
     );
   }
 

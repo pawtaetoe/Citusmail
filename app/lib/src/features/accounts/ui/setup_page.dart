@@ -18,6 +18,7 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../reader/ui/link_opener.dart';
 import '../state/account_fields.dart';
 import '../state/setup_controller.dart';
+import 'gmail_guide_view.dart';
 
 /// The add-account flow. Calls [onDone] with the saved account.
 class SetupPage extends StatefulWidget {
@@ -122,6 +123,10 @@ class _SetupPageState extends State<SetupPage> {
       // A check is running: wait for its answer.
       case Discovering() || Verifying() || SigningIn() || SetupDone():
         return;
+      // A step back inside the guide; out of it from its intro.
+      case SettingUpGmail(:final guide):
+        if (guide.connecting) return;
+        if (!guide.back()) widget.controller.restart();
       case EnteringCredentials():
         widget.onCancel?.call();
         return;
@@ -188,6 +193,8 @@ class _SetupPageState extends State<SetupPage> {
             displayName: name,
             askMozillaConsent: _askMozilla,
           ),
+          onGmail: (email, name) =>
+              controller.startGmail(email: email, displayName: name),
           // Built-in sign-in, or the user's own registration.
           onOAuth: (provider, email, name) => controller.signInWithAny(
             provider,
@@ -202,6 +209,12 @@ class _SetupPageState extends State<SetupPage> {
           onSubmit: (registration) =>
               controller.useOwnClient(provider, registration),
           onBack: controller.restart,
+        ),
+        SettingUpGmail(:final guide) => GmailGuideView(
+          key: const ValueKey('gmail'),
+          guide: guide,
+          onLeave: controller.restart,
+          onAdvanced: controller.editGmailSettings,
         ),
         SigningIn(:final provider) => _Busy(
           key: const ValueKey('signing-in'),
@@ -287,9 +300,12 @@ class _SetupPageState extends State<SetupPage> {
               ),
             ],
           );
-    // The form in a readable column, in the middle of the space it has.
+    // The form in a readable column, in the middle of the space it has;
+    // the Gmail guide from the top, so its steps don't move about.
+    final top = controller.state is SettingUpGmail;
     Widget column(Widget child) => SafeArea(
-      child: Center(
+      child: Align(
+        alignment: top ? Alignment.topCenter : Alignment.center,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
@@ -361,6 +377,7 @@ class _CredentialsForm extends StatefulWidget {
     required this.optionalProviderFor,
     required this.onOptionalOAuth,
     required this.onOwnClient,
+    required this.onGmail,
     this.error,
     this.showMark = true,
   });
@@ -387,6 +404,9 @@ class _CredentialsForm extends StatefulWidget {
   onOptionalOAuth;
   final void Function(OAuthProvider provider, String email, String name)
   onOwnClient;
+
+  /// A Gmail address: the guided app password setup.
+  final void Function(String email, String name) onGmail;
 
   @override
   State<_CredentialsForm> createState() => _CredentialsFormState();
@@ -439,7 +459,11 @@ class _CredentialsFormState extends State<_CredentialsForm> {
   bool get _valid =>
       _checkedEmail.isValid &&
       _checkedName.isValid &&
-      (_provider != null || _password.text.isNotEmpty);
+      (_provider != null || _gmail || _password.text.isNotEmpty);
+
+  /// A Gmail address: no password here, the guide asks for an app
+  /// password step by step.
+  bool get _gmail => _known?.needsAppPassword ?? false;
 
   /// Signing in on the provider's page needs only a valid address.
   void _withProvider(
@@ -462,15 +486,14 @@ class _CredentialsFormState extends State<_CredentialsForm> {
     super.dispose();
   }
 
-  /// Where to create an app password, when the address needs one.
-  String? get _appPassword => _known?.appPasswordUrl;
-
   void _submit() {
     if (!_form.currentState!.validate() || !_valid) return;
     final email = _checkedEmail.valueOrNull!;
     final name = _checkedName.valueOrNull!;
     if (_provider case final provider?) {
       widget.onOAuth(provider, email, name);
+    } else if (_gmail) {
+      widget.onGmail(email, name);
     } else {
       widget.onSubmit(email, _password.text, name);
     }
@@ -536,6 +559,15 @@ class _CredentialsFormState extends State<_CredentialsForm> {
                   child: Text('Use your own ${provider.name} client ID'),
                 ),
               ),
+          ] else if (_gmail) ...[
+            const SizedBox(height: 12),
+            Text(
+              key: const Key('gmail-hint'),
+              'Gmail connects with an app password. $appName shows you how, '
+              'step by step.',
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: CitusTokens.of(context).mutedForeground),
+            ),
           ] else ...[
             const SizedBox(height: 16),
             TextFormField(
@@ -545,7 +577,7 @@ class _CredentialsFormState extends State<_CredentialsForm> {
               autocorrect: false,
               enableSuggestions: false,
               decoration: InputDecoration(
-                labelText: _appPassword == null ? 'Password' : 'App password',
+                labelText: 'Password',
                 suffixIcon: IconButton(
                   tooltip: _showPassword ? 'Hide password' : 'Show password',
                   icon: Icon(
@@ -557,33 +589,10 @@ class _CredentialsFormState extends State<_CredentialsForm> {
                       setState(() => _showPassword = !_showPassword),
                 ),
               ),
-              validator: (v) => (v ?? '').isEmpty
-                  ? (_appPassword == null
-                        ? 'Enter your password'
-                        : 'Enter an app password')
-                  : null,
+              validator: (v) =>
+                  (v ?? '').isEmpty ? 'Enter your password' : null,
               onFieldSubmitted: (_) => _submit(),
             ),
-            if (_known case final known? when known.needsAppPassword) ...[
-              const SizedBox(height: 8),
-              Text(SetupText.appPasswordHint(known)),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: CitusButton(
-                  key: const Key('create-app-password'),
-                  variant: CitusButtonVariant.link,
-                  icon: AppIcons.openExternal,
-                  onPressed: () => LinkOpener.launch(
-                    context,
-                    Uri.parse(known.appPasswordUrl!),
-                  ),
-                  child: Text(
-                    'Create an app password '
-                    '(${Uri.parse(known.appPasswordUrl!).host})',
-                  ),
-                ),
-              ),
-            ],
           ],
           const SizedBox(height: 16),
           TextFormField(
@@ -616,21 +625,23 @@ class _CredentialsFormState extends State<_CredentialsForm> {
                   : 'Continue with ${_provider!.name}',
             ),
           ),
+          // Tester builds only (CITUSMAIL_GOOGLE_SIGN_IN): the app password
+          // guide stays the main way.
           if (_provider == null && _optional != null) ...[
             const SizedBox(height: 12),
-            const Text('or', textAlign: TextAlign.center),
+            const CitusSeparator(label: 'or'),
             const SizedBox(height: 12),
             CitusButton(
               key: const Key('optional-sign-in'),
               variant: CitusButtonVariant.outline,
               icon: AppIcons.signInWithBrowser,
               onPressed: () => _withProvider(widget.onOptionalOAuth),
-              child: Text('Sign in with ${_optional!.name} instead'),
+              child: Text('Sign in with ${_optional!.name} (testers)'),
             ),
             const SizedBox(height: 4),
             Text(
-              'No app password needed: you sign in on ${_optional!.name}\'s page in your '
-              'browser, and $appName never sees your password.',
+              'You sign in on ${_optional!.name}\'s page in your browser, and $appName never '
+              'sees your password.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),

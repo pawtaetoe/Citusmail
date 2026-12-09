@@ -11,6 +11,8 @@ import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
+import 'gmail_guide.dart';
+import 'google_sign_in.dart';
 
 /// Where the account setup flow is.
 sealed class SetupState {
@@ -85,6 +87,14 @@ final class VerificationFailed extends SetupState {
 
   /// The host name to offer instead of the failing one, if any.
   String? get suggestedHost => hostingServer ?? result.suggestedHost;
+}
+
+/// A Gmail or Google Workspace address: the guided app password setup
+/// instead of a password field and server settings.
+final class SettingUpGmail extends SetupState {
+  const SettingUpGmail(this.guide);
+
+  final GmailGuide guide;
 }
 
 /// The account is saved.
@@ -163,7 +173,17 @@ final class SetupController extends ChangeNotifier {
     this.providerFor = defaultProviderFor,
     this.hostedProvider = defaultHostedProvider,
     this.optionalProviderFor = defaultOptionalProviderFor,
+    this.googleSignIn = googleSignInEnabled,
+    this._readClipboard,
+    this._clearClipboard,
   });
+
+  /// Whether this build offers Google sign-in ([googleSignInEnabled]).
+  /// Off, Gmail and Google Workspace always use the app password guide.
+  final bool googleSignIn;
+
+  final ReadClipboard? _readClipboard;
+  final Future<void> Function()? _clearClipboard;
 
   final DiscoverFn _discover;
   final VerifyFn _verify;
@@ -189,6 +209,7 @@ final class SetupController extends ChangeNotifier {
   /// Whether to offer signing in with [provider] (built in, or the user's
   /// own registration can be entered).
   bool canOffer(OAuthProvider provider) =>
+      _allowed(provider) &&
       _oauthSignIn != null &&
       _verifyOAuth != null &&
       _saveOAuth != null &&
@@ -202,6 +223,9 @@ final class SetupController extends ChangeNotifier {
     String? displayName,
   }) async {
     _remember(email, displayName);
+    if (!_allowed(provider)) {
+      return startGmail(email: email, displayName: displayName);
+    }
     if (provider.configured || _ownClient == null || _saveOwnClient == null) {
       return signInWith(provider, email: email, displayName: displayName);
     }
@@ -221,6 +245,10 @@ final class SetupController extends ChangeNotifier {
     String? displayName,
   }) {
     _remember(email, displayName);
+    if (!_allowed(provider)) {
+      unawaited(startGmail(email: email, displayName: displayName));
+      return;
+    }
     _set(EnteringOwnClient(provider));
   }
 
@@ -239,6 +267,10 @@ final class SetupController extends ChangeNotifier {
       displayName: _displayName,
     );
   }
+
+  /// Google sign-in only where this build offers it.
+  bool _allowed(OAuthProvider provider) =>
+      googleSignIn || provider.id != OAuthProvider.google.id;
 
   void _remember(String email, String? displayName) {
     _email = email.trim();
@@ -267,6 +299,7 @@ final class SetupController extends ChangeNotifier {
 
   /// Whether this build can sign in with [provider].
   bool canSignInWith(OAuthProvider provider) =>
+      _allowed(provider) &&
       provider.configured &&
       _oauthSignIn != null &&
       _verifyOAuth != null &&
@@ -283,6 +316,9 @@ final class SetupController extends ChangeNotifier {
     _email = email.trim();
     final name = displayName?.trim() ?? '';
     _displayName = name.isEmpty ? null : name;
+    if (!_allowed(provider)) {
+      return startGmail(email: _email, displayName: _displayName);
+    }
     if (!canSignInWith(provider)) {
       return _set(
         EnteringCredentials(
@@ -370,6 +406,14 @@ final class SetupController extends ChangeNotifier {
         KnownProvider.forEmail(_email)?.normalizePassword(password) ?? password;
     final name = displayName?.trim() ?? '';
     _displayName = name.isEmpty ? null : name;
+    // Gmail: the guide, with no lookup. A code already typed is checked
+    // straight away.
+    if (KnownProvider.forEmail(_email) case final known?
+        when known.needsAppPassword) {
+      final code = AppPasswordCode.parse(_password);
+      _password = '';
+      return startGmail(email: _email, displayName: _displayName, code: code);
+    }
     if (_password.isEmpty) {
       return _set(const EnteringCredentials(error: 'Enter your password.'));
     }
@@ -397,6 +441,21 @@ final class SetupController extends ChangeNotifier {
       }
     }
     final found = result.settings;
+    // Google Workspace: Gmail's servers, so the same guide. The password
+    // typed is most likely the Google password, which Gmail refuses: it
+    // is dropped unless it is an app password already.
+    if (result.host == MailHost.google ||
+        (found != null && KnownProvider.gmail.serves(found))) {
+      final code = AppPasswordCode.parse(_password);
+      _password = '';
+      return startGmail(
+        email: _email,
+        displayName: _displayName,
+        settings: found,
+        workspace: true,
+        code: code,
+      );
+    }
     if (found != null) return _set(ReviewingSettings(found));
     _set(
       EditingSettings(
@@ -468,9 +527,65 @@ final class SetupController extends ChangeNotifier {
   void editSettings([DiscoveredSettings? prefill]) =>
       _set(EditingSettings(prefill: prefill));
 
+  /// The guided Gmail setup for [email]: an app password, step by step.
+  /// [settings] are Gmail's built-in ones unless found for a Workspace
+  /// domain. With [code] (an app password already typed) it checks it
+  /// straight away.
+  Future<void> startGmail({
+    required String email,
+    String? displayName,
+    DiscoveredSettings? settings,
+    bool workspace = false,
+    String? code,
+    String? notice,
+  }) async {
+    _remember(email, displayName);
+    _password = '';
+    final guide = GmailGuide(
+      email: _email,
+      settings: settings ?? KnownProvider.gmail.settingsFor(_email),
+      workspace: workspace,
+      notice: notice,
+      code: code ?? '',
+      connect: _connectGmail,
+      readClipboard: _readClipboard,
+      clearClipboard: _clearClipboard,
+    );
+    _set(SettingUpGmail(guide));
+    if (code != null) await guide.connect();
+  }
+
+  /// The guide's step 4: checks the app password with Gmail and saves the
+  /// account.
+  Future<VerificationResult> _connectGmail(String code) async {
+    final guide = (_state as SettingUpGmail).guide;
+    final result = await _verify(guide.settings, code);
+    if (!result.succeeded) return result;
+    final account = await _save(
+      guide.settings,
+      code,
+      displayName: _displayName,
+    );
+    _set(SetupDone(account));
+    // Gone from the screen with the step after this one.
+    scheduleMicrotask(guide.dispose);
+    return result;
+  }
+
+  /// "Advanced" in the guide: Gmail's server settings in the form, with
+  /// the code entered so far as the password.
+  void editGmailSettings() {
+    if (_state case SettingUpGmail(:final guide)) {
+      _password = guide.normalizedCode ?? guide.code.trim();
+      _set(EditingSettings(prefill: guide.settings));
+      guide.dispose();
+    }
+  }
+
   /// Back to the first step (the password is forgotten).
   void restart() {
     _password = '';
+    if (_state case SettingUpGmail(:final guide)) guide.dispose();
     _set(const EnteringCredentials());
   }
 
@@ -530,12 +645,6 @@ abstract final class SetupText {
   /// An address as people read it: no scheme.
   static String _shortUrl(String url) => url.replaceFirst('https://', '');
 
-  /// The hint under the password field for a provider that wants an app
-  /// password.
-  static String appPasswordHint(KnownProvider provider) =>
-      '${provider.name} needs an app password, not your account password. '
-      'Creating one needs 2-Step Verification on your account.';
-
   static String _hostnameMismatch(
     VerificationResult r,
     ServerCandidate server,
@@ -581,6 +690,18 @@ abstract final class SetupText {
         '${known?.name ?? 'Your provider'} doesn\'t let mail apps use your account password. '
             'Create an app password${known?.appPasswordUrl == null ? '' : ' at ${_shortUrl(known!.appPasswordUrl!)}'} '
             'and enter it instead.',
+      VerificationProblem.imapDisabled =>
+        'Email apps (IMAP) are turned off for this account. Turn IMAP on in '
+            'your mail settings on the web, then try again.',
+      VerificationProblem.imapDisabledByAdmin =>
+        'Your organisation has turned off email apps (IMAP) for this account. '
+            'Ask your administrator to turn on IMAP access.',
+      VerificationProblem.webLoginRequired =>
+        '${known?.name ?? 'Your provider'} wants you to sign in on its website once '
+            'before an email app can connect. Sign in there, then try again.',
+      VerificationProblem.busy =>
+        'The $kind server is busy, or saw too many tries. Wait a few minutes, '
+            'then try again.',
       VerificationProblem.certificate => switch (r.tlsFailure) {
         TlsFailure.hostnameMismatch => _hostnameMismatch(
           r,

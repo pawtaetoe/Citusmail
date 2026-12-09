@@ -361,6 +361,8 @@ void main() {
             throw StateError('no password save'),
         optionalProviderFor: (email) =>
             email.endsWith('@gmail.com') ? google : null,
+        // A tester build (CITUSMAIL_GOOGLE_SIGN_IN=true).
+        googleSignIn: true,
         oauthSignIn: (provider, email) async {
           signedIn.add((provider, email));
           return OAuthTokens(
@@ -407,13 +409,11 @@ void main() {
     ) async {
       final c = controller();
       await show(tester, c);
-      // The app password stays the main way; Google is offered too.
-      expect(
-        find.widgetWithText(TextFormField, 'App password'),
-        findsOneWidget,
-      );
+      // The app password guide stays the main way; Google is offered too.
+      expect(find.byKey(const Key('gmail-hint')), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
       expect(find.text('Use your own Google client ID'), findsOneWidget);
-      await tapText(tester, 'Sign in with Google instead');
+      await tapText(tester, 'Sign in with Google (testers)');
       expect(c.state, isA<EnteringOwnClient>());
       expect(find.text('Your own Google client ID'), findsOneWidget);
 
@@ -476,7 +476,7 @@ void main() {
       final c = controller(google: builtIn);
       await show(tester, c);
       expect(find.text('Use your own Google client ID'), findsNothing);
-      await tapText(tester, 'Sign in with Google instead');
+      await tapText(tester, 'Sign in with Google (testers)');
       expect(
         signedIn.single.$1.clientId,
         '999-built.apps.googleusercontent.com',

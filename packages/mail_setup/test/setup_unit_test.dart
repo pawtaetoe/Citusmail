@@ -485,8 +485,8 @@ void main() {
         expect(result.settings!.imap.host, 'foglane.cc');
         expect(steps, [
           DiscoveryStep.providerFileSecure,
-          DiscoveryStep.mozillaDatabase,
           DiscoveryStep.dnsRecords,
+          DiscoveryStep.mozillaDatabase,
           DiscoveryStep.providerFileUnencrypted,
         ]);
         expect(fetcher.requested.map((u) => u.toString()), [
@@ -527,8 +527,8 @@ void main() {
       expect(result.settings, isNull);
       expect(steps, [
         DiscoveryStep.providerFileSecure,
-        DiscoveryStep.mozillaDatabase,
         DiscoveryStep.dnsRecords,
+        DiscoveryStep.mozillaDatabase,
         DiscoveryStep.mailHostProviderFile,
         DiscoveryStep.mozillaDatabase,
         DiscoveryStep.providerFileUnencrypted,
@@ -626,7 +626,7 @@ void main() {
       expect(AccountDiscovery.mailHostDomain('x.example', const []), isNull);
     });
 
-    test('Mozilla is asked before DNS, once, and only with consent', () async {
+    test('Mozilla is asked once, and only with consent', () async {
       final fetcher = _FakeFetcher({
         'https://autoconfig.thunderbird.net/v1.1/privateemail.example':
             providerXml().replaceAll('%EMAILDOMAIN%', 'privateemail.example'),
