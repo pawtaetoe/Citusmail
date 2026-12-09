@@ -581,6 +581,18 @@ abstract final class SetupText {
         '${known?.name ?? 'Your provider'} doesn\'t let mail apps use your account password. '
             'Create an app password${known?.appPasswordUrl == null ? '' : ' at ${_shortUrl(known!.appPasswordUrl!)}'} '
             'and enter it instead.',
+      VerificationProblem.imapDisabled =>
+        'Email apps (IMAP) are turned off for this account. Turn IMAP on in '
+            'your mail settings on the web, then try again.',
+      VerificationProblem.imapDisabledByAdmin =>
+        'Your organisation has turned off email apps (IMAP) for this account. '
+            'Ask your administrator to turn on IMAP access.',
+      VerificationProblem.webLoginRequired =>
+        '${known?.name ?? 'Your provider'} wants you to sign in on its website once '
+            'before an email app can connect. Sign in there, then try again.',
+      VerificationProblem.busy =>
+        'The $kind server is busy, or saw too many tries. Wait a few minutes, '
+            'then try again.',
       VerificationProblem.certificate => switch (r.tlsFailure) {
         TlsFailure.hostnameMismatch => _hostnameMismatch(
           r,

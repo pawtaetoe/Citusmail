@@ -173,6 +173,13 @@ void main() {
       );
       expect(outlook.oauthProvider, 'microsoft');
       expect(store.accounts.byId(outlook.id)!.usesOAuth, isTrue);
+
+      // Moved to a password (an app password in place of a sign-in), and
+      // back.
+      store.accounts.setSignIn(outlook.id);
+      expect(store.accounts.byId(outlook.id)!.usesOAuth, isFalse);
+      store.accounts.setSignIn(outlook.id, oauthProvider: 'google');
+      expect(store.accounts.byId(outlook.id)!.oauthProvider, 'google');
     });
   });
 
