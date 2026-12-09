@@ -19,6 +19,8 @@ password="${CITUSMAIL_KEYSTORE_PASSWORD:-$(secret-tool lookup service citusmail-
 
 version="$(sed -n 's/^version: *\([0-9.]*\)+\{0,1\}.*/\1/p' "$root/app/pubspec.yaml")"
 # The Microsoft and Google registrations (see packaging/README.md), if given.
+# CITUSMAIL_GOOGLE_SIGN_IN is never passed: the Play build connects Gmail
+# with an app password (Google sign-in is for tester builds only).
 defines=()
 for name in CITUSMAIL_MS_CLIENT_ID CITUSMAIL_GOOGLE_CLIENT_ID CITUSMAIL_GOOGLE_CLIENT_SECRET \
             CITUSMAIL_SAFE_BROWSING_KEY; do

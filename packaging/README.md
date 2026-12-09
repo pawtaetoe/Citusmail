@@ -79,7 +79,30 @@ of that name (below). Without it, Outlook users can enter their own client
 ID during setup: the same registration in their own Entra directory (the
 app shows the steps).
 
-**Google sign-in** (Gmail) needs a Google Cloud project (free): in the
+**Gmail in public builds** connects with an app password (a guided
+setup in the app), not with Google sign-in: Google sign-in asks for the
+restricted scope `https://mail.google.com/`, which a public app may only
+use after Google's verification and a paid security assessment every
+year. Google sign-in is compiled in but hidden unless the build sets
+`--dart-define=CITUSMAIL_GOOGLE_SIGN_IN=true`. **Release builds (CI and
+`build-aab.sh`) never set it.** Testers who want to try Google sign-in
+build their own copy:
+
+```sh
+cd app
+flutter run --dart-define=CITUSMAIL_GOOGLE_SIGN_IN=true \
+  --dart-define=CITUSMAIL_GOOGLE_CLIENT_ID=<id> \
+  --dart-define=CITUSMAIL_GOOGLE_CLIENT_SECRET=<secret>
+```
+
+(without the client ID, they enter their own during setup). There the app
+password guide stays the default, with "Sign in with Google (testers)"
+under it. Gmail accounts already signed in with Google keep working in
+any build while their sign-in renews (with the client ID the build
+carries); when it can't, the app asks them to reconnect with an app
+password.
+
+**Google sign-in** (Gmail, tester builds) needs a Google Cloud project (free): in the
 [Google Cloud console](https://console.cloud.google.com/apis/credentials):
 
 - Turn on the Gmail API.
@@ -106,9 +129,10 @@ app shows the steps).
 Builds take `--dart-define=CITUSMAIL_GOOGLE_CLIENT_ID=<id>` and
 `--dart-define=CITUSMAIL_GOOGLE_CLIENT_SECRET=<secret>`; `build-aab.sh`
 passes both on. Google calls the secret of a desktop client "not treated
-as a secret": every copy of the app carries it. Without them, the app
-offers Gmail users to enter their own client ID instead (the same steps,
-in their own project).
+as a secret": every copy of the app carries it. Without them, a tester
+build offers Gmail users to enter their own client ID instead (the same
+steps, in their own project). Release builds still pass the client ID, so
+accounts that signed in with Google in an earlier version can renew.
 
 **Google Safe Browsing** (optional link checks, off until the user turns
 them on) needs a Google API key with the Safe Browsing API enabled, passed

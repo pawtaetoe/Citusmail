@@ -258,7 +258,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -307,7 +310,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -323,7 +329,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -402,7 +411,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -421,7 +433,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -483,7 +498,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
