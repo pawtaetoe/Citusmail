@@ -283,6 +283,8 @@ jobs:
             build/packages/*.deb
             build/packages/*.flatpak
           if-no-files-found: error
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
 
   build-android:
     name: Build Android
@@ -364,6 +366,8 @@ jobs:
             build/packages/*.apk
             build/packages/*.aab
           if-no-files-found: error
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
 
   build-android-release:
     name: Build Android (release-signed)
@@ -468,6 +472,8 @@ jobs:
             build/packages/*.apk
             build/packages/*.aab
           if-no-files-found: error
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
 
   build-windows:
     name: Build Windows (installer, MSIX)
@@ -532,12 +538,16 @@ jobs:
             build/packages/*.exe
             build/packages/*.msix
           if-no-files-found: error
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: needs.checks.outputs.release != 'true'
         with:
           name: windows-msix-test-signed
           path: build/msix-test/*
           if-no-files-found: ignore
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
 
   release:
     name: Publish release
