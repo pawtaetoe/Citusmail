@@ -405,7 +405,11 @@ void main() {
         find.descendant(of: list, matching: find.text('Design review')),
         findsOneWidget,
       );
-      expect(find.text('Guided Factory Tour'), findsNothing);
+      // (Its chip may still be in the month, on its own day.)
+      expect(
+        find.descendant(of: list, matching: find.text('Guided Factory Tour')),
+        findsNothing,
+      );
       expect(find.byTooltip('Show every day'), findsOneWidget);
 
       // Arrow keys go from day to day.
