@@ -451,7 +451,10 @@ void main() {
     });
 
     test('notification ids stay clear of reminders and summaries', () {
-      expect(MailNotices.idFor(const MessageId(0x7FFFFFFF)), lessThan(0x20000000));
+      expect(
+        MailNotices.idFor(const MessageId(0x7FFFFFFF)),
+        lessThan(0x20000000),
+      );
       expect(
         MailNotices.summaryId(const AccountId(3)),
         greaterThanOrEqualTo(0x40000000),

@@ -110,7 +110,10 @@ void main() {
           uid: 500 + i,
           receivedAt: DateTime.utc(2026, 11, 1, 9, i),
           subject: 'For Bob ${i + 1}',
-          from: const MailAddress(localPart: 'school', domain: 'district.example'),
+          from: const MailAddress(
+            localPart: 'school',
+            domain: 'district.example',
+          ),
         ),
     ]);
     return bob;
