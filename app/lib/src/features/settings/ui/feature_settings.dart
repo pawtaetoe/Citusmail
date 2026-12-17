@@ -10,6 +10,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -44,11 +45,8 @@ abstract final class InstantMail {
     } on Object {
       services.settings.instantMail = !on;
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Android didn\'t allow instant mail right now.'),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showNotice('Android didn\'t allow instant mail right now.');
       }
       return !on;
     }

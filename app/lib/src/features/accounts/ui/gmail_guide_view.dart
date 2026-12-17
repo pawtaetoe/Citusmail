@@ -9,6 +9,7 @@ import 'package:mail_setup/mail_setup.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../reader/ui/link_opener.dart';
 import '../state/gmail_guide.dart';
@@ -92,9 +93,8 @@ class _GmailGuideViewState extends State<GmailGuideView> {
   Future<void> _pasteFromClipboard() async {
     final pasted = await _guide.paste();
     if (!pasted && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nothing to paste. Copy the code first.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showNotice('Nothing to paste. Copy the code first.');
     }
   }
 

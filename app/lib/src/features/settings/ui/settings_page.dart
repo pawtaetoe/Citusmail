@@ -14,6 +14,7 @@ import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/appearance.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
@@ -401,8 +402,7 @@ final class _SettingsPageState extends State<SettingsPage> {
     if (pin == null) return;
     await _lock.setPin(pin);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('PIN changed')));
+    ScaffoldMessenger.of(context).showNotice('PIN changed');
   }
 
   Future<void> _setBiometrics(bool on) async {
@@ -688,7 +688,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       TileRequest.unsupported => null,
     };
     if (done != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      ScaffoldMessenger.of(context).showNotice(done);
       return;
     }
     if (answer != TileRequest.unsupported) return;
@@ -1709,11 +1709,7 @@ final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
     );
     if (forget != true || !mounted) return;
     setState(() => Corrections(widget.services.store).forget());
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Forgot what it learned'), persist: false),
-      );
+    ScaffoldMessenger.of(context).showNotice('Forgot what it learned');
   }
 
   Future<void> _setServerRules(bool on) async {

@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/calendar_files.dart';
@@ -49,9 +50,7 @@ final class AppointmentDetailPage extends StatelessWidget {
   Future<void> _copy(BuildContext context, String text, String what) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$what copied'), persist: false));
+    ScaffoldMessenger.of(context).showNotice('$what copied');
   }
 
   /// Hands the appointment to the calendar app as an .ics file; if none
@@ -66,17 +65,11 @@ final class AppointmentDetailPage extends StatelessWidget {
     if (await CalendarFiles.open(invite)) return;
     try {
       final file = await CalendarFiles.save(invite);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'No calendar app opened it, so it was saved to ${file.path}',
-          ),
-        ),
+      messenger.showNotice(
+        'No calendar app opened it, so it was saved to ${file.path}',
       );
     } on Object {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t open or save the event.')),
-      );
+      messenger.showNotice('Couldn\'t open or save the event.');
     }
   }
 

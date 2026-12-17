@@ -11,6 +11,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/detail_scaffold.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
@@ -67,11 +68,7 @@ final class DeliveryDetailPage extends StatelessWidget {
   Future<void> _copy(BuildContext context, String number) async {
     await Clipboard.setData(ClipboardData(text: number));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Tracking number copied'), persist: false),
-      );
+    ScaffoldMessenger.of(context).showNotice('Tracking number copied');
   }
 
   @override

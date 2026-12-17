@@ -9,6 +9,21 @@ import 'package:flutter/material.dart';
 
 import '../../theme/citusmail_theme.dart';
 
+extension ShowNotice on ScaffoldMessengerState {
+  /// Shows a plain notice in place of the one on screen.
+  ///
+  /// It goes away by itself, also with an [action].
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showNotice(
+    String text, {
+    SnackBarAction? action,
+  }) {
+    hideCurrentSnackBar();
+    return showSnackBar(
+      SnackBar(content: Text(text), action: action, persist: false),
+    );
+  }
+}
+
 /// A notice with Undo, and a small ring beside Undo that empties as its
 /// [duration] runs out (4 seconds, as any notice, unless given).
 SnackBar undoSnackBar({

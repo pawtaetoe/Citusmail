@@ -545,9 +545,7 @@ abstract final class CopyCode {
       label: 'Verification code',
       sensitive: true,
     );
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Copied $code')));
+    messenger?.showNotice('Copied $code');
   }
 }
 

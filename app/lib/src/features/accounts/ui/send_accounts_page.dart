@@ -12,6 +12,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../security/state/app_lock.dart';
@@ -241,9 +242,7 @@ final class _SendAccountsPageState extends State<SendAccountsPage> {
       if (shared) {
         setState(() => _step = _Step.shared);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No app could take the file.')),
-        );
+        ScaffoldMessenger.of(context).showNotice('No app could take the file.');
       }
       return;
     }

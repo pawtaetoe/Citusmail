@@ -7,6 +7,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_settings.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -142,14 +143,10 @@ final class _NotRight extends StatelessWidget {
         sender != null &&
         category != MessageCategory.codes &&
         AppSettings(services.store).learnFromCorrections;
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(
-          learns
-              ? 'Moved to $section. Mail from $sender will go there too.'
-              : 'Moved to $section.',
-        ),
-      ),
+    messenger?.showNotice(
+      learns
+          ? 'Moved to $section. Mail from $sender will go there too.'
+          : 'Moved to $section.',
     );
   }
 }

@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:mail_view/mail_view.dart';
 
+import '../../../core/widgets/motion/motion.dart';
 import '../../reader/ui/calendar_files.dart';
 
 /// Hands [invite] to the calendar app as an .ics file; if none takes it,
@@ -15,16 +16,10 @@ Future<void> addToCalendar(BuildContext context, CalendarInvite? invite) async {
   if (await CalendarFiles.open(invite)) return;
   try {
     final file = await CalendarFiles.save(invite);
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          'No calendar app opened it, so it was saved to ${file.path}',
-        ),
-      ),
+    messenger.showNotice(
+      'No calendar app opened it, so it was saved to ${file.path}',
     );
   } on Object {
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Couldn\'t open or save the event.')),
-    );
+    messenger.showNotice('Couldn\'t open or save the event.');
   }
 }

@@ -11,6 +11,7 @@ import 'package:mail_sync/mail_sync.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../security/ui/pin_dialogs.dart';
@@ -53,8 +54,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
     if (mounted) setState(() => _enabled = enabled);
   }
 
-  void _notice(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _notice(String text) => ScaffoldMessenger.of(context).showNotice(text);
 
   Future<void> _start() async {
     final code = await widget.services.deviceSync.start();

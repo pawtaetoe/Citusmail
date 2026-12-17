@@ -124,9 +124,7 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
     if (_saving.contains(f.key)) return;
     final messenger = ScaffoldMessenger.of(context);
     if (!f.downloaded && widget.controller.offline.value.offline) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text(NeedsConnection.attachment)),
-      );
+      messenger.showNotice(NeedsConnection.attachment);
       return;
     }
     setState(() => _saving.add(f.key));
@@ -134,21 +132,15 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
     try {
       bytes = await _model.content(f);
     } on Object {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Couldn\'t download this email. Check your connection and try again.',
-          ),
-        ),
+      messenger.showNotice(
+        'Couldn\'t download this email. Check your connection and try again.',
       );
       return;
     } finally {
       if (mounted) setState(() => _saving.remove(f.key));
     }
     if (bytes == null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('${f.file.name} is no longer in this email.')),
-      );
+      messenger.showNotice('${f.file.name} is no longer in this email.');
       return;
     }
     if (!context.mounted) return;

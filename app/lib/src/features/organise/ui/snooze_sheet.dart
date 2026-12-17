@@ -7,6 +7,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../state/snooze_times.dart';
 
@@ -243,9 +244,8 @@ Future<DateTime?> pickDateTime(
   if (time == null || !context.mounted) return null;
   final at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
   if (!at.isAfter(now)) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(content: Text('Pick a time that is still ahead.')),
-    );
+    ScaffoldMessenger.maybeOf(context)
+        ?.showNotice('Pick a time that is still ahead.');
     return null;
   }
   return at;

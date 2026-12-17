@@ -40,16 +40,10 @@ abstract final class ComposeLauncher {
       case ComposeSent(:final pending, :final followUp):
         _offerUndo(context, services, pending, followUp);
       case ComposeClosed(outcome: DraftOutcome.savedToServer):
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Saved to Drafts.')),
-        );
+        messenger.showNotice('Saved to Drafts.');
       case ComposeClosed(outcome: DraftOutcome.keptOnDevice):
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'This account has no Drafts folder; the draft is kept on this device.',
-            ),
-          ),
+        messenger.showNotice(
+          'This account has no Drafts folder; the draft is kept on this device.',
         );
       case ComposeClosed(outcome: DraftOutcome.discarded) || null:
         break;
@@ -90,11 +84,7 @@ abstract final class ComposeLauncher {
               FollowUpReminders(services.store).cancel(followUp.messageId);
             }
             if (restored == null) {
-              messenger.showSnackBar(
-                const SnackBar(
-                  content: Text('Too late: the message is on its way.'),
-                ),
-              );
+              messenger.showNotice('Too late: the message is on its way.');
             } else if (context.mounted) {
               unawaited(open(context, services, restored));
             }

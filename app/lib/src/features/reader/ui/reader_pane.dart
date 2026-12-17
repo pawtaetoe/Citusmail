@@ -657,11 +657,9 @@ final class _Toolbar extends StatelessWidget {
         ReplyBuilder.emlName(message.subject),
         raw,
       );
-      messenger.showSnackBar(SnackBar(content: Text('Saved to ${file.path}')));
+      messenger.showNotice('Saved to ${file.path}');
     } on Object {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t save the message.')),
-      );
+      messenger.showNotice('Couldn\'t save the message.');
     }
   }
 
@@ -689,9 +687,7 @@ final class _Toolbar extends StatelessWidget {
   /// offline"): what needs the whole one says so.
   void _needsWholeMessage(ScaffoldMessengerState messenger) {
     if (!controller.services.store.messages.isTextOnly(message.id)) return;
-    messenger.showSnackBar(
-      const SnackBar(content: Text(ComposeStarter.needsWholeMessage)),
-    );
+    messenger.showNotice(ComposeStarter.needsWholeMessage);
   }
 
   Future<void> _delete(BuildContext context, bool forever) async {
@@ -744,9 +740,7 @@ final class _OriginalDialog extends StatelessWidget {
                       onPressed: () async {
                         final messenger = ScaffoldMessenger.maybeOf(context);
                         await Clipboard.setData(ClipboardData(text: text));
-                        messenger?.showSnackBar(
-                          const SnackBar(content: Text('Copied')),
-                        );
+                        messenger?.showNotice('Copied');
                       },
                     ),
                     CitusButton.icon(
@@ -1263,9 +1257,7 @@ final class _FilesNotDownloaded extends StatelessWidget {
 
   Future<void> _download(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    void needsConnection() => messenger.showSnackBar(
-      const SnackBar(content: Text(NeedsConnection.attachment)),
-    );
+    void needsConnection() => messenger.showNotice(NeedsConnection.attachment);
     if (controller.offline.value.offline) return needsConnection();
     try {
       await controller.readerController.downloadWhole(reader);
