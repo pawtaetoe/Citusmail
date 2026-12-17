@@ -94,6 +94,13 @@ abstract final class CitusMotion {
   /// Material's standard easing, for things that move on screen.
   static const standard = Easing.standard;
 
+  /// A popover springing open from its trigger; it closes in [press].
+  static const popoverSpring = SpringDescription(
+    mass: 1,
+    stiffness: 420,
+    damping: 32,
+  );
+
   /// The system asks for less motion (an accessibility setting).
   static bool reduced(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
