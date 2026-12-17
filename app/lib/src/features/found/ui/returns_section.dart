@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/reminders.dart' show ReminderWords;
 import '../../inbox/state/mail_controller.dart';

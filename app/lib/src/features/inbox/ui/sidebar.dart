@@ -12,7 +12,7 @@ import '../../../app/app.dart' show appName;
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../accounts/ui/accounts_page.dart';
 import '../../calendar/ui/calendar_view.dart';

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_sync/mail_sync.dart';
 
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../services/app_services.dart';
 import '../../organise/ui/follow_up_sheet.dart';
 import '../state/compose_controller.dart';

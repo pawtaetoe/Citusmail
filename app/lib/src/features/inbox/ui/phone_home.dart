@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ask_mail_panel.dart';
 import '../../calendar/ui/calendar_view.dart';

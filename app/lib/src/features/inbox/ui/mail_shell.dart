@@ -13,7 +13,7 @@ import 'package:mail_web/mail_web.dart';
 
 import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../../services/mail_notifier.dart';
