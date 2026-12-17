@@ -7,6 +7,7 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
@@ -134,7 +135,15 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (_model.trips.isEmpty)
-              const _Empty()
+              const EmptyState(
+                icon: AppIcons.trips,
+                text: 'No trips found',
+                hint:
+                    'Flights, hotels, train and bus tickets, rental cars and '
+                    'restaurant tables show here once their confirmation emails are '
+                    'in your mail. Tickets for tours, concerts and shows are under '
+                    'Events.',
+              )
             else
               _Overview(upcoming: upcoming, now: now),
             if (_model.reading case final r?)
@@ -484,40 +493,6 @@ final class _TimelineRow extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-final class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.trips,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('No trips found', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Flights, hotels, train and bus tickets, rental cars and '
-            'restaurant tables show here once their confirmation emails are '
-            'in your mail. Tickets for tours, concerts and shows are under '
-            'Events.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
       ),
     );
   }

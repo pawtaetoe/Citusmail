@@ -1479,7 +1479,7 @@ void main() {
   // without Google sign-in.
   testWidgets('gmail reconnect', (tester) async {
     final account = Account(
-      id: AccountId(9),
+      id: const AccountId(9),
       email: 'robin@gmail.com',
       username: 'robin@gmail.com',
       imap: ServerSettings(
@@ -2850,7 +2850,7 @@ void _seedSecondAccount(MailStore store) {
         uid: 900 + i,
         receivedAt: now.subtract(Duration(hours: 3 + i * 7)),
         subject: 'Household note ${i + 1}',
-        from: MailAddress(
+        from: const MailAddress(
           localPart: 'school',
           domain: 'district.example',
           displayName: 'School District',

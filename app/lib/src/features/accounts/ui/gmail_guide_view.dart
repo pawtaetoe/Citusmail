@@ -162,7 +162,7 @@ class _GmailGuideViewState extends State<GmailGuideView> {
           child: const Text('Why?'),
         ),
       ),
-      if (_why) _Note(text: GmailGuideText.why, icon: AppIcons.lock),
+      if (_why) const _Note(text: GmailGuideText.why, icon: AppIcons.lock),
       const SizedBox(height: 16),
       CitusButton(
         key: const Key('gmail-start'),
@@ -652,7 +652,7 @@ class _Suggestion extends StatelessWidget {
           children: [
             Text(GmailGuideText.suggestion, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
-            Text(GmailGuideText.suggestionDetail),
+            const Text(GmailGuideText.suggestionDetail),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,

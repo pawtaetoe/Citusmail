@@ -29,7 +29,7 @@ void main() {
     expect(SettingId.parse('aiSorting'), isNull);
     expect(SettingId.parse('@discover'), isNull);
     expect(SettingId.aiFeature('sorting'), SettingId.aiSorting);
-    expect(SettingId.account(AccountId(7)).id, 'account-7');
+    expect(SettingId.account(const AccountId(7)).id, 'account-7');
   });
 
   group('the search', () {

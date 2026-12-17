@@ -200,7 +200,7 @@ void main() {
     final now = DateTime.utc(2026, 11, 4, 12);
     final event = EventFinder.find([
       EventEmail(
-        messageId: MessageId(1),
+        messageId: const MessageId(1),
         sender: 'ticketsite.example',
         senderName: 'TicketSite',
         subject: 'Your tickets: The Lanterns – World Tour',

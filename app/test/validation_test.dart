@@ -359,7 +359,7 @@ void main() {
       bool inbox = false,
     }) => StoredMailbox(
       id: MailboxId(name.hashCode),
-      accountId: AccountId(1),
+      accountId: const AccountId(1),
       name: name,
       encodedName: name,
       delimiter: delimiter,

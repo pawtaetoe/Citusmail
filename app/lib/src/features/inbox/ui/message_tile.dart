@@ -403,7 +403,11 @@ final class _MessageTileState extends State<MessageTile> {
                   ),
                 if (_c.snoozedUntil(_m) case final until?) ...[
                   // In the Snoozed list: when it comes back.
-                  Icon(AppIcons.snooze, size: 14, color: MailText.snoozeColor),
+                  const Icon(
+                    AppIcons.snooze,
+                    size: 14,
+                    color: MailText.snoozeColor,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     SnoozeSheet.describe(context, until),

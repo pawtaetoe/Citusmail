@@ -331,7 +331,7 @@ final class _CodeCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text(
+          const Text(
             'On your other device, open $appName > Settings > Sync between '
             'devices > I have a sync code, and type it there. Keep it '
             'private: with it and access to your mail account, someone '

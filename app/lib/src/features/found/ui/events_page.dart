@@ -8,6 +8,7 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
@@ -132,7 +133,14 @@ final class _EventsPageState extends State<EventsPage> with ReadsAhead {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (upcoming.isEmpty && past.isEmpty)
-              const _Empty()
+              const EmptyState(
+                icon: AppIcons.events,
+                text: 'No events found',
+                hint:
+                    'Events show here once their tickets or invitations are in your '
+                    'mail: a tour, a concert, a show, a film, a match, an '
+                    'exhibition, a workshop, a meeting.',
+              )
             else
               _Overview(comingUp: _model.comingUp, now: now),
             if (_model.reading case final r?)
@@ -392,39 +400,6 @@ final class DayLeaf extends StatelessWidget {
               color: foreground,
               fontWeight: FontWeight.w600,
               height: 1.1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-final class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.events,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('No events found', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Events show here once their tickets or invitations are in your '
-            'mail: a tour, a concert, a show, a film, a match, an '
-            'exhibition, a workshop, a meeting.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],

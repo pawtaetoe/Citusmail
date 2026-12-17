@@ -7,6 +7,7 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
@@ -136,7 +137,14 @@ final class _AppointmentsPageState extends State<AppointmentsPage>
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (upcoming.isEmpty && past.isEmpty)
-              const _Empty()
+              const EmptyState(
+                icon: AppIcons.event,
+                text: 'No appointments found',
+                hint:
+                    'Appointments show here once their confirmation emails are in '
+                    'your mail: a doctor or dentist, a haircut, a car service, an '
+                    'interview, a class.',
+              )
             else
               _Overview(comingUp: _model.comingUp, now: now),
             if (_model.reading case final r?)
@@ -403,39 +411,6 @@ final class _DayChip extends StatelessWidget {
               color: foreground,
               fontWeight: FontWeight.w600,
               height: 1.1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-final class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.event,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('No appointments found', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Appointments show here once their confirmation emails are in '
-            'your mail: a doctor or dentist, a haircut, a car service, an '
-            'interview, a class.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],

@@ -247,7 +247,7 @@ void main() {
 </script>''');
     final booking = TripFinder.bookings([
       TripEmail(
-        messageId: MessageId(1),
+        messageId: const MessageId(1),
         sender: 'singaporeair.com',
         senderName: 'Singapore Airlines',
         subject: 'Booking confirmation',

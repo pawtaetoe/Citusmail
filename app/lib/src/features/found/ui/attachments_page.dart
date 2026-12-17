@@ -11,6 +11,7 @@ import 'package:mail_view/mail_view.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -239,7 +240,14 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
             child: Center(child: CircularProgressIndicator()),
           )
         : files.isEmpty
-        ? _Empty(searching: searching)
+        ? EmptyState(
+            icon: searching ? AppIcons.searchOff : AppIcons.attachment,
+            text: searching ? 'No matching files' : 'No files yet',
+            hint: searching
+                ? 'Try other words, or another filter.'
+                : 'Files people send you show here: PDFs, photos, documents '
+                      'and more, from every account.',
+          )
         : const SizedBox(height: 24);
     return ListView.builder(
       controller: _scroll,
@@ -657,45 +665,6 @@ final class _LookingUp extends StatelessWidget {
       ],
     ),
   );
-}
-
-final class _Empty extends StatelessWidget {
-  const _Empty({required this.searching});
-
-  final bool searching;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            searching ? AppIcons.searchOff : AppIcons.attachment,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            searching ? 'No matching files' : 'No files yet',
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            searching
-                ? 'Try other words, or another filter.'
-                : 'Files people send you show here: PDFs, photos, documents '
-                      'and more, from every account.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 final class _HowDialog extends StatelessWidget {

@@ -12,6 +12,7 @@ import 'package:mail_view/mail_view.dart';
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -299,7 +300,13 @@ final class _CalendarViewState extends State<CalendarView> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           if (_model.items.isEmpty)
-            const _Empty()
+            const EmptyState(
+              icon: AppIcons.calendar,
+              text: 'Nothing on the calendar',
+              hint:
+                  'Trips, appointments, tickets and meetings show here, by day, '
+                  'once their emails are in your mail.',
+            )
           else ...[
             LayoutBuilder(
               builder: (context, constraints) =>
@@ -1011,38 +1018,6 @@ final class _ItemChip extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-final class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.calendar,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('Nothing on the calendar', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Trips, appointments, tickets and meetings show here, by day, '
-            'once their emails are in your mail.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
       ),
     );
   }

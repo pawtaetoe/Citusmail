@@ -26,7 +26,7 @@ DiscoveredSettings found({
 );
 
 final account = Account(
-  id: AccountId(1),
+  id: const AccountId(1),
   email: 'me@foglane.cc',
   username: 'me@foglane.cc',
   imap: ServerSettings(

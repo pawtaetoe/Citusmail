@@ -40,7 +40,7 @@ Delivery _parcel(String key) => Delivery(
 /// A dentist on [_now]'s day (found as the page finds it).
 Appointment _dentist({String time = '3.30pm'}) => AppointmentFinder.find([
   AppointmentEmail(
-    messageId: MessageId(1),
+    messageId: const MessageId(1),
     sender: 'brightsmiledental.co.uk',
     senderName: 'Bright Smile Dental',
     subject: 'Appointment confirmation - Bright Smile Dental',
@@ -54,7 +54,7 @@ Appointment _dentist({String time = '3.30pm'}) => AppointmentFinder.find([
 /// A table at [hour] on [_now]'s day.
 Booking _table(int hour) => TripFinder.bookings([
   TripEmail(
-    messageId: MessageId(2),
+    messageId: const MessageId(2),
     sender: 'emberlane.example',
     senderName: 'Ember Lane',
     subject: 'Your reservation is confirmed',
@@ -97,9 +97,9 @@ void main() {
 
   group('the pieces', () {
     final code = StoredMessage(
-      id: MessageId(9),
-      mailboxId: MailboxId(1),
-      accountId: AccountId(1),
+      id: const MessageId(9),
+      mailboxId: const MailboxId(1),
+      accountId: const AccountId(1),
       uid: 9,
       receivedAt: _now,
       size: 0,

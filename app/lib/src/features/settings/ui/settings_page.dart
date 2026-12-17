@@ -2348,12 +2348,12 @@ final class _BackgroundChecksState extends State<_BackgroundChecks> {
             style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
           if (_limited)
-            Align(
+            const Align(
               alignment: AlignmentDirectional.centerStart,
               child: CitusButton(
                 variant: CitusButtonVariant.link,
                 onPressed: BackgroundMail.askToRunInBackground,
-                child: const Text('Allow in background'),
+                child: Text('Allow in background'),
               ),
             ),
         ],

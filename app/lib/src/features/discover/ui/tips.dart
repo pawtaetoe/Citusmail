@@ -85,7 +85,7 @@ final class Tips {
 
   void dismiss(String id) => dismissedSetting.write(_store.settings, id);
 
-  static final unsubscribe = Tip(
+  static final unsubscribe = const Tip(
     id: 'unsubscribe',
     icon: AppIcons.unsubscribe,
     title: 'Unsubscribe in one tap',
