@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_trust/mail_trust.dart';
 
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 
 /// Colours and icons for warnings: red for danger, amber for caution.
 final class TrustStyle {
@@ -56,7 +56,7 @@ final class TrustBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
           color: style.background,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
         ),
         child: DefaultTextStyle.merge(
           style: TextStyle(color: style.foreground),
@@ -125,7 +125,7 @@ final class TrustReasons extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: style.background,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

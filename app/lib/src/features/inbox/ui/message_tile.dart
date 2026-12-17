@@ -210,7 +210,9 @@ final class _MessageTileState extends State<MessageTile> {
                 },
                 child: Material(
                   color: background,
-                  borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+                  borderRadius: BorderRadius.circular(
+                    CitusTokens.radiusControl,
+                  ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: _tap,
@@ -236,7 +238,7 @@ final class _MessageTileState extends State<MessageTile> {
                               decoration: BoxDecoration(
                                 color: listColors.indicator,
                                 borderRadius: BorderRadius.circular(
-                                  CitusmailTheme.radiusMark,
+                                  CitusTokens.radiusMark,
                                 ),
                               ),
                             ),
@@ -563,7 +565,7 @@ final class _CodeLine extends StatelessWidget {
           message: 'Copy code',
           child: InkWell(
             key: ValueKey('copy-code-$code'),
-            borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
+            borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
             onTap: () => CopyCode.copy(context, code),
             child: Row(
               mainAxisSize: MainAxisSize.min,

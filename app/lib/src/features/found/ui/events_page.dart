@@ -8,7 +8,6 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
@@ -375,7 +374,7 @@ final class DayLeaf extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_view/mail_view.dart' hide TableCell;
 import 'package:mail_view/mail_view.dart' as view show TableCell;
 
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 
 /// Fetches a remote image the user chose to load; null if it can't be
 /// shown.
@@ -141,7 +141,7 @@ final class _BlockViewState extends State<BlockView> {
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusBadge),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
         ),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,

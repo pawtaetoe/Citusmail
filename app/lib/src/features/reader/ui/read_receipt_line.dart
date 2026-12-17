@@ -8,7 +8,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 import '../../inbox/state/mail_controller.dart';
 import 'email_page.dart';
 
@@ -115,7 +115,7 @@ final class ReadReceiptLine extends StatelessWidget {
         children: [
           for (final read in reads)
             InkWell(
-              borderRadius: BorderRadius.circular(CitusmailTheme.radiusBadge),
+              borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
               onTap: read.report == null ? null : () => _open(context, read),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),

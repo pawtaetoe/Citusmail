@@ -938,7 +938,7 @@ final class _PrivacyNotice extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(14, 12, 14, canLoad ? 4 : 8),
       decoration: BoxDecoration(
         color: colors.primaryContainer.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
         border: Border.all(color: colors.primary.withValues(alpha: 0.18)),
       ),
       child: Row(
@@ -1021,7 +1021,7 @@ final class _BlockedNotice extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Row(
         children: [
@@ -1066,7 +1066,7 @@ final class _SnoozedNotice extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -1130,7 +1130,7 @@ final class _FollowUpNotice extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -1210,7 +1210,7 @@ final class _Notice extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Row(
         children: [

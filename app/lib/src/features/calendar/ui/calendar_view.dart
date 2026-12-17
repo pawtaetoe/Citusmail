@@ -895,7 +895,7 @@ final class _DayCell extends StatelessWidget {
                     child: InkWell(
                       key: ValueKey('calendar-more-${day.toIso8601String()}'),
                       borderRadius: BorderRadius.circular(
-                        CitusmailTheme.radiusMark,
+                        CitusTokens.radiusMark,
                       ),
                       onTap: () => onTap(day),
                       child: Align(
@@ -980,7 +980,7 @@ final class _ItemChip extends StatelessWidget {
             waitDuration: const Duration(milliseconds: 600),
             child: Material(
               color: background,
-              borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
+              borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 key: ValueKey('calendar-chip-${item.key}'),

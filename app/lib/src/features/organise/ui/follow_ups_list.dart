@@ -246,7 +246,7 @@ final class FollowUpTile extends StatelessWidget {
         child: Material(
           key: ValueKey('follow-up-${_f.messageId}'),
           color: open ? ListColors.of(context).selected : Colors.transparent,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: message == null ? null : () => controller.open(message),
@@ -385,7 +385,7 @@ final class NoReplyBadge extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
     decoration: BoxDecoration(
       color: FollowUpColors.accent.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
+      borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,

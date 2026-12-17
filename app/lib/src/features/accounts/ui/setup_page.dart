@@ -881,7 +881,7 @@ class _Notice extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: warning ? scheme.errorContainer : scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusCard),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:mail_ai/mail_ai.dart';
 
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../state/ai_reader_mail.dart';
@@ -206,7 +205,7 @@ final class _Bar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

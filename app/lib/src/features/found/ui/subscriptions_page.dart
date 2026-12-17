@@ -435,7 +435,7 @@ final class _Spend extends StatelessWidget {
         const SizedBox(height: 16),
         // The split: one bar, a 2px gap between parts.
         ClipRRect(
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
           child: SizedBox(
             height: 14,
             child: Row(
@@ -460,7 +460,7 @@ final class _Spend extends StatelessWidget {
         const SizedBox(height: 8),
         for (final part in parts)
           InkWell(
-            borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+            borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
             onTap: part.s == null ? null : () => onSelect(part.s!),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
@@ -472,7 +472,7 @@ final class _Spend extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: part.color,
                       borderRadius: BorderRadius.circular(
-                        CitusmailTheme.radiusMark,
+                        CitusTokens.radiusMark,
                       ),
                     ),
                   ),

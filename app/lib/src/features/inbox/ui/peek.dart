@@ -10,9 +10,9 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 import '../state/mail_controller.dart';
 import '../state/message_reads.dart';
 import 'mail_shell.dart';
@@ -66,7 +66,7 @@ abstract final class Peek {
             child: Material(
               elevation: 8,
               color: Theme.of(context).colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(CitusmailTheme.radiusCard),
+              borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
               clipBehavior: Clip.antiAlias,
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -342,7 +342,7 @@ final class _Action extends StatelessWidget {
         excludeSemantics: true,
         onTap: onPressed,
         child: InkWell(
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),

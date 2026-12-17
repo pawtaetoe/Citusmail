@@ -9,7 +9,6 @@ import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -203,7 +202,7 @@ final class _Headline extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: colors.primaryContainer.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusLarge),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusSheet),
         border: Border.all(color: colors.primary.withValues(alpha: 0.18)),
       ),
       child: Row(

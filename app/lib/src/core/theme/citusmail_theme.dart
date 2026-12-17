@@ -27,17 +27,6 @@ abstract final class CitusmailTheme {
   /// Kept for callers that want "the brand colour".
   static const accent = CitusPalette.lagoon;
 
-  /// Corner radii, from small to large: marks (thin bars, checkboxes,
-  /// scrollbars), badges, chips and text buttons, controls (buttons,
-  /// fields, list rows), cards, dialogs and sheets. Every corner in the
-  /// app is one of these.
-  static const radiusMark = 4.0;
-  static const radiusBadge = 6.0;
-  static const radiusSmall = 8.0;
-  static const radius = 10.0;
-  static const radiusCard = 12.0;
-  static const radiusLarge = 20.0;
-
   /// The widest a column of text gets, so lines stay readable on wide
   /// windows: a message being read, a message being written.
   static const readingWidth = 720.0;
@@ -187,7 +176,7 @@ abstract final class CitusmailTheme {
         color: light ? colors.surfaceContainerLowest : colors.surfaceContainer,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusCard),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
           side: BorderSide(color: colors.outlineVariant),
         ),
       ),
@@ -246,7 +235,7 @@ abstract final class CitusmailTheme {
       inputDecorationTheme: input,
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusMark),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -333,7 +322,7 @@ abstract final class CitusmailTheme {
         clipBehavior: Clip.antiAlias,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(radiusLarge),
+            top: Radius.circular(CitusTokens.radiusSheet),
           ),
         ),
         dragHandleColor: tokens.input,
@@ -389,7 +378,9 @@ abstract final class CitusmailTheme {
         linearTrackColor: well,
         circularTrackColor: Colors.transparent,
         linearMinHeight: 3,
-        borderRadius: const BorderRadius.all(Radius.circular(radiusMark)),
+        borderRadius: const BorderRadius.all(
+          Radius.circular(CitusTokens.radiusMark),
+        ),
         strokeCap: StrokeCap.round,
       ),
       // Menus: the shared popover (see CitusMenu).
@@ -441,21 +432,21 @@ abstract final class CitusmailTheme {
         ),
         actionTextColor: light ? CitusPalette.citrus : CitusPalette.lagoon,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusPopover),
         ),
       ),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 400),
         decoration: BoxDecoration(
           color: light ? const Color(0xF01E2B28) : const Color(0xF0DDE7E4),
-          borderRadius: BorderRadius.circular(radiusBadge),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
         ),
         textStyle: text.bodySmall?.copyWith(
           color: light ? Colors.white : CitusPalette.ink,
         ),
       ),
       scrollbarTheme: ScrollbarThemeData(
-        radius: const Radius.circular(radiusMark),
+        radius: const Radius.circular(CitusTokens.radiusMark),
         thickness: const WidgetStatePropertyAll(6),
         thumbColor: WidgetStatePropertyAll(
           colors.onSurface.withValues(alpha: 0.22),
@@ -463,7 +454,7 @@ abstract final class CitusmailTheme {
       ),
       listTileTheme: ListTileThemeData(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusSmall),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
         ),
         titleTextStyle: text.bodyLarge?.copyWith(
           color: colors.onSurface,

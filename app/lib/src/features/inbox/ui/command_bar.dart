@@ -15,6 +15,7 @@ import '../../../core/state/validation.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 import '../../ai/ui/ai_translate.dart';
 import '../../discover/state/feature_id.dart';
 import '../../discover/ui/discover_page.dart';
@@ -846,7 +847,7 @@ final class _CommandBarDialogState extends State<CommandBarDialog> {
       ),
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusCard),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
         side: BorderSide(color: colors.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1031,7 +1032,7 @@ final class _Row extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: CitusSpace.m),
             decoration: BoxDecoration(
               color: highlighted ? colors.secondaryContainer : null,
-              borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+              borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
             ),
             child: Row(
               children: [
@@ -1091,7 +1092,7 @@ final class _Key extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         border: Border.all(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusBadge),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
       ),
       child: Text(
         text,

@@ -11,7 +11,6 @@ import 'package:mail_view/mail_view.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -402,7 +401,7 @@ final class _FileTile extends StatelessWidget {
       color: colors.onSurfaceVariant,
     );
     return InkWell(
-      borderRadius: BorderRadius.circular(CitusmailTheme.radiusCard),
+      borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       onTap: onOpen,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -518,7 +517,7 @@ final class _FileThumbnailState extends State<FileThumbnail> {
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: SizedBox.square(
         dimension: size,
@@ -532,7 +531,7 @@ final class _FileThumbnailState extends State<FileThumbnail> {
         if (bytes == null) return fallback;
         final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
         return ClipRRect(
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
           child: Image.memory(
             bytes,
             width: size,

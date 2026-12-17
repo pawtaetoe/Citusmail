@@ -11,7 +11,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 import '../../found/state/appointments_model.dart';
 import '../../found/state/trips_model.dart';
 import '../../found/ui/appointment_detail_page.dart';
@@ -247,7 +247,7 @@ final class _Piece extends StatelessWidget {
       excludeSemantics: true,
       onTap: shown.onTap,
       child: InkWell(
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
         onTap: shown.onTap,
         child: ConstrainedBox(
           // 48 to tap on touch screens; compact for a mouse.

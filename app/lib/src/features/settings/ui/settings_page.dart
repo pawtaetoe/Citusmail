@@ -1406,10 +1406,10 @@ final class _SearchButton extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
         child: InkWell(
           key: const ValueKey('settings-search'),
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

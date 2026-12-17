@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../theme/citusmail_theme.dart';
+import '../ui/ui_tokens.dart';
 
 /// Phones: the message list, or the open message over it. Opening grows
 /// the tapped row into the message (the row's surface fills the screen and
@@ -174,7 +175,7 @@ final class _OpenTransitionState extends State<OpenTransition>
             clipper: _RRectClipper(
               RRect.fromRectAndRadius(
                 rect,
-                Radius.circular(CitusmailTheme.radius * (1 - t)),
+                Radius.circular(CitusTokens.radiusControl * (1 - t)),
               ),
             ),
             clipBehavior: done ? Clip.none : Clip.antiAlias,

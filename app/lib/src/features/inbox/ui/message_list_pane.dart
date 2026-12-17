@@ -492,7 +492,7 @@ final class _StatusLine extends StatelessWidget {
             ? 'Check for new mail'
             : (fix.oauth ? 'Sign in again' : 'Update the password'),
         child: InkWell(
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: fix == null
               ? controller.syncNow
               : () => controller.reconnect(fix),
@@ -1282,7 +1282,7 @@ final class _ScreenerEntry extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: colors.primaryContainer,
                               borderRadius: BorderRadius.circular(
-                                CitusmailTheme.radiusSmall,
+                                CitusTokens.radiusControl,
                               ),
                             ),
                             child: Text(
@@ -1466,7 +1466,7 @@ final class _SendLaterNote extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

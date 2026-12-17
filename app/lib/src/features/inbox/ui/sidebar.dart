@@ -606,7 +606,7 @@ final class _Count extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: colors.badge,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
       ),
       child: CountSwitcher(
         count: count,
@@ -664,7 +664,7 @@ final class _Entry extends StatelessWidget {
         selected: selected,
         child: Material(
           color: selected ? colors.selected : Colors.transparent,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             hoverColor: colors.hover,
@@ -686,7 +686,7 @@ final class _Entry extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: colors.indicator,
                           borderRadius: BorderRadius.circular(
-                            CitusmailTheme.radiusMark,
+                            CitusTokens.radiusMark,
                           ),
                         ),
                       ),
@@ -996,7 +996,7 @@ final class _FoldHeader extends StatelessWidget {
               onTap: onToggle,
               child: Material(
                 color: Colors.transparent,
-                borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+                borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
                 clipBehavior: Clip.antiAlias,
                 child: foldable
                     ? InkWell(

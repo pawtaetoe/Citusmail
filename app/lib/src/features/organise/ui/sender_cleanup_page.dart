@@ -616,7 +616,7 @@ final class _ActionBar extends StatelessWidget {
             child: Tooltip(
               message: label,
               child: InkWell(
-                borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+                borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
                 onTap: () => onAction(action),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
