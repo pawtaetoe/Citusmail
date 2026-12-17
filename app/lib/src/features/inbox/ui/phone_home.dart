@@ -15,6 +15,7 @@ import '../../calendar/ui/calendar_view.dart';
 import '../../discover/ui/discover_page.dart';
 import '../../discover/ui/features.dart';
 import '../../reader/ui/reader_pane.dart';
+import '../../reader/ui/reader_toolbar.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import 'message_list_pane.dart';
