@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_ai/mail_ai.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../state/ai_reader_mail.dart';
@@ -296,9 +297,14 @@ final class TranslatedBody extends StatelessWidget {
           padding: padding,
           sliver: SliverToBoxAdapter(
             child: text.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
+                ? const SizedBox(
+                    height: 120,
+                    child: SkeletonRows(
+                      count: 2,
+                      avatar: false,
+                      label: 'Translating…',
+                      padding: EdgeInsets.zero,
+                    ),
                   )
                 : Text(
                     text,

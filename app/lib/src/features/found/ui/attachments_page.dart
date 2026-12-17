@@ -14,6 +14,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/attachment_save_flow.dart';
@@ -226,7 +227,12 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
         _model.filter != FileFilter.all ||
         _model.peopleOnly;
     final head = [?offer];
-    final tail = _model.loading || _model.loadingMore
+    final tail = _model.loading && files.isEmpty
+        ? const SizedBox(
+            height: 320,
+            child: SkeletonRows(count: 4, label: 'Finding files…'),
+          )
+        : _model.loading || _model.loadingMore
         ? const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),

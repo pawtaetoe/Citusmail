@@ -12,6 +12,7 @@ import 'package:mail_sync/mail_sync.dart';
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/motion/motion.dart';
+import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../security/ui/pin_dialogs.dart';
@@ -122,7 +123,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Sync between devices')),
       body: enabled == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonRows(count: 3, avatar: false)
           : ListView(
               // The last button scrolls above the phone's navigation bar.
               padding: EdgeInsets.only(

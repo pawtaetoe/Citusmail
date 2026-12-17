@@ -22,6 +22,7 @@ import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/citus_mark.dart';
 import '../../../core/widgets/delete_confirm.dart';
 import '../../../core/widgets/motion/motion.dart';
+import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_sort_notice.dart';
 import '../../ai/ui/ai_translate.dart';
@@ -310,9 +311,14 @@ final class _Header extends StatelessWidget {
       AiSortNotice(controller: controller, message: message),
       ...switch (reader) {
         ReaderLoading() => [
-          const Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(child: CircularProgressIndicator()),
+          const SizedBox(
+            height: 200,
+            child: SkeletonRows(
+              count: 3,
+              avatar: false,
+              label: 'Opening the message…',
+              padding: EdgeInsets.zero,
+            ),
           ),
         ],
         ReaderFailed(:final reason) => [
