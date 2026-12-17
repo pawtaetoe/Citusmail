@@ -233,6 +233,26 @@ abstract final class CitusmailTheme {
         CitusButton.styleFor(colors, text, tokens, variant);
     final menu = CitusMenu.styleFor(colors, tokens);
     final menuItem = CitusMenuItem.styleFor(colors, text, tokens);
+    final input = CitusInput.decorationTheme(colors, text, tokens);
+    // Dialogs and the pickers that open as dialogs.
+    final dialogShape = RoundedRectangleBorder(
+      borderRadius: const BorderRadius.all(
+        Radius.circular(CitusTokens.radiusCard),
+      ),
+      side: BorderSide(color: tokens.border),
+    );
+    const controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(
+        Radius.circular(CitusTokens.radiusControl),
+      ),
+    );
+    final wash = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.pressed)) return tokens.pressed;
+      if (states.contains(WidgetState.hovered)) return tokens.hover;
+      if (states.contains(WidgetState.focused)) return tokens.hover;
+      return null;
+    });
+    final muted = text.bodySmall?.copyWith(color: tokens.mutedForeground);
 
     return base.copyWith(
       textTheme: text,
@@ -298,28 +318,13 @@ abstract final class CitusmailTheme {
       iconButtonTheme: IconButtonThemeData(
         style: ButtonStyle(
           minimumSize: WidgetStatePropertyAll(Size.square(tokens.height())),
-          shape: const WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(
-                Radius.circular(CitusTokens.radiusControl),
-              ),
-            ),
-          ),
-          overlayColor: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.pressed)) return tokens.pressed;
-            if (states.contains(WidgetState.hovered)) return tokens.hover;
-            if (states.contains(WidgetState.focused)) return tokens.hover;
-            return null;
-          }),
+          shape: const WidgetStatePropertyAll(controlShape),
+          overlayColor: wash,
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(
-              Radius.circular(CitusTokens.radiusControl),
-            ),
-          ),
+          shape: controlShape,
           side: BorderSide(color: tokens.input),
           selectedBackgroundColor: colors.primaryContainer,
           selectedForegroundColor: colors.onPrimaryContainer,
@@ -327,7 +332,7 @@ abstract final class CitusmailTheme {
           textStyle: text.labelLarge,
         ),
       ),
-      inputDecorationTheme: CitusInput.decorationTheme(colors, text, tokens),
+      inputDecorationTheme: input,
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusMark),
@@ -349,23 +354,139 @@ abstract final class CitusmailTheme {
         backgroundColor: tokens.popover,
         surfaceTintColor: Colors.transparent,
         elevation: 8,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(
-            Radius.circular(CitusTokens.radiusCard),
-          ),
-          side: BorderSide(color: tokens.border),
-        ),
+        shape: dialogShape,
         titleTextStyle: text.titleMedium?.copyWith(fontSize: 18),
         contentTextStyle: text.bodyMedium?.copyWith(
           color: colors.onSurfaceVariant,
         ),
+      ),
+      // Pickers: the dialog's surface, square-ish days and fields like
+      // every other control, the dialog's buttons.
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: tokens.popover,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: dialogShape,
+        headerForegroundColor: colors.onSurface,
+        headerHelpStyle: text.labelLarge?.copyWith(
+          color: tokens.mutedForeground,
+        ),
+        headerHeadlineStyle: text.headlineSmall,
+        weekdayStyle: muted,
+        dayShape: const WidgetStatePropertyAll(controlShape),
+        dayOverlayColor: wash,
+        todayBorder: BorderSide(color: colors.primary),
+        yearShape: const WidgetStatePropertyAll(controlShape),
+        yearOverlayColor: wash,
+        dividerColor: tokens.border,
+        inputDecorationTheme: input,
+        cancelButtonStyle: button(CitusButtonVariant.outline),
+        confirmButtonStyle: button(CitusButtonVariant.primary),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: tokens.popover,
+        elevation: 8,
+        shape: dialogShape,
+        helpTextStyle: text.labelLarge?.copyWith(color: tokens.mutedForeground),
+        hourMinuteShape: controlShape,
+        hourMinuteColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? colors.primaryContainer
+              : tokens.muted,
+        ),
+        hourMinuteTextColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? colors.onPrimaryContainer
+              : colors.onSurface,
+        ),
+        dayPeriodShape: controlShape,
+        dayPeriodBorderSide: BorderSide(color: tokens.input),
+        dayPeriodColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? colors.primaryContainer
+              : Colors.transparent,
+        ),
+        dialBackgroundColor: tokens.muted,
+        dialHandColor: colors.primary,
+        entryModeIconColor: tokens.mutedForeground,
+        inputDecorationTheme: input,
+        cancelButtonStyle: button(CitusButtonVariant.outline),
+        confirmButtonStyle: button(CitusButtonVariant.primary),
+      ),
+      // Sheets: the popover surface with the large rounding on top.
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: tokens.popover,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        modalElevation: 8,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(radiusLarge),
+          ),
+        ),
+        dragHandleColor: tokens.input,
+        dragHandleSize: const Size(32, 4),
+      ),
+      // The phone's bottom bar: a quiet surface, the place shown in a
+      // lagoon tint with a bolder label.
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: colors.surfaceContainer,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: colors.primaryContainer,
+        indicatorShape: controlShape,
+        overlayColor: wash,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 22,
+            color: states.contains(WidgetState.selected)
+                ? colors.onPrimaryContainer
+                : tokens.mutedForeground,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? text.labelMedium?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                )
+              : text.labelMedium?.copyWith(color: tokens.mutedForeground),
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        indicatorColor: colors.primary,
+        indicatorSize: TabBarIndicatorSize.label,
+        dividerColor: tokens.border,
+        labelColor: colors.onSurface,
+        unselectedLabelColor: tokens.mutedForeground,
+        labelStyle: text.labelLarge,
+        unselectedLabelStyle: text.labelLarge?.copyWith(
+          fontWeight: FontWeight.w500,
+        ),
+        overlayColor: wash,
+        splashFactory: tokens.dense ? NoSplash.splashFactory : null,
+      ),
+      // Counts are new mail: citrus, as in the sidebar.
+      badgeTheme: BadgeThemeData(
+        backgroundColor: CitusPalette.citrus,
+        textColor: CitusPalette.onCitrus,
+        textStyle: text.labelSmall?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: colors.primary,
+        linearTrackColor: tokens.muted,
+        circularTrackColor: Colors.transparent,
+        linearMinHeight: 3,
+        borderRadius: const BorderRadius.all(Radius.circular(radiusMark)),
+        strokeCap: StrokeCap.round,
       ),
       // Menus: the shared popover (see CitusMenu).
       menuTheme: MenuThemeData(style: menu),
       menuButtonTheme: MenuButtonThemeData(style: menuItem),
       dropdownMenuTheme: DropdownMenuThemeData(
         menuStyle: menu,
-        inputDecorationTheme: CitusInput.decorationTheme(colors, text, tokens),
+        inputDecorationTheme: input,
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: tokens.popover,

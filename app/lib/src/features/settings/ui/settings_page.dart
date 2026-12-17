@@ -442,25 +442,36 @@ final class _SettingsPageState extends State<SettingsPage> {
     final current = KeepMail.read(store);
     final chosen = await showDialog<KeepMail>(
       context: context,
-      builder: (context) => SimpleDialog(
+      builder: (context) => CitusDialog(
         title: const Text('Keep mail from'),
-        children: [
-          RadioGroup<KeepMail>(
-            groupValue: current,
-            onChanged: (k) => Navigator.pop(context, k),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final k in KeepMail.values)
-                  RadioListTile<KeepMail>(
-                    value: k,
-                    title: Text(_keepLabel(k)),
-                    subtitle: k == KeepMail.everything
-                        ? const Text('Uses more space on large mailboxes')
-                        : null,
+        width: 440,
+        // The rows run to the dialog's edges; their own padding aligns them.
+        contentPadding: const EdgeInsets.only(top: CitusSpace.s),
+        content: RadioGroup<KeepMail>(
+          groupValue: current,
+          onChanged: (k) => Navigator.pop(context, k),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final k in KeepMail.values)
+                RadioListTile<KeepMail>(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: CitusSpace.l,
                   ),
-              ],
-            ),
+                  value: k,
+                  title: Text(_keepLabel(k)),
+                  subtitle: k == KeepMail.everything
+                      ? const Text('Uses more space on large mailboxes')
+                      : null,
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          CitusButton(
+            variant: CitusButtonVariant.outline,
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
           ),
         ],
       ),

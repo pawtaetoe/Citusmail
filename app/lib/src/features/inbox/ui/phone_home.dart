@@ -343,8 +343,6 @@ final class _PhoneHomeState extends State<PhoneHome>
       final unread = counts.inboxUnread;
       Widget inbox(IconData icon) => Badge(
         isLabelVisible: unread > 0,
-        backgroundColor: CitusPalette.citrus,
-        textColor: CitusPalette.onCitrus,
         label: Text(
           unread > 999 ? '999+' : '$unread',
           semanticsLabel: '$unread unread',
@@ -354,7 +352,6 @@ final class _PhoneHomeState extends State<PhoneHome>
       return NavigationBar(
         selectedIndex: _tab.index,
         onDestinationSelected: (i) => _select(PhoneTab.values[i]),
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         destinations: [
           NavigationDestination(
             icon: inbox(AppIcons.inbox),
