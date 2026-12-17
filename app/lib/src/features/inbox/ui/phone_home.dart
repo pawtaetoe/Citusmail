@@ -19,6 +19,7 @@ import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import 'message_list_pane.dart';
 import 'offline_line.dart';
+import 'selection_bar.dart';
 
 /// The tabs of the phone layout, in the navigation bar's order.
 enum PhoneTab { inbox, pins, calendar, tools, folders }
