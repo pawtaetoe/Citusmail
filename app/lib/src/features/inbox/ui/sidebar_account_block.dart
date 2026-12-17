@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
+import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
@@ -11,6 +12,46 @@ import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import 'sidebar_entries.dart';
 import 'sidebar_fold.dart';
+
+/// The account's folders other than the inbox: standard folders first,
+/// then the rest as a tree (depth from the folder separator).
+List<(StoredMailbox, int)> sidebarFolders(MailStore store, Account account) {
+  const order = [
+    SpecialUse.sent,
+    SpecialUse.drafts,
+    SpecialUse.archive,
+    SpecialUse.junk,
+    SpecialUse.trash,
+  ];
+  final all = store.mailboxes
+      .forAccount(account.id)
+      .where((m) => !m.isInbox && !m.isAppData)
+      .toList();
+  final special = [
+    for (final use in order)
+      ...all.where((m) => m.specialUse == use && m.selectable),
+  ];
+  final others = all.where((m) => !special.contains(m)).toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  int depth(StoredMailbox m) {
+    final delimiter = m.delimiter;
+    if (delimiter == null || delimiter.isEmpty) return 0;
+    final parts = m.name.split(delimiter);
+    // cPanel-style servers put every folder under "INBOX.".
+    final relative = parts.length > 1 && parts.first.toUpperCase() == 'INBOX'
+        ? parts.length - 2
+        : parts.length - 1;
+    return relative.clamp(0, 4);
+  }
+
+  return [
+    for (final m in special) (m, 0),
+    for (final m in others)
+      if (m.selectable ||
+          others.any((o) => o != m && o.name.startsWith(m.name)))
+        (m, depth(m)),
+  ];
+}
 
 /// What an account's last sync says, in a few words, and whether it is a
 /// problem.

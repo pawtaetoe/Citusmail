@@ -4,7 +4,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
@@ -14,17 +13,9 @@ import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/citus_mark.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
-import '../../accounts/ui/accounts_page.dart';
 import '../../calendar/ui/calendar_view.dart';
 import '../../discover/ui/discover_page.dart';
-import '../../found/ui/appointments_page.dart';
-import '../../found/ui/deliveries_page.dart';
-import '../../found/ui/events_page.dart';
-import '../../found/ui/subscriptions_page.dart';
-import '../../found/ui/trips_page.dart';
 import '../../organise/ui/folder_dialogs.dart';
-import '../../organise/ui/privacy_report_page.dart';
-import '../../organise/ui/sender_cleanup_page.dart';
 import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/settings_page.dart';
 import '../state/mail_controller.dart';
@@ -114,56 +105,25 @@ final class Sidebar extends StatelessWidget {
     );
   }
 
+  void _go(MailLocation location) {
+    controller.goTo(location);
+    onNavigated?.call();
+  }
+
+  void _push(BuildContext context, WidgetBuilder page) {
+    onNavigated?.call();
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: page));
+  }
+
   Widget _build(BuildContext context) {
     final colors = SidebarColors.of(context);
     final store = controller.services.store;
     final accounts = store.accounts.all();
     final counts = controller.counts.value;
     final here = controller.location.value;
-    final syncing = controller.status.value is SyncRunning;
-    final several = accounts.length > 1;
-
-    void go(MailLocation location) {
-      controller.goTo(location);
-      onNavigated?.call();
-    }
 
     // Under the list (on a phone's Folders tab, at its end).
-    final footer = <Widget>[
-      Divider(color: colors.selected, height: 1),
-      const SizedBox(height: 2),
-      // One line for all accounts (a single problem shows only on its
-      // account's block).
-      SidebarSyncSummary(
-        accounts: accounts,
-        eventOf: controller.lastEvent,
-        onTap: () {
-          onNavigated?.call();
-          CheckingMailSheet.show(context, controller);
-        },
-      ),
-      // Not inside a folded group, so everything the app does is one
-      // tap away (a phone's Tools tab lists it instead).
-      if (!asTab)
-        SidebarEntry(
-          icon: AppIcons.allFeatures,
-          label: 'All features',
-          onTap: () {
-            onNavigated?.call();
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => DiscoverPage(controller: controller),
-              ),
-            );
-          },
-        ),
-      SidebarEntry(
-        icon: AppIcons.addAccount,
-        label: 'Add account',
-        onTap: onAddAccount,
-      ),
-      const SizedBox(height: 6),
-    ];
+    final footer = _footer(context, colors, accounts);
 
     return Material(
       color: colors.background,
@@ -177,75 +137,8 @@ final class Sidebar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 10, 8, 4),
-                    child: Row(
-                      children: [
-                        const CitusMark(size: 22),
-                        const SizedBox(width: 10),
-                        // Takes what the buttons leave, so any name fits.
-                        Expanded(
-                          child: Text(
-                            appName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(color: colors.text),
-                          ),
-                        ),
-                        ValueListenableBuilder(
-                          valueListenable: controller.services.lock.isOn,
-                          builder: (context, on, _) => on
-                              ? CitusButton.icon(
-                                  tooltip: 'Lock now',
-                                  icon: AppIcons.lock,
-                                  onPressed: controller.services.lock.lockNow,
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        CitusButton.icon(
-                          tooltip: 'Settings',
-                          icon: AppIcons.settings,
-                          onPressed: () {
-                            onNavigated?.call();
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => SettingsPage(
-                                  services: controller.services,
-                                  controller: controller,
-                                  onShowMail: controller.search,
-                                  onAddAccount: onAddAccount,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        CitusButton.icon(
-                          tooltip: 'Check for new mail',
-                          onPressed: controller.syncNow,
-                          loading: syncing,
-                          icon: AppIcons.sync,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (onCompose case final compose?)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                      child: PressScale(
-                        child: CitusButton(
-                          tooltip: 'New message (C)',
-                          variant: CitusButtonVariant.accent,
-                          icon: AppIcons.compose,
-                          expand: true,
-                          onPressed: compose,
-                          child: const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text('New message'),
-                          ),
-                        ),
-                      ),
-                    ),
+                  _header(context, colors),
+                  if (onCompose case final compose?) _composeButton(compose),
                   Expanded(
                     // Enter and Space work the focused row here, instead of
                     // reaching the mail shortcuts (Enter opens a message).
@@ -261,124 +154,14 @@ final class Sidebar extends StatelessWidget {
                       child: ListView(
                         padding: const EdgeInsets.only(top: 2, bottom: 8),
                         children: [
-                          if (!asTab) ...[
-                            SidebarEntry(
-                              icon: AppIcons.inbox,
-                              label: 'Inbox',
-                              bold: true,
-                              badge: counts.inboxUnread,
-                              selected: here == const InboxLocation(),
-                              onTap: () => go(const InboxLocation()),
-                            ),
-                            SidebarEntry(
-                              icon: AppIcons.pins,
-                              label: 'Pins',
-                              selected: here == const PinsLocation(),
-                              onTap: () => go(const PinsLocation()),
-                            ),
-                            // Everything dated in the mail, on its own page.
-                            SidebarEntry(
-                              icon: AppIcons.calendar,
-                              label: 'Calendar',
-                              onTap: () {
-                                onNavigated?.call();
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) =>
-                                        CalendarPage(controller: controller),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                          if (counts.outbox > 0)
-                            SidebarEntry(
-                              icon: AppIcons.outbox,
-                              label: 'Outbox',
-                              badge: counts.outbox,
-                              selected: here == const OutboxLocation(),
-                              onTap: () => go(const OutboxLocation()),
-                            ),
-                          // While something is snoozed.
-                          if (counts.snoozed > 0)
-                            SidebarEntry(
-                              icon: AppIcons.snoozed,
-                              label: 'Snoozed',
-                              selected: here == const SnoozedLocation(),
-                              onTap: () => go(const SnoozedLocation()),
-                            ),
-                          // While a sent email waits for a reply.
-                          if (counts.followUps > 0)
-                            SidebarEntry(
-                              icon: AppIcons.waiting,
-                              label: 'Waiting for a reply',
-                              selected: here == const FollowUpsLocation(),
-                              onTap: () => go(const FollowUpsLocation()),
-                            ),
-                          if (several)
-                            const SidebarSectionHeading('Accounts')
-                          else
-                            const SizedBox(height: 8),
-                          // One block per account: its inbox and folders.
-                          // With several accounts each one folds away
-                          // (remembered), showing its unread count.
-                          for (final account in accounts)
-                            SidebarAccountBlock(
-                              key: ValueKey('account-${account.id.value}'),
-                              account: account,
-                              memory: several
-                                  ? SidebarOpenSet(
-                                      store,
-                                      SidebarOpenSet.accounts,
-                                    )
-                                  : null,
-                              unread: counts.perAccountUnread[account.id] ?? 0,
-                              event: controller.lastEvent(account.id),
-                              onNewFolder: () => NewFolderDialog.show(
-                                context,
-                                controller,
-                                account.id,
-                              ),
-                              onRemove: () => onRemoveAccount(account),
-                              onReconnect: () => onReconnectAccount(account),
-                              folders: [
-                                // With one account, the Inbox above is its
-                                // inbox.
-                                if (several)
-                                  SidebarEntry(
-                                    icon: AppIcons.inbox,
-                                    indent: 1,
-                                    label: 'Inbox',
-                                    badge:
-                                        counts.perAccountUnread[account.id] ??
-                                        0,
-                                    selected:
-                                        here ==
-                                        InboxLocation(accountId: account.id),
-                                    onTap: () => go(
-                                      InboxLocation(accountId: account.id),
-                                    ),
-                                  ),
-                                for (final (mailbox, depth) in _folders(
-                                  store,
-                                  account,
-                                ))
-                                  SidebarEntry(
-                                    icon: MailText.folderIcon(mailbox),
-                                    indent: depth + (several ? 1 : 0),
-                                    label: MailText.folder(mailbox),
-                                    badge: mailbox.specialUse == null
-                                        ? counts.folderUnread[mailbox.id] ?? 0
-                                        : 0,
-                                    selected:
-                                        here ==
-                                        FolderLocation(mailbox.id, account.id),
-                                    onTap: () => go(
-                                      FolderLocation(mailbox.id, account.id),
-                                    ),
-                                  ),
-                              ],
-                            ),
+                          ..._places(context, counts, here),
+                          ..._accountBlocks(
+                            context,
+                            store,
+                            accounts,
+                            counts,
+                            here,
+                          ),
                           // Pages about your mail, apart from the places to
                           // read it.
                           SidebarFeaturePanel(
@@ -386,16 +169,11 @@ final class Sidebar extends StatelessWidget {
                               store,
                               SidebarOpenSet.groups,
                             ),
-                            groups: [
-                              for (final group in _featureGroups())
-                                if (!asTab || !_onToolsTab.contains(group.id))
-                                  group,
-                            ],
-                            onOpen: (page) {
-                              onNavigated?.call();
-                              Navigator.of(context)
-                                  .push(MaterialPageRoute<void>(builder: page));
-                            },
+                            groups: sidebarFeatureGroups(
+                              controller,
+                              asTab: asTab,
+                            ),
+                            onOpen: (page) => _push(context, page),
                           ),
                           if (asTab) ...footer,
                         ],
@@ -412,109 +190,216 @@ final class Sidebar extends StatelessWidget {
     );
   }
 
-  /// The id of "Found in your mail".
-  static const _foundGroup = 'found';
-
-  /// The groups the phone shows on its Tools tab instead of here.
-  static const _onToolsTab = {_foundGroup, 'tools'};
-
-  /// The pages below the accounts, in folding groups. Adding a page is
-  /// one line here (and one in features.dart, for the phone's Tools tab).
-  List<SidebarFeatureGroup> _featureGroups() => [
-    (
-      id: _foundGroup,
-      title: 'Found in your mail',
-      pages: [
-        (
-          icon: AppIcons.subscriptions,
-          label: 'Subscriptions',
-          page: (_) => SubscriptionsPage(controller: controller),
-        ),
-        (
-          icon: AppIcons.deliveries,
-          label: 'Deliveries',
-          page: (_) => DeliveriesPage(controller: controller),
-        ),
-        (
-          icon: AppIcons.trips,
-          label: 'Trips',
-          page: (_) => TripsPage(controller: controller),
-        ),
-        (
-          icon: AppIcons.appointments,
-          label: 'Appointments',
-          page: (_) => AppointmentsPage(controller: controller),
-        ),
-        (
-          icon: AppIcons.events,
-          label: 'Events',
-          page: (_) => EventsPage(controller: controller),
-        ),
-        (
-          icon: AppIcons.onlineAccounts,
-          label: 'Online accounts',
-          page: (_) => AccountsPage(controller: controller),
-        ),
-      ],
-    ),
-    (
-      id: 'tools',
-      title: 'Tools',
-      pages: [
-        (
-          icon: AppIcons.cleanUp,
-          label: 'Clean up',
-          page: (_) => SenderCleanupPage(controller: controller),
-        ),
-        (
-          icon: AppIcons.privacyReport,
-          label: 'Privacy report',
-          page: (_) => PrivacyReportPage(
-            services: controller.services,
-            onShowMail: controller.search,
+  /// The app's name and its buttons: lock, settings, check for mail.
+  Widget _header(BuildContext context, SidebarColors colors) => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 10, 8, 4),
+    child: Row(
+      children: [
+        const CitusMark(size: 22),
+        const SizedBox(width: 10),
+        // Takes what the buttons leave, so any name fits.
+        Expanded(
+          child: Text(
+            appName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: colors.text),
           ),
         ),
+        ValueListenableBuilder(
+          valueListenable: controller.services.lock.isOn,
+          builder: (context, on, _) => on
+              ? CitusButton.icon(
+                  tooltip: 'Lock now',
+                  icon: AppIcons.lock,
+                  onPressed: controller.services.lock.lockNow,
+                )
+              : const SizedBox.shrink(),
+        ),
+        CitusButton.icon(
+          tooltip: 'Settings',
+          icon: AppIcons.settings,
+          onPressed: () => _push(
+            context,
+            (_) => SettingsPage(
+              services: controller.services,
+              controller: controller,
+              onShowMail: controller.search,
+              onAddAccount: onAddAccount,
+            ),
+          ),
+        ),
+        CitusButton.icon(
+          tooltip: 'Check for new mail',
+          onPressed: controller.syncNow,
+          loading: controller.status.value is SyncRunning,
+          icon: AppIcons.sync,
+        ),
       ],
     ),
+  );
+
+  Widget _composeButton(VoidCallback onPressed) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+    child: PressScale(
+      child: CitusButton(
+        tooltip: 'New message (C)',
+        variant: CitusButtonVariant.accent,
+        icon: AppIcons.compose,
+        expand: true,
+        onPressed: onPressed,
+        child: const Align(
+          alignment: Alignment.centerLeft,
+          child: Text('New message'),
+        ),
+      ),
+    ),
+  );
+
+  /// The places above the accounts: Inbox, Pins, Calendar (not on the
+  /// phone's tab), then Outbox, Snoozed and Waiting while they have
+  /// something in them.
+  List<Widget> _places(
+    BuildContext context,
+    MailCounts counts,
+    MailLocation here,
+  ) => [
+    if (!asTab) ...[
+      SidebarEntry(
+        icon: AppIcons.inbox,
+        label: 'Inbox',
+        bold: true,
+        badge: counts.inboxUnread,
+        selected: here == const InboxLocation(),
+        onTap: () => _go(const InboxLocation()),
+      ),
+      SidebarEntry(
+        icon: AppIcons.pins,
+        label: 'Pins',
+        selected: here == const PinsLocation(),
+        onTap: () => _go(const PinsLocation()),
+      ),
+      // Everything dated in the mail, on its own page.
+      SidebarEntry(
+        icon: AppIcons.calendar,
+        label: 'Calendar',
+        onTap: () =>
+            _push(context, (_) => CalendarPage(controller: controller)),
+      ),
+    ],
+    if (counts.outbox > 0)
+      SidebarEntry(
+        icon: AppIcons.outbox,
+        label: 'Outbox',
+        badge: counts.outbox,
+        selected: here == const OutboxLocation(),
+        onTap: () => _go(const OutboxLocation()),
+      ),
+    // While something is snoozed.
+    if (counts.snoozed > 0)
+      SidebarEntry(
+        icon: AppIcons.snoozed,
+        label: 'Snoozed',
+        selected: here == const SnoozedLocation(),
+        onTap: () => _go(const SnoozedLocation()),
+      ),
+    // While a sent email waits for a reply.
+    if (counts.followUps > 0)
+      SidebarEntry(
+        icon: AppIcons.waiting,
+        label: 'Waiting for a reply',
+        selected: here == const FollowUpsLocation(),
+        onTap: () => _go(const FollowUpsLocation()),
+      ),
   ];
 
-  /// The account's folders other than the inbox: standard folders first,
-  /// then the rest as a tree (depth from the folder separator).
-  static List<(StoredMailbox, int)> _folders(MailStore store, Account account) {
-    const order = [
-      SpecialUse.sent,
-      SpecialUse.drafts,
-      SpecialUse.archive,
-      SpecialUse.junk,
-      SpecialUse.trash,
-    ];
-    final all = store.mailboxes
-        .forAccount(account.id)
-        .where((m) => !m.isInbox && !m.isAppData)
-        .toList();
-    final special = [
-      for (final use in order)
-        ...all.where((m) => m.specialUse == use && m.selectable),
-    ];
-    final others = all.where((m) => !special.contains(m)).toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    int depth(StoredMailbox m) {
-      final delimiter = m.delimiter;
-      if (delimiter == null || delimiter.isEmpty) return 0;
-      final parts = m.name.split(delimiter);
-      // cPanel-style servers put every folder under "INBOX.".
-      final relative = parts.length > 1 && parts.first.toUpperCase() == 'INBOX'
-          ? parts.length - 2
-          : parts.length - 1;
-      return relative.clamp(0, 4);
-    }
-
+  /// One block per account: its inbox and folders. With several accounts
+  /// each one folds away (remembered), showing its unread count.
+  List<Widget> _accountBlocks(
+    BuildContext context,
+    MailStore store,
+    List<Account> accounts,
+    MailCounts counts,
+    MailLocation here,
+  ) {
+    final several = accounts.length > 1;
     return [
-      for (final m in special) (m, 0),
-      for (final m in others)
-        if (m.selectable ||
-            others.any((o) => o != m && o.name.startsWith(m.name)))
-          (m, depth(m)),
+      if (several)
+        const SidebarSectionHeading('Accounts')
+      else
+        const SizedBox(height: 8),
+      for (final account in accounts)
+        SidebarAccountBlock(
+          key: ValueKey('account-${account.id.value}'),
+          account: account,
+          memory: several
+              ? SidebarOpenSet(store, SidebarOpenSet.accounts)
+              : null,
+          unread: counts.perAccountUnread[account.id] ?? 0,
+          event: controller.lastEvent(account.id),
+          onNewFolder: () =>
+              NewFolderDialog.show(context, controller, account.id),
+          onRemove: () => onRemoveAccount(account),
+          onReconnect: () => onReconnectAccount(account),
+          folders: [
+            // With one account, the Inbox above is its inbox.
+            if (several)
+              SidebarEntry(
+                icon: AppIcons.inbox,
+                indent: 1,
+                label: 'Inbox',
+                badge: counts.perAccountUnread[account.id] ?? 0,
+                selected: here == InboxLocation(accountId: account.id),
+                onTap: () => _go(InboxLocation(accountId: account.id)),
+              ),
+            for (final (mailbox, depth) in sidebarFolders(store, account))
+              SidebarEntry(
+                icon: MailText.folderIcon(mailbox),
+                indent: depth + (several ? 1 : 0),
+                label: MailText.folder(mailbox),
+                badge: mailbox.specialUse == null
+                    ? counts.folderUnread[mailbox.id] ?? 0
+                    : 0,
+                selected: here == FolderLocation(mailbox.id, account.id),
+                onTap: () => _go(FolderLocation(mailbox.id, account.id)),
+              ),
+          ],
+        ),
     ];
   }
+
+  List<Widget> _footer(
+    BuildContext context,
+    SidebarColors colors,
+    List<Account> accounts,
+  ) => [
+    Divider(color: colors.selected, height: 1),
+    const SizedBox(height: 2),
+    // One line for all accounts (a single problem shows only on its
+    // account's block).
+    SidebarSyncSummary(
+      accounts: accounts,
+      eventOf: controller.lastEvent,
+      onTap: () {
+        onNavigated?.call();
+        CheckingMailSheet.show(context, controller);
+      },
+    ),
+    // Not inside a folded group, so everything the app does is one
+    // tap away (a phone's Tools tab lists it instead).
+    if (!asTab)
+      SidebarEntry(
+        icon: AppIcons.allFeatures,
+        label: 'All features',
+        onTap: () =>
+            _push(context, (_) => DiscoverPage(controller: controller)),
+      ),
+    SidebarEntry(
+      icon: AppIcons.addAccount,
+      label: 'Add account',
+      onTap: onAddAccount,
+    ),
+    const SizedBox(height: 6),
+  ];
 }
