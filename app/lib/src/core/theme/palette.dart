@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:flutter/material.dart' show Colors;
 import 'package:flutter/widgets.dart';
 
 /// The app's colours, in one place: "paper and lagoon". Warm, paper-like
@@ -25,6 +26,36 @@ abstract final class CitusPalette {
 
   /// Text on paper: a warm near-black.
   static const ink = Color(0xFF1B1A17);
+
+  /// Status colours, solid with a readable on-colour (4.5:1), except
+  /// the warning pair, which is a tinted background with its text.
+  static const successLight = Color(0xFF1F7A44);
+  static const onSuccessLight = Colors.white;
+  static const successDark = Color(0xFF4CC27F);
+  static const onSuccessDark = Color(0xFF002112);
+  static const warningLight = Color(0xFFFFF1CC);
+  static const onWarningLight = Color(0xFF5C3B00);
+  static const warningDark = Color(0xFF3D2E0A);
+  static const onWarningDark = Color(0xFFFFDFA0);
+  static const dangerLight = Color(0xFFC03535);
+  static const onDangerLight = Colors.white;
+  static const dangerDark = Color(0xFFE5645F);
+  static const onDangerDark = Color(0xFF2B0000);
+
+  /// "Synced" dot on the always-dark sidebar.
+  static const syncedOnSpruce = Color(0xFF6FD6A8);
+
+  /// Sender avatars: muted, distinct hues; white initials stay above 4.5:1.
+  static const avatars = [
+    Color(0xFF2F6F8F),
+    Color(0xFF3D7A4A),
+    Color(0xFF9A5B13),
+    Color(0xFFB03A48),
+    Color(0xFF3E5C9A),
+    Color(0xFF0F7A69),
+    Color(0xFFA23E7C),
+    Color(0xFF55636E),
+  ];
 
   /// Charts of how one total splits (the year's subscriptions): one
   /// lagoon ramp, the biggest part darkest on light and brightest on

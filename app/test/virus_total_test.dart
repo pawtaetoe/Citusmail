@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/reader/ui/link_opener.dart';
 import 'package:citusmail/src/features/reader/ui/virus_total_check.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
@@ -157,6 +158,7 @@ void main() {
     var asked = 0;
     await tester.pumpWidget(
       MaterialApp(
+        theme: CitusmailTheme.light(),
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => LinkOpener.open(

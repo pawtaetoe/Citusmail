@@ -105,6 +105,7 @@ final class Sidebar extends StatelessWidget {
           onBadge: CitusPalette.onCitrus,
           indicator: colors.primary,
           problem: colors.error,
+          synced: StatusColors.of(context).success,
         ),
       ],
     );
@@ -1076,7 +1077,7 @@ final class _FeaturePanel extends StatelessWidget {
 Color _dotOf(SidebarColors colors, SyncEvent? event) => switch (event) {
   AccountSyncFailed() => colors.problem,
   AccountSyncStarted() => colors.badge,
-  AccountSynced() => const Color(0xFF6FD6A8),
+  AccountSynced() => colors.synced,
   null => colors.muted,
 };
 
@@ -1218,7 +1219,7 @@ final class _SyncSummary extends StatelessWidget {
     } else if (failed.isEmpty &&
         accounts.every((a) => eventOf(a.id) is AccountSynced)) {
       status = accounts.length == 1 ? 'Up to date' : 'All accounts up to date';
-      dot = const Color(0xFF6FD6A8);
+      dot = colors.synced;
     }
     // A tap: notifications and how mail is checked (Instant mail).
     return Tooltip(

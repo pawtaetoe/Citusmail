@@ -480,6 +480,21 @@ abstract final class CitusmailTheme {
           onBadge: CitusPalette.onCitrus,
           indicator: CitusPalette.citrus,
           problem: const Color(0xFFFFB4A8),
+          synced: CitusPalette.syncedOnSpruce,
+        ),
+        StatusColors(
+          success: light ? CitusPalette.successLight : CitusPalette.successDark,
+          onSuccess: light
+              ? CitusPalette.onSuccessLight
+              : CitusPalette.onSuccessDark,
+          warning: light ? CitusPalette.warningLight : CitusPalette.warningDark,
+          onWarning: light
+              ? CitusPalette.onWarningLight
+              : CitusPalette.onWarningDark,
+          danger: light ? CitusPalette.dangerLight : CitusPalette.dangerDark,
+          onDanger: light
+              ? CitusPalette.onDangerLight
+              : CitusPalette.onDangerDark,
         ),
         tokens,
         ListColors(

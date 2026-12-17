@@ -16,6 +16,7 @@ final class SidebarColors extends ThemeExtension<SidebarColors> {
     required this.onBadge,
     required this.indicator,
     required this.problem,
+    required this.synced,
   });
 
   final Color background;
@@ -32,6 +33,9 @@ final class SidebarColors extends ThemeExtension<SidebarColors> {
   /// Sync problems (readable on [background]).
   final Color problem;
 
+  /// An account that synced (readable on [background]).
+  final Color synced;
+
   static SidebarColors of(BuildContext context) =>
       Theme.of(context).extension<SidebarColors>()!;
 
@@ -40,6 +44,36 @@ final class SidebarColors extends ThemeExtension<SidebarColors> {
 
   @override
   SidebarColors lerp(SidebarColors? other, double t) => other ?? this;
+}
+
+/// Status colors beside the color scheme's primary and error: success and
+/// danger are solid (with their on-colors), warning is a tinted banner
+/// background with its text color.
+final class StatusColors extends ThemeExtension<StatusColors> {
+  const StatusColors({
+    required this.success,
+    required this.onSuccess,
+    required this.warning,
+    required this.onWarning,
+    required this.danger,
+    required this.onDanger,
+  });
+
+  final Color success;
+  final Color onSuccess;
+  final Color warning;
+  final Color onWarning;
+  final Color danger;
+  final Color onDanger;
+
+  static StatusColors of(BuildContext context) =>
+      Theme.of(context).extension<StatusColors>()!;
+
+  @override
+  StatusColors copyWith() => this;
+
+  @override
+  StatusColors lerp(StatusColors? other, double t) => other ?? this;
 }
 
 /// Colors of the message list.

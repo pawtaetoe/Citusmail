@@ -319,19 +319,22 @@ final class _MessageTileState extends State<MessageTile> {
     );
 
     if (!_touch || widget.selecting) return row;
+    final status = StatusColors.of(context);
     final canArchive =
         _c.archiveFor(_m)?.id != null && _c.archiveFor(_m)!.id != _m.mailboxId;
     return Dismissible(
       key: ValueKey('swipe-${_m.id.value}'),
       background: _SwipeBackground(
         alignment: Alignment.centerLeft,
-        color: canArchive ? const Color(0xFF2E9E5B) : colors.primary,
+        color: canArchive ? status.success : colors.primary,
+        onColor: canArchive ? status.onSuccess : colors.onPrimary,
         icon: canArchive ? AppIcons.archive : AppIcons.markRead,
         label: canArchive ? 'Archive' : (_m.flags.seen ? 'Unread' : 'Read'),
       ),
-      secondaryBackground: const _SwipeBackground(
+      secondaryBackground: _SwipeBackground(
         alignment: Alignment.centerRight,
-        color: Color(0xFFD64545),
+        color: status.danger,
+        onColor: status.onDanger,
         icon: AppIcons.delete,
         label: 'Delete',
       ),
@@ -662,12 +665,14 @@ final class _SwipeBackground extends StatelessWidget {
   const _SwipeBackground({
     required this.alignment,
     required this.color,
+    required this.onColor,
     required this.icon,
     required this.label,
   });
 
   final Alignment alignment;
   final Color color;
+  final Color onColor;
   final IconData icon;
   final String label;
 
@@ -679,14 +684,11 @@ final class _SwipeBackground extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: Colors.white),
+        Icon(icon, color: onColor),
         const SizedBox(width: 8),
         Text(
           label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(color: onColor, fontWeight: FontWeight.w600),
         ),
       ],
     ),
