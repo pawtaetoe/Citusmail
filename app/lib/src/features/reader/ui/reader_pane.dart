@@ -761,7 +761,12 @@ final class _OriginalDialog extends StatelessWidget {
                   ],
                 ),
               ),
+              // Under the title, not spread across the wide dialog: 4 plus
+              // the tab's own 16 lines the first label up with it.
               const TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                padding: EdgeInsets.symmetric(horizontal: CitusSpace.xs),
                 tabs: [
                   Tab(text: 'Headers'),
                   Tab(text: 'Source'),

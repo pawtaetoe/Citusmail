@@ -247,9 +247,14 @@ final class _MenuLayout extends FlowDelegate {
     final below = area.bottom - trigger.bottom - gap;
     final above = trigger.top - gap - area.top;
     final flip = panel.height > below && above > below;
-    final left = at == null && textDirection == TextDirection.rtl
-        ? trigger.right - panel.width
-        : trigger.left;
+    final rtl = textDirection == TextDirection.rtl;
+    // Under a trigger it lines up with the trigger's start edge, or its
+    // end edge when it would run out of the window on that side.
+    final overflows = rtl
+        ? trigger.right - panel.width < area.left
+        : trigger.left + panel.width > area.right;
+    final alignRight = at == null && rtl != overflows;
+    final left = alignRight ? trigger.right - panel.width : trigger.left;
     final x = clampDouble(
       left,
       area.left,
@@ -265,7 +270,7 @@ final class _MenuLayout extends FlowDelegate {
     final transform = Matrix4.identity()..translateByDouble(x, y, 0, 1);
     if (!reduced) {
       // Grows from the edge nearest the trigger.
-      final originX = textDirection == TextDirection.rtl ? panel.width : 0.0;
+      final originX = alignRight ? panel.width : 0.0;
       final originY = flip ? panel.height : 0.0;
       final offset = (1 - t) * _slide * (flip ? 1 : -1);
       final scale = 0.95 + 0.05 * t;

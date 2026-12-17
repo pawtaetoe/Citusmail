@@ -174,6 +174,48 @@ final class _SnoozePanel extends StatelessWidget {
   }
 }
 
+/// A day from [firstDate] to [lastDate], in the picker's upright layout
+/// whenever the window is tall enough (the wide one wraps its header).
+Future<DateTime?> pickDay(
+  BuildContext context, {
+  required DateTime initialDate,
+  required DateTime firstDate,
+  required DateTime lastDate,
+  required String helpText,
+}) => showDatePicker(
+  context: context,
+  initialDate: initialDate,
+  firstDate: firstDate,
+  lastDate: lastDate,
+  helpText: helpText,
+  fieldLabelText: 'Date',
+  builder: (context, child) {
+    // The field comes filled in: no label floating in its border (the
+    // label still names it for screen readers). The picker's own theme
+    // can't set this, so it is set around it.
+    final theme = Theme.of(context);
+    Widget picker = Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          floatingLabelBehavior: FloatingLabelBehavior.never,
+        ),
+      ),
+      child: child!,
+    );
+    final media = MediaQuery.of(context);
+    final size = media.size;
+    // The picker reads its layout from the window's shape: a square one
+    // reads as upright. The upright calendar is 568 tall, plus insets.
+    if (size.width > size.height && size.height >= 616) {
+      picker = MediaQuery(
+        data: media.copyWith(size: Size.square(size.height)),
+        child: picker,
+      );
+    }
+    return picker;
+  },
+);
+
 /// "Pick date & time": a date, then a time of day (8:00 to start with),
 /// up to a year ahead. Null if the user closed either, or picked a time
 /// that has passed (then says so). Shared by snoozing and Send later.
@@ -185,8 +227,8 @@ Future<DateTime?> pickDateTime(
   required String timeHelp,
 }) async {
   final start = current ?? now.add(const Duration(days: 1));
-  final date = await showDatePicker(
-    context: context,
+  final date = await pickDay(
+    context,
     initialDate: start.isAfter(now) ? start : now,
     firstDate: DateTime(now.year, now.month, now.day),
     lastDate: DateTime(now.year + 1, now.month, now.day),

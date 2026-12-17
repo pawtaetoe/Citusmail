@@ -253,6 +253,9 @@ abstract final class CitusmailTheme {
       return null;
     });
     final muted = text.bodySmall?.copyWith(color: tokens.mutedForeground);
+    // A quiet fill that still shows on a popover (in the dark, muted is
+    // the popover's own colour).
+    final well = light ? tokens.muted : colors.surfaceContainerHighest;
 
     return base.copyWith(
       textTheme: text,
@@ -392,7 +395,7 @@ abstract final class CitusmailTheme {
         hourMinuteColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? colors.primaryContainer
-              : tokens.muted,
+              : well,
         ),
         hourMinuteTextColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -406,7 +409,7 @@ abstract final class CitusmailTheme {
               ? colors.primaryContainer
               : Colors.transparent,
         ),
-        dialBackgroundColor: tokens.muted,
+        dialBackgroundColor: well,
         dialHandColor: colors.primary,
         entryModeIconColor: tokens.mutedForeground,
         inputDecorationTheme: input,
@@ -475,7 +478,7 @@ abstract final class CitusmailTheme {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: colors.primary,
-        linearTrackColor: tokens.muted,
+        linearTrackColor: well,
         circularTrackColor: Colors.transparent,
         linearMinHeight: 3,
         borderRadius: const BorderRadius.all(Radius.circular(radiusMark)),
