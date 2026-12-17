@@ -186,12 +186,8 @@ final class Sidebar extends StatelessWidget {
                             appName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: colors.text,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.2,
-                            ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(color: colors.text),
                           ),
                         ),
                         ValueListenableBuilder(
@@ -556,12 +552,12 @@ final class _SectionHeading extends StatelessWidget {
 
   /// Small, muted, a little spaced: also the style of the folding group
   /// headings below the accounts.
-  static TextStyle style(SidebarColors colors) => TextStyle(
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.4,
-  );
+  static TextStyle? style(BuildContext context) =>
+      Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: SidebarColors.of(context).muted,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.4,
+      );
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -572,7 +568,7 @@ final class _SectionHeading extends StatelessWidget {
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: style(SidebarColors.of(context)),
+        style: style(context),
       ),
     ),
   );
@@ -600,11 +596,8 @@ final class _Count extends StatelessWidget {
         builder: (context, count) => Text(
           count > 999 ? '999+' : '$count',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: colors.onBadge,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(color: colors.onBadge, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -702,23 +695,23 @@ final class _Entry extends StatelessWidget {
                                 label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: colors.text,
-                                  fontSize: 14,
-                                  fontWeight: bold || selected
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                ),
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: colors.text,
+                                      fontWeight: bold || selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                    ),
                               ),
                               if (detail != null)
                                 Text(
                                   detail!,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: detailColor ?? colors.muted,
-                                    fontSize: 12.5,
-                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: detailColor ?? colors.muted,
+                                      ),
                                 ),
                             ],
                           ),
@@ -943,12 +936,9 @@ final class _FoldHeader extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: heading
-                          ? _SectionHeading.style(colors)
-                          : TextStyle(
-                              color: colors.text,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                            ),
+                          ? _SectionHeading.style(context)
+                          : Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(color: colors.text),
                     ),
                   ),
                   if (problem != null)
@@ -956,7 +946,8 @@ final class _FoldHeader extends StatelessWidget {
                       problem,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.problem, fontSize: 12),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.problem),
                     ),
                 ],
               ),

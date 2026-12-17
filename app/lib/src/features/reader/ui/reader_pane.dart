@@ -781,11 +781,8 @@ final class _OriginalDialog extends StatelessWidget {
                         padding: const EdgeInsets.all(16),
                         child: SelectableText(
                           body + (cut && body == text ? '\n[…]' : ''),
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12.5,
-                            height: 1.4,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(fontFamily: 'monospace'),
                         ),
                       ),
                   ],

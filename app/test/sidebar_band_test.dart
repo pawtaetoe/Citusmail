@@ -43,7 +43,7 @@ void main() {
       final text = tester.widget<Text>(
         find.descendant(of: sidebar, matching: find.text(heading)),
       );
-      expect(text.style?.fontSize, 12, reason: heading);
+      expect(text.style?.fontSize, 12.5, reason: heading);
       expect(text.style?.color, colors.muted, reason: heading);
     }
     // No tinted, bordered box around them.

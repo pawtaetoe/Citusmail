@@ -556,7 +556,7 @@ class _Progress extends StatelessWidget {
                 color: i <= done
                     ? scheme.primary
                     : CitusTokens.of(context).border,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
               ),
             ),
           ),

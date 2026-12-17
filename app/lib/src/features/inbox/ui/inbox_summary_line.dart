@@ -194,7 +194,6 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
       final style = theme.textTheme.bodySmall?.copyWith(
-        fontSize: 13,
         color: colors.onSurfaceVariant,
         height: 1.3,
       );
