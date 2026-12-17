@@ -10,6 +10,7 @@ import '../core/theme/app_icons.dart';
 import '../core/theme/appearance.dart';
 import '../core/theme/citusmail_theme.dart';
 import '../core/theme/scrolling.dart';
+import '../core/widgets/compact_notices.dart';
 import '../core/widgets/ui/ui.dart';
 import '../features/accounts/state/new_setup.dart';
 import '../features/accounts/state/setup_controller.dart';
