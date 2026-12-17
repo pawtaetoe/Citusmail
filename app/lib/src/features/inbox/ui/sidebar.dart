@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
-import 'package:mail_sync/mail_sync.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/text/mail_text.dart';
@@ -30,6 +29,10 @@ import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/settings_page.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
+import 'sidebar_account_block.dart';
+import 'sidebar_entries.dart';
+import 'sidebar_feature_panel.dart';
+import 'sidebar_fold.dart';
 
 /// The dark navigation column: the Smart Inbox and pins, each account's
 /// inbox and folders, then pages about your mail ("Found in your mail",
@@ -77,7 +80,7 @@ final class Sidebar extends StatelessWidget {
       controller.accountsChanged,
     ]),
     builder: (context, _) => asTab
-        ? _Tall(
+        ? SidebarTall(
             child: Theme(
               data: _tabTheme(context),
               child: Builder(builder: _build),
@@ -131,7 +134,7 @@ final class Sidebar extends StatelessWidget {
       const SizedBox(height: 2),
       // One line for all accounts (a single problem shows only on its
       // account's block).
-      _SyncSummary(
+      SidebarSyncSummary(
         accounts: accounts,
         eventOf: controller.lastEvent,
         onTap: () {
@@ -142,7 +145,7 @@ final class Sidebar extends StatelessWidget {
       // Not inside a folded group, so everything the app does is one
       // tap away (a phone's Tools tab lists it instead).
       if (!asTab)
-        _Entry(
+        SidebarEntry(
           icon: AppIcons.allFeatures,
           label: 'All features',
           onTap: () {
@@ -154,7 +157,7 @@ final class Sidebar extends StatelessWidget {
             );
           },
         ),
-      _Entry(
+      SidebarEntry(
         icon: AppIcons.addAccount,
         label: 'Add account',
         onTap: onAddAccount,
@@ -259,7 +262,7 @@ final class Sidebar extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 2, bottom: 8),
                         children: [
                           if (!asTab) ...[
-                            _Entry(
+                            SidebarEntry(
                               icon: AppIcons.inbox,
                               label: 'Inbox',
                               bold: true,
@@ -267,14 +270,14 @@ final class Sidebar extends StatelessWidget {
                               selected: here == const InboxLocation(),
                               onTap: () => go(const InboxLocation()),
                             ),
-                            _Entry(
+                            SidebarEntry(
                               icon: AppIcons.pins,
                               label: 'Pins',
                               selected: here == const PinsLocation(),
                               onTap: () => go(const PinsLocation()),
                             ),
                             // Everything dated in the mail, on its own page.
-                            _Entry(
+                            SidebarEntry(
                               icon: AppIcons.calendar,
                               label: 'Calendar',
                               onTap: () {
@@ -289,7 +292,7 @@ final class Sidebar extends StatelessWidget {
                             ),
                           ],
                           if (counts.outbox > 0)
-                            _Entry(
+                            SidebarEntry(
                               icon: AppIcons.outbox,
                               label: 'Outbox',
                               badge: counts.outbox,
@@ -298,7 +301,7 @@ final class Sidebar extends StatelessWidget {
                             ),
                           // While something is snoozed.
                           if (counts.snoozed > 0)
-                            _Entry(
+                            SidebarEntry(
                               icon: AppIcons.snoozed,
                               label: 'Snoozed',
                               selected: here == const SnoozedLocation(),
@@ -306,25 +309,28 @@ final class Sidebar extends StatelessWidget {
                             ),
                           // While a sent email waits for a reply.
                           if (counts.followUps > 0)
-                            _Entry(
+                            SidebarEntry(
                               icon: AppIcons.waiting,
                               label: 'Waiting for a reply',
                               selected: here == const FollowUpsLocation(),
                               onTap: () => go(const FollowUpsLocation()),
                             ),
                           if (several)
-                            const _SectionHeading('Accounts')
+                            const SidebarSectionHeading('Accounts')
                           else
                             const SizedBox(height: 8),
                           // One block per account: its inbox and folders.
                           // With several accounts each one folds away
                           // (remembered), showing its unread count.
                           for (final account in accounts)
-                            _AccountBlock(
+                            SidebarAccountBlock(
                               key: ValueKey('account-${account.id.value}'),
                               account: account,
                               memory: several
-                                  ? _OpenSet(store, _OpenSet.accounts)
+                                  ? SidebarOpenSet(
+                                      store,
+                                      SidebarOpenSet.accounts,
+                                    )
                                   : null,
                               unread: counts.perAccountUnread[account.id] ?? 0,
                               event: controller.lastEvent(account.id),
@@ -339,7 +345,7 @@ final class Sidebar extends StatelessWidget {
                                 // With one account, the Inbox above is its
                                 // inbox.
                                 if (several)
-                                  _Entry(
+                                  SidebarEntry(
                                     icon: AppIcons.inbox,
                                     indent: 1,
                                     label: 'Inbox',
@@ -357,7 +363,7 @@ final class Sidebar extends StatelessWidget {
                                   store,
                                   account,
                                 ))
-                                  _Entry(
+                                  SidebarEntry(
                                     icon: MailText.folderIcon(mailbox),
                                     indent: depth + (several ? 1 : 0),
                                     label: MailText.folder(mailbox),
@@ -375,8 +381,11 @@ final class Sidebar extends StatelessWidget {
                             ),
                           // Pages about your mail, apart from the places to
                           // read it.
-                          _FeaturePanel(
-                            memory: _OpenSet(store, _OpenSet.groups),
+                          SidebarFeaturePanel(
+                            memory: SidebarOpenSet(
+                              store,
+                              SidebarOpenSet.groups,
+                            ),
                             groups: [
                               for (final group in _featureGroups())
                                 if (!asTab || !_onToolsTab.contains(group.id))
@@ -411,7 +420,7 @@ final class Sidebar extends StatelessWidget {
 
   /// The pages below the accounts, in folding groups. Adding a page is
   /// one line here (and one in features.dart, for the phone's Tools tab).
-  List<_FeatureGroup> _featureGroups() => [
+  List<SidebarFeatureGroup> _featureGroups() => [
     (
       id: _foundGroup,
       title: 'Found in your mail',
@@ -507,722 +516,5 @@ final class Sidebar extends StatelessWidget {
             others.any((o) => o != m && o.name.startsWith(m.name)))
           (m, depth(m)),
     ];
-  }
-}
-
-/// One size for every row, icon and step of indentation in the sidebar,
-/// so it reads as one list.
-abstract final class _Size {
-  /// Height of an entry or a folding header (and so its tap target).
-  static const row = 40.0;
-
-  /// [row], or taller on the phone's Folders tab, for the thumb.
-  static double rowOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_Tall>() == null ? row : 48;
-
-  static const icon = 20.0;
-  static const iconGap = 12.0;
-
-  /// One level of nesting (a folder in a folder, an entry in a group).
-  static const indent = 16.0;
-
-  /// From the row's edge to its icon or chevron.
-  static const start = 12.0;
-
-  /// From the row's edge to its count.
-  static const end = 10.0;
-
-  /// How long folding takes: enough to see where things went.
-  static const fold = CitusMotion.fold;
-}
-
-/// Marks the phone's Folders tab, where rows are taller.
-final class _Tall extends InheritedWidget {
-  const _Tall({required super.child});
-
-  @override
-  bool updateShouldNotify(_Tall oldWidget) => false;
-}
-
-/// A small, muted label over a group of entries.
-final class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.text);
-
-  final String text;
-
-  /// Small, muted, a little spaced: also the style of the folding group
-  /// headings below the accounts.
-  static TextStyle? style(BuildContext context) =>
-      Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: SidebarColors.of(context).muted,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.4,
-      );
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 12, 12, 2),
-    child: Semantics(
-      header: true,
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: style(context),
-      ),
-    ),
-  );
-}
-
-/// An unread count, right-aligned in its row. Large ones read "999+".
-final class _Count extends StatelessWidget {
-  const _Count(this.count);
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = SidebarColors.of(context);
-    return Container(
-      constraints: const BoxConstraints(minWidth: 24),
-      margin: const EdgeInsets.only(left: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: colors.badge,
-        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-      ),
-      child: CountSwitcher(
-        count: count,
-        builder: (context, count) => Text(
-          count > 999 ? '999+' : '$count',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelMedium
-              ?.copyWith(color: colors.onBadge, fontWeight: FontWeight.w600),
-        ),
-      ),
-    );
-  }
-}
-
-/// A place to go: an icon, a label and an unread count.
-final class _Entry extends StatelessWidget {
-  const _Entry({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.indent = 0,
-    this.badge = 0,
-    this.selected = false,
-    this.bold = false,
-    this.detail,
-    this.detailColor,
-    this.dot,
-  });
-
-  final IconData icon;
-  final String label;
-
-  /// A short second line under [label] (a status), in [detailColor].
-  final String? detail;
-  final Color? detailColor;
-
-  /// A status dot at the end of the row.
-  final Color? dot;
-  final int indent;
-  final int badge;
-  final bool selected;
-  final bool bold;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = SidebarColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        child: Material(
-          color: selected ? colors.selected : Colors.transparent,
-          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            hoverColor: colors.hover,
-            focusColor: colors.selected,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: _Size.rowOf(context)),
-              child: Stack(
-                alignment: AlignmentDirectional.centerStart,
-                children: [
-                  // Where you are, without relying on colour alone.
-                  if (selected)
-                    Positioned(
-                      left: 0,
-                      top: 9,
-                      bottom: 9,
-                      child: Container(
-                        width: 3,
-                        decoration: BoxDecoration(
-                          color: colors.indicator,
-                          borderRadius: BorderRadius.circular(
-                            CitusTokens.radiusMark,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      _Size.start + indent * _Size.indent,
-                      6,
-                      _Size.end,
-                      6,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          icon,
-                          size: _Size.icon,
-                          color: selected ? colors.text : colors.muted,
-                        ),
-                        const SizedBox(width: _Size.iconGap),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: colors.text,
-                                      fontWeight: bold || selected
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                    ),
-                              ),
-                              if (detail != null)
-                                Text(
-                                  detail!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: detailColor ?? colors.muted,
-                                      ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (dot != null)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsetsDirectional.only(start: 8),
-                            decoration: BoxDecoration(
-                              color: dot,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        if (badge > 0) _Count(badge),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Which folding parts of the sidebar are open, remembered in the
-/// settings store as a list of ids. Everything starts folded.
-final class _OpenSet {
-  const _OpenSet(this.store, this.setting);
-
-  /// Account ids.
-  static const accounts = StringListSetting('ui.openAccounts');
-
-  /// Feature group ids ("found", "tools").
-  static const groups = StringListSetting('ui.openSidebarGroups');
-
-  final MailStore store;
-  final StringListSetting setting;
-
-  Set<String> _read() => setting.read(store.settings).toSet();
-
-  bool contains(String id) => _read().contains(id);
-
-  void set(String id, {required bool open}) {
-    final ids = _read();
-    open ? ids.add(id) : ids.remove(id);
-    setting.write(store.settings, ids.toList());
-  }
-}
-
-/// A header and the entries under it, folding away the same way
-/// everywhere: the chevron turns, the entries slide in or out, and the
-/// choice is remembered in [memory] (null: it doesn't fold). Folded, the
-/// entry being shown stays in sight, so it's clear where the list comes
-/// from.
-final class _Fold extends StatefulWidget {
-  const _Fold({
-    super.key,
-    required this.memory,
-    required this.id,
-    required this.header,
-    required this.children,
-  });
-
-  final _OpenSet? memory;
-  final String id;
-
-  /// The header, given whether it's open and how to fold it (null when it
-  /// doesn't fold).
-  final Widget Function(bool open, VoidCallback? toggle) header;
-  final List<Widget> children;
-
-  @override
-  State<_Fold> createState() => _FoldState();
-}
-
-final class _FoldState extends State<_Fold> {
-  late bool _open = widget.memory?.contains(widget.id) ?? true;
-
-  /// Scrolls what was just opened into view once it has slid open.
-  bool _reveal = false;
-
-  void _toggle() {
-    setState(() => _open = !_open);
-    _reveal = _open;
-    widget.memory?.set(widget.id, open: _open);
-  }
-
-  void _revealOpened() {
-    if (!_reveal) return;
-    _reveal = false;
-    // After this frame's layout, when the new size is known.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final scrollable = Scrollable.maybeOf(context);
-      final height = context.size?.height;
-      if (scrollable == null || height == null) return;
-      // All of it if it fits; otherwise its header at the top.
-      final fits = height <= scrollable.position.viewportDimension;
-      Scrollable.ensureVisible(
-        context,
-        duration: CitusMotion.of(context, _Size.fold),
-        alignmentPolicy: fits
-            ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
-            : ScrollPositionAlignmentPolicy.explicit,
-      );
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final foldable = widget.memory != null;
-    final open = !foldable || _open;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        widget.header(open, foldable ? _toggle : null),
-        AnimatedSize(
-          duration: CitusMotion.of(context, _Size.fold),
-          curve: CitusMotion.standard,
-          alignment: Alignment.topCenter,
-          onEnd: _revealOpened,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: open
-                ? widget.children
-                : [
-                    for (final child in widget.children)
-                      if (child is _Entry && child.selected) child,
-                  ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The header of a [_Fold]: a turning chevron, then [leading] (an
-/// account's status dot), the title (cut short, with a tooltip, when
-/// long), a problem on a second line, and a count. Screen readers hear
-/// "Show …" or "Hide …"; Enter or Space folds it.
-final class _FoldHeader extends StatelessWidget {
-  const _FoldHeader({
-    required this.title,
-    required this.what,
-    required this.open,
-    required this.onToggle,
-    this.tooltip,
-    this.leading,
-    this.problem,
-    this.badge = 0,
-    this.trailing,
-    this.heading = false,
-  });
-
-  final String title;
-
-  /// What folds, for screen readers: "Show $what".
-  final String what;
-
-  /// A group heading (small, muted, like [_SectionHeading]) rather than
-  /// an account's name.
-  final bool heading;
-  final bool open;
-
-  /// Null when it doesn't fold: then it is a plain heading.
-  final VoidCallback? onToggle;
-  final String? tooltip;
-  final Widget? leading;
-  final String? problem;
-  final int badge;
-
-  /// Beside the header, outside the folding part (an account's menu).
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = SidebarColors.of(context);
-    final foldable = onToggle != null;
-    final problem = this.problem;
-    final row = ConstrainedBox(
-      constraints: BoxConstraints(minHeight: _Size.rowOf(context)),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          _Size.start,
-          4,
-          trailing == null ? _Size.end : 0,
-          4,
-        ),
-        child: Row(
-          children: [
-            if (foldable) ...[
-              AnimatedRotation(
-                turns: open ? 0 : -0.25,
-                duration: CitusMotion.of(context, _Size.fold),
-                child: Icon(
-                  AppIcons.expand,
-                  size: _Size.icon,
-                  color: colors.muted,
-                ),
-              ),
-              const SizedBox(width: _Size.iconGap - 4),
-            ],
-            if (leading case final leading?) ...[
-              leading,
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Tooltip(
-                    message: tooltip ?? title,
-                    excludeFromSemantics: true,
-                    waitDuration: const Duration(milliseconds: 600),
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: heading
-                          ? _SectionHeading.style(context)
-                          : Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: colors.text),
-                    ),
-                  ),
-                  if (problem != null)
-                    Text(
-                      problem,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: colors.problem),
-                    ),
-                ],
-              ),
-            ),
-            if (badge > 0) _Count(badge),
-          ],
-        ),
-      ),
-    );
-    final value = [if (badge > 0) '$badge unread', ?problem].join(', ');
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              container: true,
-              button: foldable,
-              header: !foldable,
-              expanded: foldable ? open : null,
-              label: foldable ? '${open ? 'Hide' : 'Show'} $what' : title,
-              value: value.isEmpty ? null : value,
-              excludeSemantics: true,
-              onTap: onToggle,
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-                clipBehavior: Clip.antiAlias,
-                child: foldable
-                    ? InkWell(
-                        hoverColor: colors.hover,
-                        focusColor: colors.selected,
-                        onTap: onToggle,
-                        child: row,
-                      )
-                    : row,
-              ),
-            ),
-          ),
-          ?trailing,
-        ],
-      ),
-    );
-  }
-}
-
-/// A page the sidebar opens (Subscriptions, Clean up…).
-typedef _Feature = ({IconData icon, String label, WidgetBuilder page});
-
-/// A folding group of pages, such as "Tools".
-typedef _FeatureGroup = ({String id, String title, List<_Feature> pages});
-
-/// Pages about your mail, apart from the places to read it: below the
-/// accounts, under small muted headings, so they read as features, not
-/// folders. Each group folds (folded at first; remembered).
-final class _FeaturePanel extends StatelessWidget {
-  const _FeaturePanel({
-    required this.memory,
-    required this.groups,
-    required this.onOpen,
-  });
-
-  final _OpenSet memory;
-  final List<_FeatureGroup> groups;
-  final void Function(WidgetBuilder page) onOpen;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: CitusSpace.l),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final group in groups)
-          _Fold(
-            key: ValueKey('group-${group.id}'),
-            memory: memory,
-            id: group.id,
-            header: (open, toggle) => _FoldHeader(
-              title: group.title,
-              what: group.title,
-              open: open,
-              onToggle: toggle,
-              heading: true,
-            ),
-            children: [
-              for (final page in group.pages)
-                _Entry(
-                  icon: page.icon,
-                  label: page.label,
-                  indent: 1,
-                  onTap: () => onOpen(page.page),
-                ),
-            ],
-          ),
-      ],
-    ),
-  );
-}
-
-/// What an account's last sync says, in a few words, and whether it is a
-/// problem.
-(String, bool) _statusOf(Account account, SyncEvent? event) => switch (event) {
-  AccountSyncStarted() => ('Checking for mail…', false),
-  AccountSyncFailed(:final failure) => (
-    switch (failure.kind) {
-      SyncFailureKind.authentication =>
-        account.usesOAuth ? 'Sign-in ended' : 'Password not accepted',
-      SyncFailureKind.security => 'Connection refused for security',
-      SyncFailureKind.network => 'Offline, retrying',
-      SyncFailureKind.server => 'Server problem',
-    },
-    true,
-  ),
-  AccountSynced() => ('Up to date', false),
-  null => ('', false),
-};
-
-Color _dotOf(SidebarColors colors, SyncEvent? event) => switch (event) {
-  AccountSyncFailed() => colors.problem,
-  AccountSyncStarted() => colors.badge,
-  AccountSynced() => colors.synced,
-  null => colors.muted,
-};
-
-/// An account's inbox and folders under a header with its address, status
-/// dot and menu (new folder, sign in again, remove). With several
-/// accounts the block folds away (remembered), its header showing the
-/// account's unread count; a sync problem shows there too.
-final class _AccountBlock extends StatelessWidget {
-  const _AccountBlock({
-    super.key,
-    required this.account,
-    required this.memory,
-    required this.unread,
-    required this.event,
-    required this.folders,
-    required this.onNewFolder,
-    required this.onRemove,
-    required this.onReconnect,
-  });
-
-  final Account account;
-
-  /// Where its folding is remembered; null when it doesn't fold (one
-  /// account).
-  final _OpenSet? memory;
-  final int unread;
-  final SyncEvent? event;
-  final List<Widget> folders;
-  final VoidCallback onNewFolder;
-  final VoidCallback onRemove;
-  final VoidCallback onReconnect;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = SidebarColors.of(context);
-    final (status, problem) = _statusOf(account, event);
-    final name = account.displayName ?? account.email;
-    return _Fold(
-      memory: memory,
-      id: '${account.id.value}',
-      header: (open, toggle) => _FoldHeader(
-        title: name,
-        what: 'folders of $name',
-        tooltip: name == account.email ? name : '$name <${account.email}>',
-        open: open,
-        onToggle: toggle,
-        // While folded; open, its Inbox shows it.
-        badge: toggle != null && !open ? unread : 0,
-        problem: problem ? status : null,
-        leading: Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: _dotOf(colors, event),
-            shape: BoxShape.circle,
-          ),
-        ),
-        trailing: CitusMenu(
-          items: [
-            CitusMenuItem(
-              icon: AppIcons.folder,
-              onSelected: onNewFolder,
-              child: const Text('New folder'),
-            ),
-            CitusMenuItem(
-              icon: AppIcons.signIn,
-              onSelected: onReconnect,
-              child: Text(
-                account.usesOAuth ? 'Sign in again' : 'Update password',
-              ),
-            ),
-            const CitusMenuSeparator(),
-            CitusMenuItem(
-              icon: AppIcons.delete,
-              destructive: true,
-              onSelected: onRemove,
-              child: const Text('Remove account'),
-            ),
-          ],
-          builder: (context, menu) => IconButton(
-            tooltip: 'Account',
-            icon: Icon(
-              AppIcons.moreHorizontal,
-              size: _Size.icon,
-              color: colors.muted,
-            ),
-            style: IconButton.styleFrom(
-              fixedSize: Size.square(_Size.rowOf(context)),
-              minimumSize: Size.square(_Size.rowOf(context)),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            onPressed: menu.toggleOpen,
-          ),
-        ),
-      ),
-      children: folders,
-    );
-  }
-}
-
-/// The accounts' sync status in one line: "All accounts up to date", or
-/// how many accounts need looking at. A single account's problem is not
-/// repeated here: its block shows it.
-final class _SyncSummary extends StatelessWidget {
-  const _SyncSummary({
-    required this.accounts,
-    required this.eventOf,
-    required this.onTap,
-  });
-
-  final List<Account> accounts;
-  final SyncEvent? Function(AccountId accountId) eventOf;
-
-  /// Notifications and how mail is checked.
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = SidebarColors.of(context);
-    if (accounts.isEmpty) return const SizedBox.shrink();
-    final failed = [
-      for (final a in accounts)
-        if (eventOf(a.id) is AccountSyncFailed) a,
-    ];
-    final checking = accounts.any((a) => eventOf(a.id) is AccountSyncStarted);
-    // A row like the ones around it ("Notification settings", not the
-    // Inbox's Notifications section); a status
-    // only when it says something (one failed account says so on its
-    // own block, right under its address).
-    String? status;
-    Color? dot;
-    if (failed.length > 1) {
-      status = '${failed.length} accounts need attention';
-      dot = colors.problem;
-    } else if (failed.isEmpty && checking) {
-      status = 'Checking for mail…';
-      dot = colors.badge;
-    } else if (failed.isEmpty &&
-        accounts.every((a) => eventOf(a.id) is AccountSynced)) {
-      status = accounts.length == 1 ? 'Up to date' : 'All accounts up to date';
-      dot = colors.synced;
-    }
-    // A tap: notifications and how mail is checked (Instant mail).
-    return Tooltip(
-      message: 'Notifications and checking mail',
-      child: _Entry(
-        icon: AppIcons.notifications,
-        label: 'Notification settings',
-        detail: status,
-        detailColor: failed.length > 1 ? colors.problem : null,
-        dot: dot,
-        onTap: onTap,
-      ),
-    );
   }
 }
