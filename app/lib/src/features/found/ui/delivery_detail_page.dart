@@ -104,10 +104,10 @@ final class DeliveryDetailPage extends StatelessWidget {
             DetailFact(
               label: 'Tracking',
               value: tracking,
-              trailing: IconButton(
+              trailing: CitusButton.icon(
                 tooltip: 'Copy tracking number',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(AppIcons.copy, size: 18),
+                size: CitusSize.sm,
+                icon: AppIcons.copy,
                 onPressed: () => _copy(context, tracking),
               ),
               onTap: () => _copy(context, tracking),

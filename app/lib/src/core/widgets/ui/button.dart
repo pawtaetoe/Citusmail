@@ -267,7 +267,7 @@ final class CitusButton extends StatelessWidget {
         ? null
         : Icon(icon);
     final Widget content = _iconOnly
-        ? lead!
+        ? Semantics(label: tooltip, child: lead)
         : Row(
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,

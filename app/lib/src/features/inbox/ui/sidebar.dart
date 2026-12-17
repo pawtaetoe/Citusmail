@@ -196,19 +196,16 @@ final class Sidebar extends StatelessWidget {
                         ValueListenableBuilder(
                           valueListenable: controller.services.lock.isOn,
                           builder: (context, on, _) => on
-                              ? IconButton(
+                              ? CitusButton.icon(
                                   tooltip: 'Lock now',
-                                  icon: Icon(
-                                    AppIcons.lock,
-                                    color: colors.muted,
-                                  ),
+                                  icon: AppIcons.lock,
                                   onPressed: controller.services.lock.lockNow,
                                 )
                               : const SizedBox.shrink(),
                         ),
-                        IconButton(
+                        CitusButton.icon(
                           tooltip: 'Settings',
-                          icon: Icon(AppIcons.settings, color: colors.muted),
+                          icon: AppIcons.settings,
                           onPressed: () {
                             onNavigated?.call();
                             Navigator.of(context).push(
@@ -223,22 +220,11 @@ final class Sidebar extends StatelessWidget {
                             );
                           },
                         ),
-                        IconButton(
+                        CitusButton.icon(
                           tooltip: 'Check for new mail',
-                          onPressed: syncing ? null : controller.syncNow,
-                          icon: syncing
-                              // Turns every frame while mail is checked:
-                              // only this is painted again.
-                              ? RepaintBoundary(
-                                  child: SizedBox.square(
-                                    dimension: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: colors.muted,
-                                    ),
-                                  ),
-                                )
-                              : Icon(AppIcons.sync, color: colors.muted),
+                          onPressed: controller.syncNow,
+                          loading: syncing,
+                          icon: AppIcons.sync,
                         ),
                       ],
                     ),

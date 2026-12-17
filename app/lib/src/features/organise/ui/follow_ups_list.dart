@@ -324,10 +324,9 @@ final class FollowUpTile extends StatelessWidget {
                       child: const Text('Done'),
                     )
                   else
-                    IconButton(
+                    CitusButton.icon(
                       tooltip: 'Cancel reminder',
-                      icon: const Icon(AppIcons.close),
-                      color: muted,
+                      icon: AppIcons.close,
                       onPressed: () => controller.endFollowUp(_f),
                     ),
                   CitusMenuButton(

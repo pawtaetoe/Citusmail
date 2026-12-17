@@ -92,10 +92,10 @@ final class EventDetailPage extends StatelessWidget {
         DetailFact.wide(
           label: 'Online',
           value: link.host,
-          trailing: IconButton(
+          trailing: CitusButton.icon(
             tooltip: 'Copy link',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(AppIcons.copy, size: 18),
+            size: CitusSize.sm,
+            icon: AppIcons.copy,
             onPressed: () => _copy(context, link.toString(), 'Link'),
           ),
         ),
@@ -103,10 +103,10 @@ final class EventDetailPage extends StatelessWidget {
         DetailFact.wide(
           label: 'Reference',
           value: reference,
-          trailing: IconButton(
+          trailing: CitusButton.icon(
             tooltip: 'Copy reference',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(AppIcons.copy, size: 18),
+            size: CitusSize.sm,
+            icon: AppIcons.copy,
             onPressed: () => _copy(context, reference, 'Reference'),
           ),
           onTap: () => _copy(context, reference, 'Reference'),

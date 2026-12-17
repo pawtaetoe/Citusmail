@@ -186,9 +186,10 @@ final class _WhatsNewCardState extends State<WhatsNewCard> {
                       style: theme.textTheme.titleSmall,
                     ),
                   ),
-                  IconButton(
+                  CitusButton.icon(
                     tooltip: 'Close What\'s new',
-                    icon: const Icon(AppIcons.close, size: 18),
+                    icon: AppIcons.close,
+                    size: CitusSize.sm,
                     onPressed: _close,
                   ),
                 ],

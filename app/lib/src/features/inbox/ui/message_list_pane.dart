@@ -1202,10 +1202,9 @@ final class _SectionHeader extends SliverPersistentHeaderDelegate {
                     ),
                   ),
                   if (count.unread > 0)
-                    IconButton(
+                    CitusButton.icon(
                       tooltip: 'Mark all ${MailText.section(section)} as read',
-                      icon: const Icon(AppIcons.markAllRead, size: 20),
-                      color: colors.onSurfaceVariant,
+                      icon: AppIcons.markAllRead,
                       onPressed: () => controller.markSectionRead(section),
                     ),
                   Padding(

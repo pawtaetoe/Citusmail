@@ -609,12 +609,11 @@ final class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final archive = controller.archiveFor(message);
     Widget button(String tip, IconData icon, VoidCallback onPressed) =>
-        IconButton(
+        CitusButton.icon(
           tooltip: tip,
-          icon: Icon(icon, size: 18),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 30, height: 24),
+          icon: icon,
+          size: CitusSize.sm,
+          compact: true,
           onPressed: onPressed,
         );
     return Row(

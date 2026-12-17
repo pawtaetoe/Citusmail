@@ -122,10 +122,10 @@ final class AppointmentDetailPage extends StatelessWidget {
         DetailFact.wide(
           label: 'Reference',
           value: reference,
-          trailing: IconButton(
+          trailing: CitusButton.icon(
             tooltip: 'Copy booking reference',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(AppIcons.copy, size: 18),
+            size: CitusSize.sm,
+            icon: AppIcons.copy,
             onPressed: () => _copy(context, reference, 'Booking reference'),
           ),
           onTap: () => _copy(context, reference, 'Booking reference'),

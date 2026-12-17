@@ -125,9 +125,10 @@ final class TranslateBar extends StatelessWidget {
                 onPressed: translate,
                 child: Text('Translate to $into'),
               ),
-              IconButton(
+              CitusButton.icon(
                 tooltip: 'Not now',
-                icon: const Icon(AppIcons.close, size: 18),
+                icon: AppIcons.close,
+                size: CitusSize.sm,
                 onPressed: () => translations.dismiss(id),
               ),
             ],
@@ -170,9 +171,10 @@ final class TranslateBar extends StatelessWidget {
                 onPressed: translate,
                 child: const Text('Try again'),
               ),
-              IconButton(
+              CitusButton.icon(
                 tooltip: 'Close',
-                icon: const Icon(AppIcons.close, size: 18),
+                icon: AppIcons.close,
+                size: CitusSize.sm,
                 onPressed: () => translations.showOriginal(id),
               ),
             ],

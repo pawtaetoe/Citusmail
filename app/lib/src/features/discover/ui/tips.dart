@@ -223,9 +223,10 @@ final class _TipCardState extends State<TipCard> {
                     ],
                   ),
                 ),
-                IconButton(
+                CitusButton.icon(
                   tooltip: 'Close tip',
-                  icon: const Icon(AppIcons.close, size: 18),
+                  icon: AppIcons.close,
+                  size: CitusSize.sm,
                   onPressed: close,
                 ),
               ],

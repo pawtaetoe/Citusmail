@@ -582,9 +582,9 @@ final class _Toolbar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(
             children: [
-              IconButton(
+              CitusButton.icon(
                 tooltip: showBack ? 'Back (Esc)' : 'Close (Esc)',
-                icon: Icon(showBack ? AppIcons.back : AppIcons.close),
+                icon: showBack ? AppIcons.back : AppIcons.close,
                 onPressed: controller.closeMessage,
               ),
               if (replying)
