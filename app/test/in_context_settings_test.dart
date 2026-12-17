@@ -9,6 +9,7 @@ import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/organise/ui/screener_page.dart';
 import 'package:citusmail/src/features/settings/ui/feature_settings.dart';
 import 'package:citusmail/src/features/settings/ui/image_senders_page.dart';
+import 'package:citusmail/src/features/settings/ui/settings_nav.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

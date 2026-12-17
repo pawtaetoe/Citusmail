@@ -52,6 +52,7 @@ import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
 import 'package:citusmail/src/features/organise/ui/privacy_report_page.dart';
 import 'package:citusmail/src/features/organise/ui/sender_cleanup_page.dart';
+import 'package:citusmail/src/features/settings/ui/advanced_settings_page.dart';
 import 'package:citusmail/src/features/settings/ui/device_sync_page.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/foundation.dart';

@@ -11,6 +11,7 @@ import 'package:citusmail/src/features/inbox/state/commands.dart';
 import 'package:citusmail/src/features/inbox/ui/command_bar.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
+import 'package:citusmail/src/features/settings/ui/settings_nav.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';

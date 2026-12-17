@@ -16,6 +16,7 @@ import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/screener_page.dart';
 import '../state/setting_id.dart';
+import 'setting_group.dart';
 import 'settings_page.dart';
 
 // A feature's options, where the feature is: the same switches as in

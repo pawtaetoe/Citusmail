@@ -8,7 +8,7 @@ import 'dart:typed_data';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/reader/ui/link_opener.dart';
-import 'package:citusmail/src/features/settings/ui/settings_page.dart';
+import 'package:citusmail/src/features/settings/ui/advanced_settings_page.dart';
 import 'package:citusmail/src/services/link_safety.dart';
 import 'package:citusmail/src/services/secret_store.dart';
 import 'package:crypto/crypto.dart';
