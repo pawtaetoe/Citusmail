@@ -9,22 +9,6 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/setup_controller.dart';
 
-class SetupBusy extends StatelessWidget {
-  const SetupBusy({super.key, required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const SizedBox(height: 48),
-      const CircularProgressIndicator(),
-      const SizedBox(height: 24),
-      Text(text, textAlign: TextAlign.center),
-    ],
-  );
-}
-
 class _ServerSummary extends StatelessWidget {
   const _ServerSummary({required this.label, required this.server});
 

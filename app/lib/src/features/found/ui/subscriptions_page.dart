@@ -11,6 +11,7 @@ import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
@@ -174,7 +175,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
           children: [
             // What needs doing soon, first.
             if (comingUp.isNotEmpty) ...[
-              const FoundSectionTitle('Coming up', top: 8),
+              const SectionTitle('Coming up', top: 8),
               for (final r in comingUp)
                 ReminderTile(
                   reminder: r,
@@ -222,7 +223,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
                 '${_model.toRead.length == 1 ? '' : 's'}…',
               ),
             if (active.isNotEmpty) ...[
-              const FoundSectionTitle('Active'),
+              const SectionTitle('Active'),
               // Renewing within a week first.
               for (final s in [
                 ...active.where(soon.contains),
@@ -236,7 +237,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
                 ),
             ],
             if (ended.isNotEmpty) ...[
-              const FoundSectionTitle('Ended or cancelled'),
+              const SectionTitle('Ended or cancelled'),
               for (final s in ended)
                 SubscriptionTile(
                   subscription: s,

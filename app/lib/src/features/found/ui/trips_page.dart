@@ -10,6 +10,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
@@ -170,7 +171,7 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
                 '${_model.toRead.length == 1 ? '' : 's'}…',
               ),
             if (upcoming.isNotEmpty) ...[
-              const FoundSectionTitle('Upcoming'),
+              const SectionTitle('Upcoming'),
               for (final t in upcoming) card(t),
             ],
             if (past.isNotEmpty) ...[
@@ -189,7 +190,7 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
                 ),
               ),
               if (_showPast) ...[
-                const FoundSectionTitle('Past'),
+                const SectionTitle('Past'),
                 for (final t in past) card(t, over: true),
               ],
             ],

@@ -12,6 +12,7 @@ import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
@@ -178,7 +179,7 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
                 '${_model.toRead.length == 1 ? '' : 's'}…',
               ),
             if (onTheWay.isNotEmpty) ...[
-              const FoundSectionTitle('On the way'),
+              const SectionTitle('On the way'),
               for (final d in onTheWay) tile(d),
             ],
             ReturnsSection(
@@ -187,7 +188,7 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
               now: widget.now ?? DateTime.now,
             ),
             if (delivered.isNotEmpty) ...[
-              const FoundSectionTitle('Delivered'),
+              const SectionTitle('Delivered'),
               for (final d in delivered) tile(d),
             ],
             if (older.isNotEmpty) ...[

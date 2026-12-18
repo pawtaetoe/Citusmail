@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/busy_indicator.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/setup_controller.dart';
 import 'account_forms.dart';
@@ -212,15 +213,16 @@ class _SetupPageState extends State<SetupPage> {
           onLeave: controller.restart,
           onAdvanced: controller.editGmailSettings,
         ),
-        SigningIn(:final provider) => SetupBusy(
+        SigningIn(:final provider) => BusyIndicator(
+          'Sign in on ${provider.name}\'s page in your browser, then come back '
+          'here.',
           key: const ValueKey('signing-in'),
-          text:
-              'Sign in on ${provider.name}\'s page in your browser, then come back '
-              'here.',
+          top: 48,
         ),
-        Discovering(:final step) => SetupBusy(
+        Discovering(:final step) => BusyIndicator(
+          SetupText.step(step),
           key: const ValueKey('discovering'),
-          text: SetupText.step(step),
+          top: 48,
         ),
         ReviewingSettings(:final settings) => ReviewSettings(
           key: const ValueKey('review'),
@@ -236,9 +238,10 @@ class _SetupPageState extends State<SetupPage> {
           onSubmit: controller.useSettings,
           onBack: controller.restart,
         ),
-        Verifying() => const SetupBusy(
+        Verifying() => const BusyIndicator(
+          'Signing in to check the settings…',
           key: ValueKey('verifying'),
-          text: 'Signing in to check the settings…',
+          top: 48,
         ),
         VerificationFailed(
           :final settings,
@@ -262,9 +265,10 @@ class _SetupPageState extends State<SetupPage> {
                     suggestedHost,
                   ),
           ),
-        SetupDone() => const SetupBusy(
+        SetupDone() => const BusyIndicator(
+          'Account added.',
           key: ValueKey('done'),
-          text: 'Account added.',
+          top: 48,
         ),
       },
     );

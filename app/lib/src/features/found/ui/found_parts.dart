@@ -9,24 +9,6 @@ import '../../../core/widgets/ui/ui.dart';
 // The pieces every "Found in your mail" page (subscriptions, deliveries,
 // trips, appointments, online accounts) has the same way.
 
-/// A small title over a part of the list ("Upcoming").
-final class FoundSectionTitle extends StatelessWidget {
-  const FoundSectionTitle(this.text, {super.key, this.top = 20});
-
-  final String text;
-  final double top;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(4, top, 4, 8),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.titleSmall
-          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-  );
-}
-
 /// The offer to download the emails whose preview says too little:
 /// [text] says what may be missing, [button] reads them.
 final class ReadEmailsOffer extends StatelessWidget {

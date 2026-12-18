@@ -10,6 +10,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
@@ -171,7 +172,7 @@ final class _AppointmentsPageState extends State<AppointmentsPage>
                 '${_model.toRead.length == 1 ? '' : 's'}…',
               ),
             if (upcoming.isNotEmpty) ...[
-              const FoundSectionTitle('Upcoming'),
+              const SectionTitle('Upcoming'),
               for (final a in upcoming) tile(a),
             ],
             if (past.isNotEmpty) ...[
@@ -190,7 +191,7 @@ final class _AppointmentsPageState extends State<AppointmentsPage>
                 ),
               ),
               if (_showPast) ...[
-                const FoundSectionTitle('Past'),
+                const SectionTitle('Past'),
                 for (final a in past) tile(a, over: true),
               ],
             ],

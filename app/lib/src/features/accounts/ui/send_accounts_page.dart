@@ -12,6 +12,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/busy_indicator.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
@@ -275,8 +276,10 @@ final class _SendAccountsPageState extends State<SendAccountsPage> {
     body: SafeArea(
       child: switch (_step) {
         _Step.scanning => _scanning(context),
-        _Step.connecting => const _Busy('Connecting to your computer…'),
-        _Step.sending => const _Busy('Adding the accounts on your computer…'),
+        _Step.connecting => const BusyIndicator('Connecting to your computer…'),
+        _Step.sending => const BusyIndicator(
+          'Adding the accounts on your computer…',
+        ),
         _Step.problem => _problemView(context),
         _Step.choosing => _choosing(context),
         _Step.sent => _sent(context),
@@ -524,22 +527,4 @@ final class ResultTile extends StatelessWidget {
       trailing: trailing,
     );
   }
-}
-
-final class _Busy extends StatelessWidget {
-  const _Busy(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const CircularProgressIndicator(),
-        const SizedBox(height: 16),
-        Text(text),
-      ],
-    ),
-  );
 }
