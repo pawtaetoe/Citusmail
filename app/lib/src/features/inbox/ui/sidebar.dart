@@ -183,54 +183,67 @@ final class Sidebar extends StatelessWidget {
   }
 
   /// The app's name and its buttons: lock, settings, check for mail.
-  Widget _header(BuildContext context, SidebarColors colors) => Padding(
-    padding: const EdgeInsets.fromLTRB(18, 10, 8, 4),
-    child: Row(
-      children: [
-        const CitusMark(size: 22),
-        const SizedBox(width: 10),
-        // Takes what the buttons leave, so any name fits.
-        Expanded(
-          child: Text(
-            appName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: colors.text),
-          ),
-        ),
-        ValueListenableBuilder(
-          valueListenable: controller.services.lock.isOn,
-          builder: (context, on, _) => on
-              ? CitusButton.icon(
-                  tooltip: 'Lock now',
-                  icon: AppIcons.lock,
-                  onPressed: controller.services.lock.lockNow,
-                )
-              : const SizedBox.shrink(),
-        ),
-        CitusButton.icon(
-          tooltip: 'Settings',
-          icon: AppIcons.settings,
-          onPressed: () => _push(
-            context,
-            (_) => SettingsPage(
-              services: controller.services,
-              controller: controller,
-              onShowMail: controller.search,
-              onAddAccount: onAddAccount,
+  Widget _header(BuildContext context, SidebarColors colors) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 8, 4),
+      child: Row(
+        children: [
+          const CitusMark(size: 22),
+          const SizedBox(width: 10),
+          // Takes what the buttons leave, so any name fits.
+          Expanded(
+            child: Text(
+              appName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(color: colors.text),
             ),
           ),
-        ),
-        CitusButton.icon(
-          tooltip: 'Check for new mail',
-          onPressed: controller.syncNow,
-          loading: controller.status.value is SyncRunning,
-          icon: AppIcons.sync,
-        ),
-      ],
-    ),
-  );
+          // The panel is dark in both themes: ghost buttons take its colours.
+          Theme(
+            data: theme.copyWith(
+              colorScheme: theme.colorScheme.copyWith(onSurface: colors.muted),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ValueListenableBuilder(
+                  valueListenable: controller.services.lock.isOn,
+                  builder: (context, on, _) => on
+                      ? CitusButton.icon(
+                          tooltip: 'Lock now',
+                          icon: AppIcons.lock,
+                          onPressed: controller.services.lock.lockNow,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                CitusButton.icon(
+                  tooltip: 'Settings',
+                  icon: AppIcons.settings,
+                  onPressed: () => _push(
+                    context,
+                    (_) => SettingsPage(
+                      services: controller.services,
+                      controller: controller,
+                      onShowMail: controller.search,
+                      onAddAccount: onAddAccount,
+                    ),
+                  ),
+                ),
+                CitusButton.icon(
+                  tooltip: 'Check for new mail',
+                  onPressed: controller.syncNow,
+                  loading: controller.status.value is SyncRunning,
+                  icon: AppIcons.sync,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _composeButton(VoidCallback onPressed) => Padding(
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
