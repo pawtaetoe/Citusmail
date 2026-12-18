@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/citus_mark.dart';
 import 'package:citusmail/src/features/accounts/state/setup_controller.dart';
 import 'package:citusmail/src/features/accounts/ui/setup_page.dart';
 import 'package:flutter/material.dart';

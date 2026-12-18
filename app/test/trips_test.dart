@@ -70,7 +70,8 @@ void main() {
   ) async {
     // Reading automatically off: the page offers it, as a card.
     app.services.settings.autoRead = false;
-    final now = DateTime.now().toUtc();
+    // The local day, as the page reads it (the UTC day can differ).
+    final now = DateTime.now();
     seedTrips(app.store, now: now);
     await openTrips(tester);
 
@@ -247,7 +248,7 @@ void main() {
 </script>''');
     final booking = TripFinder.bookings([
       TripEmail(
-        messageId: MessageId(1),
+        messageId: const MessageId(1),
         sender: 'singaporeair.com',
         senderName: 'Singapore Airlines',
         subject: 'Booking confirmation',

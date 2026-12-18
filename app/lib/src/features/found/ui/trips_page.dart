@@ -7,18 +7,20 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
-import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
 import '../state/trips_model.dart';
 import 'booking_detail_page.dart';
 import 'booking_text.dart';
 import 'found_parts.dart';
+import 'how_found_dialog.dart';
 
 /// Flights, stays, trains, buses, rental cars, tables and tickets found
 /// in booking mail, put together into trips: what is coming up, each
@@ -81,16 +83,12 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
     switch (action) {
       case BookingAction.notABooking:
         _model.hide(b.key);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            undoSnackBar(
-              content: Text(
-                '${BookingText.title(b)} won\'t be listed as a booking',
-              ),
-              onUndo: () => _model.unhide(b.key),
-            ),
-          );
+        ScaffoldMessenger.of(context).showUndo(
+          content: Text(
+            '${BookingText.title(b)} won\'t be listed as a booking',
+          ),
+          onUndo: () => _model.unhide(b.key),
+        );
     }
   }
 
@@ -99,9 +97,12 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
     title: 'Trips',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context, services).then((_) {
-        if (mounted) setState(() {});
-      }),
+      onPressed: () =>
+          HowFoundDialog.show(context, services: services, text: _howText).then(
+            (_) {
+              if (mounted) setState(() {});
+            },
+          ),
     ),
 
     body: SafeArea(
@@ -134,7 +135,15 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (_model.trips.isEmpty)
-              const _Empty()
+              const EmptyState(
+                icon: AppIcons.trips,
+                text: 'No trips found',
+                hint:
+                    'Flights, hotels, train and bus tickets, rental cars and '
+                    'restaurant tables show here once their confirmation emails are '
+                    'in your mail. Tickets for tours, concerts and shows are under '
+                    'Events.',
+              )
             else
               _Overview(upcoming: upcoming, now: now),
             if (_model.reading case final r?)
@@ -161,7 +170,7 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
                 '${_model.toRead.length == 1 ? '' : 's'}…',
               ),
             if (upcoming.isNotEmpty) ...[
-              const FoundSectionTitle('Upcoming'),
+              const SectionTitle('Upcoming'),
               for (final t in upcoming) card(t),
             ],
             if (past.isNotEmpty) ...[
@@ -180,7 +189,7 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
                 ),
               ),
               if (_showPast) ...[
-                const FoundSectionTitle('Past'),
+                const SectionTitle('Past'),
                 for (final t in past) card(t, over: true),
               ],
             ],
@@ -489,78 +498,15 @@ final class _TimelineRow extends StatelessWidget {
   }
 }
 
-final class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.trips,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('No trips found', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Flights, hotels, train and bus tickets, rental cars and '
-            'restaurant tables show here once their confirmation emails are '
-            'in your mail. Tickets for tours, concerts and shows are under '
-            'Events.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog(this.services);
-
-  final AppServices services;
-
-  static Future<void> show(BuildContext context, AppServices services) =>
-      showDialog<void>(context: context, builder: (_) => _HowDialog(services));
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Citusmail looks at booking emails from the last year, on this '
-          'device. Many airlines, hotels and booking sites add the booking '
-          'details to their emails for mail apps to read; for some others, '
-          'the booking reference, flight numbers, airports, dates and '
-          'check-in and check-out are read from the email. When unsure, it '
-          'leaves the email out.\n\n'
-          'Bookings a few days apart in the same place are put together as '
-          'one trip. Times are the local times of the place, as the booking '
-          'gives them. A cancellation or a schedule change updates the '
-          'booking. Nothing is sent anywhere. If something listed is not a '
-          'booking, open it and choose "Not a booking".',
-        ),
-        const SizedBox(height: 12),
-        // Its own switch, here where it fills the page.
-        AutoReadSwitch(services: services),
-      ],
-    ),
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    'Citusmail looks at booking emails from the last year, on this '
+    'device. Many airlines, hotels and booking sites add the booking '
+    'details to their emails for mail apps to read; for some others, '
+    'the booking reference, flight numbers, airports, dates and '
+    'check-in and check-out are read from the email. When unsure, it '
+    'leaves the email out.\n\n'
+    'Bookings a few days apart in the same place are put together as '
+    'one trip. Times are the local times of the place, as the booking '
+    'gives them. A cancellation or a schedule change updates the '
+    'booking. Nothing is sent anywhere. If something listed is not a '
+    'booking, open it and choose "Not a booking".';

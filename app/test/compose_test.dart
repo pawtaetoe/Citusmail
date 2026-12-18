@@ -63,7 +63,7 @@ void main() {
 
   testWidgets(
     'clicking a suggested address adds it',
-    variant: TargetPlatformVariant(const {
+    variant: const TargetPlatformVariant({
       TargetPlatform.android,
       TargetPlatform.linux,
     }),

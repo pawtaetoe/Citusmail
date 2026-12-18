@@ -32,8 +32,9 @@ import 'package:citusmail/src/features/compose/state/compose_controller.dart';
 import 'package:citusmail/src/features/compose/state/send_later_times.dart';
 import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/compose/ui/sign_offs_page.dart';
+import 'package:citusmail/src/features/discover/state/tip_log.dart';
+import 'package:citusmail/src/features/discover/state/whats_new_seen.dart';
 import 'package:citusmail/src/features/discover/ui/discover_page.dart';
-import 'package:citusmail/src/features/discover/ui/tips.dart';
 import 'package:citusmail/src/features/discover/ui/whats_new.dart';
 import 'package:citusmail/src/features/found/ui/appointments_page.dart';
 import 'package:citusmail/src/features/found/ui/attachments_page.dart';
@@ -52,6 +53,7 @@ import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
 import 'package:citusmail/src/features/organise/ui/privacy_report_page.dart';
 import 'package:citusmail/src/features/organise/ui/sender_cleanup_page.dart';
+import 'package:citusmail/src/features/settings/ui/advanced_settings_page.dart';
 import 'package:citusmail/src/features/settings/ui/device_sync_page.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/foundation.dart';
@@ -311,7 +313,7 @@ void main() {
   /// A README scene: no tips in the way.
   void readme(String name, Future<void> Function(WidgetTester) body) =>
       testWidgets('readme $name', (tester) async {
-        Tips(app.store).enabled = false;
+        TipLog(app.store).enabled = false;
         await body(tester);
       });
 
@@ -1204,7 +1206,7 @@ void main() {
     await shoot(tester, 'desktop_discover');
 
     // What's new, after an update.
-    app.store.settings.delete(WhatsNew.seenSetting.key);
+    app.store.settings.delete(WhatsNewSeen.setting.key);
     await show(tester, shell(), size: const Size(1440, 900));
     await shoot(tester, 'desktop_whats_new');
     await show(tester, shell(), size: const Size(390, 844));
@@ -1479,7 +1481,7 @@ void main() {
   // without Google sign-in.
   testWidgets('gmail reconnect', (tester) async {
     final account = Account(
-      id: AccountId(9),
+      id: const AccountId(9),
       email: 'robin@gmail.com',
       username: 'robin@gmail.com',
       imap: ServerSettings(
@@ -2850,7 +2852,7 @@ void _seedSecondAccount(MailStore store) {
         uid: 900 + i,
         receivedAt: now.subtract(Duration(hours: 3 + i * 7)),
         subject: 'Household note ${i + 1}',
-        from: MailAddress(
+        from: const MailAddress(
           localPart: 'school',
           domain: 'district.example',
           displayName: 'School District',

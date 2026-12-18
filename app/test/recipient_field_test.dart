@@ -75,7 +75,7 @@ void main() {
       expect(list.invalid, isNull, reason: 'no "Not an email address"');
       expect(find.text('Not an email address'), findsNothing);
     },
-    variant: TargetPlatformVariant(const {
+    variant: const TargetPlatformVariant({
       TargetPlatform.android,
       TargetPlatform.linux,
       TargetPlatform.windows,

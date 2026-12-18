@@ -8,7 +8,7 @@ import 'package:mail_ai/mail_ai.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../../services/ai_sorter.dart';
-import '../../settings/ui/settings_page.dart' show SettingExplained;
+import '../../settings/ui/setting_group.dart' show SettingExplained;
 
 /// "Sorting backup" in Settings: its switch, how many emails at most each
 /// time mail is checked, and the last problem. As it runs by itself

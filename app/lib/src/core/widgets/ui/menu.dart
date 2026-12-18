@@ -2,19 +2,27 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/app_icons.dart';
+import '../../theme/citusmail_theme.dart';
 import 'button.dart';
 import 'ui_tokens.dart';
 
 /// A popover menu under whatever [builder] makes (its trigger): a
 /// bordered panel with a soft shadow and 4dp of padding around its
 /// [items] ([CitusMenuItem], [CitusMenuSeparator], [CitusMenuLabel]).
+/// It springs open from the trigger, flips above it when there is no
+/// room below, and scrolls when taller than the window.
 ///
 /// The keyboard works as in any menu: arrows move, Enter picks, Escape
 /// closes and gives focus back to the trigger. A tap outside closes it.
-final class CitusMenu extends StatelessWidget {
+final class CitusMenu extends StatefulWidget {
   const CitusMenu({
     super.key,
     required this.items,
@@ -69,19 +77,223 @@ final class CitusMenu extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-    controller: controller,
-    style: styleFor(
-      Theme.of(context).colorScheme,
-      CitusTokens.of(context),
-      minWidth: minWidth,
+  State<CitusMenu> createState() => _CitusMenuState();
+}
+
+final class _CitusMenuState extends State<CitusMenu>
+    with SingleTickerProviderStateMixin {
+  late final _progress = AnimationController(vsync: this);
+  final _panelScope = FocusScopeNode(debugLabel: 'CitusMenu panel');
+  MenuController? _ownController;
+  FocusNode? _returnFocus;
+  bool _closing = false;
+
+  MenuController get _controller =>
+      widget.controller ?? (_ownController ??= MenuController());
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    _panelScope.dispose();
+    super.dispose();
+  }
+
+  void _handleOpenRequested(Offset? position, VoidCallback showOverlay) {
+    _returnFocus = FocusManager.instance.primaryFocus;
+    setState(() => _closing = false);
+    showOverlay();
+    // Focus moves into the panel, so Escape and arrows work after a tap.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FocusManager.instance.applyFocusChangesIfNeeded();
+      if (mounted && !_panelScope.hasFocus) _panelScope.requestFocus();
+    });
+    if (CitusMotion.reduced(context)) {
+      _progress.animateTo(1, duration: CitusMotion.short);
+    } else {
+      _progress.animateWith(
+        SpringSimulation(
+          CitusMotion.popoverSpring,
+          _progress.value,
+          1,
+          _progress.velocity,
+        ),
+      );
+    }
+  }
+
+  void _handleCloseRequested(VoidCallback hideOverlay) {
+    if (_panelScope.hasFocus) _returnFocus?.requestFocus();
+    _returnFocus = null;
+    setState(() => _closing = true);
+    // A reopen meanwhile cancels this, and the future never completes.
+    _progress
+        .animateBack(0, duration: CitusMotion.press, curve: Curves.easeIn)
+        .then((_) {
+          if (!mounted) return;
+          setState(() => _closing = false);
+          hideOverlay();
+        });
+  }
+
+  Widget _panel(BuildContext context, RawMenuOverlayInfo info) => Flow(
+    delegate: _MenuLayout(
+      progress: _progress,
+      anchor: info.anchorRect,
+      position: info.position,
+      safe: MediaQuery.paddingOf(context),
+      textDirection: Directionality.of(context),
+      reduced: CitusMotion.reduced(context),
     ),
-    alignmentOffset: const Offset(0, CitusTokens.popoverPadding),
-    onOpen: onOpen,
-    onClose: onClose,
-    menuChildren: items,
-    builder: (context, controller, _) => builder(context, controller),
+    children: [
+      TapRegion(
+        groupId: info.tapRegionGroupId,
+        onTapOutside: (_) => _controller.close(),
+        child: IgnorePointer(
+          ignoring: _closing,
+          child: ExcludeFocus(
+            excluding: _closing,
+            child: FocusScope(
+              node: _panelScope,
+              skipTraversal: true,
+              child: Actions(
+                actions: {
+                  DismissIntent: DismissMenuAction(controller: _controller),
+                },
+                child: Shortcuts(
+                  shortcuts: const {
+                    SingleActivator(LogicalKeyboardKey.arrowDown):
+                        DirectionalFocusIntent(TraversalDirection.down),
+                    SingleActivator(LogicalKeyboardKey.arrowUp):
+                        DirectionalFocusIntent(TraversalDirection.up),
+                  },
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: widget.minWidth ?? 160,
+                    ),
+                    child: IntrinsicWidth(
+                      child: CitusPopover(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: widget.items,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
   );
+
+  @override
+  Widget build(BuildContext context) => RawMenuAnchor(
+    controller: _controller,
+    onOpen: widget.onOpen,
+    onClose: widget.onClose,
+    onOpenRequested: _handleOpenRequested,
+    onCloseRequested: _handleCloseRequested,
+    overlayBuilder: _panel,
+    builder: (context, controller, _) => widget.builder(context, controller),
+  );
+}
+
+/// Places a menu's panel by its trigger and plays its entrance: below
+/// the trigger (or [position] in it), above when it fits better there,
+/// kept 8dp inside the window's safe area.
+final class _MenuLayout extends FlowDelegate {
+  _MenuLayout({
+    required this.progress,
+    required this.anchor,
+    required this.position,
+    required this.safe,
+    required this.textDirection,
+    required this.reduced,
+  }) : super(repaint: progress);
+
+  static const _margin = 8.0;
+
+  // How far the panel slides in, along its opening direction.
+  static const _slide = 6.0;
+
+  final Animation<double> progress;
+  final Rect anchor;
+  final Offset? position;
+  final EdgeInsets safe;
+  final TextDirection textDirection;
+  final bool reduced;
+
+  EdgeInsets get _inset => safe + const EdgeInsets.all(_margin);
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      BoxConstraints.loose(_inset.deflateSize(constraints.biggest));
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final panel = context.getChildSize(0)!;
+    final area = _inset.deflateRect(Offset.zero & context.size);
+    final at = position;
+    // A point (a right-click) opens at that point, else under the trigger.
+    final trigger = at == null
+        ? anchor
+        : Rect.fromLTWH(anchor.left + at.dx, anchor.top + at.dy, 0, 0);
+    final gap = at == null ? CitusTokens.popoverPadding : 0.0;
+    final below = area.bottom - trigger.bottom - gap;
+    final above = trigger.top - gap - area.top;
+    final flip = panel.height > below && above > below;
+    final rtl = textDirection == TextDirection.rtl;
+    // Under a trigger it lines up with the trigger's start edge, or its
+    // end edge when it would run out of the window on that side.
+    final overflows = rtl
+        ? trigger.right - panel.width < area.left
+        : trigger.left + panel.width > area.right;
+    final alignRight = at == null && rtl != overflows;
+    final left = alignRight ? trigger.right - panel.width : trigger.left;
+    final x = clampDouble(
+      left,
+      area.left,
+      math.max(area.left, area.right - panel.width),
+    );
+    final y = clampDouble(
+      flip ? trigger.top - gap - panel.height : trigger.bottom + gap,
+      area.top,
+      math.max(area.top, area.bottom - panel.height),
+    );
+
+    final t = progress.value;
+    final transform = Matrix4.identity()..translateByDouble(x, y, 0, 1);
+    if (!reduced) {
+      // Grows from the edge nearest the trigger.
+      final originX = alignRight ? panel.width : 0.0;
+      final originY = flip ? panel.height : 0.0;
+      final offset = (1 - t) * _slide * (flip ? 1 : -1);
+      final scale = 0.95 + 0.05 * t;
+      transform
+        ..translateByDouble(originX, originY + offset, 0, 1)
+        ..scaleByDouble(scale, scale, 1, 1)
+        ..translateByDouble(-originX, -originY, 0, 1);
+    }
+    final opacity = reduced ? t : (t * 2).clamp(0.0, 1.0);
+    context.paintChild(0, transform: transform, opacity: opacity);
+  }
+
+  @override
+  bool shouldRelayout(_MenuLayout old) => safe != old.safe;
+
+  @override
+  bool shouldRepaint(_MenuLayout old) =>
+      progress != old.progress ||
+      anchor != old.anchor ||
+      position != old.position ||
+      safe != old.safe ||
+      textDirection != old.textDirection ||
+      reduced != old.reduced;
 }
 
 /// Opens or closes a menu.
@@ -204,6 +416,15 @@ final class CitusMenuItem extends StatelessWidget {
     );
   }
 
+  // Closes first, so focus is back on the trigger when the choice runs.
+  void _select(BuildContext context) {
+    if (closeOnSelect) {
+      MenuController.maybeOf(context)?.close();
+      FocusManager.instance.applyFocusChangesIfNeeded();
+    }
+    onSelected?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -229,9 +450,10 @@ final class CitusMenuItem extends StatelessWidget {
         tokens,
         destructive: destructive,
       ),
-      onPressed: onSelected,
+      onPressed: onSelected == null ? null : () => _select(context),
       autofocus: autofocus,
-      closeOnActivate: closeOnSelect,
+      // Only works under Material's MenuAnchor; [_select] closes instead.
+      closeOnActivate: false,
       leadingIcon: icon == null ? null : Icon(icon),
       trailingIcon: trailing.isEmpty
           ? null

@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 
@@ -61,7 +60,7 @@ final class CodeCleanupBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
         decoration: BoxDecoration(
           color: colors.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

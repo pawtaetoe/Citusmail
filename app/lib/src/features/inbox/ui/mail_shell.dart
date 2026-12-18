@@ -13,7 +13,7 @@ import 'package:mail_web/mail_web.dart';
 
 import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../../services/mail_notifier.dart';
@@ -179,7 +179,6 @@ final class _MailShellState extends State<MailShell> {
           valueListenable: _controller.working,
           builder: (context, text, _) => Text(text ?? _workText),
         ),
-        behavior: SnackBarBehavior.floating,
         duration: const Duration(minutes: 10),
       ),
     );
@@ -194,13 +193,11 @@ final class _MailShellState extends State<MailShell> {
         undo == null
             ? SnackBar(
                 content: Text(text),
-                behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 3),
               )
             : undoSnackBar(
                 content: Text(text),
                 onUndo: undo,
-                behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 5),
               ),
       );
@@ -213,7 +210,7 @@ final class _MailShellState extends State<MailShell> {
       // its one-tap dialog, to let it run while the phone sleeps.
       if (widget.services.settings.instantMail) {
         await BackgroundMail.setInstant(true);
-        await BackgroundMail.askOnce(widget.services.store);
+        await _controller.askBackgroundOnce();
       }
     } on Object {
       // Not fatal: mail still syncs while the app is open.
@@ -223,7 +220,7 @@ final class _MailShellState extends State<MailShell> {
   Future<void> _startNotifications() async {
     final notifier = await MailNotifier.create(
       onOpen: (id) {
-        final message = widget.services.store.messages.byId(id);
+        final message = _controller.messageById(id);
         if (message != null && mounted) unawaited(_controller.open(message));
       },
     );

@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
@@ -11,10 +10,12 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
+import '../../reader/ui/add_to_calendar.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
-import '../../reader/ui/link_opener.dart';
+import '../../reader/ui/open_mail_link.dart';
 import 'appointment_text.dart';
+import 'detail_actions.dart';
 
 /// What the user chose on an appointment's page; the list carries it out
 /// and offers Undo.
@@ -46,51 +47,15 @@ final class AppointmentDetailPage extends StatelessWidget {
     await EmailPage.open(context, controller, message, title: 'Email');
   }
 
-  Future<void> _copy(BuildContext context, String text, String what) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$what copied'), persist: false));
-  }
-
   /// Hands the appointment to the calendar app as an .ics file; if none
   /// takes it, the file is saved where the user can find it.
   Future<void> _addToCalendar(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
     final invite = AppointmentCalendar.invite(
       appointment,
       now: (now ?? DateTime.now)().toUtc(),
     );
-    if (invite == null) return;
-    if (await CalendarFiles.open(invite)) return;
-    try {
-      final file = await CalendarFiles.save(invite);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'No calendar app opened it, so it was saved to ${file.path}',
-          ),
-        ),
-      );
-    } on Object {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t open or save the event.')),
-      );
-    }
+    await addToCalendar(context, invite);
   }
-
-  /// A link from the email (manage, reschedule), after asking.
-  void _openLink(BuildContext context, Uri url) => LinkOpener.open(
-    context,
-    url,
-    onMailto: controller.composeTo,
-    safety: controller.services.linkSafety.check,
-    offline: controller.offline.value.offline,
-    virusTotal: controller.services.virusTotal.enabled
-        ? controller.services.virusTotal.link
-        : null,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -122,13 +87,14 @@ final class AppointmentDetailPage extends StatelessWidget {
         DetailFact.wide(
           label: 'Reference',
           value: reference,
-          trailing: IconButton(
+          trailing: CitusButton.icon(
             tooltip: 'Copy booking reference',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(AppIcons.copy, size: 18),
-            onPressed: () => _copy(context, reference, 'Booking reference'),
+            size: CitusSize.sm,
+            icon: AppIcons.copy,
+            onPressed: () =>
+                copyWithNotice(context, reference, 'Booking reference'),
           ),
-          onTap: () => _copy(context, reference, 'Booking reference'),
+          onTap: () => copyWithNotice(context, reference, 'Booking reference'),
         ),
       if (AppointmentWords.bookedWith(a) case final w?)
         DetailFact.wide(label: 'Booked with', value: w),
@@ -180,7 +146,7 @@ final class AppointmentDetailPage extends StatelessWidget {
                   CitusButton(
                     variant: CitusButtonVariant.outline,
                     icon: AppIcons.openExternal,
-                    onPressed: () => _openLink(context, l.url),
+                    onPressed: () => openMailLink(context, controller, l.url),
                     child: Text(l.label),
                   ),
             ],

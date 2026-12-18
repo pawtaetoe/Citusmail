@@ -7,15 +7,16 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../found/ui/found_parts.dart';
+import '../../found/ui/how_found_dialog.dart';
 import '../../inbox/state/mail_controller.dart';
-import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
 import '../state/accounts_model.dart';
 import 'account_detail_page.dart';
@@ -87,14 +88,10 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
 
   void _hide(OnlineAccount a) {
     _model.hide(a.company);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text('${a.name} won\'t be listed as an account'),
-          onUndo: () => _model.unhide(a.company),
-        ),
-      );
+    ScaffoldMessenger.of(context).showUndo(
+      content: Text('${a.name} won\'t be listed as an account'),
+      onUndo: () => _model.unhide(a.company),
+    );
   }
 
   List<OnlineAccount> _shown() {
@@ -120,9 +117,12 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
     title: 'Online accounts',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context, services).then((_) {
-        if (mounted) setState(() {});
-      }),
+      onPressed: () =>
+          HowFoundDialog.show(context, services: services, text: _howText).then(
+            (_) {
+              if (mounted) setState(() {});
+            },
+          ),
     ),
 
     body: SafeArea(
@@ -156,7 +156,14 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (all.isEmpty)
-              const _Empty()
+              const EmptyState(
+                icon: AppIcons.onlineAccounts,
+                text: 'No accounts found',
+                hint:
+                    'Services you have an account with show here once welcome '
+                    'emails, sign-in codes or security alerts from them are in your '
+                    'mail.',
+              )
             else
               _Header(
                 count: all.length,
@@ -393,79 +400,17 @@ final class _AccountTile extends StatelessWidget {
   }
 }
 
-final class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.onlineAccounts,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('No accounts found', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Services you have an account with show here once welcome '
-            'emails, sign-in codes or security alerts from them are in your '
-            'mail.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog(this.services);
-
-  final AppServices services;
-
-  static Future<void> show(BuildContext context, AppServices services) =>
-      showDialog<void>(context: context, builder: (_) => _HowDialog(services));
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Citusmail looks at the mail on this device for welcome and "confirm '
-          'your email" messages, sign-in codes, password resets, new sign-in '
-          'alerts, account changes, bank and broker statements and receipts. '
-          'Each company is listed once, with the address its mail was sent '
-          'to.\n\n'
-          'Mail from people, replies and forwards, newsletters and one-off shop '
-          'receipts are left out. Older mail that is no longer on this device '
-          'cannot be seen, so some accounts may be missing. Nothing is sent '
-          'anywhere. If something listed is not an account, open it and choose '
-          '"Not an account".',
-        ),
-        const SizedBox(height: 12),
-        // Its own switch, here where it fills the page.
-        AutoReadSwitch(services: services),
-      ],
-    ),
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    'Citusmail looks at the mail on this device for welcome and "confirm '
+    'your email" messages, sign-in codes, password resets, new sign-in '
+    'alerts, account changes, bank and broker statements and receipts. '
+    'Each company is listed once, with the address its mail was sent '
+    'to.\n\n'
+    'Mail from people, replies and forwards, newsletters and one-off shop '
+    'receipts are left out. Older mail that is no longer on this device '
+    'cannot be seen, so some accounts may be missing. Nothing is sent '
+    'anywhere. If something listed is not an account, open it and choose '
+    '"Not an account".';
 
 /// Accounts in words.
 abstract final class AccountWords {

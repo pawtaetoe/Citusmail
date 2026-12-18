@@ -14,13 +14,6 @@ import '../../inbox/state/message_list_model.dart';
 import '../state/follow_up_times.dart';
 import 'follow_up_sheet.dart';
 
-/// Follow-up reminders in the list pane: sent mail back with "No reply
-/// yet" at the top of the Smart Inbox, and the "Waiting for a reply" list.
-abstract final class FollowUpColors {
-  /// The "No reply yet" badge and the waiting time.
-  static const accent = Color(0xFF0D74CE);
-}
-
 /// "No reply yet" at the top of the Smart Inbox: sent mail that got no
 /// answer in time, each with Done.
 final class NoReplySection extends StatelessWidget {
@@ -151,7 +144,7 @@ final class _Heading extends StatelessWidget {
           children: [
             SizedBox(
               width: 36,
-              child: Icon(icon, size: 18, color: FollowUpColors.accent),
+              child: Icon(icon, size: 18, color: colors.primary),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -246,7 +239,7 @@ final class FollowUpTile extends StatelessWidget {
         child: Material(
           key: ValueKey('follow-up-${_f.messageId}'),
           color: open ? ListColors.of(context).selected : Colors.transparent,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: message == null ? null : () => controller.open(message),
@@ -297,7 +290,7 @@ final class FollowUpTile extends StatelessWidget {
                             Icon(
                               returned ? AppIcons.sent : AppIcons.reminder,
                               size: 13,
-                              color: returned ? muted : FollowUpColors.accent,
+                              color: returned ? muted : colors.primary,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -306,9 +299,7 @@ final class FollowUpTile extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: returned
-                                      ? muted
-                                      : FollowUpColors.accent,
+                                  color: returned ? muted : colors.primary,
                                 ),
                               ),
                             ),
@@ -324,10 +315,9 @@ final class FollowUpTile extends StatelessWidget {
                       child: const Text('Done'),
                     )
                   else
-                    IconButton(
+                    CitusButton.icon(
                       tooltip: 'Cancel reminder',
-                      icon: const Icon(AppIcons.close),
-                      color: muted,
+                      icon: AppIcons.close,
                       onPressed: () => controller.endFollowUp(_f),
                     ),
                   CitusMenuButton(
@@ -381,25 +371,29 @@ final class NoReplyBadge extends StatelessWidget {
   const NoReplyBadge({super.key});
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-    decoration: BoxDecoration(
-      color: FollowUpColors.accent.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(AppIcons.noReply, size: 12, color: FollowUpColors.accent),
-        const SizedBox(width: 3),
-        Text(
-          'No reply yet',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: FollowUpColors.accent,
-            fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(AppIcons.noReply, size: 12, color: primary),
+          const SizedBox(width: 3),
+          Text(
+            'No reply yet',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: primary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

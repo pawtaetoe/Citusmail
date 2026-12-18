@@ -8,18 +8,20 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
-import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
 import '../state/deliveries_model.dart';
 import 'delivery_detail_page.dart';
 import 'found_parts.dart';
+import 'how_found_dialog.dart';
 import 'returns_section.dart';
 
 /// Shipped orders found in shop and carrier mail: what is on the way and
@@ -95,9 +97,7 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
         text = 'Back on the way';
         undo = () => _model.markDelivered(d.key);
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(undoSnackBar(content: Text(text), onUndo: undo));
+    ScaffoldMessenger.of(context).showUndo(content: Text(text), onUndo: undo);
   }
 
   @override
@@ -105,9 +105,12 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
     title: 'Deliveries',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context, services).then((_) {
-        if (mounted) setState(() {});
-      }),
+      onPressed: () =>
+          HowFoundDialog.show(context, services: services, text: _howText).then(
+            (_) {
+              if (mounted) setState(() {});
+            },
+          ),
     ),
 
     body: SafeArea(
@@ -146,7 +149,13 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
                 returnable: _model.canStillReturn.length,
               )
             else if (_model.returns.isEmpty)
-              const _Empty(),
+              const EmptyState(
+                icon: AppIcons.deliveries,
+                text: 'No deliveries found',
+                hint:
+                    'Orders show here once shipping emails from shops or delivery '
+                    'companies are in your mail.',
+              ),
             if (_model.reading case final r?)
               ReadingEmails(
                 what: 'shipping emails',
@@ -171,7 +180,7 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
                 '${_model.toRead.length == 1 ? '' : 's'}…',
               ),
             if (onTheWay.isNotEmpty) ...[
-              const FoundSectionTitle('On the way'),
+              const SectionTitle('On the way'),
               for (final d in onTheWay) tile(d),
             ],
             ReturnsSection(
@@ -180,7 +189,7 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
               now: widget.now ?? DateTime.now,
             ),
             if (delivered.isNotEmpty) ...[
-              const FoundSectionTitle('Delivered'),
+              const SectionTitle('Delivered'),
               for (final d in delivered) tile(d),
             ],
             if (older.isNotEmpty) ...[
@@ -417,82 +426,21 @@ final class DeliveryTile extends StatelessWidget {
   }
 }
 
-final class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.deliveries,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('No deliveries found', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Orders show here once shipping emails from shops or delivery '
-            'companies are in your mail.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog(this.services);
-
-  final AppServices services;
-
-  static Future<void> show(BuildContext context, AppServices services) =>
-      showDialog<void>(context: context, builder: (_) => _HowDialog(services));
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Citusmail looks at order and shipping emails from the last year, on '
-          'this device. Many shops and delivery companies add order details to '
-          'their emails for mail apps to read; for the others, tracking '
-          'numbers, order numbers and words such as "shipped" or "out for '
-          'delivery" are read from the email. Emails with the same tracking '
-          'number, or the same order number from the same shop, are one '
-          'delivery.\n\n'
-          'An order is listed once it ships. One with no news for a month is '
-          'moved to Delivered as "probably delivered". Nothing is sent '
-          'anywhere: tracking pages open only when you choose "Track", after '
-          'asking. If something listed is not a delivery, open it and choose '
-          '"Not a delivery".\n\n'
-          'Return deadlines come from the return policy an order confirmation, '
-          'receipt or delivery email states, such as "return within 30 days of '
-          'delivery" or "free returns until 15 Dec". None is guessed when the '
-          'email doesn\'t say. Orders marked final sale, and those returned or '
-          'refunded, are left out.',
-        ),
-        const SizedBox(height: 12),
-        // Its own switch, here where it fills the page.
-        AutoReadSwitch(services: services),
-      ],
-    ),
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    'Citusmail looks at order and shipping emails from the last year, on '
+    'this device. Many shops and delivery companies add order details to '
+    'their emails for mail apps to read; for the others, tracking '
+    'numbers, order numbers and words such as "shipped" or "out for '
+    'delivery" are read from the email. Emails with the same tracking '
+    'number, or the same order number from the same shop, are one '
+    'delivery.\n\n'
+    'An order is listed once it ships. One with no news for a month is '
+    'moved to Delivered as "probably delivered". Nothing is sent '
+    'anywhere: tracking pages open only when you choose "Track", after '
+    'asking. If something listed is not a delivery, open it and choose '
+    '"Not a delivery".\n\n'
+    'Return deadlines come from the return policy an order confirmation, '
+    'receipt or delivery email states, such as "return within 30 days of '
+    'delivery" or "free returns until 15 Dec". None is guessed when the '
+    'email doesn\'t say. Orders marked final sale, and those returned or '
+    'refunded, are left out.';

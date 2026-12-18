@@ -54,6 +54,9 @@ final class AccountExport {
 
   final AppServices _services;
 
+  /// The accounts that can be chosen.
+  List<Account> get accounts => _services.store.accounts.all();
+
   static String _security(ConnectionSecurity s) => switch (s) {
     ConnectionSecurity.implicitTls => 'tls',
     ConnectionSecurity.startTls => 'starttls',

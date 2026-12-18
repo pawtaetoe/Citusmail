@@ -7,7 +7,6 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/snooze_sheet.dart';
@@ -36,57 +35,9 @@ final class Tip {
   onAction;
 }
 
-/// Which tips were shown, and whether to show any: each tip once, at
-/// most one per session (a run of the app), never while turned off.
+/// The tip catalogue and which tip suits a message.
 final class Tips {
-  Tips(this._store);
-
-  final MailStore _store;
-
-  /// On: tips turned off (synced between devices, so declared there).
-  static const offSetting = SyncedPreferences.tipsOff;
-
-  /// The tips shown, by id.
-  static const seenSetting = StringListSetting('tips.seen');
-
-  /// The tip put away in its session, by id.
-  static const dismissedSetting = StringSetting('tips.seen.dismissed');
-
-  /// The tip shown in this run of the app, per store (a fresh store, as
-  /// in tests, is a fresh run).
-  static final _session = Expando<(String, Object?)>('tip this session');
-
-  bool get enabled => !offSetting.read(_store.settings);
-  set enabled(bool on) => offSetting.write(_store.settings, !on);
-
-  Set<String> get seen => seenSetting.read(_store.settings).toSet();
-
-  /// Whether [tip] may show now, at [where] (the email it is about); if
-  /// so it counts as shown. It shows again only at the same place.
-  bool take(Tip tip, {Object? where}) {
-    final shown = _session[_store];
-    if (shown != null) return enabled && shown == (tip.id, where);
-    if (!enabled || seen.contains(tip.id)) return false;
-    _session[_store] = (tip.id, where);
-    seenSetting.write(_store.settings, [...seen, tip.id]);
-    return true;
-  }
-
-  /// Whether [tip] could show now at [where], without counting it as
-  /// shown: to skip work for a tip that can't.
-  bool couldTake(Tip tip, {Object? where}) {
-    final shown = _session[_store];
-    if (shown != null) return enabled && shown == (tip.id, where);
-    return enabled && !seen.contains(tip.id);
-  }
-
-  /// Whether the tip shown in this session was put away.
-  bool dismissed(String id) =>
-      dismissedSetting.readOrNull(_store.settings) == id;
-
-  void dismiss(String id) => dismissedSetting.write(_store.settings, id);
-
-  static final unsubscribe = Tip(
+  static final unsubscribe = const Tip(
     id: 'unsubscribe',
     icon: AppIcons.unsubscribe,
     title: 'Unsubscribe in one tap',
@@ -176,15 +127,14 @@ final class _TipCardState extends State<TipCard> {
   /// Where the tip's text starts: the icon (20) and the gap after it.
   static const _textInset = 20 + _iconGap;
 
-  Tips get _tips => Tips(widget.controller.services.store);
-
   @override
   Widget build(BuildContext context) {
     final tip = widget.tip;
-    if (_tips.dismissed(tip.id)) return const SizedBox.shrink();
+    final controller = widget.controller;
+    if (controller.tipDismissed(tip.id)) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    void close() => setState(() => _tips.dismiss(tip.id));
+    void close() => setState(() => controller.dismissTip(tip.id));
     return Semantics(
       container: true,
       label: 'Tip',
@@ -194,7 +144,7 @@ final class _TipCardState extends State<TipCard> {
         padding: const EdgeInsets.fromLTRB(14, 10, 4, 4),
         decoration: BoxDecoration(
           color: colors.surfaceContainer,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
           border: Border.all(color: colors.outlineVariant),
         ),
         child: Column(
@@ -224,9 +174,10 @@ final class _TipCardState extends State<TipCard> {
                     ],
                   ),
                 ),
-                IconButton(
+                CitusButton.icon(
                   tooltip: 'Close tip',
-                  icon: const Icon(AppIcons.close, size: 18),
+                  icon: AppIcons.close,
+                  size: CitusSize.sm,
                   onPressed: close,
                 ),
               ],
@@ -253,7 +204,7 @@ final class _TipCardState extends State<TipCard> {
                     flush: true,
                     onPressed: () {
                       close();
-                      _tips.enabled = false;
+                      controller.turnOffTips();
                     },
                     child: const Text('Don\'t show tips'),
                   ),

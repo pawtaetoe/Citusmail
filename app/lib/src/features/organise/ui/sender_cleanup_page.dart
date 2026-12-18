@@ -11,8 +11,9 @@ import '../../../core/state/load_state.dart';
 import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -187,14 +188,7 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
         ? '${groups.single.name} won\'t be listed here'
         : '${groups.length} senders won\'t be listed here';
     ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text(text),
-          behavior: SnackBarBehavior.floating,
-          onUndo: () => _model.unkeep(keys),
-        ),
-      );
+        .showUndo(content: Text(text), onUndo: () => _model.unkeep(keys));
   }
 
   Future<void> _block(SenderGroup group) async {
@@ -308,7 +302,14 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
     final header = <Widget>[
       _Summary(model: _model),
       _Filters(model: _model),
-      if (shown.isEmpty) _Empty(bulkOnly: _model.bulkOnly),
+      if (shown.isEmpty)
+        EmptyState(
+          icon: AppIcons.cleanUp,
+          text: 'Nothing to clean up',
+          hint: _model.bulkOnly
+              ? 'No newsletters or notifications in the last 3 months.'
+              : 'No mail from senders in the last 3 months.',
+        ),
     ];
     final footer = <Widget>[
       if (kept.isNotEmpty) ...[
@@ -616,7 +617,7 @@ final class _ActionBar extends StatelessWidget {
             child: Tooltip(
               message: label,
               child: InkWell(
-                borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+                borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
                 onTap: () => onAction(action),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -653,41 +654,6 @@ final class _ActionBar extends StatelessWidget {
         if (one != null) button(_Action.block, AppIcons.block, 'Block sender'),
         button(_Action.keep, AppIcons.done, 'Keep'),
       ],
-    );
-  }
-}
-
-final class _Empty extends StatelessWidget {
-  const _Empty({required this.bulkOnly});
-
-  final bool bulkOnly;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.cleanUp,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('Nothing to clean up', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            bulkOnly
-                ? 'No newsletters or notifications in the last 3 months.'
-                : 'No mail from senders in the last 3 months.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

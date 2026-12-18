@@ -10,7 +10,6 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/state/mail_location.dart';
@@ -122,7 +121,7 @@ final class _AskMailPanelState extends State<AskMailPanel> {
   /// Reads [message] where the search results open: beside the list, or
   /// on a phone in its place (Back returns to the answer).
   void _open(StoredMessage message) {
-    final fresh = _c.services.store.messages.byId(message.id);
+    final fresh = _c.messageById(message.id);
     if (fresh != null) unawaited(_c.open(fresh));
   }
 
@@ -218,7 +217,7 @@ final class _Conversation extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: ConstrainedBox(
@@ -416,7 +415,7 @@ final class _Source extends StatelessWidget {
     final colors = theme.colorScheme;
     return InkWell(
       key: ValueKey('ask-source-${message.id.value}'),
-      borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+      borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
       onTap: () => onOpen(message),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),

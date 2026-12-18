@@ -3,12 +3,12 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
-import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
+import '../state/settings_data.dart';
 
 /// Settings > Images: the senders whose images load without asking.
 final class ImageSendersPage extends StatefulWidget {
@@ -21,11 +21,11 @@ final class ImageSendersPage extends StatefulWidget {
 }
 
 final class _ImageSendersPageState extends State<ImageSendersPage> {
-  ImageSenderRepository get _senders => widget.services.store.imageSenders;
+  late final _data = SettingsData(widget.services);
 
   @override
   Widget build(BuildContext context) {
-    final senders = _senders.all();
+    final senders = _data.imageSenders;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return PageScaffold(
       title: 'Images',
@@ -57,7 +57,7 @@ final class _ImageSendersPageState extends State<ImageSendersPage> {
               trailing: CitusButton(
                 variant: CitusButtonVariant.link,
                 onPressed: () {
-                  _senders.remove(sender.id);
+                  _data.removeImageSender(sender);
                   setState(() {});
                 },
                 child: const Text('Remove'),

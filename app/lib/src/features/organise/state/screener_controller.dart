@@ -34,6 +34,9 @@ final class ScreenerController {
   List<WaitingSender> waitingSenders({AccountId? accountId}) => _store.screener
       .waiting(accountIds: accountId == null ? null : [accountId]);
 
+  /// Where screened-out mail goes.
+  ScreenOutPlace get outPlace => _store.screener.outPlace;
+
   /// Whether [m] comes from someone the Screener would hold back if it
   /// were on: the only email on the device from them, someone the user
   /// never wrote to, and not one of the user's own addresses. False while

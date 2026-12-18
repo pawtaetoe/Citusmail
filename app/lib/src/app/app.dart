@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/appearance.dart';
 import '../core/theme/citusmail_theme.dart';
+import '../core/theme/scrolling.dart';
+import '../core/widgets/compact_notices.dart';
 import '../core/widgets/ui/ui.dart';
 import '../features/accounts/state/new_setup.dart';
 import '../features/accounts/state/setup_controller.dart';
@@ -52,6 +54,7 @@ class _CitusmailAppState extends State<CitusmailApp> {
       theme: CitusmailTheme.light(),
       darkTheme: CitusmailTheme.dark(),
       themeMode: mode,
+      scrollBehavior: const CitusScrollBehavior(),
       // Above the navigator: the lock covers every page and dialog.
       builder: (context, child) => CompactNotices(
         child: LockGate(

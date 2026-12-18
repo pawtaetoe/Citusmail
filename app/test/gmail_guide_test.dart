@@ -17,7 +17,7 @@ import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
 
 final _account = Account(
-  id: AccountId(1),
+  id: const AccountId(1),
   email: 'me@gmail.com',
   username: 'me@gmail.com',
   imap: ServerSettings(

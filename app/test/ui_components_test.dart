@@ -345,6 +345,47 @@ void main() {
       expect(archived, 1);
       expect(find.text('Archive'), findsNothing);
     });
+
+    Widget menuAt(Alignment alignment) => Align(
+      alignment: alignment,
+      child: CitusMenuButton(
+        items: [
+          for (final label in ['One', 'Two', 'Three'])
+            CitusMenuItem(onSelected: () {}, child: Text(label)),
+        ],
+      ),
+    );
+
+    testWidgets('keeps its items until the exit ends', (tester) async {
+      await pump(tester, menuAt(Alignment.topLeft));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('One'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('One'), findsNothing);
+    });
+
+    testWidgets('opens below the trigger with room there', (tester) async {
+      await pump(tester, menuAt(Alignment.topLeft));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.byType(CitusPopover)).dy,
+        greaterThan(tester.getBottomLeft(find.byTooltip('More')).dy),
+      );
+    });
+
+    testWidgets('flips above the trigger near the bottom', (tester) async {
+      await pump(tester, menuAt(Alignment.bottomLeft));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.byType(CitusPopover)).dy,
+        lessThan(tester.getTopLeft(find.byTooltip('More')).dy),
+      );
+    });
   });
 
   group('CitusChip', () {
@@ -419,10 +460,17 @@ void main() {
       expect(tokens.popover, dark.colorScheme.surfaceContainer);
       await tester.tap(find.text('Alpha'));
       await tester.pumpAndSettle();
-      final anchor = tester.widget<MenuAnchor>(find.byType(MenuAnchor));
-      expect(anchor.style?.backgroundColor?.resolve({}), tokens.popover);
+      final surface = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(CitusPopover),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(surface.color, tokens.popover);
       expect(
-        anchor.style?.side?.resolve({}),
+        (surface.shape! as RoundedRectangleBorder).side,
         BorderSide(color: dark.colorScheme.outlineVariant),
       );
     });

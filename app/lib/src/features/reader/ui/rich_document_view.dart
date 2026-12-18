@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_view/mail_view.dart' hide TableCell;
 import 'package:mail_view/mail_view.dart' as view show TableCell;
 
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 
 /// Fetches a remote image the user chose to load; null if it can't be
 /// shown.
@@ -80,15 +80,12 @@ final class _BlockViewState extends State<BlockView> {
         child: _rich(
           context,
           inlines,
-          base.copyWith(
-            fontSize: switch (level) {
-              1 => 24.0,
-              2 => 21.0,
-              3 => 18.0,
-              _ => 16.0,
-            },
-            fontWeight: FontWeight.w600,
-          ),
+          base.merge(switch (level) {
+            1 => theme.textTheme.headlineSmall,
+            2 => theme.textTheme.titleLarge,
+            3 => theme.textTheme.titleMedium,
+            _ => theme.textTheme.titleSmall,
+          }),
         ),
       ),
       QuoteBlock(:final children) => Container(
@@ -141,13 +138,16 @@ final class _BlockViewState extends State<BlockView> {
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusBadge),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
         ),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Text(
             text,
-            style: base.copyWith(fontFamily: 'monospace', fontSize: 13),
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontFamily: 'monospace',
+              height: 1.45,
+            ),
           ),
         ),
       ),

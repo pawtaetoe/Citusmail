@@ -176,7 +176,7 @@ void main() {
 
     // A sync without new mail: nothing to do.
     AccountSynced synced(int added) => AccountSynced(
-      AccountId(1),
+      const AccountId(1),
       AccountSyncReport(
         replay: const ReplayResult(),
         mailboxes: {
