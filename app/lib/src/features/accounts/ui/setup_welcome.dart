@@ -26,9 +26,9 @@ final class SetupWelcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ink = wide ? Colors.white : theme.colorScheme.onSurface;
+    final ink = wide ? CitusPalette.onSpruce : theme.colorScheme.onSurface;
     final muted = wide
-        ? Colors.white.withValues(alpha: 0.78)
+        ? CitusPalette.onSpruce.withValues(alpha: 0.78)
         : theme.colorScheme.onSurfaceVariant;
     final accent = wide ? CitusPalette.citrus : theme.colorScheme.primary;
     final body = Column(

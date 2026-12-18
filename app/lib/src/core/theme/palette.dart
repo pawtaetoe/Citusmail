@@ -45,6 +45,21 @@ abstract final class CitusPalette {
   /// "Synced" dot on the always-dark sidebar.
   static const syncedOnSpruce = Color(0xFF6FD6A8);
 
+  /// Problem marker on the always-dark sidebar.
+  static const problemOnSpruce = Color(0xFFFFB4A8);
+
+  /// Text and marks on the spruce hero and sidebar.
+  static const onSpruce = Colors.white;
+
+  /// Lagoon's on-colour and containers, by brightness.
+  static const onLagoonDark = Color(0xFF00201A);
+  static const lagoonContainerLight = Color(0xFFD6EFE7);
+  static const lagoonContainerDark = Color(0xFF1C3E37);
+  static const onLagoonContainerLight = Color(0xFF06322B);
+  static const onLagoonContainerDark = Color(0xFFC6EDE4);
+  static const lagoonSoftLight = Color(0xFFDDEAE6);
+  static const lagoonSoftDark = Color(0xFF243532);
+
   /// Sender avatars: muted, distinct hues; white initials stay above 4.5:1.
   static const avatars = [
     Color(0xFF2F6F8F),
