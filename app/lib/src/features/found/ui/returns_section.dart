@@ -99,18 +99,14 @@ final class _ReturnsSectionState extends State<ReturnsSection> {
     } else {
       _model.markKept(w.key);
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text(
-            returned
-                ? 'Marked as returned'
-                : 'Keeping it: ${w.shopName} won\'t be listed for returns',
-          ),
-          onUndo: () => _model.unmarkReturn(w.key),
-        ),
-      );
+    ScaffoldMessenger.of(context).showUndo(
+      content: Text(
+        returned
+            ? 'Marked as returned'
+            : 'Keeping it: ${w.shopName} won\'t be listed for returns',
+      ),
+      onUndo: () => _model.unmarkReturn(w.key),
+    );
   }
 
   @override

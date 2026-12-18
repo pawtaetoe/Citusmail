@@ -24,6 +24,26 @@ extension ShowNotice on ScaffoldMessengerState {
   }
 }
 
+extension ShowUndo on ScaffoldMessengerState {
+  /// Shows [undoSnackBar] in place of the notice on screen.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showUndo({
+    required Widget content,
+    required VoidCallback onUndo,
+    Duration duration = const Duration(seconds: 4),
+    SnackBarBehavior? behavior,
+  }) {
+    hideCurrentSnackBar();
+    return showSnackBar(
+      undoSnackBar(
+        content: content,
+        onUndo: onUndo,
+        duration: duration,
+        behavior: behavior,
+      ),
+    );
+  }
+}
+
 /// A notice with Undo, and a small ring beside Undo that empties as its
 /// [duration] runs out (4 seconds, as any notice, unless given).
 SnackBar undoSnackBar({

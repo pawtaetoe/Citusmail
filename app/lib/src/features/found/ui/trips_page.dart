@@ -83,16 +83,12 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
     switch (action) {
       case BookingAction.notABooking:
         _model.hide(b.key);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            undoSnackBar(
-              content: Text(
-                '${BookingText.title(b)} won\'t be listed as a booking',
-              ),
-              onUndo: () => _model.unhide(b.key),
-            ),
-          );
+        ScaffoldMessenger.of(context).showUndo(
+          content: Text(
+            '${BookingText.title(b)} won\'t be listed as a booking',
+          ),
+          onUndo: () => _model.unhide(b.key),
+        );
     }
   }
 

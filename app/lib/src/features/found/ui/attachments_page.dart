@@ -109,14 +109,10 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
 
   void _hide(LibraryFile f) {
     _model.hide(f);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text('${f.file.name} won\'t be listed'),
-          onUndo: () => _model.unhide(f),
-        ),
-      );
+    ScaffoldMessenger.of(context).showUndo(
+      content: Text('${f.file.name} won\'t be listed'),
+      onUndo: () => _model.unhide(f),
+    );
   }
 
   /// Saves to Downloads, downloading the email first when it is not on

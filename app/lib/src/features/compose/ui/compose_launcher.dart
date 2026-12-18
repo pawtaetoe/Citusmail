@@ -63,33 +63,29 @@ abstract final class ComposeLauncher {
     final left = pending.undoUntil.difference(
       scheduled == null ? DateTime.now() : SendLaterTimes.clock(),
     );
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text(
-            [
-              scheduled == null
-                  ? 'Sending…'
-                  : '${SendLaterSheet.sendsAt(context, scheduled)}. '
-                        'It waits in your Outbox.',
-              if (followUp != null)
-                '${FollowUpSheet.remindsAt(context, followUp.due)}.',
-            ].join(' '),
-          ),
-          duration: left.isNegative ? Duration.zero : left,
-          onUndo: () {
-            final restored = services.sender.undo(pending);
-            if (restored != null && followUp != null) {
-              FollowUpReminders(services.store).cancel(followUp.messageId);
-            }
-            if (restored == null) {
-              messenger.showNotice('Too late: the message is on its way.');
-            } else if (context.mounted) {
-              unawaited(open(context, services, restored));
-            }
-          },
-        ),
-      );
+    messenger.showUndo(
+      content: Text(
+        [
+          scheduled == null
+              ? 'Sending…'
+              : '${SendLaterSheet.sendsAt(context, scheduled)}. '
+                    'It waits in your Outbox.',
+          if (followUp != null)
+            '${FollowUpSheet.remindsAt(context, followUp.due)}.',
+        ].join(' '),
+      ),
+      duration: left.isNegative ? Duration.zero : left,
+      onUndo: () {
+        final restored = services.sender.undo(pending);
+        if (restored != null && followUp != null) {
+          FollowUpReminders(services.store).cancel(followUp.messageId);
+        }
+        if (restored == null) {
+          messenger.showNotice('Too late: the message is on its way.');
+        } else if (context.mounted) {
+          unawaited(open(context, services, restored));
+        }
+      },
+    );
   }
 }

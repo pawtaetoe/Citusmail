@@ -85,14 +85,10 @@ final class _EventsPageState extends State<EventsPage> with ReadsAhead {
     switch (action) {
       case EventAction.notAnEvent:
         _model.hide(e.key);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            undoSnackBar(
-              content: Text('${e.title} won\'t be listed as an event'),
-              onUndo: () => _model.unhide(e.key),
-            ),
-          );
+        ScaffoldMessenger.of(context).showUndo(
+          content: Text('${e.title} won\'t be listed as an event'),
+          onUndo: () => _model.unhide(e.key),
+        );
     }
   }
 

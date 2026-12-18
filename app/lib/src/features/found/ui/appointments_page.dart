@@ -83,14 +83,10 @@ final class _AppointmentsPageState extends State<AppointmentsPage>
     switch (action) {
       case AppointmentAction.notAnAppointment:
         _model.hide(a.key);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            undoSnackBar(
-              content: Text('${a.title} won\'t be listed as an appointment'),
-              onUndo: () => _model.unhide(a.key),
-            ),
-          );
+        ScaffoldMessenger.of(context).showUndo(
+          content: Text('${a.title} won\'t be listed as an appointment'),
+          onUndo: () => _model.unhide(a.key),
+        );
     }
   }
 

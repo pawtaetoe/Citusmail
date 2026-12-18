@@ -97,9 +97,7 @@ final class _DeliveriesPageState extends State<DeliveriesPage> with ReadsAhead {
         text = 'Back on the way';
         undo = () => _model.markDelivered(d.key);
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(undoSnackBar(content: Text(text), onUndo: undo));
+    ScaffoldMessenger.of(context).showUndo(content: Text(text), onUndo: undo);
   }
 
   @override

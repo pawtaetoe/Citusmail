@@ -88,14 +88,10 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
 
   void _hide(OnlineAccount a) {
     _model.hide(a.company);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text('${a.name} won\'t be listed as an account'),
-          onUndo: () => _model.unhide(a.company),
-        ),
-      );
+    ScaffoldMessenger.of(context).showUndo(
+      content: Text('${a.name} won\'t be listed as an account'),
+      onUndo: () => _model.unhide(a.company),
+    );
   }
 
   List<OnlineAccount> _shown() {

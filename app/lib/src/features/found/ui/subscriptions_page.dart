@@ -106,26 +106,18 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
   /// "Done" or "Not needed": gone from the list, with Undo.
   void _dismiss(Reminder r) {
     _model.dismiss(r);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text('${r.name} removed from Coming up'),
-          onUndo: () => _model.undismiss(r),
-        ),
-      );
+    ScaffoldMessenger.of(context).showUndo(
+      content: Text('${r.name} removed from Coming up'),
+      onUndo: () => _model.undismiss(r),
+    );
   }
 
   void _hide(Subscription s) {
     _model.hide(s.company);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text('${s.name} won\'t be listed as a subscription'),
-          onUndo: () => _model.unhide(s.company),
-        ),
-      );
+    ScaffoldMessenger.of(context).showUndo(
+      content: Text('${s.name} won\'t be listed as a subscription'),
+      onUndo: () => _model.unhide(s.company),
+    );
   }
 
   @override
