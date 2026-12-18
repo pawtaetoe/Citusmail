@@ -90,13 +90,12 @@ final class _SendAccountsPageState extends State<SendAccountsPage> {
   /// Sending a file rather than over the network.
   bool _asFile = false;
   List<TransferResult> _results = const [];
-  late final List<Account> _accounts = widget.services.store.accounts.all();
+  late final _export = AccountExport(widget.services);
+  late final List<Account> _accounts = _export.accounts;
   late final Set<AccountId> _chosen = {for (final a in _accounts) a.id};
   final _signInAgain = <AccountId>{};
   bool _syncOn = false;
   bool _withSync = true;
-
-  late final _export = AccountExport(widget.services);
 
   @override
   void initState() {
