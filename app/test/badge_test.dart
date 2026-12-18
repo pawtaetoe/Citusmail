@@ -58,13 +58,14 @@ void main() {
         reason: '$tone',
       );
     }
-    // Warning: a wash of citrus under ink.
+    // Warning: the app's warning colours.
+    final status = CitusmailTheme.light().extension<StatusColors>()!;
     final warn = await pump(
       tester,
       const CitusBadge('x', tone: BadgeTone.warning),
     );
-    expect((warn.decoration! as BoxDecoration).color?.a, lessThan(0.5));
-    expect(tester.widget<Text>(find.text('x')).style?.color, colors.onSurface);
+    expect((warn.decoration! as BoxDecoration).color, status.warning);
+    expect(tester.widget<Text>(find.text('x')).style?.color, status.onWarning);
   });
 
   testWidgets('a tint of its own, with an icon', (tester) async {
