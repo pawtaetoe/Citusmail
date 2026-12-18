@@ -13,6 +13,7 @@ import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/add_to_calendar.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
+import '../../reader/ui/open_mail_link.dart';
 import 'appointment_text.dart';
 import 'detail_actions.dart';
 import 'event_text.dart';

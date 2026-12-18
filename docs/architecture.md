@@ -98,7 +98,7 @@ directly (each is a public field, such as `controller.snoozeController`).
 | `AccountOrder` | `accounts/state/account_order.dart` | the accounts' order (`accountsChanged`) |
 
 Beside the controllers, widgets get their data from small widget-free
-classes in `state/`, so `ui/` holds no store reads: `SettingsData`
+classes in `state/`, so `ui/` holds no store reads (apart from the theme choice): `SettingsData`
 (`settings/state/settings_data.dart`: what the settings pages read and
 write), `TipLog` (`discover/state/tip_log.dart`: which tips were shown,
 and whether tips are on), `ReadBy` (`reader/state/read_by.dart`: who read

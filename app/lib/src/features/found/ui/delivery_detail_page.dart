@@ -13,6 +13,7 @@ import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
+import '../../reader/ui/open_mail_link.dart';
 import 'deliveries_page.dart' show DeliveryText;
 import 'detail_actions.dart';
 import 'returns_section.dart' show ReturnText;

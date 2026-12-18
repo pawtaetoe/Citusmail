@@ -86,7 +86,7 @@ widget left anywhere still matches its shared counterpart.
 | `CitusSegmented<T>` | Two to four views of one list | A muted track with the chosen segment raised; `expand` to share the width. |
 | `CitusSeparator` | A hairline | Across or down, with an optional label ("or"). |
 | `CitusFocusRing` | A control of your own | The keyboard focus ring the components use. |
-| `showNotice`, `showUndo`, `undoSnackBar` | Every snack bar (`core/widgets/motion/undo_snack_bar.dart`) | `messenger.showNotice(text)` for a plain notice, `messenger.showUndo(content:, onUndo:)` for one with Undo and its countdown ring. Both hide the one on screen and go away by themselves. Do not build a `SnackBar` in a feature. |
+| `showNotice`, `showUndo`, `undoSnackBar` | Every snack bar (`core/widgets/motion/undo_snack_bar.dart`) | `messenger.showNotice(text)` for a plain notice, `messenger.showUndo(content:, onUndo:)` for one with Undo and its countdown ring. Both hide the one on screen and go away by themselves. Do not build a `SnackBar` in a feature (the exceptions are `mail_shell.dart` and `sender_cleanup_page.dart`). |
 | `BusyIndicator` | A small spinner with a line of text | `core/widgets/busy_indicator.dart`; for in-page work such as signing in. Page and section loading use `SkeletonRows`. |
 | `SectionTitle` | The title above a group of rows | `core/widgets/section_title.dart`; one style for the found pages and the privacy report. |
 | `SkeletonRows` | A page or section while it loads | `core/widgets/skeleton_rows.dart`; in place of a spinner. |

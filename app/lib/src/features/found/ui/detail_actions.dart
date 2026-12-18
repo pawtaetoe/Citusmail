@@ -6,8 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/widgets/motion/motion.dart';
-import '../../inbox/state/mail_controller.dart';
-import '../../reader/ui/link_opener.dart';
 
 /// Copies [text] and says "[what] copied".
 Future<void> copyWithNotice(
@@ -19,17 +17,3 @@ Future<void> copyWithNotice(
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showNotice('$what copied');
 }
-
-/// Opens a link from an email, after asking (the link opener shows where it
-/// goes first).
-void openMailLink(BuildContext context, MailController controller, Uri url) =>
-    LinkOpener.open(
-      context,
-      url,
-      onMailto: controller.composeTo,
-      safety: controller.services.linkSafety.check,
-      offline: controller.offline.value.offline,
-      virusTotal: controller.services.virusTotal.enabled
-          ? controller.services.virusTotal.link
-          : null,
-    );

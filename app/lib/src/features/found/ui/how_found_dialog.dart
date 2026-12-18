@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../settings/ui/feature_settings.dart';
@@ -39,7 +40,7 @@ final class HowFoundDialog extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(text),
-                const SizedBox(height: 12),
+                const SizedBox(height: CitusSpace.m),
                 // Its own switch, here where it fills the page.
                 AutoReadSwitch(services: services),
               ],

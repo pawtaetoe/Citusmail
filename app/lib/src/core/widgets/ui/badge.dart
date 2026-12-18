@@ -47,6 +47,7 @@ final class CitusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final status = StatusColors.of(context);
     final (Color background, Color foreground) = switch (tint) {
       final tint? => (tint.withValues(alpha: 0.14), tint),
       null => switch (tone) {
@@ -55,10 +56,7 @@ final class CitusBadge extends StatelessWidget {
           colors.onSurfaceVariant,
         ),
         BadgeTone.accent => (CitusPalette.citrus, CitusPalette.onCitrus),
-        BadgeTone.warning => (
-          StatusColors.of(context).warning,
-          StatusColors.of(context).onWarning,
-        ),
+        BadgeTone.warning => (status.warning, status.onWarning),
         BadgeTone.danger => (colors.errorContainer, colors.onErrorContainer),
       },
     };

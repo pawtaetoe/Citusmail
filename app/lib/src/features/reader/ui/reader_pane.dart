@@ -24,7 +24,7 @@ import '../../organise/ui/snooze_sheet.dart';
 import '../../organise/ui/unsubscribe_dialog.dart';
 import 'attachments_strip.dart';
 import 'invitation_card.dart';
-import 'link_opener.dart';
+import 'open_mail_link.dart';
 import 'read_receipt_line.dart';
 import 'reader_notices.dart';
 import 'reader_toolbar.dart';
@@ -104,17 +104,8 @@ final class ReaderPane extends StatelessWidget {
               final padding = EdgeInsets.symmetric(horizontal: side);
               final view = reader is ReaderReady ? reader.view : null;
               final trust = reader is ReaderReady ? reader.trust : null;
-              void onLink(Uri link) => LinkOpener.open(
-                context,
-                link,
-                onMailto: controller.composeTo,
-                trust: trust,
-                safety: controller.services.linkSafety.check,
-                offline: controller.offline.value.offline,
-                virusTotal: controller.services.virusTotal.enabled
-                    ? controller.services.virusTotal.link
-                    : null,
-              );
+              void onLink(Uri link) =>
+                  openMailLink(context, controller, link, trust: trust);
               return SelectionArea(
                 child: CustomScrollView(
                   key: ValueKey(message.id.value),
