@@ -68,16 +68,16 @@ abstract final class CitusmailTheme {
           brightness: brightness,
         ).copyWith(
           primary: light ? CitusPalette.lagoon : CitusPalette.lagoonLight,
-          onPrimary: light ? Colors.white : const Color(0xFF00201A),
+          onPrimary: light ? Colors.white : CitusPalette.onLagoonDark,
           primaryContainer: light
-              ? const Color(0xFFD6EFE7)
-              : const Color(0xFF1C3E37),
+              ? CitusPalette.lagoonContainerLight
+              : CitusPalette.lagoonContainerDark,
           onPrimaryContainer: light
-              ? const Color(0xFF06322B)
-              : const Color(0xFFC6EDE4),
+              ? CitusPalette.onLagoonContainerLight
+              : CitusPalette.onLagoonContainerDark,
           secondaryContainer: light
-              ? const Color(0xFFDDEAE6)
-              : const Color(0xFF243532),
+              ? CitusPalette.lagoonSoftLight
+              : CitusPalette.lagoonSoftDark,
           // Surfaces: warm neutrals in light mode (paper, not clinic
           // white); in dark mode they get lighter as they rise, so cards
           // sit on top of the page rather than sinking into it.
@@ -479,7 +479,7 @@ abstract final class CitusmailTheme {
           badge: CitusPalette.citrus,
           onBadge: CitusPalette.onCitrus,
           indicator: CitusPalette.citrus,
-          problem: const Color(0xFFFFB4A8),
+          problem: CitusPalette.problemOnSpruce,
           synced: CitusPalette.syncedOnSpruce,
         ),
         StatusColors(
