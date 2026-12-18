@@ -133,9 +133,7 @@ final class _CalendarViewState extends State<CalendarView> {
   }
 
   Future<void> _open(CalendarItem item) async {
-    final message = widget.controller.services.store.messages.byId(
-      item.messageId,
-    );
+    final message = widget.controller.messageById(item.messageId);
     if (message == null) return;
     await EmailPage.open(context, widget.controller, message, title: 'Email');
   }

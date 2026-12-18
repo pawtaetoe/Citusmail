@@ -33,6 +33,7 @@ import 'package:citusmail/src/features/compose/state/send_later_times.dart';
 import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/compose/ui/sign_offs_page.dart';
 import 'package:citusmail/src/features/discover/state/tip_log.dart';
+import 'package:citusmail/src/features/discover/state/whats_new_seen.dart';
 import 'package:citusmail/src/features/discover/ui/discover_page.dart';
 import 'package:citusmail/src/features/discover/ui/whats_new.dart';
 import 'package:citusmail/src/features/found/ui/appointments_page.dart';
@@ -1205,7 +1206,7 @@ void main() {
     await shoot(tester, 'desktop_discover');
 
     // What's new, after an update.
-    app.store.settings.delete(WhatsNew.seenSetting.key);
+    app.store.settings.delete(WhatsNewSeen.setting.key);
     await show(tester, shell(), size: const Size(1440, 900));
     await shoot(tester, 'desktop_whats_new');
     await show(tester, shell(), size: const Size(390, 844));

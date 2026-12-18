@@ -213,7 +213,7 @@ final class _MailShellState extends State<MailShell> {
       // its one-tap dialog, to let it run while the phone sleeps.
       if (widget.services.settings.instantMail) {
         await BackgroundMail.setInstant(true);
-        await BackgroundMail.askOnce(widget.services.store);
+        await _controller.askBackgroundOnce();
       }
     } on Object {
       // Not fatal: mail still syncs while the app is open.
@@ -223,7 +223,7 @@ final class _MailShellState extends State<MailShell> {
   Future<void> _startNotifications() async {
     final notifier = await MailNotifier.create(
       onOpen: (id) {
-        final message = widget.services.store.messages.byId(id);
+        final message = _controller.messageById(id);
         if (message != null && mounted) unawaited(_controller.open(message));
       },
     );

@@ -19,6 +19,7 @@ import '../../accounts/state/own_addresses.dart';
 import '../../compose/state/compose_fields.dart';
 import '../../compose/state/compose_starter.dart';
 import '../../compose/state/outbox_controller.dart';
+import '../../discover/state/whats_new_seen.dart';
 import '../../organise/state/blocking_controller.dart';
 import '../../organise/state/folder_controller.dart';
 import '../../organise/state/follow_up_controller.dart';
@@ -40,6 +41,7 @@ import 'mail_counts.dart';
 import 'mail_location.dart';
 import 'message_actions.dart';
 import 'message_list_model.dart';
+import 'message_reads.dart';
 import 'offline_status.dart';
 import 'selection_controller.dart';
 import 'sidebar_folders.dart';
@@ -687,6 +689,9 @@ final class MailController {
   bool isFirstTimeSender(StoredMessage m) =>
       screenerController.isFirstTimeSender(m);
 
+  /// Where screened-out mail goes.
+  ScreenOutPlace get screenOutPlace => screenerController.outPlace;
+
   /// The domain "everyone at …" choices offer for [address]: a company's
   /// own domain, never a free mail provider's or the user's own.
   String? screenerDomain(String address) =>
@@ -746,6 +751,28 @@ final class MailController {
       folderController.createFolder(accountId, name);
 
   StoredMailbox? mailboxById(MailboxId id) => _store.mailboxes.byId(id);
+
+  /// The newest version whose "What's new" notes were seen.
+  WhatsNewSeen get whatsNewSeen => WhatsNewSeen(_store);
+
+  /// Asks once to let background mail run while the phone sleeps.
+  Future<void> askBackgroundOnce() => BackgroundMail.askOnce(_store);
+
+  /// Whether the text of message [id] is on the device.
+  bool isDownloaded(MessageId id) => MessageReads.downloaded(_store, id);
+
+  /// The plain text of [message], from the device.
+  Future<String> plainTextOf(StoredMessage message) async {
+    final [text] = await plainTextReads.read(_store, [message]);
+    return text;
+  }
+
+  /// The email stored under [id], if any.
+  StoredMessage? messageById(MessageId id) => _store.messages.byId(id);
+
+  /// The folders of account [id], as stored.
+  List<StoredMailbox> mailboxesOfAccount(AccountId id) =>
+      _store.mailboxes.forAccount(id);
 
   // ------------------------------------------------------------ sidebar
 

@@ -11,6 +11,7 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/state/mail_location.dart';
 import '../state/feature_id.dart';
+import '../state/whats_new_seen.dart';
 import 'features.dart';
 
 /// The app's version, as in app/pubspec.yaml (a test checks they agree).
@@ -85,15 +86,14 @@ const releaseNotes = <({String version, List<FeatureId> features})>[
 /// "What's new": once per version, after an update (not on a fresh
 /// install), until dismissed or a feature is opened.
 final class WhatsNew {
-  WhatsNew(this._store);
+  WhatsNew(MailStore store) : _seen = WhatsNewSeen(store);
 
-  final MailStore _store;
+  WhatsNew.from(this._seen);
 
-  /// The newest version whose notes were seen.
-  static const seenSetting = StringSetting('whatsNew.seen');
+  final WhatsNewSeen _seen;
 
   /// The newest version whose notes were seen (null: never).
-  String? get seenVersion => seenSetting.readOrNull(_store.settings);
+  String? get seenVersion => _seen.version;
 
   /// The features new since the last version seen.
   List<Feature> get pending {
@@ -116,7 +116,7 @@ final class WhatsNew {
 
   void markSeen() {
     if (seenVersion != appVersion) {
-      seenSetting.write(_store.settings, appVersion);
+      _seen.mark(appVersion);
     }
   }
 
@@ -145,7 +145,7 @@ final class WhatsNewCard extends StatefulWidget {
 }
 
 final class _WhatsNewCardState extends State<WhatsNewCard> {
-  late final _whatsNew = WhatsNew(widget.controller.services.store);
+  late final _whatsNew = WhatsNew.from(widget.controller.whatsNewSeen);
   late List<Feature> _features = _whatsNew.pending;
 
   void _close() {

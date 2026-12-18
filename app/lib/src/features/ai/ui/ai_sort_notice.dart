@@ -9,7 +9,6 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
-import '../../../services/app_settings.dart';
 import '../../inbox/state/mail_controller.dart';
 
 /// In the reader, on a message the AI sorting backup placed: who sorted
@@ -43,7 +42,7 @@ final class AiSortNotice extends StatelessWidget {
         // Off (almost always): nothing more is read.
         if (!services.aiSort.isOn) return const SizedBox.shrink();
         // The stored message: a correction moves it.
-        final now = services.store.messages.byId(message.id) ?? message;
+        final now = controller.messageById(message.id) ?? message;
         final entry = services.aiSort.decisionFor(now);
         if (entry == null) return const SizedBox.shrink();
         final colors = Theme.of(context).colorScheme;
@@ -142,7 +141,7 @@ final class _NotRight extends StatelessWidget {
     final learns =
         sender != null &&
         category != MessageCategory.codes &&
-        AppSettings(services.store).learnFromCorrections;
+        services.settings.learnFromCorrections;
     messenger?.showNotice(
       learns
           ? 'Moved to $section. Mail from $sender will go there too.'

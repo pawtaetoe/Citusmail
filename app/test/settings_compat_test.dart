@@ -8,6 +8,7 @@ import 'package:citusmail/src/background/background_mail.dart';
 import 'package:citusmail/src/core/theme/appearance.dart';
 import 'package:citusmail/src/features/accounts/state/accounts_model.dart';
 import 'package:citusmail/src/features/discover/state/tip_log.dart';
+import 'package:citusmail/src/features/discover/state/whats_new_seen.dart';
 import 'package:citusmail/src/features/discover/ui/whats_new.dart';
 import 'package:citusmail/src/features/found/state/appointments_model.dart';
 import 'package:citusmail/src/features/found/state/attachments_model.dart';
@@ -63,7 +64,7 @@ void main() {
       TipLog.offSetting.key,
       TipLog.seenSetting.key,
       TipLog.dismissedSetting.key,
-      WhatsNew.seenSetting.key,
+      WhatsNewSeen.setting.key,
       CommandHistory.setting.key,
       ReminderState.dismissedSetting.key,
       ReminderState.notifiedSetting.key,

@@ -121,7 +121,7 @@ final class _AskMailPanelState extends State<AskMailPanel> {
   /// Reads [message] where the search results open: beside the list, or
   /// on a phone in its place (Back returns to the answer).
   void _open(StoredMessage message) {
-    final fresh = _c.services.store.messages.byId(message.id);
+    final fresh = _c.messageById(message.id);
     if (fresh != null) unawaited(_c.open(fresh));
   }
 

@@ -72,7 +72,7 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
         builder: (_) => AppointmentDetailPage(
           appointment: a,
           controller: _c,
-          messageById: _c.services.store.messages.byId,
+          messageById: _c.messageById,
         ),
       ),
     );
@@ -94,7 +94,7 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
         builder: (_) => BookingDetailPage(
           booking: b,
           controller: _c,
-          messageById: _c.services.store.messages.byId,
+          messageById: _c.messageById,
         ),
       ),
     );
@@ -109,7 +109,7 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
   }
 
   void _openMessage(MessageId id) {
-    final message = _c.services.store.messages.byId(id);
+    final message = _c.messageById(id);
     if (message != null) unawaited(_c.open(message));
   }
 

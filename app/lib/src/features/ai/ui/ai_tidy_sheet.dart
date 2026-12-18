@@ -113,11 +113,10 @@ abstract final class AiTidySheet {
           ? 'The first ${TidyCandidates.cap} of the emails you selected'
           : (n == 1 ? 'The email you selected' : 'The $n emails you selected');
     }
-    final store = controller.services.store;
     final where = switch (controller.location.value) {
       InboxLocation() => 'Inbox',
       SectionLocation(:final section) => MailText.section(section),
-      FolderLocation(:final mailboxId) => switch (store.mailboxes.byId(
+      FolderLocation(:final mailboxId) => switch (controller.mailboxById(
         mailboxId,
       )) {
         final box? => MailText.folder(box),

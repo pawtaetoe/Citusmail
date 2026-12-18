@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/discover/state/feature_id.dart';
+import 'package:citusmail/src/features/discover/state/whats_new_seen.dart';
 import 'package:citusmail/src/features/discover/ui/features.dart';
 import 'package:citusmail/src/features/discover/ui/whats_new.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
@@ -22,7 +23,7 @@ void main() {
   setUp(() async {
     app = await TestApp.create();
     // The first start after updating to this version.
-    app.store.settings.delete(WhatsNew.seenSetting.key);
+    app.store.settings.delete(WhatsNewSeen.setting.key);
   });
   tearDown(() => app.dispose());
 
@@ -68,7 +69,7 @@ void main() {
     expect(first, containsAll(['screener', 'snooze', 'appointments']));
 
     // Coming from the version before: only what this one brought.
-    app.store.settings.write(WhatsNew.seenSetting.key, releaseNotes[1].version);
+    app.store.settings.write(WhatsNewSeen.setting.key, releaseNotes[1].version);
     // (Only what this kind of device has: no Android tile on a desktop.)
     expect(
       [for (final f in whatsNew.pending) f.id],
@@ -104,7 +105,7 @@ void main() {
 
     test('a feature named by several versions since shows once', () {
       // Trips is in the notes of 0.6.3 and 0.6.4.
-      app.store.settings.write(WhatsNew.seenSetting.key, '0.6.2');
+      app.store.settings.write(WhatsNewSeen.setting.key, '0.6.2');
       final pending = [for (final f in WhatsNew(app.store).pending) f.id];
       expect(pending, contains(FeatureId.trips));
       expect(pending.toSet().length, pending.length);
