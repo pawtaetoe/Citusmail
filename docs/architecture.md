@@ -106,7 +106,14 @@ a message, for the read receipt line), `OutboxSummary`
 (`inbox/state/outbox_summary.dart`: the Outbox's tile), `SidebarOpenSet`
 and `sidebarFolders` (`inbox/state/`: which sidebar blocks are open and
 an account's folder tree), the command catalogue (`inbox/state/commands.dart`)
-and `mondayOf` (`calendar/state/calendar_dates.dart`: calendar week math).
+and `mondayOf` (`calendar/state/calendar_dates.dart`: calendar week math),
+`BlockedSenders` and `ScreenedSenders` (`organise/state/`: the block list
+and the Screener's decisions), `SignOffBook` (`compose/state/sign_off_book.dart`:
+the saved sign-offs) and `WhatsNewSeen` (`discover/state/whats_new_seen.dart`:
+the last version's notes shown). `AccountExport.accounts`,
+`ComposeController.undoSend` and the `MailController` reads
+`messageById`, `mailboxesOfAccount`, `isDownloaded` and `plainTextOf`
+cover the rest.
 
 Large widget files are split by part, one concept each:
 `settings_page` (`settings_nav`, `setting_group`, `security_dialogs`,
