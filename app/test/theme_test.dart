@@ -129,7 +129,8 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      final colors = CitusmailTheme.light().colorScheme;
+      final theme = CitusmailTheme.light();
+      final colors = theme.colorScheme;
       // "Hello there" is unread, "Keep this" (pinned) has been read.
       final unread = styleOf(tester, 'Hello there');
       expect(unread.fontWeight, FontWeight.w600);
@@ -137,7 +138,10 @@ void main() {
       final read = styleOf(tester, 'Keep this');
       expect(read.fontWeight, FontWeight.w400);
       expect(read.color, colors.onSurfaceVariant);
-      expect(styleOf(tester, 'Visible body text.').fontSize, 12.5);
+      expect(
+        styleOf(tester, 'Visible body text.').fontSize,
+        theme.textTheme.bodySmall!.fontSize,
+      );
     });
 
     testWidgets('the open row carries a bar at its left', (tester) async {
