@@ -6,6 +6,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import '../../../background/background_mail.dart';
+import '../../discover/state/tip_log.dart';
 import '../../inbox/state/corrections.dart';
 
 /// What the settings pages read from and write to the store.
@@ -22,8 +23,8 @@ final class SettingsData {
   set keepMail(KeepMail value) =>
       KeepMail.setting.write(_store.settings, value);
 
-  bool get tipsOn => !SyncedPreferences.tipsOff.read(_store.settings);
-  set tipsOn(bool on) => SyncedPreferences.tipsOff.write(_store.settings, !on);
+  bool get tipsOn => TipLog(_store).enabled;
+  set tipsOn(bool on) => TipLog(_store).enabled = on;
 
   CodeCleanupSettings get codeCleanup => CodeCleanupSettings(_store);
 
