@@ -13,7 +13,6 @@ import '../../../core/state/validation.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui_tokens.dart';
-import '../../settings/ui/settings_catalog.dart';
 import '../state/commands.dart';
 import '../state/mail_controller.dart';
 import 'command_catalog.dart';
@@ -24,9 +23,6 @@ import 'command_rows.dart';
 abstract final class CommandBar {
   /// Narrower than this, the command bar doesn't open.
   static const minWidth = 720.0;
-
-  /// Its entry in the settings search.
-  static const settingId = SettingId.commandBar;
 
   static bool get _mac => defaultTargetPlatform == TargetPlatform.macOS;
 

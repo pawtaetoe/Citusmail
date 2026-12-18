@@ -566,11 +566,11 @@ void main() {
     test('in the settings search, desktop only', () {
       expect(
         SettingsCatalog.search('command bar', android: false).first.id,
-        CommandBar.settingId,
+        SettingId.commandBar,
       );
       expect(
         SettingsCatalog.search('command', android: true).map((e) => e.id),
-        isNot(contains(CommandBar.settingId)),
+        isNot(contains(SettingId.commandBar)),
       );
     });
 

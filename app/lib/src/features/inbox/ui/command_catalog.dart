@@ -26,7 +26,6 @@ import '../../settings/ui/settings_page.dart';
 import '../state/commands.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
-import 'command_bar.dart';
 
 /// The groups of the command bar's results, in their usual order.
 enum CommandGroup {
@@ -460,7 +459,7 @@ final class CommandCatalog {
 
   List<Command> _settings() => [
     for (final e in SettingsCatalog.available(android: _android))
-      if (e.id != CommandBar.settingId)
+      if (e.id != SettingId.commandBar)
         Command(
           id: SettingCommand(e.id),
           group: CommandGroup.settings,
