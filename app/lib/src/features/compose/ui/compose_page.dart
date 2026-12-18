@@ -12,7 +12,6 @@ import '../../../core/state/validation.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_confirm_dialog.dart';
 import '../../inbox/ui/mail_shell.dart';
@@ -21,7 +20,9 @@ import '../state/compose_controller.dart';
 import '../state/compose_fields.dart';
 import '../state/writing_hints.dart';
 import 'recipient_field.dart';
+import 'send_button.dart';
 import 'send_later_sheet.dart';
+import 'sign_off_block.dart';
 import 'sign_offs_page.dart';
 import 'writing_hint_line.dart';
 import 'writing_sheet.dart';
@@ -132,9 +133,9 @@ final class _ComposePageState extends State<ComposePage> {
 
   void _pickSignOff(Object picked) => switch (picked) {
     final SignOff s => _c.chooseSignOff(s),
-    _SignOffAction.none => _c.chooseSignOff(null),
-    _SignOffAction.write => _writeSignOff(),
-    _SignOffAction.manage => _manageSignOffs(),
+    SignOffAction.none => _c.chooseSignOff(null),
+    SignOffAction.write => _writeSignOff(),
+    SignOffAction.manage => _manageSignOffs(),
     _ => null,
   };
 
@@ -386,7 +387,7 @@ final class _ComposePageState extends State<ComposePage> {
                       onPressed: _discard,
                     ),
                     SizedBox(width: phone ? 2 : 8),
-                    _SendButton(
+                    SendButton(
                       compact: compact,
                       size: size,
                       onSend: _send,
@@ -568,7 +569,7 @@ final class _ComposePageState extends State<ComposePage> {
                                   hintText: 'Write your message',
                                 ),
                               ),
-                              _SignOffBlock(
+                              SignOffBlock(
                                 menu: _signOffMenu,
                                 signOff: draft.signOff,
                                 signOffs: _c.signOffs,
@@ -635,98 +636,6 @@ final class _ComposePageState extends State<ComposePage> {
   }
 }
 
-enum _SignOffAction { none, write, manage }
-
-/// The sign-off at the end of the message, marked as such: a select
-/// above it says which it is and offers the others, none, a new one, or
-/// managing the list (tapping the text opens it too).
-final class _SignOffBlock extends StatelessWidget {
-  const _SignOffBlock({
-    required this.menu,
-    required this.signOff,
-    required this.signOffs,
-    required this.onSelected,
-  });
-
-  final MenuController menu;
-  final SignOff? signOff;
-  final List<SignOff> signOffs;
-  final ValueChanged<Object> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = CitusTokens.of(context);
-    final current = signOff;
-    final label = switch (current) {
-      null => signOffs.isEmpty ? 'Add a sign-off' : 'No sign-off',
-      final s when !s.isSaved => 'Sign-off: this email only',
-      final s => 'Sign-off: ${s.name}',
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: CitusSpace.s),
-        CitusMenu(
-          controller: menu,
-          items: [
-            for (final s in signOffs)
-              CitusMenuItem(
-                checked: current?.id == s.id,
-                onSelected: () => onSelected(s),
-                child: Text(s.name),
-              ),
-            CitusMenuItem(
-              checked: current == null,
-              onSelected: () => onSelected(_SignOffAction.none),
-              child: const Text('None'),
-            ),
-            const CitusMenuSeparator(),
-            CitusMenuItem(
-              icon: AppIcons.add,
-              onSelected: () => onSelected(_SignOffAction.write),
-              child: const Text('Write a new sign-off…'),
-            ),
-            CitusMenuItem(
-              icon: AppIcons.settings,
-              onSelected: () => onSelected(_SignOffAction.manage),
-              child: const Text('Manage sign-offs…'),
-            ),
-          ],
-          builder: (context, controller) => CitusSelectTrigger(
-            buttonKey: const ValueKey('compose-sign-off'),
-            tooltip: 'Choose the sign-off (signature)',
-            icon: AppIcons.signOff,
-            size: CitusSize.sm,
-            label: label,
-            open: controller.isOpen,
-            onPressed: controller.toggleOpen,
-          ),
-        ),
-        if (current != null)
-          GestureDetector(
-            onTap: menu.open,
-            child: Container(
-              key: const ValueKey('compose-sign-off-text'),
-              margin: const EdgeInsets.only(top: CitusSpace.s, bottom: 4),
-              padding: const EdgeInsets.only(left: CitusSpace.m),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: tokens.border, width: 2),
-                ),
-              ),
-              child: Text(
-                current.block,
-                style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
-              ),
-            ),
-          ),
-        const SizedBox(height: CitusSpace.m),
-      ],
-    );
-  }
-}
-
 /// A setting of the message that is on or off (a read receipt, a
 /// reminder): an icon button on phones, a labelled button where there is
 /// room, filled in while it is on.
@@ -780,74 +689,6 @@ final class _Toggle extends StatelessWidget {
               icon: selected ? selectedIcon : icon,
               onPressed: onPressed,
             ),
-    );
-  }
-}
-
-/// Send, with "Send later" attached on its right (a split button): the
-/// clock, or a long press on Send, offers the times.
-final class _SendButton extends StatelessWidget {
-  const _SendButton({
-    required this.onSend,
-    required this.onSendLater,
-    this.iconOnly = false,
-    this.compact = false,
-    this.size = CitusSize.md,
-  });
-
-  final VoidCallback onSend;
-  final VoidCallback onSendLater;
-  final bool iconOnly;
-  final bool compact;
-  final CitusSize size;
-
-  @override
-  Widget build(BuildContext context) {
-    const radius = Radius.circular(CitusTokens.radiusControl);
-    const left = RoundedRectangleBorder(
-      borderRadius: BorderRadius.horizontal(left: radius),
-    );
-    // One control: both halves give a little under the finger.
-    return PressScale(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (iconOnly)
-            CitusButton.icon(
-              tooltip: 'Send',
-              icon: AppIcons.send,
-              variant: CitusButtonVariant.primary,
-              compact: compact,
-              size: size,
-              shape: left,
-              onPressed: onSend,
-              onLongPress: onSendLater,
-            )
-          else
-            CitusButton(
-              icon: AppIcons.send,
-              compact: compact,
-              size: size,
-              shape: left,
-              onPressed: onSend,
-              onLongPress: onSendLater,
-              child: const Text('Send'),
-            ),
-          const SizedBox(width: 2),
-          CitusButton.icon(
-            key: const ValueKey('send-later'),
-            tooltip: 'Send later',
-            icon: AppIcons.sendLater,
-            variant: CitusButtonVariant.primary,
-            compact: compact,
-            size: size,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.horizontal(right: radius),
-            ),
-            onPressed: onSendLater,
-          ),
-        ],
-      ),
     );
   }
 }
