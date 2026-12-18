@@ -9,7 +9,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/setup_controller.dart';
 
-class _ServerSummary extends StatelessWidget {
+final class _ServerSummary extends StatelessWidget {
   const _ServerSummary({required this.label, required this.server});
 
   final String label;
@@ -26,7 +26,7 @@ class _ServerSummary extends StatelessWidget {
   );
 }
 
-class SetupNotice extends StatelessWidget {
+final class SetupNotice extends StatelessWidget {
   const SetupNotice({super.key, required this.text, this.warning = false});
 
   final String text;
@@ -68,7 +68,7 @@ class SetupNotice extends StatelessWidget {
   }
 }
 
-class ReviewSettings extends StatelessWidget {
+final class ReviewSettings extends StatelessWidget {
   const ReviewSettings({
     super.key,
     required this.settings,
@@ -114,7 +114,7 @@ class ReviewSettings extends StatelessWidget {
   );
 }
 
-class SetupFailed extends StatelessWidget {
+final class SetupFailed extends StatelessWidget {
   const SetupFailed({
     super.key,
     required this.settings,

@@ -23,7 +23,7 @@ final class OutboxTile extends StatefulWidget {
   State<OutboxTile> createState() => _OutboxTileState();
 }
 
-class _OutboxTileState extends State<OutboxTile> {
+final class _OutboxTileState extends State<OutboxTile> {
   late OutboxSummary _summary = OutboxSummary.of(widget.entry);
 
   @override

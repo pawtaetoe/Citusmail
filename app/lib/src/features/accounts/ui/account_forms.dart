@@ -17,7 +17,7 @@ import '../state/account_fields.dart';
 import '../state/setup_controller.dart';
 import 'setup_review.dart';
 
-class CredentialsForm extends StatefulWidget {
+final class CredentialsForm extends StatefulWidget {
   const CredentialsForm({
     super.key,
     required this.initialEmail,
@@ -64,7 +64,7 @@ class CredentialsForm extends StatefulWidget {
   State<CredentialsForm> createState() => _CredentialsFormState();
 }
 
-class _CredentialsFormState extends State<CredentialsForm> {
+final class _CredentialsFormState extends State<CredentialsForm> {
   final _form = GlobalKey<FormState>();
   late final _email = TextEditingController(text: widget.initialEmail);
   final _password = TextEditingController();
@@ -313,7 +313,7 @@ class _CredentialsFormState extends State<CredentialsForm> {
 
 /// The user's own registration with a provider ("bring your own client
 /// ID"), for builds without one. Steps are written for Google.
-class OwnClientForm extends StatefulWidget {
+final class OwnClientForm extends StatefulWidget {
   const OwnClientForm({
     super.key,
     required this.provider,
@@ -331,7 +331,7 @@ class OwnClientForm extends StatefulWidget {
   State<OwnClientForm> createState() => _OwnClientFormState();
 }
 
-class _OwnClientFormState extends State<OwnClientForm> {
+final class _OwnClientFormState extends State<OwnClientForm> {
   static const _googleSteps = [
     'Create a project, and turn on the Gmail API for it.',
     'Set up the OAuth consent screen ("External"), and add your own address as a test user.',
@@ -486,7 +486,7 @@ class _OwnClientFormState extends State<OwnClientForm> {
 }
 
 /// Manual settings. Defaults follow the most common layout for the domain.
-class SettingsForm extends StatefulWidget {
+final class SettingsForm extends StatefulWidget {
   const SettingsForm({
     super.key,
     required this.email,
@@ -506,7 +506,7 @@ class SettingsForm extends StatefulWidget {
   State<SettingsForm> createState() => _SettingsFormState();
 }
 
-class _SettingsFormState extends State<SettingsForm> {
+final class _SettingsFormState extends State<SettingsForm> {
   final _form = GlobalKey<FormState>();
   late final String _domain = widget.email.substring(
     widget.email.lastIndexOf('@') + 1,

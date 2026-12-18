@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 
 /// The app's scrolling on every platform: inertia, and a spring back
 /// past either end. The bounce is the overscroll feedback, so no glow.
-class CitusScrollBehavior extends MaterialScrollBehavior {
+final class CitusScrollBehavior extends MaterialScrollBehavior {
   const CitusScrollBehavior();
 
   @override
