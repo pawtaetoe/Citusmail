@@ -179,7 +179,6 @@ final class _MailShellState extends State<MailShell> {
           valueListenable: _controller.working,
           builder: (context, text, _) => Text(text ?? _workText),
         ),
-        behavior: SnackBarBehavior.floating,
         duration: const Duration(minutes: 10),
       ),
     );
@@ -194,13 +193,11 @@ final class _MailShellState extends State<MailShell> {
         undo == null
             ? SnackBar(
                 content: Text(text),
-                behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 3),
               )
             : undoSnackBar(
                 content: Text(text),
                 onUndo: undo,
-                behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 5),
               ),
       );

@@ -43,15 +43,14 @@ void main() {
     );
   }
 
-  testWidgets('desktop: compact, in the bottom-right corner', (tester) async {
+  testWidgets('desktop: capped width, centred', (tester) async {
     final rect = await notice(tester, const Size(1400, 900));
-    expect(rect.width, lessThanOrEqualTo(CompactNotices.maxWidth + 1));
-    expect(rect.right, closeTo(1400 - CitusSpace.xl, 2));
-    expect(rect.bottom, closeTo(900 - CitusSpace.xl, 2));
+    expect(rect.width, closeTo(CompactNotices.maxWidth, 1));
+    expect(rect.center.dx, closeTo(700, 1));
   });
 
   testWidgets('phone: across the screen, as before', (tester) async {
     final rect = await notice(tester, const Size(390, 844));
-    expect(rect.width, greaterThan(300));
+    expect(rect.width, greaterThan(350));
   });
 }

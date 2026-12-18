@@ -30,16 +30,10 @@ extension ShowUndo on ScaffoldMessengerState {
     required Widget content,
     required VoidCallback onUndo,
     Duration duration = const Duration(seconds: 4),
-    SnackBarBehavior? behavior,
   }) {
     hideCurrentSnackBar();
     return showSnackBar(
-      undoSnackBar(
-        content: content,
-        onUndo: onUndo,
-        duration: duration,
-        behavior: behavior,
-      ),
+      undoSnackBar(content: content, onUndo: onUndo, duration: duration),
     );
   }
 }
@@ -50,8 +44,6 @@ SnackBar undoSnackBar({
   required Widget content,
   required VoidCallback onUndo,
   Duration duration = const Duration(seconds: 4),
-  SnackBarBehavior? behavior,
-  double? width,
 }) => SnackBar(
   content: Row(
     children: [
@@ -60,8 +52,6 @@ SnackBar undoSnackBar({
       CountdownRing(duration: duration),
     ],
   ),
-  behavior: behavior,
-  width: width,
   duration: duration,
   // With Undo too it goes away after [duration].
   persist: false,

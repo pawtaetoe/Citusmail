@@ -187,11 +187,8 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
     final text = groups.length == 1
         ? '${groups.single.name} won\'t be listed here'
         : '${groups.length} senders won\'t be listed here';
-    ScaffoldMessenger.of(context).showUndo(
-      content: Text(text),
-      behavior: SnackBarBehavior.floating,
-      onUndo: () => _model.unkeep(keys),
-    );
+    ScaffoldMessenger.of(context)
+        .showUndo(content: Text(text), onUndo: () => _model.unkeep(keys));
   }
 
   Future<void> _block(SenderGroup group) async {
