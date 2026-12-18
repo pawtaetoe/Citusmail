@@ -31,6 +31,7 @@ final class AiSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PageScaffold(
     title: 'AI assistant',
+    boundBody: true,
     body: ValueListenableBuilder(
       valueListenable: ai.changes,
       builder: (context, _, _) {
