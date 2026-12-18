@@ -16,6 +16,7 @@ import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../security/ui/pin_dialogs.dart';
+import '../state/settings_data.dart';
 
 /// Settings > Sync between devices.
 final class DeviceSyncPage extends StatefulWidget {
@@ -165,7 +166,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
   List<Widget> _on(BuildContext context) {
     final sync = widget.services.deviceSync;
     final status = sync.status;
-    final accounts = widget.services.store.accounts.all();
+    final accounts = SettingsData(widget.services.store).accounts.all();
     final theme = Theme.of(context);
     return [
       if (_shownCode case final code?) _CodeCard(code: code),

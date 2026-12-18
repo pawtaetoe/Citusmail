@@ -28,7 +28,6 @@ import '../../compose/ui/sign_offs_page.dart';
 import '../../discover/state/feature_id.dart';
 import '../../discover/ui/discover_page.dart';
 import '../../discover/ui/features.dart';
-import '../../discover/ui/tips.dart';
 import '../../discover/ui/whats_new.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/ui/command_bar.dart';
@@ -37,6 +36,7 @@ import '../../organise/ui/code_cleanup_banner.dart';
 import '../../organise/ui/privacy_report_page.dart';
 import '../../security/state/app_lock.dart';
 import '../../security/ui/pin_dialogs.dart';
+import '../state/settings_data.dart';
 import 'advanced_settings_page.dart';
 import 'background_checks.dart';
 import 'device_sync_page.dart';
@@ -130,6 +130,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   bool get _android => widget.isAndroid ?? Platform.isAndroid;
 
   AppLock get _lock => widget.services.lock;
+  late final _data = SettingsData(widget.services.store);
   bool _biometricsAvailable = false;
 
   /// Where each setting and group is, to scroll to it.
@@ -422,8 +423,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   /// messages when opened). Going further back fills in over the next
   /// checks for mail.
   Future<void> _chooseKeepMail() async {
-    final store = widget.services.store;
-    final current = KeepMail.read(store);
+    final current = _data.keepMail;
     final chosen = await showDialog<KeepMail>(
       context: context,
       builder: (context) => CitusDialog(
@@ -461,7 +461,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       ),
     );
     if (chosen == null || chosen == current) return;
-    KeepMail.setting.write(store.settings, chosen);
+    _data.keepMail = chosen;
     setState(() {});
     try {
       await widget.services.worker.syncNow();
@@ -635,10 +635,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       if (_android && !settings.instantMail)
         _find(
           SettingId.backgroundChecks,
-          BackgroundChecks(
-            store: widget.services.store,
-            batteryLimited: widget.batteryLimited,
-          ),
+          BackgroundChecks(data: _data, batteryLimited: widget.batteryLimited),
         ),
       if (_android)
         _find(
@@ -765,7 +762,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   /// Old codes leave the inbox. Choosing an age here is the user's OK
   /// (otherwise the Verification section asks first).
   Widget _codeCleanupTile() {
-    final cleanup = CodeCleanupSettings(widget.services.store);
+    final cleanup = _data.codeCleanup;
     final age = cleanup.age;
     final choice = age == CodeCleanupAge.off
         ? CodeCleanupText.age(age)
@@ -839,7 +836,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   ];
 
   List<Widget> _accountSettings() {
-    final accounts = widget.services.store.accounts.all();
+    final accounts = _data.accounts.all();
     Widget tile(int i, Account account) => _find(
       i == 0 ? SettingId.accounts : SettingId.account(account.id),
       ListTile(
@@ -890,7 +887,7 @@ final class _SettingsPageState extends State<SettingsPage> {
             if (controller != null) {
               controller.reorderAccounts(ids);
             } else {
-              widget.services.store.accounts.reorder(ids);
+              _data.accounts.reorder(ids);
             }
             setState(() {});
           },
@@ -924,7 +921,7 @@ final class _SettingsPageState extends State<SettingsPage> {
           title: const Text('Keep mail from'),
           subtitle: SettingExplained(
             about: 'Keep mail from',
-            '${_keepLabel(KeepMail.read(widget.services.store))}.',
+            '${_keepLabel(_data.keepMail)}.',
             more:
                 'Older mail still loads when you scroll down. Search and '
                 'Subscriptions see what is on this device.',
@@ -1103,7 +1100,6 @@ final class _SettingsPageState extends State<SettingsPage> {
   }
 
   List<Widget> _appearanceSettings() {
-    final store = widget.services.store;
     return [
       _find(
         SettingId.theme,
@@ -1112,7 +1108,7 @@ final class _SettingsPageState extends State<SettingsPage> {
           title: const Text('Theme'),
           subtitle: const Text('Light, dark, or as your device is set'),
           trailing: CitusSelect<ThemeMode>(
-            value: Appearance.read(store),
+            value: Appearance.read(widget.services.store),
             options: [
               for (final mode in [
                 ThemeMode.system,
@@ -1121,7 +1117,8 @@ final class _SettingsPageState extends State<SettingsPage> {
               ])
                 CitusSelectOption(mode, Appearance.label(mode)),
             ],
-            onChanged: (mode) => setState(() => Appearance.choose(store, mode)),
+            onChanged: (mode) =>
+                setState(() => Appearance.choose(widget.services.store, mode)),
           ),
         ),
       ),
@@ -1130,7 +1127,6 @@ final class _SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _aboutSettings() {
     final theme = Theme.of(context);
-    final tips = Tips(widget.services.store);
     return [
       if (widget.controller != null)
         _find(
@@ -1173,8 +1169,8 @@ final class _SettingsPageState extends State<SettingsPage> {
           secondary: const Icon(AppIcons.tip),
           title: const Text('Show tips'),
           subtitle: const Text('A short tip when a feature could help'),
-          value: tips.enabled,
-          onChanged: (on) => setState(() => tips.enabled = on),
+          value: _data.tipsOn,
+          onChanged: (on) => setState(() => _data.tipsOn = on),
         ),
       ),
       _find(

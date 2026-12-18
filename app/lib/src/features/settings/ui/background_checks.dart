@@ -3,23 +3,23 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
-import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../state/settings_data.dart';
 
 /// When the background check last ran, and, if Android holds it back to
 /// save battery, a way to allow it (the app's page in Android's settings).
 final class BackgroundChecks extends StatefulWidget {
   const BackgroundChecks({
     super.key,
-    required this.store,
+    required this.data,
     required this.batteryLimited,
   });
 
-  final MailStore store;
+  final SettingsData data;
   final Future<bool> Function() batteryLimited;
 
   @override
@@ -52,7 +52,7 @@ final class _BackgroundChecksState extends State<BackgroundChecks> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final last = BackgroundMail.lastCheck(widget.store);
+    final last = widget.data.lastBackgroundCheck;
     final lastText = switch (last) {
       null => 'No background check has run yet.',
       (:final at, ok: true) => 'Last background check: ${_ago(at)}.',

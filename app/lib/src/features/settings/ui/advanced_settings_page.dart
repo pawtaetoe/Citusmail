@@ -10,8 +10,8 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
-import '../../inbox/state/corrections.dart';
 import '../../organise/ui/code_cleanup_banner.dart';
+import '../state/settings_data.dart';
 import 'security_dialogs.dart';
 import 'setting_group.dart';
 import 'settings_catalog.dart';
@@ -53,6 +53,8 @@ final class AdvancedSettingsPage extends StatefulWidget {
 }
 
 final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
+  late final _data = SettingsData(widget.services.store);
+
   Future<void> _setSafeBrowsing(bool on) async {
     final safety = widget.services.linkSafety;
     if (!on) {
@@ -103,7 +105,7 @@ final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
       ),
     );
     if (forget != true || !mounted) return;
-    setState(() => Corrections(widget.services.store).forget());
+    setState(() => _data.forgetCorrections());
     ScaffoldMessenger.of(context).showNotice('Forgot what it learned');
   }
 
@@ -186,15 +188,13 @@ final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
             ),
           ),
           if (settings.serverRules)
-            for (final account in widget.services.store.accounts.all())
+            for (final account in _data.accounts.all())
               ListTile(
                 dense: true,
                 contentPadding: const EdgeInsets.only(left: 72, right: 16),
                 title: Text(account.email),
                 subtitle: Text(
-                  serverRulesText(
-                    ServerRules.statusOf(widget.services.store, account.id),
-                  ),
+                  serverRulesText(_data.serverRulesStatus(account.id)),
                 ),
               ),
           const SettingGroup('Subscriptions, deliveries, trips and accounts'),
@@ -220,7 +220,7 @@ final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
               'Lists everything as it was found again. What you marked '
               'yourself stays hidden.',
             ),
-            enabled: Corrections(widget.services.store).learnedAnything,
+            enabled: _data.learnedAnything,
             onTap: _forget,
           ),
         ],

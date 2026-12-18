@@ -9,6 +9,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
+import '../state/settings_data.dart';
 
 /// Settings > Images: the senders whose images load without asking.
 final class ImageSendersPage extends StatefulWidget {
@@ -21,7 +22,8 @@ final class ImageSendersPage extends StatefulWidget {
 }
 
 final class _ImageSendersPageState extends State<ImageSendersPage> {
-  ImageSenderRepository get _senders => widget.services.store.imageSenders;
+  ImageSenderRepository get _senders =>
+      SettingsData(widget.services.store).imageSenders;
 
   @override
   Widget build(BuildContext context) {

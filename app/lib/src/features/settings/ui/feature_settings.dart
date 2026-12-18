@@ -16,6 +16,7 @@ import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/screener_page.dart';
 import '../state/setting_id.dart';
+import '../state/settings_data.dart';
 import 'setting_group.dart';
 import 'settings_page.dart';
 
@@ -75,7 +76,7 @@ final class ScreenerSettings extends StatefulWidget {
 final class _ScreenerSettingsState extends State<ScreenerSettings> {
   @override
   Widget build(BuildContext context) {
-    final screener = widget.services.store.screener;
+    final screener = SettingsData(widget.services.store).screener;
     final decided = screener.all().length;
     final wrap = widget.wrap;
     void changed() {
