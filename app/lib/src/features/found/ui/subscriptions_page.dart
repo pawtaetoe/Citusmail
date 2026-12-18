@@ -7,7 +7,6 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/motion/motion.dart';
@@ -15,15 +14,15 @@ import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
-import '../../../services/reminders.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
 import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
-import '../state/prices.dart';
 import '../state/subscriptions_model.dart';
 import 'found_parts.dart';
 import 'subscription_detail_page.dart';
+import 'subscription_spend.dart';
+import 'subscription_tiles.dart';
 
 /// Paid subscriptions found in the user's receipts and renewal mail: what
 /// each costs, how often, and when it charges next; and what is coming up
@@ -177,7 +176,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
             if (comingUp.isNotEmpty) ...[
               const FoundSectionTitle('Coming up', top: 8),
               for (final r in comingUp)
-                _ReminderTile(
+                ReminderTile(
                   reminder: r,
                   now: _today,
                   onOpen: () => _openReminder(r),
@@ -193,7 +192,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
                     'are in your mail.',
               )
             else if (all.isNotEmpty)
-              _Overview(
+              SubscriptionsOverview(
                 model: _model,
                 soon: soon.length,
                 onSelect: _select,
@@ -229,7 +228,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
                 ...active.where(soon.contains),
                 ...active.where((s) => !soon.contains(s)),
               ])
-                _SubscriptionTile(
+                SubscriptionTile(
                   subscription: s,
                   today: _today,
                   soon: soon.contains(s),
@@ -239,7 +238,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
             if (ended.isNotEmpty) ...[
               const FoundSectionTitle('Ended or cancelled'),
               for (final s in ended)
-                _SubscriptionTile(
+                SubscriptionTile(
                   subscription: s,
                   today: _today,
                   onSelect: () => _select(s),
@@ -263,531 +262,6 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
                     ),
                 ],
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The overview: what the active subscriptions cost a year, a month and
-/// a day, and how the year splits between them (one bar per currency;
-/// prices are never converted).
-final class _Overview extends StatelessWidget {
-  const _Overview({
-    required this.model,
-    required this.soon,
-    required this.onSelect,
-    required this.today,
-  });
-
-  final SubscriptionsModel model;
-  final int soon;
-  final void Function(Subscription) onSelect;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final active = model.active;
-    final unpriced = active.where((s) => s.yearly == null).length;
-    // Per currency, the biggest spend first.
-    final byCurrency = <String, List<Subscription>>{};
-    for (final s in active) {
-      if (s.yearly case final y?) {
-        byCurrency.putIfAbsent(y.currency, () => []).add(s);
-      }
-    }
-    int total(List<Subscription> list) =>
-        list.fold(0, (sum, s) => sum + s.yearly!.minor);
-    final currencies = byCurrency.keys.toList()
-      ..sort((a, b) => total(byCurrency[b]!).compareTo(total(byCurrency[a]!)));
-
-    return CitusCard(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Your subscriptions', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text(
-            [
-              '${active.length} active',
-              if (soon > 0) '$soon renewing within a week',
-              if (unpriced > 0) '$unpriced without a known price',
-            ].join(' · '),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
-          ),
-          for (final (i, currency) in currencies.indexed) ...[
-            if (i > 0)
-              const Divider(height: 32)
-            else
-              const SizedBox(height: 18),
-            _Spend(
-              yearly: Money(total(byCurrency[currency]!), currency),
-              subscriptions: byCurrency[currency]!,
-              onSelect: onSelect,
-              today: today,
-            ),
-          ],
-          if (currencies.length > 1) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Prices in different currencies are added up separately.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// One currency's spend: per year, month and day, and the split.
-final class _Spend extends StatelessWidget {
-  const _Spend({
-    required this.yearly,
-    required this.subscriptions,
-    required this.onSelect,
-    required this.today,
-  });
-
-  final Money yearly;
-  final List<Subscription> subscriptions;
-  final void Function(Subscription) onSelect;
-  final DateTime today;
-
-  /// Charges within the coming week are time-sensitive: citrus.
-  bool _thisWeek(Subscription s) {
-    final next = s.nextCharge;
-    if (next == null) return false;
-    final days = next.difference(today).inDays;
-    return days >= 0 && days < 7;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final palette = CitusPalette.chart(theme.brightness);
-    final c = yearly.currency;
-    final sorted = [...subscriptions]
-      ..sort((a, b) => b.yearly!.minor.compareTo(a.yearly!.minor));
-    final shown = sorted.length > palette.length
-        ? sorted.take(palette.length - 1).toList()
-        : sorted;
-    final others = sorted.skip(shown.length).toList();
-    final parts = <({String name, int minor, Color color, Subscription? s})>[
-      for (final (i, s) in shown.indexed)
-        (
-          name: s.name,
-          minor: s.yearly!.minor,
-          color: _thisWeek(s) ? CitusPalette.citrus : palette[i],
-          s: s,
-        ),
-      if (others.isNotEmpty)
-        (
-          name: '${others.length} others',
-          minor: others.fold(0, (sum, s) => sum + s.yearly!.minor),
-          color: colors.outline,
-          s: null,
-        ),
-    ];
-    String pct(int minor) {
-      final p = minor * 100 / yearly.minor;
-      return p < 1 ? '<1%' : '${p.round()}%';
-    }
-
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 4,
-              child: _Figure(
-                label: 'Per year',
-                value: Prices.format(yearly),
-                big: true,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 3,
-              child: _Figure(
-                label: 'Per month',
-                value: Prices.format(Money((yearly.minor / 12).round(), c)),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 3,
-              child: _Figure(
-                label: 'Per day',
-                value: Prices.format(Money((yearly.minor / 365).round(), c)),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        // The split: one bar, a 2px gap between parts.
-        ClipRRect(
-          borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
-          child: SizedBox(
-            height: 14,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, part) in parts.indexed) ...[
-                  if (i > 0) const SizedBox(width: 2),
-                  Expanded(
-                    flex: part.minor < 1 ? 1 : part.minor,
-                    child: Tooltip(
-                      message:
-                          '${part.name}: ${Prices.format(Money(part.minor, c))} '
-                          'a year (${pct(part.minor)})',
-                      child: ColoredBox(color: part.color),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        for (final part in parts)
-          InkWell(
-            borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-            onTap: part.s == null ? null : () => onSelect(part.s!),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-              child: Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: part.color,
-                      borderRadius: BorderRadius.circular(
-                        CitusTokens.radiusMark,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      part.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                  if (part.s case final sub? when _thisWeek(sub))
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: CitusBadge('this week', tone: BadgeTone.accent),
-                    ),
-                  Text(
-                    '${Prices.format(Money(part.minor, c))} a year',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: Text(
-                      pct(part.minor),
-                      textAlign: TextAlign.end,
-                      style: muted?.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// A labelled number: "Per month / S$29.96".
-final class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.value, this.big = false});
-
-  final String label;
-  final String value;
-  final bool big;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        // Shrinks rather than wraps when a price is long.
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            maxLines: 1,
-            style:
-                (big
-                        ? theme.textTheme.headlineSmall
-                        : theme.textTheme.titleLarge)
-                    ?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One subscription: name, cadence and next charge, price; opens to its
-/// receipts.
-final class _SubscriptionTile extends StatelessWidget {
-  const _SubscriptionTile({
-    required this.subscription,
-    required this.today,
-    required this.onSelect,
-    this.soon = false,
-  });
-
-  final Subscription subscription;
-  final DateTime today;
-
-  /// Opens the subscription's page (its receipts).
-  final VoidCallback onSelect;
-  final bool soon;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final s = subscription;
-    final ended = s.status != SubscriptionStatus.active;
-    final material = MaterialLocalizations.of(context);
-    String date(DateTime d) => material.formatMediumDate(d.toLocal());
-
-    final details = <String>[
-      s.period?.label ?? Prices.cadence(s.cadence),
-      switch (s.status) {
-        SubscriptionStatus.cancelled when s.endsOn != null =>
-          'Cancelled, access until ${date(s.endsOn!)}',
-        SubscriptionStatus.cancelled => 'Cancelled',
-        SubscriptionStatus.lapsed when s.lastCharge != null =>
-          'Last charged ${date(s.lastCharge!)}',
-        SubscriptionStatus.lapsed => 'Probably ended',
-        SubscriptionStatus.active when s.nextCharge != null =>
-          'Next charge about ${date(s.nextCharge!)}',
-        SubscriptionStatus.active when s.lastCharge != null =>
-          'Last charged ${date(s.lastCharge!)}',
-        SubscriptionStatus.active => 'Active',
-      },
-    ];
-    final days = s.nextCharge?.difference(today).inDays;
-
-    return CitusCard(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        key: ValueKey('subscription-${s.company}'),
-        contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-        onTap: onSelect,
-        leading: Opacity(
-          opacity: ended ? 0.6 : 1,
-          child: Avatar(name: s.name, address: s.biller),
-        ),
-        title: Text(
-          s.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall,
-        ),
-        subtitle: Text(
-          details.join(' · '),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceVariant,
-          ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  s.amount == null
-                      ? '—'
-                      : '${s.variable ? '~' : ''}${Prices.format(s.amount!)}',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: ended ? colors.onSurfaceVariant : null,
-                  ),
-                ),
-                if (soon && days != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: CitusBadge(
-                      days <= 0
-                          ? 'today'
-                          : days == 1
-                          ? 'tomorrow'
-                          : 'in $days days',
-                      tone: BadgeTone.accent,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(width: 4),
-            const Icon(AppIcons.chevron),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A bill due, a free trial ending or a renewal: the date, the amount, and
-/// "Done" / "Not needed". Opens its email.
-final class _ReminderTile extends StatelessWidget {
-  const _ReminderTile({
-    required this.reminder,
-    required this.now,
-    required this.onOpen,
-    required this.onDismiss,
-  });
-
-  final Reminder reminder;
-  final DateTime now;
-  final VoidCallback onOpen;
-
-  /// "Done" or "Not needed": no longer shown or notified.
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final r = reminder;
-    final days = r.daysFrom(now);
-    final amount = r.amount;
-    final (IconData icon, String what) = switch (r.kind) {
-      ReminderKind.billDue => (AppIcons.bill, 'Bill'),
-      ReminderKind.trialEnds => (AppIcons.noReply, 'Free trial'),
-      ReminderKind.renewal => (AppIcons.subscriptions, 'Renewal'),
-      ReminderKind.returnBy => (AppIcons.returns, 'Return'),
-      ReminderKind.appointment => (AppIcons.appointments, 'Appointment'),
-    };
-    final overdue = days < 0;
-    return CitusCard(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        key: ValueKey('reminder-${r.key}'),
-        contentPadding: const EdgeInsets.fromLTRB(16, 6, 0, 6),
-        onTap: onOpen,
-        leading: Avatar(
-          name: r.name,
-          address: SubscriptionFinder.billerOfKey(r.company),
-        ),
-        title: Text(
-          r.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall,
-        ),
-        subtitle: Text.rich(
-          TextSpan(
-            children: [
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Icon(
-                    icon,
-                    size: 14,
-                    color: colors.onSurfaceVariant,
-                    semanticLabel: what,
-                  ),
-                ),
-              ),
-              TextSpan(text: ReminderWords.detail(r, now)),
-            ],
-          ),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: overdue ? colors.error : colors.onSurfaceVariant,
-          ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                // A trial's price is in its line; it costs nothing yet.
-                if (amount != null && r.kind != ReminderKind.trialEnds)
-                  Text(
-                    Prices.format(amount),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: CitusBadge(
-                    ReminderWords.when(days),
-                    tone: overdue
-                        ? BadgeTone.danger
-                        : days <= 3
-                        ? BadgeTone.accent
-                        : BadgeTone.neutral,
-                  ),
-                ),
-              ],
-            ),
-            CitusMenuButton(
-              tooltip: 'Done or not needed',
-              items: [
-                CitusMenuItem(
-                  icon: AppIcons.done,
-                  onSelected: onDismiss,
-                  child: Text(
-                    r.kind == ReminderKind.billDue
-                        ? 'Done, it\'s paid'
-                        : 'Done',
-                  ),
-                ),
-                CitusMenuItem(
-                  icon: AppIcons.notNeeded,
-                  onSelected: onDismiss,
-                  child: const Text('Not needed'),
-                ),
-              ],
-            ),
           ],
         ),
       ),
