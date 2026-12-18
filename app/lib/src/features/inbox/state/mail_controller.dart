@@ -750,6 +750,7 @@ final class MailController {
   Future<String?> createFolder(AccountId accountId, String name) =>
       folderController.createFolder(accountId, name);
 
+  /// The folder stored under [id], if any.
   StoredMailbox? mailboxById(MailboxId id) => _store.mailboxes.byId(id);
 
   /// The newest version whose "What's new" notes were seen.
