@@ -310,13 +310,14 @@ final class _Header extends StatelessWidget {
                   // Not on an invitation: its card is what matters there.
                   firstTimeSender: () =>
                       ready.view.invite == null &&
-                      Tips(controller.services.store)
-                          .couldTake(Tips.screener, where: ready.message.id) &&
+                      controller.couldTakeTip(
+                        Tips.screener.id,
+                        where: ready.message.id,
+                      ) &&
                       controller.isFirstTimeSender(ready.message),
                 )
                 case final tip?
-                when Tips(controller.services.store)
-                    .take(tip, where: ready.message.id))
+                when controller.takeTip(tip.id, where: ready.message.id))
               TipCard(
                 key: ValueKey('tip-${ready.message.id.value}'),
                 tip: tip,

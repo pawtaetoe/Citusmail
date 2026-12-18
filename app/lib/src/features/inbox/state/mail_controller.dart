@@ -622,6 +622,18 @@ final class MailController {
   List<ReadReceipt>? receiptsFor(StoredMessage message) =>
       readerController.receiptsFor(message);
 
+  /// Whether tip [id] could show at [where] without counting as shown.
+  bool couldTakeTip(String id, {required Object where}) =>
+      readerController.couldTakeTip(id, where: where);
+
+  /// Whether tip [id] may show at [where] now; if so it counts as shown.
+  bool takeTip(String id, {required Object where}) =>
+      readerController.takeTip(id, where: where);
+
+  /// Whether only the text of [message] is on the device.
+  bool isTextOnly(StoredMessage message) =>
+      readerController.isTextOnly(message);
+
   // ------------------------------------------------------------ blocking
 
   /// The block that applies to [message]'s sender, if any.

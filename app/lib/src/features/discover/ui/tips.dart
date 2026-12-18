@@ -11,6 +11,7 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../state/feature_id.dart';
+import '../state/tip_log.dart';
 import 'features.dart';
 
 /// A short tip, shown once, at the moment its feature could help.
@@ -35,55 +36,32 @@ final class Tip {
   onAction;
 }
 
-/// Which tips were shown, and whether to show any: each tip once, at
-/// most one per session (a run of the app), never while turned off.
+/// The tips and which of them to show, on top of the [TipLog].
 final class Tips {
-  Tips(this._store);
+  Tips(MailStore store) : _log = TipLog(store);
 
-  final MailStore _store;
+  final TipLog _log;
 
-  /// On: tips turned off (synced between devices, so declared there).
-  static const offSetting = SyncedPreferences.tipsOff;
+  static const offSetting = TipLog.offSetting;
+  static const seenSetting = TipLog.seenSetting;
+  static const dismissedSetting = TipLog.dismissedSetting;
 
-  /// The tips shown, by id.
-  static const seenSetting = StringListSetting('tips.seen');
+  bool get enabled => _log.enabled;
+  set enabled(bool on) => _log.enabled = on;
 
-  /// The tip put away in its session, by id.
-  static const dismissedSetting = StringSetting('tips.seen.dismissed');
+  Set<String> get seen => _log.seen;
 
-  /// The tip shown in this run of the app, per store (a fresh store, as
-  /// in tests, is a fresh run).
-  static final _session = Expando<(String, Object?)>('tip this session');
-
-  bool get enabled => !offSetting.read(_store.settings);
-  set enabled(bool on) => offSetting.write(_store.settings, !on);
-
-  Set<String> get seen => seenSetting.read(_store.settings).toSet();
-
-  /// Whether [tip] may show now, at [where] (the email it is about); if
-  /// so it counts as shown. It shows again only at the same place.
-  bool take(Tip tip, {Object? where}) {
-    final shown = _session[_store];
-    if (shown != null) return enabled && shown == (tip.id, where);
-    if (!enabled || seen.contains(tip.id)) return false;
-    _session[_store] = (tip.id, where);
-    seenSetting.write(_store.settings, [...seen, tip.id]);
-    return true;
-  }
+  /// Whether [tip] may show now, at [where]; see [TipLog.take].
+  bool take(Tip tip, {Object? where}) => _log.take(tip.id, where: where);
 
   /// Whether [tip] could show now at [where], without counting it as
-  /// shown: to skip work for a tip that can't.
-  bool couldTake(Tip tip, {Object? where}) {
-    final shown = _session[_store];
-    if (shown != null) return enabled && shown == (tip.id, where);
-    return enabled && !seen.contains(tip.id);
-  }
+  /// shown; see [TipLog.couldTake].
+  bool couldTake(Tip tip, {Object? where}) =>
+      _log.couldTake(tip.id, where: where);
 
-  /// Whether the tip shown in this session was put away.
-  bool dismissed(String id) =>
-      dismissedSetting.readOrNull(_store.settings) == id;
+  bool dismissed(String id) => _log.dismissed(id);
 
-  void dismiss(String id) => dismissedSetting.write(_store.settings, id);
+  void dismiss(String id) => _log.dismiss(id);
 
   static final unsubscribe = const Tip(
     id: 'unsubscribe',

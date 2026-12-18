@@ -344,7 +344,7 @@ final class ReaderToolbar extends StatelessWidget {
   /// Only the text of the message is on the device ("Available
   /// offline"): what needs the whole one says so.
   void _needsWholeMessage(ScaffoldMessengerState messenger) {
-    if (!controller.services.store.messages.isTextOnly(message.id)) return;
+    if (!controller.isTextOnly(message)) return;
     messenger.showNotice(ComposeStarter.needsWholeMessage);
   }
 
