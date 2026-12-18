@@ -248,6 +248,9 @@ void main() {
       ),
     ]);
     const id = 'plans-1@citusmail.test';
+    // This year, so the date shows without a year; midday UTC, the same day
+    // in most zones.
+    final year = DateTime.now().year;
     app.store.receipts.requested(accountId(), id);
     for (final (who, kind, minute) in [
       ('ana@northwind.example', 'displayed', 42),
@@ -259,7 +262,7 @@ void main() {
         id,
         recipient: who,
         disposition: kind,
-        at: DateTime.utc(2026, 11, 6, 15, minute),
+        at: DateTime.utc(year, 11, 6, 12, minute),
       );
     }
     await show(tester);

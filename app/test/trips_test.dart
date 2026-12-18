@@ -70,7 +70,8 @@ void main() {
   ) async {
     // Reading automatically off: the page offers it, as a card.
     app.services.settings.autoRead = false;
-    final now = DateTime.now().toUtc();
+    // The local day, as the page reads it (the UTC day can differ).
+    final now = DateTime.now();
     seedTrips(app.store, now: now);
     await openTrips(tester);
 

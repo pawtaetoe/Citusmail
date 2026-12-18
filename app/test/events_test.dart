@@ -115,6 +115,7 @@ void main() {
     Future<void> open(
       WidgetTester tester, {
       Size size = const Size(1200, 1400),
+      DateTime? now,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -122,7 +123,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: CitusmailTheme.light(),
-          home: EventsPage(controller: MailController(app.services)),
+          home: EventsPage(
+            controller: MailController(app.services),
+            now: now == null ? null : () => now,
+          ),
         ),
       );
       await settle(tester);
@@ -132,8 +136,9 @@ void main() {
     testWidgets('coming up, the past folded; an event opens its page and '
         'its email', (tester) async {
       app.services.settings.autoRead = false;
-      seedEvents(app.store, now: DateTime.now().toUtc());
-      await open(tester);
+      final now = DateTime.utc(2026, 11, 4, 12);
+      seedEvents(app.store, now: now);
+      await open(tester, now: now);
 
       expect(find.text('3 coming up'), findsOneWidget);
       expect(
