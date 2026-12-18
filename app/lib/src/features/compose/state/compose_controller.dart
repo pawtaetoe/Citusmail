@@ -580,6 +580,20 @@ final class ComposeController extends ChangeNotifier {
 
   /// Sets the follow-up chosen for [pending]: relative times count from
   /// when it goes out.
+  /// Takes back a send, with its follow-up: the draft to edit again, or
+  /// null when too late.
+  static Draft? undoSend(
+    AppServices services,
+    PendingSend pending,
+    FollowUp? followUp,
+  ) {
+    final restored = services.sender.undo(pending);
+    if (restored != null && followUp != null) {
+      FollowUpReminders(services.store).cancel(followUp.messageId);
+    }
+    return restored;
+  }
+
   FollowUp? _remind(PendingSend pending) {
     final pick = _followUp;
     if (pick == null) return null;

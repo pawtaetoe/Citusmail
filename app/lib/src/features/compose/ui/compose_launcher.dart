@@ -76,10 +76,11 @@ abstract final class ComposeLauncher {
       ),
       duration: left.isNegative ? Duration.zero : left,
       onUndo: () {
-        final restored = services.sender.undo(pending);
-        if (restored != null && followUp != null) {
-          FollowUpReminders(services.store).cancel(followUp.messageId);
-        }
+        final restored = ComposeController.undoSend(
+          services,
+          pending,
+          followUp,
+        );
         if (restored == null) {
           messenger.showNotice('Too late: the message is on its way.');
         } else if (context.mounted) {
