@@ -221,7 +221,6 @@ final class ViewHeader extends StatelessWidget {
 
   Widget _title(BuildContext context, MailLocation location) {
     final theme = Theme.of(context);
-    final store = controller.services.store;
     final heading = theme.textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w600,
     );
@@ -237,7 +236,7 @@ final class ViewHeader extends StatelessWidget {
     }
     final title = switch (location) {
       SectionLocation(:final section) => MailText.section(section),
-      FolderLocation(:final mailboxId) => switch (store.mailboxes.byId(
+      FolderLocation(:final mailboxId) => switch (controller.mailboxById(
         mailboxId,
       )) {
         final mailbox? => MailText.folder(mailbox),
@@ -251,7 +250,7 @@ final class ViewHeader extends StatelessWidget {
       InboxLocation() => 'Inbox',
     };
     final folder = location is FolderLocation
-        ? store.mailboxes.byId(location.mailboxId)
+        ? controller.mailboxById(location.mailboxId)
         : null;
     return Row(
       children: [

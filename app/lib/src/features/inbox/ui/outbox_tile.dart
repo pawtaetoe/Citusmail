@@ -4,7 +4,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:mail_compose/mail_compose.dart';
-import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
@@ -12,19 +11,34 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../compose/state/send_later_times.dart';
 import '../../compose/ui/send_later_sheet.dart';
 import '../state/mail_controller.dart';
+import '../state/outbox_summary.dart';
 
-final class OutboxTile extends StatelessWidget {
+final class OutboxTile extends StatefulWidget {
   const OutboxTile({super.key, required this.entry, required this.controller});
 
   final OutboxEntry entry;
   final MailController controller;
 
   @override
+  State<OutboxTile> createState() => _OutboxTileState();
+}
+
+class _OutboxTileState extends State<OutboxTile> {
+  late OutboxSummary _summary = OutboxSummary.of(widget.entry);
+
+  @override
+  void didUpdateWidget(OutboxTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.entry.data, widget.entry.data)) {
+      _summary = OutboxSummary.of(widget.entry);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final controller = widget.controller;
     final theme = Theme.of(context);
-    final headers = entry.data == null
-        ? null
-        : const MimeParser().parse(entry.data!);
     final failed = entry.state == OutboxState.failed;
     final scheduled = ScheduledSend.of(entry);
     final now = SendLaterTimes.clock();
@@ -51,16 +65,13 @@ final class OutboxTile extends StatelessWidget {
         color: failed ? theme.colorScheme.error : theme.colorScheme.primary,
       ),
       title: Text(
-        headers?.subject?.trim().isNotEmpty == true
-            ? headers!.subject!
-            : '(no subject)',
+        _summary.hasSubject ? _summary.subject! : '(no subject)',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
         [
-          if (headers != null && headers.to.isNotEmpty)
-            'To ${headers.to.map((a) => a.address).join(', ')}',
+          if (_summary.to.isNotEmpty) 'To ${_summary.to.join(', ')}',
           status,
         ].join('\n'),
         style: TextStyle(color: failed ? theme.colorScheme.error : null),

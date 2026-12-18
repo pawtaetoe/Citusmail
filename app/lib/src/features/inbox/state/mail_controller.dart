@@ -716,6 +716,8 @@ final class MailController {
   Future<String?> createFolder(AccountId accountId, String name) =>
       folderController.createFolder(accountId, name);
 
+  StoredMailbox? mailboxById(MailboxId id) => _store.mailboxes.byId(id);
+
   /// Whether rules can move mail into [mailbox] (not the inbox, Drafts or
   /// Sent).
   bool canHaveRules(StoredMailbox mailbox) =>
