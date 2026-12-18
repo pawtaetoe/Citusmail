@@ -16,13 +16,13 @@ import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
-import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
 import '../state/events_model.dart';
 import 'appointment_text.dart';
 import 'event_detail_page.dart';
 import 'event_text.dart';
 import 'found_parts.dart';
+import 'how_found_dialog.dart';
 
 /// Events found in ticket and booking mail and in invitations: a tour, a
 /// concert, a show, a film, a match, an exhibition, a workshop, a
@@ -97,9 +97,12 @@ final class _EventsPageState extends State<EventsPage> with ReadsAhead {
     title: 'Events',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context, services).then((_) {
-        if (mounted) setState(() {});
-      }),
+      onPressed: () =>
+          HowFoundDialog.show(context, services: services, text: _howText).then(
+            (_) {
+              if (mounted) setState(() {});
+            },
+          ),
     ),
     body: SafeArea(
       top: false,
@@ -405,45 +408,17 @@ final class DayLeaf extends StatelessWidget {
   }
 }
 
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog(this.services);
-
-  final AppServices services;
-
-  static Future<void> show(BuildContext context, AppServices services) =>
-      showDialog<void>(context: context, builder: (_) => _HowDialog(services));
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Citusmail looks at ticket, booking and invitation emails from the '
-          'last year, on this device. Some ticket sites add the details to '
-          'their emails for mail apps to read, and invitations carry a '
-          'calendar event; for the others, an email that confirms a booking '
-          'or a ticket and gives a date is read. Sales, announcements and '
-          'newsletters are left out. When unsure, it leaves the email out.\n\n'
-          'A change, a cancellation or a reminder from the same sender '
-          'updates the event, and the newest time counts. Appointments '
-          '(a dentist, a salon) are under Appointments, and flights, hotels '
-          'and tables under Trips.\n\n'
-          'Nothing is sent anywhere. Links from the email open only after '
-          'asking. If something listed is not an event, open it and choose '
-          '"Not an event".',
-        ),
-        const SizedBox(height: 12),
-        AutoReadSwitch(services: services),
-      ],
-    ),
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    'Citusmail looks at ticket, booking and invitation emails from the '
+    'last year, on this device. Some ticket sites add the details to '
+    'their emails for mail apps to read, and invitations carry a '
+    'calendar event; for the others, an email that confirms a booking '
+    'or a ticket and gives a date is read. Sales, announcements and '
+    'newsletters are left out. When unsure, it leaves the email out.\n\n'
+    'A change, a cancellation or a reminder from the same sender '
+    'updates the event, and the newest time counts. Appointments '
+    '(a dentist, a salon) are under Appointments, and flights, hotels '
+    'and tables under Trips.\n\n'
+    'Nothing is sent anywhere. Links from the email open only after '
+    'asking. If something listed is not an event, open it and choose '
+    '"Not an event".';

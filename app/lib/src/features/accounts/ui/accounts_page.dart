@@ -15,8 +15,8 @@ import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../found/ui/found_parts.dart';
+import '../../found/ui/how_found_dialog.dart';
 import '../../inbox/state/mail_controller.dart';
-import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
 import '../state/accounts_model.dart';
 import 'account_detail_page.dart';
@@ -117,9 +117,12 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
     title: 'Online accounts',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context, services).then((_) {
-        if (mounted) setState(() {});
-      }),
+      onPressed: () =>
+          HowFoundDialog.show(context, services: services, text: _howText).then(
+            (_) {
+              if (mounted) setState(() {});
+            },
+          ),
     ),
 
     body: SafeArea(
@@ -397,46 +400,17 @@ final class _AccountTile extends StatelessWidget {
   }
 }
 
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog(this.services);
-
-  final AppServices services;
-
-  static Future<void> show(BuildContext context, AppServices services) =>
-      showDialog<void>(context: context, builder: (_) => _HowDialog(services));
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Citusmail looks at the mail on this device for welcome and "confirm '
-          'your email" messages, sign-in codes, password resets, new sign-in '
-          'alerts, account changes, bank and broker statements and receipts. '
-          'Each company is listed once, with the address its mail was sent '
-          'to.\n\n'
-          'Mail from people, replies and forwards, newsletters and one-off shop '
-          'receipts are left out. Older mail that is no longer on this device '
-          'cannot be seen, so some accounts may be missing. Nothing is sent '
-          'anywhere. If something listed is not an account, open it and choose '
-          '"Not an account".',
-        ),
-        const SizedBox(height: 12),
-        // Its own switch, here where it fills the page.
-        AutoReadSwitch(services: services),
-      ],
-    ),
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    'Citusmail looks at the mail on this device for welcome and "confirm '
+    'your email" messages, sign-in codes, password resets, new sign-in '
+    'alerts, account changes, bank and broker statements and receipts. '
+    'Each company is listed once, with the address its mail was sent '
+    'to.\n\n'
+    'Mail from people, replies and forwards, newsletters and one-off shop '
+    'receipts are left out. Older mail that is no longer on this device '
+    'cannot be seen, so some accounts may be missing. Nothing is sent '
+    'anywhere. If something listed is not an account, open it and choose '
+    '"Not an account".';
 
 /// Accounts in words.
 abstract final class AccountWords {

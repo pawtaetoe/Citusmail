@@ -21,6 +21,7 @@ import '../../reader/ui/attachment_save_flow.dart';
 import '../../reader/ui/reader_pane.dart';
 import '../../reader/ui/trust_banner.dart';
 import '../state/attachments_model.dart';
+import 'how_found_dialog.dart';
 
 /// Every file people sent, in one list: "that PDF from last month"
 /// without remembering the email. Searchable by file name, sender or
@@ -157,7 +158,7 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
     title: 'Attachments',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context),
+      onPressed: () => HowFoundDialog.show(context, text: _howText),
     ),
     maxWidth: 900,
     body: SafeArea(
@@ -661,32 +662,15 @@ final class _LookingUp extends StatelessWidget {
   );
 }
 
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog();
-
-  static Future<void> show(BuildContext context) =>
-      showDialog<void>(context: context, builder: (_) => const _HowDialog());
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    description:
-        'Citusmail lists the attachments of the emails on this device, from '
-        'every account and folder except Trash, Junk and Drafts, newest first. '
-        'Their names and sizes come with each email when it arrives, so '
-        'nothing is downloaded to list them. Logos and pictures that are only '
-        'part of an email\'s design are left out.\n\n'
-        'Saving a file downloads its email if it isn\'t on this device yet (it '
-        'stays unread). Files are never opened for you, and programs and '
-        'other risky files ask first. Nothing is sent anywhere.',
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    'Citusmail lists the attachments of the emails on this device, from '
+    'every account and folder except Trash, Junk and Drafts, newest first. '
+    'Their names and sizes come with each email when it arrives, so '
+    'nothing is downloaded to list them. Logos and pictures that are only '
+    'part of an email\'s design are left out.\n\n'
+    'Saving a file downloads its email if it isn\'t on this device yet (it '
+    'stays unread). Files are never opened for you, and programs and '
+    'other risky files ask first. Nothing is sent anywhere.';
 
 /// A file's email, read in place, with the file at the top: Save, or
 /// "Don't list this file" (pops with true). Back returns to the list.

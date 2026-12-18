@@ -13,14 +13,13 @@ import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
-import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
-import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
 import '../state/subscriptions_model.dart';
 import 'found_parts.dart';
+import 'how_found_dialog.dart';
 import 'subscription_detail_page.dart';
 import 'subscription_spend.dart';
 import 'subscription_tiles.dart';
@@ -125,9 +124,12 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
     title: 'Subscriptions',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context, services).then((_) {
-        if (mounted) setState(() {});
-      }),
+      onPressed: () =>
+          HowFoundDialog.show(context, services: services, text: _howText).then(
+            (_) {
+              if (mounted) setState(() {});
+            },
+          ),
     ),
 
     body: SafeArea(
@@ -262,47 +264,18 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
   }
 }
 
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog(this.services);
-
-  final AppServices services;
-
-  static Future<void> show(BuildContext context, AppServices services) =>
-      showDialog<void>(context: context, builder: (_) => _HowDialog(services));
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Citusmail looks at receipts, invoices, bills and renewal emails from '
-          'the last two years, on this device. A company is listed once it has '
-          'charged you, and when its mail speaks of a subscription, membership, '
-          'renewal or billing period, or it charged you at a regular interval at '
-          'least three times. A free trial shows once it charges; one-off '
-          'orders and account statements are left out.\n\n'
-          'Prices, how often you pay and the next charge are read from those '
-          'emails, so they are estimates: check the receipt when it matters. '
-          'Nothing is sent anywhere. If something listed is not a subscription, '
-          'open it and choose "Not a subscription".\n\n'
-          'Coming up lists bills that say when they are due (until a payment '
-          'to the same company arrives), free trials that say when they end, '
-          'and yearly subscriptions renewing within a week. Choose "Done" or '
-          '"Not needed" to remove one.',
-        ),
-        const SizedBox(height: 12),
-        // Its own switch, here where it fills the page.
-        AutoReadSwitch(services: services),
-      ],
-    ),
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    'Citusmail looks at receipts, invoices, bills and renewal emails from '
+    'the last two years, on this device. A company is listed once it has '
+    'charged you, and when its mail speaks of a subscription, membership, '
+    'renewal or billing period, or it charged you at a regular interval at '
+    'least three times. A free trial shows once it charges; one-off '
+    'orders and account statements are left out.\n\n'
+    'Prices, how often you pay and the next charge are read from those '
+    'emails, so they are estimates: check the receipt when it matters. '
+    'Nothing is sent anywhere. If something listed is not a subscription, '
+    'open it and choose "Not a subscription".\n\n'
+    'Coming up lists bills that say when they are due (until a payment '
+    'to the same company arrives), free trials that say when they end, '
+    'and yearly subscriptions renewing within a week. Choose "Done" or '
+    '"Not needed" to remove one.';

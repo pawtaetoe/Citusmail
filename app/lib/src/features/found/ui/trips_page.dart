@@ -15,12 +15,12 @@ import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
-import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
 import '../state/trips_model.dart';
 import 'booking_detail_page.dart';
 import 'booking_text.dart';
 import 'found_parts.dart';
+import 'how_found_dialog.dart';
 
 /// Flights, stays, trains, buses, rental cars, tables and tickets found
 /// in booking mail, put together into trips: what is coming up, each
@@ -97,9 +97,12 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
     title: 'Trips',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context, services).then((_) {
-        if (mounted) setState(() {});
-      }),
+      onPressed: () =>
+          HowFoundDialog.show(context, services: services, text: _howText).then(
+            (_) {
+              if (mounted) setState(() {});
+            },
+          ),
     ),
 
     body: SafeArea(
@@ -495,44 +498,15 @@ final class _TimelineRow extends StatelessWidget {
   }
 }
 
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog(this.services);
-
-  final AppServices services;
-
-  static Future<void> show(BuildContext context, AppServices services) =>
-      showDialog<void>(context: context, builder: (_) => _HowDialog(services));
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Citusmail looks at booking emails from the last year, on this '
-          'device. Many airlines, hotels and booking sites add the booking '
-          'details to their emails for mail apps to read; for some others, '
-          'the booking reference, flight numbers, airports, dates and '
-          'check-in and check-out are read from the email. When unsure, it '
-          'leaves the email out.\n\n'
-          'Bookings a few days apart in the same place are put together as '
-          'one trip. Times are the local times of the place, as the booking '
-          'gives them. A cancellation or a schedule change updates the '
-          'booking. Nothing is sent anywhere. If something listed is not a '
-          'booking, open it and choose "Not a booking".',
-        ),
-        const SizedBox(height: 12),
-        // Its own switch, here where it fills the page.
-        AutoReadSwitch(services: services),
-      ],
-    ),
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    'Citusmail looks at booking emails from the last year, on this '
+    'device. Many airlines, hotels and booking sites add the booking '
+    'details to their emails for mail apps to read; for some others, '
+    'the booking reference, flight numbers, airports, dates and '
+    'check-in and check-out are read from the email. When unsure, it '
+    'leaves the email out.\n\n'
+    'Bookings a few days apart in the same place are put together as '
+    'one trip. Times are the local times of the place, as the booking '
+    'gives them. A cancellation or a schedule change updates the '
+    'booking. Nothing is sent anywhere. If something listed is not a '
+    'booking, open it and choose "Not a booking".';
