@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:citusmail/src/background/background_mail.dart';
 import 'package:citusmail/src/core/theme/appearance.dart';
 import 'package:citusmail/src/features/accounts/state/accounts_model.dart';
-import 'package:citusmail/src/features/discover/ui/tips.dart';
+import 'package:citusmail/src/features/discover/state/tip_log.dart';
 import 'package:citusmail/src/features/discover/ui/whats_new.dart';
 import 'package:citusmail/src/features/found/state/appointments_model.dart';
 import 'package:citusmail/src/features/found/state/attachments_model.dart';
@@ -60,9 +60,9 @@ void main() {
       AppLock.elapsedAtSetting.key,
       AppLock.waitSetting.key,
       Appearance.setting.key,
-      Tips.offSetting.key,
-      Tips.seenSetting.key,
-      Tips.dismissedSetting.key,
+      TipLog.offSetting.key,
+      TipLog.seenSetting.key,
+      TipLog.dismissedSetting.key,
       WhatsNew.seenSetting.key,
       CommandHistory.setting.key,
       ReminderState.dismissedSetting.key,
@@ -235,7 +235,7 @@ void main() {
   });
 
   test('tips, What\'s new and the command bar', () {
-    final tips = Tips(store);
+    final tips = TipLog(store);
     expect(tips.enabled, isTrue);
     settings().write('tips.off', 'on');
     expect(tips.enabled, isFalse);

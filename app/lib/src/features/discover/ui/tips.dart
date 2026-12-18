@@ -11,7 +11,6 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../state/feature_id.dart';
-import '../state/tip_log.dart';
 import 'features.dart';
 
 /// A short tip, shown once, at the moment its feature could help.
@@ -36,33 +35,8 @@ final class Tip {
   onAction;
 }
 
-/// The tips and which of them to show, on top of the [TipLog].
+/// The tip catalogue and which tip suits a message.
 final class Tips {
-  Tips(MailStore store) : _log = TipLog(store);
-
-  final TipLog _log;
-
-  static const offSetting = TipLog.offSetting;
-  static const seenSetting = TipLog.seenSetting;
-  static const dismissedSetting = TipLog.dismissedSetting;
-
-  bool get enabled => _log.enabled;
-  set enabled(bool on) => _log.enabled = on;
-
-  Set<String> get seen => _log.seen;
-
-  /// Whether [tip] may show now, at [where]; see [TipLog.take].
-  bool take(Tip tip, {Object? where}) => _log.take(tip.id, where: where);
-
-  /// Whether [tip] could show now at [where], without counting it as
-  /// shown; see [TipLog.couldTake].
-  bool couldTake(Tip tip, {Object? where}) =>
-      _log.couldTake(tip.id, where: where);
-
-  bool dismissed(String id) => _log.dismissed(id);
-
-  void dismiss(String id) => _log.dismiss(id);
-
   static final unsubscribe = const Tip(
     id: 'unsubscribe',
     icon: AppIcons.unsubscribe,

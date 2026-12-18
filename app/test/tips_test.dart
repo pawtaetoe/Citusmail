@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/discover/state/tip_log.dart';
 import 'package:citusmail/src/features/discover/ui/tips.dart';
 import 'package:citusmail/src/features/found/ui/trips_page.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
@@ -105,27 +106,27 @@ void main() {
     });
 
     test('couldTake asks without counting the tip as shown', () {
-      final tips = Tips(app.store);
-      expect(tips.couldTake(Tips.screener, where: 1), isTrue);
+      final tips = TipLog(app.store);
+      expect(tips.couldTake(Tips.screener.id, where: 1), isTrue);
       expect(tips.seen, isEmpty);
-      expect(tips.take(Tips.trips, where: 2), isTrue);
-      expect(tips.couldTake(Tips.screener, where: 1), isFalse);
+      expect(tips.take(Tips.trips.id, where: 2), isTrue);
+      expect(tips.couldTake(Tips.screener.id, where: 1), isFalse);
     });
 
     test('each tip once, one per session, none when turned off', () {
-      final tips = Tips(app.store);
+      final tips = TipLog(app.store);
       expect(tips.enabled, isTrue, reason: 'on by default');
-      expect(tips.take(Tips.trips, where: 1), isTrue);
+      expect(tips.take(Tips.trips.id, where: 1), isTrue);
       // The same email, shown again (a rebuild): still there.
-      expect(tips.take(Tips.trips, where: 1), isTrue);
+      expect(tips.take(Tips.trips.id, where: 1), isTrue);
       // Another email: it was shown once already.
-      expect(tips.take(Tips.trips, where: 2), isFalse);
+      expect(tips.take(Tips.trips.id, where: 2), isFalse);
       // Another tip: one per session.
-      expect(tips.take(Tips.snooze, where: 3), isFalse);
+      expect(tips.take(Tips.snooze.id, where: 3), isFalse);
       expect(tips.seen, {'trips'});
 
       tips.enabled = false;
-      expect(Tips(app.store).take(Tips.trips, where: 1), isFalse);
+      expect(TipLog(app.store).take(Tips.trips.id, where: 1), isFalse);
     });
   });
 
@@ -204,7 +205,7 @@ void main() {
       await tester.tap(find.text('Hello there'));
       await settle(tester);
       expect(find.text('Tip: Decide who reaches your inbox'), findsOneWidget);
-      expect(Tips(app.store).seen, {'screener'});
+      expect(TipLog(app.store).seen, {'screener'});
 
       // Another first-time sender: no second tip.
       await tester.tap(find.text('Photos from the hike'));
@@ -233,7 +234,7 @@ void main() {
       await tester.tap(find.text('Hello there'));
       await settle(tester);
       expect(find.textContaining('Tip:'), findsNothing);
-      expect(Tips(app.store).seen, isEmpty);
+      expect(TipLog(app.store).seen, isEmpty);
     });
 
     testWidgets('no tip under a scam warning', (tester) async {
@@ -247,16 +248,16 @@ void main() {
       await settle(tester);
       expect(find.text('This message may be a scam'), findsOneWidget);
       expect(find.textContaining('Tip:'), findsNothing);
-      expect(Tips(app.store).seen, isEmpty);
+      expect(TipLog(app.store).seen, isEmpty);
     });
 
     testWidgets('no Screener tip with tips turned off', (tester) async {
-      Tips(app.store).enabled = false;
+      TipLog(app.store).enabled = false;
       await showShell(tester);
       await tester.tap(find.text('Hello there'));
       await settle(tester);
       expect(find.textContaining('Tip:'), findsNothing);
-      expect(Tips(app.store).seen, isEmpty);
+      expect(TipLog(app.store).seen, isEmpty);
     });
 
     testWidgets('"Don\'t show tips" puts it away and stops them', (
@@ -274,7 +275,7 @@ void main() {
       await tester.tap(find.text('Don\'t show tips'));
       await tester.pump();
       expect(find.textContaining('Tip:'), findsNothing);
-      expect(Tips(app.store).enabled, isFalse);
+      expect(TipLog(app.store).enabled, isFalse);
     });
 
     testWidgets('turned off in Settings: no tip', (tester) async {
@@ -292,7 +293,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Show tips'));
       await tester.pump();
-      expect(Tips(app.store).enabled, isFalse);
+      expect(TipLog(app.store).enabled, isFalse);
 
       app.seedFixture(
         'people/plain-text.eml',

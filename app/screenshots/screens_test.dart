@@ -32,8 +32,8 @@ import 'package:citusmail/src/features/compose/state/compose_controller.dart';
 import 'package:citusmail/src/features/compose/state/send_later_times.dart';
 import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/compose/ui/sign_offs_page.dart';
+import 'package:citusmail/src/features/discover/state/tip_log.dart';
 import 'package:citusmail/src/features/discover/ui/discover_page.dart';
-import 'package:citusmail/src/features/discover/ui/tips.dart';
 import 'package:citusmail/src/features/discover/ui/whats_new.dart';
 import 'package:citusmail/src/features/found/ui/appointments_page.dart';
 import 'package:citusmail/src/features/found/ui/attachments_page.dart';
@@ -312,7 +312,7 @@ void main() {
   /// A README scene: no tips in the way.
   void readme(String name, Future<void> Function(WidgetTester) body) =>
       testWidgets('readme $name', (tester) async {
-        Tips(app.store).enabled = false;
+        TipLog(app.store).enabled = false;
         await body(tester);
       });
 
