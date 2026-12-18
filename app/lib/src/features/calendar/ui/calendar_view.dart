@@ -14,6 +14,7 @@ import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
+import '../state/calendar_dates.dart';
 import '../state/calendar_model.dart';
 import 'day_list.dart';
 import 'month_grid.dart';
@@ -109,7 +110,7 @@ final class _CalendarViewState extends State<CalendarView> {
   DateTime? _picked;
 
   /// The week shown when folded to one row (its Monday).
-  late DateTime _week = _mondayOf(_model.today);
+  late DateTime _week = mondayOf(_model.today);
 
   /// The whole month, or one week. Null until the user chooses: a week on
   /// a phone (the list gets the room), the month on wider screens.
@@ -205,7 +206,7 @@ final class _CalendarViewState extends State<CalendarView> {
               _monthOpen = !open;
               // Fold to the week of what is in view, and back.
               if (open) {
-                _week = _mondayOf(
+                _week = mondayOf(
                   picked ??
                       (_month.year == _model.today.year &&
                               _month.month == _model.today.month
@@ -358,7 +359,3 @@ final class _CalendarViewState extends State<CalendarView> {
     );
   }
 }
-
-/// The Monday of [day]'s week.
-DateTime _mondayOf(DateTime day) =>
-    DateTime(day.year, day.month, day.day - (day.weekday - 1));
