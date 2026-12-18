@@ -8,6 +8,7 @@ import 'package:citusmail/src/features/discover/state/feature_id.dart';
 import 'package:citusmail/src/features/discover/ui/discover_page.dart';
 import 'package:citusmail/src/features/discover/ui/features.dart';
 import 'package:citusmail/src/features/inbox/state/commands.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/command_bar.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
@@ -128,6 +129,23 @@ void main() {
       app.store.settings.read(CommandHistory.setting.key),
       'go.inbox,go.pins,go.future,setting.theme',
     );
+  });
+
+  test('the controller hands out the command bar data', () {
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    expect(controller.commandHistory.ids, isEmpty);
+    controller.commandHistory.used(const PlaceCommand(CommandPlace.pins));
+    expect(controller.commandHistory.ids, [
+      const PlaceCommand(CommandPlace.pins),
+    ]);
+    expect(controller.searchMessages('zzqx', limit: 5), isEmpty);
+    for (final account in controller.accounts) {
+      expect(
+        controller.mailboxesOf(account).map((m) => m.id),
+        app.store.mailboxes.forAccount(account.id).map((m) => m.id),
+      );
+    }
   });
 
   test('recent commands: the last 8, newest first, ids only', () {

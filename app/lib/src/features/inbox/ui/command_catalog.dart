@@ -93,8 +93,6 @@ final class CommandCatalog {
   final VoidCallback? onAddAccount;
   final bool _android;
 
-  MailStore get _store => controller.services.store;
-
   late final List<Command> actions = _actions();
   late final List<Command> places = _places();
   late final List<Command> settings = _settings();
@@ -304,7 +302,7 @@ final class CommandCatalog {
       );
     }
 
-    final accounts = _store.accounts.all();
+    final accounts = c.accounts;
     final several = accounts.length > 1;
     return [
       place(
@@ -370,7 +368,7 @@ final class CommandCatalog {
             subtitle: 'Inbox of this account',
             words: const ['account', 'inbox'],
           ),
-        for (final mailbox in _store.mailboxes.forAccount(account.id))
+        for (final mailbox in c.mailboxesOf(account))
           if (!mailbox.isInbox && !mailbox.isAppData && mailbox.selectable)
             place(
               FolderCommand(mailbox.id),
@@ -514,7 +512,7 @@ final class CommandCatalog {
     final query = const SearchText()(text).valueOrNull ?? '';
     if (query.isEmpty) return const [];
     return [
-      for (final m in _store.messages.search(query, limit: emailCount))
+      for (final m in controller.searchMessages(query, limit: emailCount))
         Command(
           id: EmailCommand(m.id),
           group: CommandGroup.emails,

@@ -32,6 +32,7 @@ import '../../reader/state/invitation_controller.dart';
 import '../../reader/state/reader_controller.dart';
 import '../../reader/state/reader_state.dart';
 import 'away_controller.dart';
+import 'commands.dart';
 import 'inbox_summary.dart';
 import 'location_controller.dart';
 import 'mail_counts.dart';
@@ -739,6 +740,17 @@ final class MailController {
   /// The account's folders under its inbox, in the order the sidebar shows.
   List<(StoredMailbox, int)> sidebarFoldersOf(Account account) =>
       sidebarFolders(_store.mailboxes.forAccount(account.id));
+
+  /// The account's folders, as stored.
+  List<StoredMailbox> mailboxesOf(Account account) =>
+      _store.mailboxes.forAccount(account.id);
+
+  /// Up to [limit] emails matching [query] (the search field's search).
+  List<StoredMessage> searchMessages(String query, {required int limit}) =>
+      _store.messages.search(query, limit: limit);
+
+  /// The commands used lately, for the command bar.
+  CommandHistory get commandHistory => CommandHistory(_store);
 
   /// What the sidebar remembers as open, in [setting].
   SidebarOpenSet sidebarOpenSet(StringListSetting setting) =>

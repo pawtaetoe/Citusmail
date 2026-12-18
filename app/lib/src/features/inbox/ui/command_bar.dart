@@ -75,7 +75,7 @@ abstract final class CommandBar {
       controller,
       onAddAccount: _addAccount[controller],
     );
-    final history = CommandHistory(controller.services.store);
+    final history = controller.commandHistory;
     final chosen = await showDialog<Command>(
       context: host,
       builder: (_) => CommandBarDialog(catalog: catalog, history: history),
