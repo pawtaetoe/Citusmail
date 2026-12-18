@@ -153,15 +153,14 @@ final class _TipCardState extends State<TipCard> {
   /// Where the tip's text starts: the icon (20) and the gap after it.
   static const _textInset = 20 + _iconGap;
 
-  Tips get _tips => Tips(widget.controller.services.store);
-
   @override
   Widget build(BuildContext context) {
     final tip = widget.tip;
-    if (_tips.dismissed(tip.id)) return const SizedBox.shrink();
+    final controller = widget.controller;
+    if (controller.tipDismissed(tip.id)) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    void close() => setState(() => _tips.dismiss(tip.id));
+    void close() => setState(() => controller.dismissTip(tip.id));
     return Semantics(
       container: true,
       label: 'Tip',
@@ -231,7 +230,7 @@ final class _TipCardState extends State<TipCard> {
                     flush: true,
                     onPressed: () {
                       close();
-                      _tips.enabled = false;
+                      controller.turnOffTips();
                     },
                     child: const Text('Don\'t show tips'),
                   ),

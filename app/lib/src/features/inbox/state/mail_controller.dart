@@ -29,6 +29,7 @@ import '../../organise/state/unsubscribe_controller.dart';
 import '../../organise/state/wake_timer.dart';
 import '../../reader/state/invitation_answers.dart';
 import '../../reader/state/invitation_controller.dart';
+import '../../reader/state/read_by.dart';
 import '../../reader/state/reader_controller.dart';
 import '../../reader/state/reader_state.dart';
 import 'away_controller.dart';
@@ -632,6 +633,19 @@ final class MailController {
   /// Whether tip [id] may show at [where] now; if so it counts as shown.
   bool takeTip(String id, {required Object where}) =>
       readerController.takeTip(id, where: where);
+
+  /// Whether tip [id] was put away in this session.
+  bool tipDismissed(String id) => readerController.tipDismissed(id);
+
+  /// Puts tip [id] away.
+  void dismissTip(String id) => readerController.dismissTip(id);
+
+  /// Turns all tips off.
+  void turnOffTips() => readerController.turnOffTips();
+
+  /// Who read [message], from the receipts that came back.
+  List<ReadBy> readsOf(StoredMessage message) =>
+      readerController.readsOf(message);
 
   /// Whether only the text of [message] is on the device.
   bool isTextOnly(StoredMessage message) =>

@@ -19,6 +19,7 @@ import '../../discover/state/tip_log.dart';
 import '../../inbox/state/mail_counts.dart';
 import '../../inbox/state/message_list_model.dart';
 import '../../inbox/state/same_content.dart';
+import 'read_by.dart';
 import 'reader_state.dart';
 
 /// The open message: opening it (read, downloaded and checked), moving to
@@ -314,6 +315,9 @@ final class ReaderController {
     return _store.receipts.forMessage(message.accountId, id);
   }
 
+  /// Who read [message], from the receipts that came back, oldest first.
+  List<ReadBy> readsOf(StoredMessage message) => ReadBy.of(_store, message);
+
   late final _tips = TipLog(_store);
 
   /// Whether tip [id] could show at [where] (the email it is about),
@@ -324,6 +328,15 @@ final class ReaderController {
   /// Whether tip [id] may show at [where] now; if so it counts as shown.
   bool takeTip(String id, {required Object where}) =>
       _tips.take(id, where: where);
+
+  /// Whether tip [id] was put away in this session.
+  bool tipDismissed(String id) => _tips.dismissed(id);
+
+  /// Puts tip [id] away.
+  void dismissTip(String id) => _tips.dismiss(id);
+
+  /// Turns all tips off.
+  void turnOffTips() => _tips.enabled = false;
 
   /// Whether only the text of [message] is on the device ("Available
   /// offline"), not the whole message.
