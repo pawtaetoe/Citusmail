@@ -15,6 +15,7 @@ import '../../found/ui/trips_page.dart';
 import '../../organise/ui/privacy_report_page.dart';
 import '../../organise/ui/sender_cleanup_page.dart';
 import '../state/mail_controller.dart';
+import '../state/sidebar_open_set.dart';
 import 'sidebar_entries.dart';
 import 'sidebar_fold.dart';
 

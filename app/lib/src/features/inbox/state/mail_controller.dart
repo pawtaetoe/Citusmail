@@ -40,6 +40,8 @@ import 'message_actions.dart';
 import 'message_list_model.dart';
 import 'offline_status.dart';
 import 'selection_controller.dart';
+import 'sidebar_folders.dart';
+import 'sidebar_open_set.dart';
 import 'sync_status.dart';
 
 export '../../organise/state/blocking_controller.dart' show BlockChoice;
@@ -729,6 +731,18 @@ final class MailController {
       folderController.createFolder(accountId, name);
 
   StoredMailbox? mailboxById(MailboxId id) => _store.mailboxes.byId(id);
+
+  // ------------------------------------------------------------ sidebar
+
+  List<Account> get accounts => _store.accounts.all();
+
+  /// The account's folders under its inbox, in the order the sidebar shows.
+  List<(StoredMailbox, int)> sidebarFoldersOf(Account account) =>
+      sidebarFolders(_store.mailboxes.forAccount(account.id));
+
+  /// What the sidebar remembers as open, in [setting].
+  SidebarOpenSet sidebarOpenSet(StringListSetting setting) =>
+      SidebarOpenSet(_store.settings, setting);
 
   /// Whether rules can move mail into [mailbox] (not the inbox, Drafts or
   /// Sent).

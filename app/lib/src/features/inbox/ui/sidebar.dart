@@ -20,10 +20,10 @@ import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/settings_page.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
+import '../state/sidebar_open_set.dart';
 import 'sidebar_account_block.dart';
 import 'sidebar_entries.dart';
 import 'sidebar_feature_panel.dart';
-import 'sidebar_fold.dart';
 
 /// The dark navigation column: the Smart Inbox and pins, each account's
 /// inbox and folders, then pages about your mail ("Found in your mail",
@@ -117,8 +117,7 @@ final class Sidebar extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final colors = SidebarColors.of(context);
-    final store = controller.services.store;
-    final accounts = store.accounts.all();
+    final accounts = controller.accounts;
     final counts = controller.counts.value;
     final here = controller.location.value;
 
@@ -155,18 +154,11 @@ final class Sidebar extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 2, bottom: 8),
                         children: [
                           ..._places(context, counts, here),
-                          ..._accountBlocks(
-                            context,
-                            store,
-                            accounts,
-                            counts,
-                            here,
-                          ),
+                          ..._accountBlocks(context, accounts, counts, here),
                           // Pages about your mail, apart from the places to
                           // read it.
                           SidebarFeaturePanel(
-                            memory: SidebarOpenSet(
-                              store,
+                            memory: controller.sidebarOpenSet(
                               SidebarOpenSet.groups,
                             ),
                             groups: sidebarFeatureGroups(
@@ -318,7 +310,6 @@ final class Sidebar extends StatelessWidget {
   /// each one folds away (remembered), showing its unread count.
   List<Widget> _accountBlocks(
     BuildContext context,
-    MailStore store,
     List<Account> accounts,
     MailCounts counts,
     MailLocation here,
@@ -334,7 +325,7 @@ final class Sidebar extends StatelessWidget {
           key: ValueKey('account-${account.id.value}'),
           account: account,
           memory: several
-              ? SidebarOpenSet(store, SidebarOpenSet.accounts)
+              ? controller.sidebarOpenSet(SidebarOpenSet.accounts)
               : null,
           unread: counts.perAccountUnread[account.id] ?? 0,
           event: controller.lastEvent(account.id),
@@ -353,7 +344,7 @@ final class Sidebar extends StatelessWidget {
                 selected: here == InboxLocation(accountId: account.id),
                 onTap: () => _go(InboxLocation(accountId: account.id)),
               ),
-            for (final (mailbox, depth) in sidebarFolders(store, account))
+            for (final (mailbox, depth) in controller.sidebarFoldersOf(account))
               SidebarEntry(
                 icon: MailText.folderIcon(mailbox),
                 indent: depth + (several ? 1 : 0),

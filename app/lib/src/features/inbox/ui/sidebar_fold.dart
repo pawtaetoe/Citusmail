@@ -3,37 +3,12 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
-import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../state/sidebar_open_set.dart';
 import 'sidebar_entries.dart';
-
-/// Which folding parts of the sidebar are open, remembered in the
-/// settings store as a list of ids. Everything starts folded.
-final class SidebarOpenSet {
-  const SidebarOpenSet(this.store, this.setting);
-
-  /// Account ids.
-  static const accounts = StringListSetting('ui.openAccounts');
-
-  /// Feature group ids ("found", "tools").
-  static const groups = StringListSetting('ui.openSidebarGroups');
-
-  final MailStore store;
-  final StringListSetting setting;
-
-  Set<String> _read() => setting.read(store.settings).toSet();
-
-  bool contains(String id) => _read().contains(id);
-
-  void set(String id, {required bool open}) {
-    final ids = _read();
-    open ? ids.add(id) : ids.remove(id);
-    setting.write(store.settings, ids.toList());
-  }
-}
 
 /// A header and the entries under it, folding away the same way
 /// everywhere: the chevron turns, the entries slide in or out, and the
