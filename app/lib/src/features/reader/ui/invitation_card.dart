@@ -10,8 +10,8 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
-import '../../found/ui/add_to_calendar.dart';
 import '../../inbox/state/mail_controller.dart';
+import 'add_to_calendar.dart';
 import 'calendar_files.dart';
 import 'link_opener.dart';
 

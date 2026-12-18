@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_view/mail_view.dart';
 
 import '../../../core/widgets/motion/motion.dart';
-import '../../reader/ui/calendar_files.dart';
+import 'calendar_files.dart';
 
 /// Hands [invite] to the calendar app as an .ics file; if none takes it,
 /// the file is saved where the user can find it, and a line says where.

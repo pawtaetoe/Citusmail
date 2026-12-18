@@ -11,10 +11,10 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/reminders.dart';
 import '../../found/state/prices.dart';
-import '../../found/ui/add_to_calendar.dart';
 import '../../found/ui/appointment_text.dart';
 import '../../found/ui/booking_text.dart';
 import '../../found/ui/event_text.dart';
+import '../../reader/ui/add_to_calendar.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../state/calendar_model.dart';
 
