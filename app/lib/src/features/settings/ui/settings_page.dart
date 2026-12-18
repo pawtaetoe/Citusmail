@@ -23,6 +23,7 @@ import '../../accounts/ui/receive_accounts_page.dart';
 import '../../accounts/ui/send_accounts_page.dart';
 import '../../ai/ui/ai_feature_tiles.dart';
 import '../../ai/ui/ai_settings_page.dart';
+import '../../ai/ui/ai_usage_tiles.dart';
 import '../../compose/ui/sign_offs_page.dart';
 import '../../discover/state/feature_id.dart';
 import '../../discover/ui/discover_page.dart';
