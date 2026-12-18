@@ -10,6 +10,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../../found/ui/add_to_calendar.dart';
 import '../../inbox/state/mail_controller.dart';
 import 'calendar_files.dart';
 import 'link_opener.dart';
@@ -183,7 +184,7 @@ final class InvitationCard extends StatelessWidget {
                   CitusButton(
                     variant: CitusButtonVariant.link,
                     icon: AppIcons.openInCalendar,
-                    onPressed: () => _openInCalendar(context),
+                    onPressed: () => addToCalendar(context, invite),
                     child: Text(
                       cancelled
                           ? 'Remove in calendar app'
@@ -263,20 +264,6 @@ final class InvitationCard extends StatelessWidget {
     );
     if (result == null || !context.mounted) return;
     _answer(context, result.$1, note: result.$2);
-  }
-
-  Future<void> _openInCalendar(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (await CalendarFiles.open(invite)) return;
-    // No calendar app took it: keep the file where the user can find it.
-    try {
-      final file = await CalendarFiles.save(invite);
-      messenger.showNotice(
-        'No calendar app opened it, so it was saved to ${file.path}',
-      );
-    } on Object {
-      messenger.showNotice('Couldn\'t open or save the event.');
-    }
   }
 
   Future<void> _save(BuildContext context) async {

@@ -15,6 +15,7 @@ import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
 import '../../reader/ui/link_opener.dart';
+import 'add_to_calendar.dart';
 import 'appointment_text.dart';
 
 /// What the user chose on an appointment's page; the list carries it out
@@ -56,21 +57,11 @@ final class AppointmentDetailPage extends StatelessWidget {
   /// Hands the appointment to the calendar app as an .ics file; if none
   /// takes it, the file is saved where the user can find it.
   Future<void> _addToCalendar(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
     final invite = AppointmentCalendar.invite(
       appointment,
       now: (now ?? DateTime.now)().toUtc(),
     );
-    if (invite == null) return;
-    if (await CalendarFiles.open(invite)) return;
-    try {
-      final file = await CalendarFiles.save(invite);
-      messenger.showNotice(
-        'No calendar app opened it, so it was saved to ${file.path}',
-      );
-    } on Object {
-      messenger.showNotice('Couldn\'t open or save the event.');
-    }
+    await addToCalendar(context, invite);
   }
 
   /// A link from the email (manage, reschedule), after asking.
