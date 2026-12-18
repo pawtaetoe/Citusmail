@@ -53,7 +53,7 @@ final class AdvancedSettingsPage extends StatefulWidget {
 }
 
 final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
-  late final _data = SettingsData(widget.services.store);
+  late final _data = SettingsData(widget.services);
 
   Future<void> _setSafeBrowsing(bool on) async {
     final safety = widget.services.linkSafety;
@@ -188,7 +188,7 @@ final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
             ),
           ),
           if (settings.serverRules)
-            for (final account in _data.accounts.all())
+            for (final account in _data.accounts)
               ListTile(
                 dense: true,
                 contentPadding: const EdgeInsets.only(left: 72, right: 16),

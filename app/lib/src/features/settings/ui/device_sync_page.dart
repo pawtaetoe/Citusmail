@@ -166,7 +166,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
   List<Widget> _on(BuildContext context) {
     final sync = widget.services.deviceSync;
     final status = sync.status;
-    final accounts = SettingsData(widget.services.store).accounts.all();
+    final accounts = SettingsData(widget.services).accounts;
     final theme = Theme.of(context);
     return [
       if (_shownCode case final code?) _CodeCard(code: code),

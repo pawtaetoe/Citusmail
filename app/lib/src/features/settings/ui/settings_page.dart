@@ -130,7 +130,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   bool get _android => widget.isAndroid ?? Platform.isAndroid;
 
   AppLock get _lock => widget.services.lock;
-  late final _data = SettingsData(widget.services.store);
+  late final _data = SettingsData(widget.services);
   bool _biometricsAvailable = false;
 
   /// Where each setting and group is, to scroll to it.
@@ -836,7 +836,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   ];
 
   List<Widget> _accountSettings() {
-    final accounts = _data.accounts.all();
+    final accounts = _data.accounts;
     Widget tile(int i, Account account) => _find(
       i == 0 ? SettingId.accounts : SettingId.account(account.id),
       ListTile(
@@ -887,7 +887,7 @@ final class _SettingsPageState extends State<SettingsPage> {
             if (controller != null) {
               controller.reorderAccounts(ids);
             } else {
-              _data.accounts.reorder(ids);
+              _data.reorderAccounts(ids);
             }
             setState(() {});
           },

@@ -15,7 +15,7 @@ void main() {
 
   setUp(() async {
     app = await TestApp.create();
-    data = SettingsData(app.store);
+    data = SettingsData(app.services);
   });
 
   tearDown(() => app.dispose());
@@ -39,7 +39,34 @@ void main() {
   test('nothing is learned or checked yet in a fresh store', () {
     expect(data.learnedAnything, isFalse);
     expect(data.lastBackgroundCheck, isNull);
-    expect(data.accounts.all(), isNotEmpty);
-    expect(data.serverRulesStatus(data.accounts.all().first.id), isNull);
+    expect(data.accounts, isNotEmpty);
+    expect(data.serverRulesStatus(data.accounts.first.id), isNull);
+  });
+
+  test('the screener is switched and told where to send mail', () {
+    expect(data.screenerOn, isFalse);
+    expect(data.screenedCount, 0);
+
+    data.screenerOn = true;
+    data.screenOutPlace = ScreenOutPlace.archive;
+
+    expect(data.screenerOn, isTrue);
+    expect(app.store.screener.outPlace, ScreenOutPlace.archive);
+    expect(data.screenOutPlace, ScreenOutPlace.archive);
+
+    data.screenerOn = false;
+
+    expect(app.store.screener.enabled, isFalse);
+  });
+
+  test('image senders are listed and removed', () {
+    expect(data.imageSenders, isEmpty);
+    app.store.imageSenders.allow('a@example.com');
+
+    expect(data.imageSenders.single.address, 'a@example.com');
+
+    data.removeImageSender(data.imageSenders.single);
+
+    expect(data.imageSenders, isEmpty);
   });
 }

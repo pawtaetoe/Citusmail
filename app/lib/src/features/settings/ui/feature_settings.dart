@@ -76,8 +76,8 @@ final class ScreenerSettings extends StatefulWidget {
 final class _ScreenerSettingsState extends State<ScreenerSettings> {
   @override
   Widget build(BuildContext context) {
-    final screener = SettingsData(widget.services.store).screener;
-    final decided = screener.all().length;
+    final data = SettingsData(widget.services);
+    final decided = data.screenedCount;
     final wrap = widget.wrap;
     void changed() {
       setState(() {});
@@ -100,14 +100,14 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
                   'already have mail from is let in. Codes and replies to you '
                   'always come straight in.',
             ),
-            value: screener.enabled,
+            value: data.screenerOn,
             onChanged: (on) {
-              on ? screener.enable() : screener.disable();
+              data.screenerOn = on;
               changed();
             },
           ),
         ),
-        if (screener.enabled)
+        if (data.screenerOn)
           wrap(
             SettingId.screenOutPlace,
             ListTile(
@@ -115,7 +115,7 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
               title: const Text('Screened-out mail goes to'),
               subtitle: const Text('Never deleted, never Junk'),
               trailing: CitusSelect<ScreenOutPlace>(
-                value: screener.outPlace,
+                value: data.screenOutPlace,
                 options: const [
                   CitusSelectOption(ScreenOutPlace.newsletters, 'Newsletters'),
                   CitusSelectOption(
@@ -125,7 +125,7 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
                   CitusSelectOption(ScreenOutPlace.archive, 'Archive'),
                 ],
                 onChanged: (place) {
-                  screener.outPlace = place;
+                  data.screenOutPlace = place;
                   changed();
                 },
               ),
