@@ -3,20 +3,18 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/detail_scaffold.dart';
-import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
-import '../../reader/ui/link_opener.dart';
 import 'add_to_calendar.dart';
 import 'appointment_text.dart';
+import 'detail_actions.dart';
 import 'event_text.dart';
 
 /// What the user chose on an event's page; the list carries it out and
@@ -49,24 +47,6 @@ final class EventDetailPage extends StatelessWidget {
     await EmailPage.open(context, controller, message, title: 'Email');
   }
 
-  Future<void> _copy(BuildContext context, String text, String what) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showNotice('$what copied');
-  }
-
-  /// A link from the email (the tickets, joining the call), after asking.
-  void _openLink(BuildContext context, Uri url) => LinkOpener.open(
-    context,
-    url,
-    onMailto: controller.composeTo,
-    safety: controller.services.linkSafety.check,
-    offline: controller.offline.value.offline,
-    virusTotal: controller.services.virusTotal.enabled
-        ? controller.services.virusTotal.link
-        : null,
-  );
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -95,7 +75,7 @@ final class EventDetailPage extends StatelessWidget {
             tooltip: 'Copy link',
             size: CitusSize.sm,
             icon: AppIcons.copy,
-            onPressed: () => _copy(context, link.toString(), 'Link'),
+            onPressed: () => copyWithNotice(context, link.toString(), 'Link'),
           ),
         ),
       if (reference != null)
@@ -106,9 +86,9 @@ final class EventDetailPage extends StatelessWidget {
             tooltip: 'Copy reference',
             size: CitusSize.sm,
             icon: AppIcons.copy,
-            onPressed: () => _copy(context, reference, 'Reference'),
+            onPressed: () => copyWithNotice(context, reference, 'Reference'),
           ),
-          onTap: () => _copy(context, reference, 'Reference'),
+          onTap: () => copyWithNotice(context, reference, 'Reference'),
         ),
       DetailFact.wide(
         label: 'From',
@@ -151,7 +131,7 @@ final class EventDetailPage extends StatelessWidget {
               if (link != null && !e.cancelled)
                 CitusButton(
                   icon: AppIcons.videoCall,
-                  onPressed: () => _openLink(context, link),
+                  onPressed: () => openMailLink(context, controller, link),
                   child: const Text('Join'),
                 ),
               if (CalendarFiles.canOpen && !e.cancelled)
@@ -172,7 +152,7 @@ final class EventDetailPage extends StatelessWidget {
                   CitusButton(
                     variant: CitusButtonVariant.outline,
                     icon: AppIcons.openExternal,
-                    onPressed: () => _openLink(context, l.url),
+                    onPressed: () => openMailLink(context, controller, l.url),
                     child: Text(l.label),
                   ),
             ],

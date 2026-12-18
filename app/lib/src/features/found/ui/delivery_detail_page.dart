@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
@@ -11,12 +10,11 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/detail_scaffold.dart';
-import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/email_page.dart';
-import '../../reader/ui/link_opener.dart';
 import 'deliveries_page.dart' show DeliveryText;
+import 'detail_actions.dart';
 import 'returns_section.dart' show ReturnText;
 
 /// What the user chose on a delivery's page; the list carries it out and
@@ -50,25 +48,6 @@ final class DeliveryDetailPage extends StatelessWidget {
     final message = messageById(messageId);
     if (message == null) return;
     await EmailPage.open(context, controller, message, title: 'Email');
-  }
-
-  /// Opens the carrier's tracking page, after asking (the link opener
-  /// shows where it goes first).
-  void _track(BuildContext context, Uri url) => LinkOpener.open(
-    context,
-    url,
-    onMailto: controller.composeTo,
-    safety: controller.services.linkSafety.check,
-    offline: controller.offline.value.offline,
-    virusTotal: controller.services.virusTotal.enabled
-        ? controller.services.virusTotal.link
-        : null,
-  );
-
-  Future<void> _copy(BuildContext context, String number) async {
-    await Clipboard.setData(ClipboardData(text: number));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showNotice('Tracking number copied');
   }
 
   @override
@@ -105,9 +84,10 @@ final class DeliveryDetailPage extends StatelessWidget {
                 tooltip: 'Copy tracking number',
                 size: CitusSize.sm,
                 icon: AppIcons.copy,
-                onPressed: () => _copy(context, tracking),
+                onPressed: () =>
+                    copyWithNotice(context, tracking, 'Tracking number'),
               ),
-              onTap: () => _copy(context, tracking),
+              onTap: () => copyWithNotice(context, tracking, 'Tracking number'),
             ),
           if (d.orderNumber case final o?) DetailFact(label: 'Order', value: o),
           DetailFact(label: 'From', value: d.shop),
@@ -127,7 +107,7 @@ final class DeliveryDetailPage extends StatelessWidget {
               child: CitusButton(
                 variant: CitusButtonVariant.secondary,
                 icon: AppIcons.openExternal,
-                onPressed: () => _track(context, url),
+                onPressed: () => openMailLink(context, controller, url),
                 child: Text('Track on ${d.carrierName ?? url.host}'),
               ),
             ),

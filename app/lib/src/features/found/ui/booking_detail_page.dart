@@ -3,21 +3,19 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/detail_scaffold.dart';
-import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
-import '../../reader/ui/link_opener.dart';
 import 'add_to_calendar.dart';
 import 'booking_text.dart';
+import 'detail_actions.dart';
 
 /// What the user chose on a booking's page; the list carries it out and
 /// offers Undo.
@@ -48,12 +46,6 @@ final class BookingDetailPage extends StatelessWidget {
     await EmailPage.open(context, controller, message, title: 'Email');
   }
 
-  Future<void> _copy(BuildContext context, String text, String what) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showNotice('$what copied');
-  }
-
   /// Hands the booking to the calendar app as an .ics file; if none takes
   /// it, the file is saved where the user can find it.
   Future<void> _addToCalendar(BuildContext context) async {
@@ -63,18 +55,6 @@ final class BookingDetailPage extends StatelessWidget {
     );
     await addToCalendar(context, invite);
   }
-
-  /// The booking's own page (manage, check in), after asking.
-  void _openPage(BuildContext context, Uri url) => LinkOpener.open(
-    context,
-    url,
-    onMailto: controller.composeTo,
-    safety: controller.services.linkSafety.check,
-    offline: controller.offline.value.offline,
-    virusTotal: controller.services.virusTotal.enabled
-        ? controller.services.virusTotal.link
-        : null,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -101,9 +81,10 @@ final class BookingDetailPage extends StatelessWidget {
             tooltip: 'Copy booking reference',
             size: CitusSize.sm,
             icon: AppIcons.copy,
-            onPressed: () => _copy(context, reference, 'Booking reference'),
+            onPressed: () =>
+                copyWithNotice(context, reference, 'Booking reference'),
           ),
-          onTap: () => _copy(context, reference, 'Booking reference'),
+          onTap: () => copyWithNotice(context, reference, 'Booking reference'),
         ),
       ...switch (info) {
         FlightReservationInfo() => [
@@ -260,7 +241,7 @@ final class BookingDetailPage extends StatelessWidget {
                 CitusButton(
                   variant: CitusButtonVariant.outline,
                   icon: AppIcons.openExternal,
-                  onPressed: () => _openPage(context, url),
+                  onPressed: () => openMailLink(context, controller, url),
                   child: const Text('Manage booking'),
                 ),
             ],
