@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
+import 'package:mail_sync/mail_sync.dart';
 import 'package:mail_web/mail_web.dart';
 
 import '../../../background/background_mail.dart';
@@ -18,6 +19,7 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../../services/mail_notifier.dart';
 import '../../../services/new_mail_announcer.dart';
+import '../../../services/notice_actions.dart';
 import '../../../services/secret_store.dart';
 import '../../accounts/state/oauth_browser.dart';
 import '../../accounts/state/reconnect.dart';
@@ -242,6 +244,15 @@ final class _MailShellState extends State<MailShell> {
       onOpen: (id) {
         final message = widget.services.store.messages.byId(id);
         if (message != null && mounted) unawaited(_controller.open(message));
+      },
+      onAction: (action, id) async {
+        final services = widget.services;
+        // No undo: the notification is gone.
+        final accountId = NoticeActions(
+          services.store,
+          MailActions(services.store),
+        ).perform(action, id);
+        if (accountId != null) services.worker.requestSync(accountId);
       },
     );
     if (!mounted) return;

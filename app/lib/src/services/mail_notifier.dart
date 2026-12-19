@@ -13,15 +13,18 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import '../app/app.dart' show appName;
+import '../background/background_notice_actions.dart';
 import '../features/organise/state/follow_up_times.dart';
 import '../features/security/state/app_lock.dart';
 import 'app_settings.dart';
 import 'mail_notices.dart';
+import 'notice_actions.dart';
 import 'reminders.dart';
 
 /// Shows new-mail notifications through the system: one per message with
-/// the sender, the subject and a short preview, and a Copy code button for
-/// verification codes. On Android they are bundled per account under a
+/// the sender, the subject and a short preview, a Copy code button for
+/// verification codes, and Archive, Mark as read and Delete buttons
+/// ([NoticeAction]). On Android they are bundled per account under a
 /// summary, and the lock screen shows only that there is new mail; with
 /// the app lock on, nothing but that there is new mail is shown anywhere.
 final class MailNotifier {
@@ -42,9 +45,12 @@ final class MailNotifier {
   static const _windowsGuid = 'f3792bc8-af63-47a7-914b-a8425569fc47';
 
   /// Starts the notification system. [onOpen] gets the stored message id
-  /// when a notification is tapped while the app runs.
+  /// when a notification is tapped while the app runs; [onAction] gets a
+  /// mail button pressed on Linux and Windows (Android runs those in the
+  /// background, [notificationActionInBackground]).
   static Future<MailNotifier?> create({
     void Function(MessageId messageId)? onOpen,
+    Future<void> Function(NoticeAction action, MessageId messageId)? onAction,
   }) async {
     if (!(Platform.isAndroid || Platform.isLinux || Platform.isWindows)) {
       return null;
@@ -75,12 +81,23 @@ final class MailNotifier {
             debugPrint('copy code: ${e.runtimeType}');
             return;
           }
+          final button = NoticeAction.parse(response.actionId);
+          if (button != null) {
+            try {
+              await onAction?.call(button.action, button.messageId);
+              await plugin.cancel(id: MailNotices.idFor(button.messageId));
+            } on Object catch (e) {
+              debugPrint('notification action: ${e.runtimeType}');
+            }
+            return;
+          }
           final id = MailNotices.messageIdOf(response.payload);
           if (id != null) onOpen?.call(id);
         },
-        // Android: Copy code runs in a background engine, without opening
+        // Android: buttons run in a background engine, without opening
         // the app.
-        onDidReceiveBackgroundNotificationResponse: copyCodeInBackground,
+        onDidReceiveBackgroundNotificationResponse:
+            notificationActionInBackground,
       );
     } on Object catch (e) {
       // No notification service (e.g. a minimal Linux desktop): mail still
@@ -113,8 +130,11 @@ final class MailNotifier {
     }
     final response = details?.notificationResponse;
     if (details == null || !details.didNotificationLaunchApp) return;
-    // Copy code never opens the app.
-    if (CopyCodeAction.parse(response?.actionId) != null) return;
+    // Buttons never open the app.
+    if (CopyCodeAction.parse(response?.actionId) != null ||
+        NoticeAction.parse(response?.actionId) != null) {
+      return;
+    }
     final id = MailNotices.messageIdOf(response?.payload);
     if (id != null) onOpen(id);
   }
@@ -135,15 +155,18 @@ final class MailNotifier {
     mail,
     hideContent: AppLock.isEnabledIn(store),
     previews: AppSettings(store).notificationPreviews,
+    actions: NoticeAction.availableIn(store, account.id),
   );
 
   /// Announces [mail] of [account] (see [MailNotices.build]). With
   /// [hideContent] (the app lock is on), only that there is new mail.
+  /// Each message gets the buttons of [actions].
   Future<void> show(
     Account account,
     NewMail mail, {
     bool hideContent = false,
     bool previews = true,
+    List<NoticeAction> actions = const [],
   }) async {
     final notices = MailNotices.build(
       account,
@@ -162,6 +185,7 @@ final class MailNotifier {
           account,
           notice,
           bundled: summarized && !notice.isSummary,
+          actions: actions,
         ),
         payload: notice.payload,
       );
@@ -188,7 +212,11 @@ final class MailNotifier {
         id: notice.id,
         title: notice.title,
         body: _layout == NoticeLayout.grouped ? notice.body : notice.text,
-        notificationDetails: detailsFor(account, notice),
+        notificationDetails: detailsFor(
+          account,
+          notice,
+          actions: NoticeAction.availableIn(store, account.id),
+        ),
         payload: notice.payload,
       );
     }
@@ -411,14 +439,22 @@ final class MailNotifier {
   );
 
   /// How [notice] looks on each system. When [bundled], its summary makes
-  /// the sound (Android), not each message.
+  /// the sound (Android), not each message. A message's notice gets Copy
+  /// code (with a code), then the buttons of [actions], at most three.
   @visibleForTesting
   static NotificationDetails detailsFor(
     Account account,
     MailNotice notice, {
     bool bundled = false,
+    List<NoticeAction> actions = const [],
   }) {
+    final messageId = notice.messageId;
     final copyAction = notice.copyActionId;
+    final buttons = [
+      if (copyAction != null) (id: copyAction, label: CopyCodeAction.label),
+      if (messageId != null && !notice.isSummary)
+        for (final a in actions) (id: a.idFor(messageId), label: a.label),
+    ].take(_maxButtons);
     return NotificationDetails(
       android: AndroidNotificationDetails(
         _channelId,
@@ -448,11 +484,11 @@ final class MailNotifier {
             ? BigTextStyleInformation(notice.text, contentTitle: notice.title)
             : null,
         actions: [
-          if (copyAction != null)
+          for (final b in buttons)
             AndroidNotificationAction(
-              copyAction,
-              CopyCodeAction.label,
-              // Copies in the background: the app does not open.
+              b.id,
+              b.label,
+              // Runs in the background: the app does not open.
               showsUserInterface: false,
               cancelNotification: true,
             ),
@@ -461,22 +497,22 @@ final class MailNotifier {
       linux: LinuxNotificationDetails(
         category: LinuxNotificationCategory.emailArrived,
         actions: [
-          if (copyAction != null)
-            LinuxNotificationAction(
-              key: copyAction,
-              label: CopyCodeAction.label,
-            ),
+          for (final b in buttons)
+            LinuxNotificationAction(key: b.id, label: b.label),
         ],
       ),
       windows: WindowsNotificationDetails(
         timestamp: notice.receivedAt,
         actions: [
-          if (copyAction != null)
-            WindowsAction(content: CopyCodeAction.label, arguments: copyAction),
+          for (final b in buttons)
+            WindowsAction(content: b.label, arguments: b.id),
         ],
       ),
     );
   }
+
+  /// Android shows at most three buttons.
+  static const _maxButtons = 3;
 
   static Future<void> _copy(String code) => BackgroundClipboard.copy(
     code,
@@ -486,18 +522,25 @@ final class MailNotifier {
   );
 }
 
-/// Android: a Copy code button pressed (in a background engine Android
-/// starts for it, also while the app is closed). Copies the code; the
-/// plugin has already removed the notification. Nothing else changes.
+/// Android: a button pressed (in a background engine Android starts for
+/// it, also while the app is closed); the plugin has already removed the
+/// notification. Copy code copies the code; Archive, Mark as read and
+/// Delete act on the message ([BackgroundNoticeActions]).
 @pragma('vm:entry-point')
-Future<void> copyCodeInBackground(NotificationResponse response) async {
+Future<void> notificationActionInBackground(
+  NotificationResponse response,
+) async {
   try {
-    await CopyCodeAction.handle(
+    final copied = await CopyCodeAction.handle(
       response.actionId,
       response.payload,
       copy: MailNotifier._copy,
     );
+    if (copied) return;
+    final button = NoticeAction.parse(response.actionId);
+    if (button == null) return;
+    await BackgroundNoticeActions.run(button.action, button.messageId);
   } on Object catch (e) {
-    debugPrint('copy code: ${e.runtimeType}');
+    debugPrint('notification action: ${e.runtimeType}');
   }
 }
