@@ -258,6 +258,20 @@ void main() {
       expect(e('Arrives Jan 3'), DateTime(2027, 1, 3), reason: 'next year');
       expect(e('Ships from Singapore'), isNull);
     });
+
+    test('dates not on the calendar', () {
+      final sent = DateTime(2027, 4, 2, 9);
+      DateTime? e(String text) => DeliveryFinder.expectedIn(text, sent);
+      expect(e('Arriving 31 Apr'), isNull);
+      expect(e('Arriving April 31, 2027'), isNull);
+      expect(e('Expected delivery date: 2027-02-29'), isNull);
+      expect(e('Arriving 30 Apr'), DateTime(2027, 4, 30));
+      expect(
+        e('Estimated delivery between 29 Apr and 31 Apr'),
+        DateTime(2027, 4, 29),
+        reason: 'the range end is not a day',
+      );
+    });
   });
 
   group('markup', () {

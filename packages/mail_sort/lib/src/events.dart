@@ -621,8 +621,9 @@ abstract final class EventText {
       }
     }
     if (day == null) return null;
+    final today = DueDates.dayOf(sent);
     if (!cancelled &&
-        day.isBefore(DateTime.utc(sent.year, sent.month, sent.day - 1))) {
+        day.isBefore(DateTime.utc(today.year, today.month, today.day - 1))) {
       return null;
     }
     ({int hour, int minute})? start;
@@ -897,9 +898,11 @@ abstract final class EventText {
         'sun',
       ].indexOf(m[1]!.toLowerCase().substring(0, 3));
       var day = d.date;
-      // The year left out: the next one where the weekday fits.
-      for (var i = 0; i < 7 && day.weekday != weekday + 1; i++) {
-        day = DateTime.utc(day.year + 1, day.month, day.day);
+      // The year left out: the next one where the weekday fits, skipping
+      // years without the day (29 February).
+      for (var i = 1; i <= 7 && day.weekday != weekday + 1; i++) {
+        final next = DateTime.utc(d.date.year + i, d.date.month, d.date.day);
+        if (next.day == d.date.day) day = next;
       }
       if (day.weekday != weekday + 1) continue;
       if (day.isBefore(today) || day.difference(today).inDays > 400) continue;

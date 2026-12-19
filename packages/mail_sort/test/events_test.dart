@@ -623,5 +623,20 @@ void main() {
       );
       expect(EventText.titleOfSubject('Your booking is confirmed'), isNull);
     });
+
+    test('a weekday and 29 February with no year', () {
+      String? day(String text, DateTime sent) =>
+          EventText.whenIn(text, sent)?.start.wall.toIso8601String();
+      // 29 Feb 2028 is a Tuesday.
+      expect(
+        day('Entrance on Tuesday 29 February.', DateTime.utc(2027, 12, 1)),
+        startsWith('2028-02-29'),
+      );
+      // No Thursday 29 Feb in reach: not 1 Mar 2029, a Thursday.
+      expect(
+        day('Entrance on Thursday 29 February.', DateTime.utc(2028, 3, 10)),
+        isNull,
+      );
+    });
   });
 }
