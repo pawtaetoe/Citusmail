@@ -11,39 +11,29 @@ import 'package:test/test.dart';
 // `dart test` of this file with TZ set.
 const _zoneVariable = 'MAIL_SORT_TEST_ZONE';
 
-// The Sunday each zone leaves summer time in 2026.
+// Printed by a child whose TZ did not set the local zone.
+const _zoneNotSet = 'MAIL_SORT_ZONE_NOT_SET';
+
+// Each zone's offset on 1 July 2026, and the Sunday it leaves summer time.
 const _zones = {
-  'Europe/London': (2026, 10, 25),
-  'America/New_York': (2026, 11, 1),
-  'Asia/Singapore': null,
+  'Europe/London': (summer: Duration(hours: 1), fallBack: (2026, 10, 25)),
+  'America/New_York': (summer: Duration(hours: -4), fallBack: (2026, 11, 1)),
+  'Asia/Singapore': (summer: Duration(hours: 8), fallBack: null),
 };
 
 void main() {
   final zone = Platform.environment[_zoneVariable];
   if (zone == null) {
-    for (final z in _zones.keys) {
-      test(
-        'local days in $z',
-        () async {
-          final run = await Process.run(
-            Platform.resolvedExecutable,
-            ['test', 'test/local_days_test.dart'],
-            environment: {_zoneVariable: z, 'TZ': z},
-          );
-          expect(run.exitCode, 0, reason: '${run.stdout}${run.stderr}');
-        },
-        skip: Platform.isWindows ? 'TZ does not set the zone' : false,
-        timeout: const Timeout(Duration(minutes: 3)),
-      );
-    }
+    _runZones();
     return;
   }
 
-  test('the zone is in effect', () {
-    expect(DateTime(2026, 7, 1).timeZoneName, isNot('UTC'));
-  });
+  if (DateTime(2026, 7, 1).timeZoneOffset != _zones[zone]!.summer) {
+    test('the zone is in effect', () => stdout.writeln(_zoneNotSet));
+    return;
+  }
 
-  final fallBack = _zones[zone];
+  final fallBack = _zones[zone]!.fallBack;
   if (fallBack != null) {
     final (y, m, d) = fallBack;
     test('delivery dates on the day summer time ends', () {
@@ -69,6 +59,24 @@ void main() {
       );
       expect(eventDay('Date: Sunday 8 November 2026\n', sent), isNull);
     });
+
+    test('subscription dates from the local day, ahead of UTC', () {
+      // 07:00 on Tuesday 10 Nov in Singapore, still 9 Nov in UTC.
+      final sent = DateTime.utc(2026, 11, 9, 23);
+      DateTime? renews(String day) => SubscriptionFinder.renewalDateIn(
+        'Your plan renews on $day November 2026.',
+        sent,
+      );
+      expect(renews('10'), isNull);
+      expect(renews('11'), DateTime.utc(2026, 11, 11));
+      expect(
+        SubscriptionFinder.endDateIn(
+          'You keep access until 9 November 2026.',
+          sent,
+        ),
+        isNull,
+      );
+    });
   }
 
   if (zone == 'America/New_York') {
@@ -81,5 +89,62 @@ void main() {
       );
       expect(eventDay('Date: Saturday 7 November 2026\n', sent), isNull);
     });
+
+    test('subscription dates from the local day, behind UTC', () {
+      // 21:00 on Monday 9 Nov in New York, already 10 Nov in UTC.
+      final sent = DateTime.utc(2026, 11, 10, 2);
+      DateTime? renews(String day) => SubscriptionFinder.renewalDateIn(
+        'Your plan renews on $day November 2026.',
+        sent,
+      );
+      expect(renews('9'), isNull);
+      expect(renews('10'), DateTime.utc(2026, 11, 10));
+      expect(
+        SubscriptionFinder.endDateIn(
+          'You keep access until 9 November 2026.',
+          sent,
+        ),
+        DateTime.utc(2026, 11, 9),
+      );
+    });
+  }
+}
+
+// Runs this file once per zone in a child `dart test`.
+void _runZones() {
+  final dart = Platform.resolvedExecutable;
+  final name = dart.split(Platform.pathSeparator).last;
+  final String? skip;
+  if (Platform.isWindows) {
+    skip = 'TZ does not set the zone on Windows';
+  } else if (name != 'dart') {
+    skip = 'Needs `dart test`, not $name';
+  } else {
+    skip = null;
+  }
+  for (final z in _zones.keys) {
+    test(
+      'local days in $z',
+      () async {
+        final ProcessResult run;
+        try {
+          run = await Process.run(
+            dart,
+            ['test', '--reporter', 'expanded', 'test/local_days_test.dart'],
+            environment: {_zoneVariable: z, 'TZ': z},
+          );
+        } on ProcessException catch (e) {
+          markTestSkipped('Cannot start $dart: ${e.message}');
+          return;
+        }
+        if ('${run.stdout}'.contains(_zoneNotSet)) {
+          markTestSkipped('TZ=$z does not set the local zone here');
+          return;
+        }
+        expect(run.exitCode, 0, reason: '${run.stdout}${run.stderr}');
+      },
+      skip: skip ?? false,
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
   }
 }

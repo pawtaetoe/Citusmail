@@ -837,7 +837,7 @@ abstract final class SubscriptionFinder {
   /// one after [sent].
   static DateTime? renewalDateIn(String text, DateTime sent) {
     final sample = text.length > 20000 ? text.substring(0, 20000) : text;
-    final sentDay = DateTime.utc(sent.year, sent.month, sent.day);
+    final sentDay = DueDates.dayOf(sent);
     final labels = [
       ..._renewsOnWords.allMatches(sample),
       // "Your plan ends 2027/03/14; it renews then": a paid
@@ -1972,7 +1972,7 @@ abstract final class SubscriptionFinder {
   /// none.
   static DateTime? endDateIn(String text, DateTime sent) {
     final sample = text.length > 20000 ? text.substring(0, 20000) : text;
-    final sentDay = DateTime.utc(sent.year, sent.month, sent.day);
+    final sentDay = DueDates.dayOf(sent);
     for (final d in DueDates.datesIn(sample, reference: sent)) {
       final days = d.date.difference(sentDay).inDays;
       if (days < 0 || days > 400) continue;
@@ -2015,7 +2015,7 @@ abstract final class SubscriptionFinder {
   /// The first day [text] (sent at [sent]) names after it was sent, up to
   /// 400 days on.
   static DateTime? _dayAfter(String text, DateTime sent) {
-    final sentDay = DateTime.utc(sent.year, sent.month, sent.day);
+    final sentDay = DueDates.dayOf(sent);
     for (final d in DueDates.datesIn(text, reference: sent)) {
       final days = d.date.difference(sentDay).inDays;
       if (days >= 1 && days <= 400) return d.date;
