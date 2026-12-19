@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_imap.dart';
 import 'support/fake_sieve.dart';
 
 ImapMailboxInfo _folder(String name, {String? use}) => ImapMailboxInfo(
@@ -313,4 +314,73 @@ void main() {
       expect(attempts, 2);
     });
   }, skip: haveSieveCerts ? null : 'needs test-server certificates');
+
+  group('SyncEngine and the server rules', () {
+    late FakeImap server;
+    late Directory directory;
+    late MailStore store;
+    late Account account;
+
+    setUp(() async {
+      server = await FakeImap.start();
+      directory = Directory.systemTemp.createTempSync('engine_rules_test');
+      store = MailStore.open('${directory.path}/m.db', DatabaseKey.generate());
+      account = server.addAccount(store);
+      store.settings.write(ServerRules.setting.key, 'on');
+      store.blocks.block(BlockKind.address, 'pest@x.example');
+    });
+
+    tearDown(() async {
+      store.close();
+      await server.close();
+      directory.deleteSync(recursive: true);
+    });
+
+    Future<(AccountSyncReport?, int)> fullSync({bool? serverRules}) async {
+      final connector = _CountingSieve(server.connector());
+      final engine = serverRules == null
+          ? SyncEngine(store, connector)
+          : SyncEngine(store, connector, serverRules: serverRules);
+      try {
+        return (await engine.syncAccount(account.id), connector.sieves);
+      } finally {
+        await engine.dispose();
+      }
+    }
+
+    test('by default a full sync brings the server in line', () async {
+      final (report, sieves) = await fullSync();
+      expect(report, isNotNull);
+      expect(sieves, 1);
+      expect(report!.serverRules, isNotNull);
+    });
+
+    test('left out: a full sync never touches the script', () async {
+      final (report, sieves) = await fullSync(serverRules: false);
+      expect(report, isNotNull);
+      expect(sieves, 0);
+      expect(report!.serverRules, isNull);
+      expect(ServerRules.statusOf(store, account.id), isNull);
+    });
+  });
+}
+
+/// [inner], counting the ManageSieve sessions asked for (none is served).
+final class _CountingSieve implements MailConnector {
+  _CountingSieve(this._inner);
+
+  final MailConnector _inner;
+  int sieves = 0;
+
+  @override
+  Future<ImapClient> imap(Account account) => _inner.imap(account);
+
+  @override
+  Future<SmtpClient> smtp(Account account) => _inner.smtp(account);
+
+  @override
+  Future<ManageSieveClient> sieve(Account account) async {
+    sieves++;
+    throw const MailConnectionException('no ManageSieve (test)');
+  }
 }

@@ -46,8 +46,9 @@ final class MailNotifier {
 
   /// Starts the notification system. [onOpen] gets the stored message id
   /// when a notification is tapped while the app runs; [onAction] gets a
-  /// mail button pressed on Linux and Windows (Android runs those in the
-  /// background, [notificationActionInBackground]).
+  /// mail button pressed on Linux and Windows, and on Android while the
+  /// app's engine syncs (Android runs buttons in the background,
+  /// [notificationActionInBackground], which hands them over).
   static Future<MailNotifier?> create({
     void Function(MessageId messageId)? onOpen,
     Future<void> Function(NoticeAction action, MessageId messageId)? onAction,
@@ -104,6 +105,9 @@ final class MailNotifier {
       // works, just without notifications.
       debugPrint('notifications unavailable: ${e.runtimeType}');
       return null;
+    }
+    if (Platform.isAndroid && onAction != null) {
+      AppNoticeActions.handleWith(onAction);
     }
     await openLaunchedFrom(plugin, onOpen);
     return MailNotifier._(

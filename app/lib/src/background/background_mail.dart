@@ -20,6 +20,7 @@ import '../services/embedding_model.dart';
 import '../services/latest_code.dart';
 import '../services/mail_notifier.dart';
 import '../services/secret_store.dart';
+import 'background_notice_actions.dart';
 import 'background_offline.dart';
 
 /// Mail checks while the app is closed (Android). The Kotlin side runs the
@@ -42,6 +43,10 @@ import 'background_offline.dart';
 /// periodic check asks the app to check instead, and Instant mail pauses
 /// ([DeferToApp]). With the app gone and Instant mail running, the
 /// periodic check asks Instant mail's engine to look at the inboxes.
+///
+/// Neither writes the server's copy of the rules ([ServerRules]): the
+/// app's out-of-office save could overlap it from another isolate. The
+/// app's engine brings the rules up to date on its next sync.
 abstract final class BackgroundMail {
   static const _task = MethodChannel('citusmail/background-task');
   static const _app = MethodChannel('citusmail/background');
@@ -56,13 +61,15 @@ abstract final class BackgroundMail {
   /// itself, and Instant mail pauses.
   ///
   /// Likewise "Available offline" in WorkManager asks the app's engine
-  /// ([prefetch]) to download the text of mail while the app runs.
+  /// ([prefetch]) to download the text of mail while the app runs, and
+  /// notification buttons go to the app ([AppNoticeActions]).
   static Future<void> setAppSyncing(
     bool on, {
     Future<bool> Function()? check,
     void Function()? prefetch,
   }) async {
     if (!Platform.isAndroid) return;
+    AppNoticeActions.appSyncing(on);
     try {
       _app.setMethodCallHandler(
         on && check != null
@@ -275,6 +282,7 @@ abstract final class BackgroundMail {
       store,
       DefaultMailConnector(KeychainCredentials(secrets)),
       syncCodes: KeychainSyncCodes(secrets),
+      serverRules: false,
     );
     // The app opened meanwhile: it syncs now, this check stops early.
     var appStarted = false;
@@ -487,6 +495,7 @@ abstract final class BackgroundMail {
       DefaultMailConnector(KeychainCredentials(secrets)),
       syncCodes: KeychainSyncCodes(secrets),
       fullSyncInterval: instantFullSyncInterval,
+      serverRules: false,
     );
     final tracker = NewMailTracker(store);
     final cleaner = CodeCleaner(store, MailActions(store));

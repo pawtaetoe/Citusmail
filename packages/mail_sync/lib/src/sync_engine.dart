@@ -59,6 +59,10 @@ final class AccountSyncFailed extends SyncEvent {
 /// Every IMAP connection it opens counts in one [ConnectionBudget] per
 /// account (4 by default, IDLE included), shared by the syncs, the
 /// on-demand work and IDLE; see docs/architecture.md, "Connections".
+///
+/// With `serverRules: false`, syncs leave the server's copy of the rules
+/// ([ServerRules]) alone: for engines in an isolate other than the app's,
+/// out of reach of its [SieveScriptLock].
 final class SyncEngine {
   SyncEngine(
     this._store,
@@ -76,6 +80,7 @@ final class SyncEngine {
     ],
     Backoff? backoff,
     this.vectors,
+    bool serverRules = true,
   }) : connections = connections ?? ConnectionBudget(_connector),
        _backoff = backoff ?? Backoff(),
        appData = syncCodes == null ? null : AppDataSync(_store, syncCodes),
@@ -117,7 +122,9 @@ final class SyncEngine {
       blocker: SenderBlocker(_store),
       screener: ScreenerArchiver(_store),
       appData: appData,
-      serverRules: ServerRules(_store, _connector.sieve, lock: _sieveLock),
+      serverRules: serverRules
+          ? ServerRules(_store, _connector.sieve, lock: _sieveLock)
+          : null,
       connections: _syncConnections,
     );
   }

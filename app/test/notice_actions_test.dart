@@ -6,6 +6,9 @@
 // buttons offered, what each does to the store and the outbox, and the
 // background path Android takes with the app closed.
 
+import 'dart:isolate';
+import 'dart:ui';
+
 import 'package:citusmail/src/background/background_notice_actions.dart';
 import 'package:citusmail/src/features/security/state/app_lock.dart';
 import 'package:citusmail/src/services/app_settings.dart';
@@ -222,6 +225,7 @@ void main() {
           // A connection of its own, as the background engine has.
           open: () async =>
               opens ? (MailStore.open(app.path, app.key), _NoSecrets()) : null,
+          handOff: (_, _) async => false,
           send: (_, _, accountId) async => sent.add(accountId),
         );
 
@@ -276,6 +280,7 @@ void main() {
         NoticeAction.read,
         lunch.id,
         open: () async => (MailStore.open(app.path, app.key), _NoSecrets()),
+        handOff: (_, _) async => false,
         send: (_, _, _) async => throw StateError('offline'),
       );
       await expectLater(failed, throwsStateError);
@@ -283,6 +288,76 @@ void main() {
       expect(sent, [account]);
       // The change stays queued for the next sync.
       expect(store.messages.byId(lunch.id)!.flags.seen, isTrue);
+    });
+
+    test('taken by the app: nothing done here', () async {
+      final m = message('Lunch?');
+      await BackgroundNoticeActions.run(
+        NoticeAction.read,
+        m.id,
+        open: () async => (MailStore.open(app.path, app.key), _NoSecrets()),
+        handOff: (_, _) async => true,
+        send: (_, _, accountId) async => sent.add(accountId),
+      );
+      expect(sent, isEmpty);
+      expect(message('Lunch?').flags.seen, isFalse);
+    });
+  });
+
+  group('AppNoticeActions (app open)', () {
+    late List<(NoticeAction, MessageId)> handled;
+    setUp(() {
+      handled = [];
+      AppNoticeActions.handleWith((action, id) async {
+        handled.add((action, id));
+        perform(action, id);
+      });
+    });
+    tearDown(() {
+      AppNoticeActions.appSyncing(false);
+      AppNoticeActions.handleWith(null);
+    });
+
+    test('while the app syncs, it takes the button', () async {
+      AppNoticeActions.appSyncing(true);
+      final m = message('Lunch?');
+      expect(await AppNoticeActions.handOff(NoticeAction.read, m.id), isTrue);
+      expect(handled, [(NoticeAction.read, m.id)]);
+      expect(message('Lunch?').flags.seen, isTrue);
+    });
+
+    test('app not syncing: the background acts', () async {
+      AppNoticeActions.appSyncing(true);
+      AppNoticeActions.appSyncing(false);
+      final m = message('Lunch?');
+      expect(await AppNoticeActions.handOff(NoticeAction.read, m.id), isFalse);
+      expect(handled, isEmpty);
+    });
+
+    test('a failing app answers no', () async {
+      AppNoticeActions.handleWith((_, _) async => throw StateError('db'));
+      AppNoticeActions.appSyncing(true);
+      final m = message('Lunch?');
+      expect(await AppNoticeActions.handOff(NoticeAction.read, m.id), isFalse);
+    });
+
+    test('a stale name times out to the background', () async {
+      final dead = ReceivePort()..close();
+      IsolateNameServer.registerPortWithName(
+        dead.sendPort,
+        'citusmail/notice-actions',
+      );
+      addTearDown(
+        () =>
+            IsolateNameServer.removePortNameMapping('citusmail/notice-actions'),
+      );
+      final pressed = AppNoticeActions.handOff(
+        NoticeAction.read,
+        message('Lunch?').id,
+        timeout: const Duration(milliseconds: 50),
+      );
+      expect(await pressed, isFalse);
+      expect(handled, isEmpty);
     });
   });
 }
