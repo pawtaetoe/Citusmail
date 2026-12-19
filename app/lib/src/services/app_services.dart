@@ -31,10 +31,12 @@ import 'auto_reader.dart';
 import 'device_sync.dart';
 import 'embedding_model.dart';
 import 'link_safety.dart';
+import 'mail_notifier.dart';
 import 'offline_mail.dart';
 import 'power_changes.dart';
 import 'remote_images.dart';
 import 'secret_store.dart';
+import 'shown_notices.dart';
 import 'store_reader.dart';
 import 'virus_total_checks.dart';
 
@@ -412,8 +414,16 @@ final class AppServices {
     }
   }
 
-  /// Removes an account, everything stored for it, and its password.
-  Future<void> removeAccount(Account account) async {
+  /// Removes an account, everything stored for it, and its password. Its
+  /// notifications are taken down through [notifier] (none: only what was
+  /// noted about them goes).
+  Future<void> removeAccount(Account account, {MailNotifier? notifier}) async {
+    // Before its mail goes: the notes name its messages.
+    if (notifier != null) {
+      await notifier.forgetAccount(store, account.id);
+    } else {
+      ShownNotices(store).forget(account.id);
+    }
     store.transaction(() {
       store.accounts.remove(account.id);
       // Kept in the settings, not with the account's mail.

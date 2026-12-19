@@ -203,4 +203,30 @@ void main() {
       expect(plugin.cancelled, [idOf(lunch)]);
     },
   );
+
+  group('removing the account', () {
+    String noted() =>
+        StringSetting('notify.shown.${account.id.value}').read(store.settings);
+
+    test('takes down its notifications and what was noted', () async {
+      final lunch = message('Lunch?');
+      final parcel = message('Your parcel');
+      final notifier = await announced([lunch, parcel]);
+      expect(noted(), isNotEmpty);
+      await app.services.removeAccount(account, notifier: notifier);
+      expect(plugin.cancelled, [idOf(lunch), idOf(parcel), summary]);
+      expect(plugin.shown, isEmpty);
+      expect(noted(), isEmpty);
+      expect(store.accounts.all(), isEmpty);
+    });
+
+    test(
+      'with no notifications shown here, what was noted still goes',
+      () async {
+        await announced([message('Lunch?')]);
+        await app.services.removeAccount(account);
+        expect(noted(), isEmpty);
+      },
+    );
+  });
 }

@@ -87,6 +87,9 @@ final class _MailShellState extends State<MailShell> {
   final _shellFocus = FocusNode(debugLabel: 'mail shell');
   NewMailAnnouncer? _announcer;
 
+  /// Null where the system shows no notifications, and until started.
+  MailNotifier? _notifier;
+
   /// Coming back to the app brings back snoozed mail that is due.
   late final AppLifecycleListener _lifecycle;
 
@@ -292,6 +295,7 @@ final class _MailShellState extends State<MailShell> {
       },
     );
     if (!mounted) return;
+    _notifier = notifier;
     _announcer = NewMailAnnouncer(widget.services, notifier);
     if (widget.services.settings.notifications) {
       await notifier?.requestPermission();
@@ -337,7 +341,7 @@ final class _MailShellState extends State<MailShell> {
       confirm: 'Remove',
     );
     if (confirmed != true) return;
-    await widget.services.removeAccount(account);
+    await widget.services.removeAccount(account, notifier: _notifier);
     _controller.goTo(const InboxLocation());
     widget.onAccountsChanged();
   }

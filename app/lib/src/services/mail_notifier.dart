@@ -183,6 +183,20 @@ final class MailNotifier {
     );
   }
 
+  /// Takes down every notification of [accountId] and lets go of what was
+  /// noted about them: the account is being removed, so it never syncs
+  /// again to take them down itself.
+  Future<void> forgetAccount(MailStore store, AccountId accountId) async {
+    try {
+      for (final id in ShownNotices(store).forget(accountId)) {
+        await _plugin.cancel(id: MailNotices.idFor(id));
+      }
+      await _plugin.cancel(id: MailNotices.summaryId(accountId));
+    } on Object catch (e) {
+      debugPrint('forget notifications: ${e.runtimeType}');
+    }
+  }
+
   /// Takes down the notifications of [accountId]'s mail handled since it
   /// was announced: read, archived, deleted, moved or snoozed, here or on
   /// another device. The summary goes with the last of them; on Android,

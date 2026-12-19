@@ -105,6 +105,14 @@ final class ShownNotices {
     );
   });
 
+  /// Lets go of everything noted for [accountId] (the account is being
+  /// removed), and says what was up so that it is taken down.
+  List<MessageId> forget(AccountId accountId) => _store.transaction(() {
+    final shown = _read(accountId);
+    _key(accountId).clear(_store.settings);
+    return shown.ids;
+  });
+
   ({ShownSummary summary, List<MessageId> ids}) _read(AccountId accountId) {
     final value = _key(accountId).read(_store.settings);
     final parts = value.split(';');

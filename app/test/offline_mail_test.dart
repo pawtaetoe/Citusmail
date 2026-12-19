@@ -778,14 +778,16 @@ void main() {
       expect(find.text('Last 90 days'), findsOneWidget, reason: 'the default');
       expect(find.text('Offline mail: 600 KB'), findsOneWidget);
 
-      // A shorter range.
+      // A longer range (a shorter one removes the older text itself,
+      // offline_prune_test).
       await tester.ensureVisible(find.text('Last 90 days'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Last 90 days'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Last 30 days').last);
+      await tester.tap(find.text('Last year').last);
       await tester.pumpAndSettle();
-      expect(OfflineRange.read(app.store), OfflineRange.month);
+      expect(OfflineRange.read(app.store), OfflineRange.year);
+      expect(find.text('Offline mail: 600 KB'), findsOneWidget);
 
       // Free up space: done in the worker.
       await tester.ensureVisible(find.byKey(const ValueKey('offline-free')));
