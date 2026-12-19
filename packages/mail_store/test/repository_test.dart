@@ -209,6 +209,37 @@ void main() {
       );
     });
 
+    test('a server with no SPECIAL-USE flags gets the roles by name', () {
+      store.mailboxes.replaceAll(account.id, [
+        folder('INBOX'),
+        folder('INBOX.Drafts'),
+        folder('INBOX.Sent'),
+        folder('INBOX.Trash'),
+        folder('INBOX.Spam'),
+        folder('INBOX.Archive'),
+      ]);
+      String? named(SpecialUse use) =>
+          store.mailboxes.bySpecialUse(account.id, use)?.encodedName;
+      expect(named(SpecialUse.drafts), 'INBOX.Drafts');
+      expect(named(SpecialUse.sent), 'INBOX.Sent');
+      expect(named(SpecialUse.trash), 'INBOX.Trash');
+      expect(named(SpecialUse.junk), 'INBOX.Spam');
+      expect(named(SpecialUse.archive), 'INBOX.Archive');
+      final sent = store.mailboxes
+          .forAccount(account.id)
+          .firstWhere((m) => m.encodedName == 'INBOX.Sent');
+      expect(store.mailboxes.byId(sent.id)!.specialUse, SpecialUse.sent);
+
+      // The server starts flagging another folder: the flag takes over.
+      store.mailboxes.replaceAll(account.id, [
+        folder('INBOX'),
+        folder('INBOX.Sent'),
+        folder('INBOX.Outgoing', use: 'Sent'),
+      ]);
+      expect(named(SpecialUse.sent), 'INBOX.Outgoing');
+      expect(store.mailboxes.byId(sent.id)!.specialUse, isNull);
+    });
+
     test('replaceAll adds, updates and removes, keeping sync state', () {
       final first = store.mailboxes.replaceAll(account.id, [
         folder('INBOX'),

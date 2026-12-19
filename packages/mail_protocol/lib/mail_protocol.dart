@@ -23,6 +23,7 @@ export 'src/imap/imap_results.dart';
 export 'src/imap/imap_value.dart';
 export 'src/imap/mailbox_name.dart';
 export 'src/imap/sequence_set.dart';
+export 'src/imap/special_use_names.dart';
 export 'src/mime/address.dart';
 export 'src/mime/builder/body_encoder.dart';
 export 'src/mime/builder/header_encoder.dart';
