@@ -6,6 +6,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
+import '../../../core/text/problem_text.dart';
 import '../../inbox/state/location_controller.dart';
 import '../../inbox/state/mail_counts.dart';
 import '../../inbox/state/mail_location.dart';
@@ -34,11 +35,15 @@ final class FolderController {
     } on ArgumentError catch (e) {
       return refusedName(e.message);
     } on SyncWorkerException catch (e) {
-      return e.failure.kind == SyncFailureKind.network
-          ? 'Folders can only be created while online.'
-          : 'The server refused: ${e.failure.message}';
+      return notCreated(e);
     }
   }
+
+  /// Says why the folder wasn't created, without the server's own text.
+  static String notCreated(SyncWorkerException error) =>
+      error.failure.kind == SyncFailureKind.network
+      ? 'Folders can only be created while online.'
+      : problemText('The server didn\'t create the folder.', error);
 
   /// Folders a message can be moved to.
   List<StoredMailbox> moveTargets(StoredMessage m) => [
