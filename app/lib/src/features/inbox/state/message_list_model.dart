@@ -274,11 +274,16 @@ final class MessageListModel extends ChangeNotifier {
       };
       searchCorrection = null;
       messages = switch (location) {
-        SearchLocation(:final text, exact: true) => _store.messages.search(
+        SearchLocation(:final text, exact: true, :final choices) =>
+          _store.messages.search(
+            text,
+            limit: 200,
+            filters: choices.filtersAt(DateTime.now()),
+          ),
+        SearchLocation(:final text, :final choices) => _searchForgiving(
           text,
-          limit: 200,
+          choices.filtersAt(DateTime.now()),
         ),
-        SearchLocation(:final text) => _searchForgiving(text),
         OutboxLocation() || FollowUpsLocation() => const [],
         SnoozedLocation() => [for (final s in snoozed) s.message],
         _ => _store.messages.list(_query(location, limit: wanted)),
@@ -307,8 +312,12 @@ final class MessageListModel extends ChangeNotifier {
     return [...local, ...more];
   }
 
-  List<StoredMessage> _searchForgiving(String text) {
-    final found = _store.messages.searchForgiving(text, limit: 200);
+  List<StoredMessage> _searchForgiving(String text, SearchFilters filters) {
+    final found = _store.messages.searchForgiving(
+      text,
+      limit: 200,
+      filters: filters,
+    );
     searchCorrection = found.correctedText;
     return found.messages;
   }

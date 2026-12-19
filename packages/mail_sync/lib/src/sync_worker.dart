@@ -186,9 +186,11 @@ final class SyncWorker {
   /// found, newest first. Throws [SyncWorkerException] (offline, refused).
   Future<List<MessageId>> searchServer(
     AccountId accountId,
-    String text,
-  ) async => (await _request(_SearchServer(accountId, text)) as List<Object?>)
-      .cast<MessageId>();
+    String text, {
+    SearchFilters filters = const SearchFilters.none(),
+  }) async =>
+      (await _request(_SearchServer(accountId, text, filters)) as List<Object?>)
+          .cast<MessageId>();
 
   /// Embeds stored mail that has no vector yet (see
   /// [SyncEngine.backfillVectors]), here in the worker, as fast as
@@ -439,8 +441,8 @@ Future<void> _workerMain(_Boot boot) async {
         await engine.lookUpFiles(messageIds);
       case _FetchOlder(:final mailboxId, :final count):
         return engine.fetchOlder(mailboxId, count: count);
-      case _SearchServer(:final accountId, :final text):
-        return engine.searchServer(accountId, text);
+      case _SearchServer(:final accountId, :final text, :final filters):
+        return engine.searchServer(accountId, text, filters: filters);
       case _CreateFolder(:final accountId, :final name):
         return engine.createFolder(accountId, name);
       case _ForgetAppData():
@@ -769,10 +771,11 @@ final class _FetchOlder extends _Command {
 }
 
 final class _SearchServer extends _Command {
-  const _SearchServer(this.accountId, this.text);
+  const _SearchServer(this.accountId, this.text, this.filters);
 
   final AccountId accountId;
   final String text;
+  final SearchFilters filters;
 }
 
 final class _CreateFolder extends _Command {

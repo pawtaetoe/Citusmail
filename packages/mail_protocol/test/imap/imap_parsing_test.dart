@@ -503,6 +503,10 @@ void main() {
         'SEARCH OR (SUBJECT "booking") (FROM "booking")',
       );
       expect(search(SearchCriteria.text('a')), 'SEARCH TEXT "a"');
+      expect(
+        search(SearchCriteria.before(DateTime.utc(2026, 12, 1))),
+        'SEARCH BEFORE 1-Dec-2026',
+      );
       expect(SearchCriteria.text('booking').needsUtf8, isFalse);
       // Not ASCII: a literal, and the search names its charset.
       final utf8Search = SearchCriteria.and([

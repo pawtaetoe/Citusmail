@@ -633,4 +633,11 @@ const List<Migration> schemaMigrations = [
     'DROP TABLE temp.reversed_domains',
     'CREATE INDEX messages_by_mailbox_domain ON messages (mailbox_id, from_domain_reversed) WHERE from_domain_reversed IS NOT NULL',
   ]),
+
+  // Speed: a search by filters alone (unread, has attachment, a date
+  // range) lists all mail newest first; without an index on the date
+  // alone, every message was sorted first.
+  Migration(23, [
+    'CREATE INDEX messages_by_date ON messages (received_at DESC, id DESC)',
+  ]),
 ];

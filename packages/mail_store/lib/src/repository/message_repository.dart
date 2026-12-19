@@ -10,6 +10,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../database/mail_database.dart';
 import '../model/mailbox.dart';
 import '../model/message.dart';
+import 'search_filters.dart';
 import 'search_query.dart';
 import 'search_words.dart';
 import 'search_words_repository.dart';
@@ -468,12 +469,17 @@ final class MessageRepository {
               .columnAt(0)
           as int;
 
-  /// Searches subject, participants and downloaded bodies. Typed text is
-  /// always literal (see [SearchQuery]). Newest first.
-  List<StoredMessage> search(String text, {int limit = 100}) {
+  /// Searches subject, participants and downloaded bodies, narrowed by
+  /// [filters]. Typed text is always literal (see [SearchQuery]); with
+  /// no text, the filters alone choose. Newest first.
+  List<StoredMessage> search(
+    String text, {
+    int limit = 100,
+    SearchFilters filters = const SearchFilters.none(),
+  }) {
     final query = SearchQuery.parse(text);
-    if (query == null) return const [];
-    return _search(query, limit.clamp(1, 500));
+    if (query == null && filters.isEmpty) return const [];
+    return _search(query, filters, limit.clamp(1, 500));
   }
 
   /// Like [search], and forgiving of typos: when what was typed finds
@@ -481,11 +487,19 @@ final class MessageRepository {
   /// word of the user's mail (and finds little by itself) is corrected to
   /// the closest word that is ([SearchWordsRepository.correct]), and what
   /// that finds follows the exact matches.
-  SearchResults searchForgiving(String text, {int limit = 100}) {
+  SearchResults searchForgiving(
+    String text, {
+    int limit = 100,
+    SearchFilters filters = const SearchFilters.none(),
+  }) {
     final query = SearchQuery.parse(text);
-    if (query == null) return SearchResults(const []);
     final capped = limit.clamp(1, 500);
-    final exact = _search(query, capped);
+    if (query == null) {
+      return SearchResults(
+        filters.isEmpty ? const [] : _search(null, filters, capped),
+      );
+    }
+    final exact = _search(query, filters, capped);
     if (exact.length >= SearchResults.enough) return SearchResults(exact);
     final corrections = <int, List<String>>{};
     for (final (i, term) in query.terms.indexed) {
@@ -497,6 +511,7 @@ final class MessageRepository {
     final more = [
       for (final m in _search(
         query.withCorrections(corrections),
+        filters,
         capped + exact.length,
       ))
         if (!seen.contains(m.id)) m,
@@ -507,6 +522,25 @@ final class MessageRepository {
       exactCount: exact.length,
       correctedText: query.correctedText(corrections),
     );
+  }
+
+  /// Those of [ids] that [filters] allow, in the same order.
+  List<MessageId> matching(List<MessageId> ids, SearchFilters filters) {
+    final condition = filters.condition();
+    if (condition == null || ids.isEmpty) return ids;
+    final (sql, args) = condition;
+    final allowed = {
+      for (final row in _db.select(
+        'SELECT m.id FROM messages m WHERE m.id IN '
+        '(${_placeholders(ids.length)}) AND $sql',
+        [for (final id in ids) id.value, ...args],
+      ))
+        row.columnAt(0) as int,
+    };
+    return [
+      for (final id in ids)
+        if (allowed.contains(id.value)) id,
+    ];
   }
 
   /// Whether [term] alone finds [SearchResults.enough] messages: then it
@@ -523,27 +557,45 @@ final class MessageRepository {
           as int) >=
       SearchResults.enough;
 
-  List<StoredMessage> _search(SearchQuery query, int limit) {
-    if (query.usesIndex) {
-      return _db
-          .select(
-            'SELECT $_columns $_from JOIN message_search s ON s.rowid = m.id '
-            'WHERE message_search MATCH ? AND $_notACopy '
-            'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
-            [query.toFtsMatch(), limit],
-          )
-          .map(_fromRow)
-          .toList(growable: false);
+  /// Words of 3+ characters (and a long enough sender) go through the
+  /// trigram index; shorter ones are a substring match on subject and
+  /// sender. Filters alone walk messages_by_date, newest first.
+  List<StoredMessage> _search(
+    SearchQuery? query,
+    SearchFilters filters,
+    int limit,
+  ) {
+    final indexed = query != null && query.usesIndex;
+    final match = [
+      if (indexed) query.toFtsMatch(),
+      ?filters.ftsMatch(),
+    ].map((e) => '($e)').join(' AND ');
+    final where = <String>[];
+    final args = <Object?>[];
+    if (match.isNotEmpty) {
+      where.add('message_search MATCH ?');
+      args.add(match);
     }
-    // Short terms: substring match on subject and sender (no index).
-    final (conditions, args) = query.toLikeCondition(const [
-      'm.subject',
-      'm.from_name',
-      'm.from_address',
-    ]);
+    if (query != null && !indexed) {
+      final (sql, likeArgs) = query.toLikeCondition(const [
+        'm.subject',
+        'm.from_name',
+        'm.from_address',
+      ]);
+      where.add(sql);
+      args.addAll(likeArgs);
+    }
+    if (filters.condition() case (final sql, final filterArgs)) {
+      where.add(sql);
+      args.addAll(filterArgs);
+    }
+    final join = match.isEmpty
+        ? ''
+        : 'JOIN message_search s ON s.rowid = m.id ';
     return _db
         .select(
-          'SELECT $_columns $_from WHERE $conditions AND $_notACopy '
+          'SELECT $_columns $_from $join'
+          'WHERE ${where.join(' AND ')} AND $_notACopy '
           'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
           [...args, limit],
         )

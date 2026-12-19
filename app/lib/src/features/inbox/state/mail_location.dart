@@ -4,6 +4,10 @@
 
 import 'package:mail_store/mail_store.dart';
 
+import 'search_choices.dart';
+
+export 'search_choices.dart';
+
 /// What the message list shows.
 sealed class MailLocation {
   const MailLocation();
@@ -76,18 +80,27 @@ final class PinsLocation extends MailLocation {
 
 /// Search results across everything stored. Typos are corrected when
 /// what was typed finds little, unless [exact] ("Search for … instead").
+/// [text] is empty when only [choices] (filters) narrow the mail.
 final class SearchLocation extends MailLocation {
-  const SearchLocation(this.text, {this.exact = false});
+  const SearchLocation(
+    this.text, {
+    this.exact = false,
+    this.choices = const SearchChoices(),
+  });
 
   final String text;
   final bool exact;
+  final SearchChoices choices;
 
   @override
   bool operator ==(Object other) =>
-      other is SearchLocation && other.text == text && other.exact == exact;
+      other is SearchLocation &&
+      other.text == text &&
+      other.exact == exact &&
+      other.choices == choices;
 
   @override
-  int get hashCode => Object.hash(SearchLocation, text, exact);
+  int get hashCode => Object.hash(SearchLocation, text, exact, choices);
 }
 
 /// Messages waiting to be sent, or that failed.

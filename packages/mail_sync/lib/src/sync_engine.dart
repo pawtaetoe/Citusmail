@@ -747,17 +747,24 @@ final class SyncEngine {
     );
   }
 
-  /// Searches all of [accountId]'s mail on its server for [text], and
-  /// stores the summaries of what it finds ([ServerSearch]). Returns the
-  /// stored messages found, newest first, at most
-  /// [ServerSearch.maxResults]. Throws a [MailException] when the server
-  /// cannot be reached.
-  Future<List<MessageId>> searchServer(AccountId accountId, String text) async {
+  /// Searches all of [accountId]'s mail on its server for [text] and
+  /// [filters], and stores the summaries of what it finds
+  /// ([ServerSearch]). Returns the stored messages found, newest first,
+  /// at most [ServerSearch.maxResults]. Throws a [MailException] when the
+  /// server cannot be reached.
+  Future<List<MessageId>> searchServer(
+    AccountId accountId,
+    String text, {
+    SearchFilters filters = const SearchFilters.none(),
+  }) async {
     final account = _store.accounts.byId(accountId);
     if (account == null) return const [];
     return _onDemand.run(
       account,
-      (imap) => ServerSearch(_store, _mailboxSync).search(imap, account, text),
+      (imap) => ServerSearch(
+        _store,
+        _mailboxSync,
+      ).search(imap, account, text, filters: filters),
     );
   }
 

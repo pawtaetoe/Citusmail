@@ -96,7 +96,9 @@ final class FakeFolder {
 /// With [gmail], it says it has Gmail's extensions (`X-GM-EXT-1`) and
 /// answers `X-GM-RAW` searches: `in:inbox` (and sent, drafts, spam, trash)
 /// is true when that folder has a message with the same Message-ID,
-/// `is:starred` when it is flagged, other words when the message has them;
+/// `is:starred` when it is flagged, `is:unread` when it is not seen,
+/// `from:`, `after:` and `before:` (epoch seconds) on its sender and
+/// date, other words when the message has them;
 /// a leading `-` turns any of them around.
 final class FakeImap {
   FakeImap._(this._server, this._smtp, this.condstore, this.gmail, this.idle);
@@ -618,6 +620,11 @@ final class FakeImap {
         case 'SINCE':
           final since = _parseDate(keys[i++]);
           return !filterDates || !m.date.isBefore(since);
+        case 'BEFORE':
+          final before = _parseDate(keys[i++]);
+          return !filterDates || m.date.isBefore(before);
+        case 'UNSEEN':
+          return !m.flags.contains(r'\Seen');
         case 'CHARSET' || 'MODSEQ':
           i++;
           return true;
@@ -676,6 +683,15 @@ final class FakeImap {
           ? inFolder(term.substring(3))
           : term == 'is:starred'
           ? m.flags.contains(r'\Flagged')
+          : term == 'is:unread'
+          ? !m.flags.contains(r'\Seen')
+          : term.startsWith('from:')
+          ? _header(m, 'from')!.toLowerCase().contains(term.substring(5))
+          : term.startsWith('after:')
+          ? m.date.millisecondsSinceEpoch ~/ 1000 >=
+                int.parse(term.substring(6))
+          : term.startsWith('before:')
+          ? m.date.millisecondsSinceEpoch ~/ 1000 < int.parse(term.substring(7))
           : text.contains(term);
       if (hit == negated) return false;
     }

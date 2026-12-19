@@ -53,18 +53,31 @@ final class LocationController {
     }
   }
 
-  void search(String text) {
-    final trimmed = text.trim();
-    goTo(trimmed.isEmpty ? const InboxLocation() : SearchLocation(trimmed));
-  }
+  /// Searches for [text], keeping the filters chosen beside the search.
+  void search(String text) => _search(text.trim(), exact: false);
 
   /// Searches for exactly what was typed, without correcting typos.
-  void searchExactly(String text) {
-    final trimmed = text.trim();
+  void searchExactly(String text) => _search(text.trim(), exact: true);
+
+  /// Narrows the search on screen to [choices]; filters alone (nothing
+  /// typed) search too.
+  void filter(SearchChoices choices) {
+    final at = location.value;
+    final text = at is SearchLocation ? at.text : '';
     goTo(
-      trimmed.isEmpty
+      text.isEmpty && choices.isEmpty
           ? const InboxLocation()
-          : SearchLocation(trimmed, exact: true),
+          : SearchLocation(text, choices: choices),
+    );
+  }
+
+  void _search(String text, {required bool exact}) {
+    final at = location.value;
+    final choices = at is SearchLocation ? at.choices : const SearchChoices();
+    goTo(
+      text.isEmpty && choices.isEmpty
+          ? const InboxLocation()
+          : SearchLocation(text, exact: exact, choices: choices),
     );
   }
 
@@ -81,7 +94,11 @@ final class LocationController {
     }
     _list.serverSearchStarted(accountId);
     try {
-      final found = await _worker.searchServer(accountId, at.text);
+      final found = await _worker.searchServer(
+        accountId,
+        at.text,
+        filters: at.choices.filtersAt(DateTime.now()),
+      );
       if (_disposed || location.value != at) return;
       _list.serverSearchFinished(accountId, found);
     } on SyncWorkerException catch (e) {
