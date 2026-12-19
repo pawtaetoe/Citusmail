@@ -67,12 +67,16 @@ class PowerChanges(private val context: Context) : EventChannel.StreamHandler {
             override fun onLost(network: Network) = metered(false)
         }
         try {
+            // How it is now, so that the first network after none (Wi-Fi
+            // found while offline, when no callback comes at registering)
+            // counts as a change.
+            unmetered = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+                ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ?: false
+            // minSdk is 24 (N): the callback's own thread before Android 8.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 connectivity.registerDefaultNetworkCallback(callback, main)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                connectivity.registerDefaultNetworkCallback(callback)
             } else {
-                return
+                connectivity.registerDefaultNetworkCallback(callback)
             }
             network = callback
         } catch (e: SecurityException) {
@@ -99,10 +103,10 @@ class PowerChanges(private val context: Context) : EventChannel.StreamHandler {
             main.post { metered(notMetered) }
             return
         }
-        val before = unmetered
+        // Null once cancelled: a call still posted from before is dropped.
+        val before = unmetered ?: return
         unmetered = notMetered
-        // The first call says how it is now, not a change.
-        if (before != null && before != notMetered) tell()
+        if (before != notMetered) tell()
     }
 
     private fun tell() {
