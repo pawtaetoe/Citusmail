@@ -1026,7 +1026,8 @@ final class _Row extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
-            height: 40,
+            // At least 40 px, taller with large text.
+            constraints: const BoxConstraints(minHeight: 40),
             margin: const EdgeInsets.symmetric(horizontal: CitusSpace.s),
             padding: const EdgeInsets.symmetric(horizontal: CitusSpace.m),
             decoration: BoxDecoration(

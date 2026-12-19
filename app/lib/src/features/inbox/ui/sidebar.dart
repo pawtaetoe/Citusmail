@@ -74,6 +74,7 @@ final class Sidebar extends StatelessWidget {
       controller.location,
       controller.status,
       controller.accountsChanged,
+      controller.services.attention.accounts,
     ]),
     builder: (context, _) => asTab
         ? _Tall(
@@ -116,6 +117,7 @@ final class Sidebar extends StatelessWidget {
     final counts = controller.counts.value;
     final here = controller.location.value;
     final syncing = controller.status.value is SyncRunning;
+    final attention = controller.services.attention.accounts.value;
     final several = accounts.length > 1;
 
     void go(MailLocation location) {
@@ -132,6 +134,7 @@ final class Sidebar extends StatelessWidget {
       _SyncSummary(
         accounts: accounts,
         eventOf: controller.lastEvent,
+        attention: attention,
         onTap: () {
           onNavigated?.call();
           CheckingMailSheet.show(context, controller);
@@ -344,6 +347,7 @@ final class Sidebar extends StatelessWidget {
                                   : null,
                               unread: counts.perAccountUnread[account.id] ?? 0,
                               event: controller.lastEvent(account.id),
+                              needsAttention: attention.contains(account.id),
                               onNewFolder: () => NewFolderDialog.show(
                                 context,
                                 controller,
@@ -884,6 +888,7 @@ final class _FoldHeader extends StatelessWidget {
     this.tooltip,
     this.leading,
     this.problem,
+    this.onProblem,
     this.badge = 0,
     this.trailing,
     this.heading = false,
@@ -904,6 +909,9 @@ final class _FoldHeader extends StatelessWidget {
   final String? tooltip;
   final Widget? leading;
   final String? problem;
+
+  /// A tap on [problem] (an account's: sign in again).
+  final VoidCallback? onProblem;
   final int badge;
 
   /// Beside the header, outside the folding part (an account's menu).
@@ -964,12 +972,7 @@ final class _FoldHeader extends StatelessWidget {
                     ),
                   ),
                   if (problem != null)
-                    Text(
-                      problem,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: colors.problem, fontSize: 12),
-                    ),
+                    _ProblemLine(text: problem, onTap: onProblem),
                 ],
               ),
             ),
@@ -1010,6 +1013,35 @@ final class _FoldHeader extends StatelessWidget {
           ),
           ?trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// A problem under a [_FoldHeader]'s title; with [onTap], a tap fixes it
+/// (the account menu offers the same, for screen readers and keyboards).
+final class _ProblemLine extends StatelessWidget {
+  const _ProblemLine({required this.text, this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Text(
+      text,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: SidebarColors.of(context).problem, fontSize: 12),
+    );
+    final onTap = this.onTap;
+    if (onTap == null) return line;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: line,
       ),
     );
   }
@@ -1086,6 +1118,11 @@ final class _FeaturePanel extends StatelessWidget {
   null => ('', false),
 };
 
+/// The status line of an account whose server refused its password or
+/// sign-in: it stays until a new one works, even while a retry runs.
+String _attentionOf(Account account) =>
+    account.usesOAuth ? 'Sign in needed' : 'Password needed';
+
 Color _dotOf(SidebarColors colors, SyncEvent? event) => switch (event) {
   AccountSyncFailed() => colors.problem,
   AccountSyncStarted() => colors.badge,
@@ -1104,6 +1141,7 @@ final class _AccountBlock extends StatelessWidget {
     required this.memory,
     required this.unread,
     required this.event,
+    required this.needsAttention,
     required this.folders,
     required this.onNewFolder,
     required this.onRemove,
@@ -1117,6 +1155,9 @@ final class _AccountBlock extends StatelessWidget {
   final _OpenSet? memory;
   final int unread;
   final SyncEvent? event;
+
+  /// Its server refused the password or sign-in.
+  final bool needsAttention;
   final List<Widget> folders;
   final VoidCallback onNewFolder;
   final VoidCallback onRemove;
@@ -1125,7 +1166,9 @@ final class _AccountBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = SidebarColors.of(context);
-    final (status, problem) = _statusOf(account, event);
+    final (status, problem) = needsAttention
+        ? (_attentionOf(account), true)
+        : _statusOf(account, event);
     final name = account.displayName ?? account.email;
     return _Fold(
       memory: memory,
@@ -1139,11 +1182,12 @@ final class _AccountBlock extends StatelessWidget {
         // While folded; open, its Inbox shows it.
         badge: toggle != null && !open ? unread : 0,
         problem: problem ? status : null,
+        onProblem: needsAttention ? onReconnect : null,
         leading: Container(
           width: 8,
           height: 8,
           decoration: BoxDecoration(
-            color: _dotOf(colors, event),
+            color: needsAttention ? colors.problem : _dotOf(colors, event),
             shape: BoxShape.circle,
           ),
         ),
@@ -1198,11 +1242,16 @@ final class _SyncSummary extends StatelessWidget {
   const _SyncSummary({
     required this.accounts,
     required this.eventOf,
+    required this.attention,
     required this.onTap,
   });
 
   final List<Account> accounts;
   final SyncEvent? Function(AccountId accountId) eventOf;
+
+  /// Accounts that need a new password or sign-in: they count as failed
+  /// while a retry runs.
+  final Set<AccountId> attention;
 
   /// Notifications and how mail is checked.
   final VoidCallback onTap;
@@ -1213,7 +1262,7 @@ final class _SyncSummary extends StatelessWidget {
     if (accounts.isEmpty) return const SizedBox.shrink();
     final failed = [
       for (final a in accounts)
-        if (eventOf(a.id) is AccountSyncFailed) a,
+        if (attention.contains(a.id) || eventOf(a.id) is AccountSyncFailed) a,
     ];
     final checking = accounts.any((a) => eventOf(a.id) is AccountSyncStarted);
     // A row like the ones around it ("Notification settings", not the
