@@ -14,13 +14,6 @@ import '../../inbox/state/message_list_model.dart';
 import '../state/follow_up_times.dart';
 import 'follow_up_sheet.dart';
 
-/// Follow-up reminders in the list pane: sent mail back with "No reply
-/// yet" at the top of the Smart Inbox, and the "Waiting for a reply" list.
-abstract final class FollowUpColors {
-  /// The "No reply yet" badge and the waiting time.
-  static const accent = Color(0xFF0D74CE);
-}
-
 /// "No reply yet" at the top of the Smart Inbox: sent mail that got no
 /// answer in time, each with Done.
 final class NoReplySection extends StatelessWidget {
@@ -151,7 +144,11 @@ final class _Heading extends StatelessWidget {
           children: [
             SizedBox(
               width: 36,
-              child: Icon(icon, size: 18, color: FollowUpColors.accent),
+              child: Icon(
+                icon,
+                size: 18,
+                color: FollowUpColors.of(context).accent,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -224,6 +221,7 @@ final class FollowUpTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
+    final accent = FollowUpColors.of(context).accent;
     final now = FollowUpTimes.clock();
     final returned = _f.returned;
     final who = FollowUpWords.recipients(_f);
@@ -297,7 +295,7 @@ final class FollowUpTile extends StatelessWidget {
                             Icon(
                               returned ? AppIcons.sent : AppIcons.reminder,
                               size: 13,
-                              color: returned ? muted : FollowUpColors.accent,
+                              color: returned ? muted : accent,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -306,9 +304,7 @@ final class FollowUpTile extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: returned
-                                      ? muted
-                                      : FollowUpColors.accent,
+                                  color: returned ? muted : accent,
                                 ),
                               ),
                             ),
@@ -381,25 +377,26 @@ final class NoReplyBadge extends StatelessWidget {
   const NoReplyBadge({super.key});
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-    decoration: BoxDecoration(
-      color: FollowUpColors.accent.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(AppIcons.noReply, size: 12, color: FollowUpColors.accent),
-        const SizedBox(width: 3),
-        Text(
-          'No reply yet',
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: FollowUpColors.accent,
-            fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final colors = FollowUpColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: colors.badge,
+        borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(AppIcons.noReply, size: 12, color: colors.onBadge),
+          const SizedBox(width: 3),
+          Text(
+            'No reply yet',
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.onBadge, fontWeight: FontWeight.w600),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

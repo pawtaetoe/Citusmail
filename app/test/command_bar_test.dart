@@ -212,6 +212,8 @@ void main() {
       ),
       text,
     );
+    // Emails come once typing pauses.
+    await tester.pump(CommandBarDialog.debounce);
     await tester.pumpAndSettle();
   }
 
@@ -294,6 +296,32 @@ void main() {
       tester.getTopLeft(row('Search all mail')).dy,
       greaterThan(tester.getTopLeft(row('Lunch?')).dy),
     );
+  });
+
+  testWidgets('fast typing searches emails once, short text not at all', (
+    tester,
+  ) async {
+    await shell(tester);
+    await ctrlK(tester);
+    final field = find.descendant(of: bar, matching: find.byType(TextField));
+    final before = CommandCatalog.emailSearches;
+
+    await tester.enterText(field, 'lu');
+    await tester.pump(CommandBarDialog.debounce * 2);
+    expect(CommandCatalog.emailSearches, before, reason: 'two letters');
+    expect(row('Search all mail for “lu”'), findsOneWidget);
+
+    for (final text in ['l', 'lu', 'lun', 'lunc', 'lunch']) {
+      await tester.enterText(field, text);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    // Commands and the search row follow each key at once.
+    expect(row('Search all mail for “lunch”'), findsOneWidget);
+    expect(row('Lunch?, Carol'), findsNothing, reason: 'not yet');
+    await tester.pump(CommandBarDialog.debounce);
+    await tester.pumpAndSettle();
+    expect(CommandCatalog.emailSearches, before + 1);
+    expect(row('Lunch?, Carol'), findsOneWidget);
   });
 
   testWidgets('Enter archives, with Undo', (tester) async {
