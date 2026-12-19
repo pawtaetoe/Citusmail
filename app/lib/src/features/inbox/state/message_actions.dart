@@ -147,9 +147,7 @@ final class MessageActions {
     int count, {
     bool alwaysUndo = false,
   }) {
-    for (final id in receipt.accountIds) {
-      _services.worker.requestSync(id);
-    }
+    _syncFoldersOf(receipt);
     _selection.clear();
     _refresh();
     if (count > 1 || alwaysUndo) {
@@ -167,15 +165,17 @@ final class MessageActions {
               receipt.changed.length,
               (progress) => _mail.undoInSteps(receipt, progress: progress),
             );
-            for (final id in receipt.accountIds) {
-              _services.worker.requestSync(id);
-            }
+            _syncFoldersOf(receipt);
             _refresh();
           }());
         },
       );
     }
   }
+
+  /// Sends a flag change up, syncing only the folders it touched.
+  void _syncFoldersOf(FlagReceipt receipt) =>
+      _services.worker.requestFolderSync(receipt.mailboxesByAccount);
 
   /// Runs an action in steps, saying what it does and how far it got in
   /// [working] ("[doing]… 2,400 of 7,080"). While several run (archiving
@@ -402,9 +402,10 @@ final class MessageActions {
         for (final row in r.snapshot.messages) MessageId(row['id']! as int),
     };
     for (final receipt in receipts) {
-      for (final id in receipt.accountIds) {
-        _services.worker.syncAt(id, receipt.undoUntil);
-      }
+      _services.worker.syncFoldersAt(
+        receipt.mailboxesByAccount,
+        receipt.undoUntil,
+      );
     }
     _selection.clear();
     leaveList(open, visible, removedIds);

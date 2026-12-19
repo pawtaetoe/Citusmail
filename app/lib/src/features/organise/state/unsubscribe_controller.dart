@@ -219,7 +219,10 @@ final class UnsubscribeController {
           body: request.body ?? 'unsubscribe',
         ),
       );
-      _services.worker.syncAt(pending.accountId, pending.undoUntil);
+      _services.worker.syncFoldersAt(
+        pending.mailboxesByAccount,
+        pending.undoUntil,
+      );
       return null;
     } on ComposeException {
       return 'Couldn\'t write the unsubscribe email: its address isn\'t usable.';

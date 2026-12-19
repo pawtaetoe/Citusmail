@@ -181,6 +181,78 @@ void main() {
     );
   });
 
+  test('a change scoped to its folder replays it and syncs only that '
+      'folder', () async {
+    final account = server.addAccount(store);
+    final e = engine();
+    expect(await e.syncAccount(account.id), isNotNull);
+    final inbox = store.mailboxes.inbox(account.id)!;
+    final message = store.messages
+        .list(MessageQuery(mailboxIds: [inbox.id], limit: 10))
+        .first;
+    MailActions(store).markRead([message]);
+    final synced = <AccountSyncReport>[];
+    e.events.listen((event) {
+      if (event case AccountSynced(:final report)) synced.add(report);
+    });
+    final mark = server.commands.length;
+
+    e.requestSync(account.id, mailboxIds: {inbox.id}, replay: true);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    expect(server.since(mark, 'UID STORE'), hasLength(1), reason: 'replayed');
+    expect(synced.single.mailboxes.keys, [inbox.id]);
+    expect(
+      [...server.since(mark, 'SELECT'), ...server.since(mark, 'EXAMINE')],
+      everyElement(contains('INBOX')),
+      reason: 'no other folder opened',
+    );
+  });
+
+  test('a move\'s timed sync, after its undo delay, replays it and syncs '
+      'only the folders it touched', () async {
+    final account = server.addAccount(store);
+    final e = engine();
+    final synced = <AccountSyncReport>[];
+    e.events.listen((event) {
+      if (event case AccountSynced(:final report)) synced.add(report);
+    });
+    // Timed syncs run while the engine runs; its first sync is the full one.
+    e.start();
+    while (synced.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    synced.clear();
+    final inbox = store.mailboxes.inbox(account.id)!;
+    final target = store.mailboxes
+        .forAccount(account.id)
+        .firstWhere((m) => m.encodedName == 'Folder 2');
+    final message = store.messages
+        .list(MessageQuery(mailboxIds: [inbox.id], limit: 10))
+        .first;
+    final receipt = MailActions(store).move([message], target);
+    expect(receipt.mailboxesByAccount, {
+      account.id: {inbox.id, target.id},
+    });
+    final mark = server.commands.length;
+
+    receipt.mailboxesByAccount.forEach(
+      (id, mailboxIds) => e.syncAt(id, DateTime.now(), mailboxIds: mailboxIds),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    expect(server.since(mark, 'UID MOVE'), hasLength(1), reason: 'replayed');
+    expect(
+      synced.single.mailboxes.keys,
+      unorderedEquals([inbox.id, target.id]),
+    );
+    expect(
+      [...server.since(mark, 'SELECT'), ...server.since(mark, 'EXAMINE')],
+      everyElement(anyOf(contains('INBOX'), contains('Folder 2'))),
+      reason: 'no other folder opened',
+    );
+  });
+
   test('a waiting sync is dropped when the engine stops', () async {
     final account = server.addAccount(store);
     final e = engine();

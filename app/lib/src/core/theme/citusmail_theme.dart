@@ -458,7 +458,12 @@ abstract final class CitusmailTheme {
           indicator: colors.primary,
           checked: colors.primaryContainer,
           unreadDot: colors.primary,
+          // A green apart from the primary (Read swipes use that); about
+          // 5.4:1 with white, 9.9:1 with the dark ink.
+          archive: light ? const Color(0xFF1E7A45) : const Color(0xFF8BD5A5),
+          onArchive: light ? Colors.white : const Color(0xFF00210F),
         ),
+        light ? FollowUpColors.light : FollowUpColors.dark,
       ],
     );
   }
@@ -574,6 +579,8 @@ final class ListColors extends ThemeExtension<ListColors> {
     required this.indicator,
     required this.checked,
     required this.unreadDot,
+    required this.archive,
+    required this.onArchive,
   });
 
   /// The list pane, a shade off the reader's white.
@@ -590,6 +597,10 @@ final class ListColors extends ThemeExtension<ListColors> {
   final Color checked;
   final Color unreadDot;
 
+  /// Behind a row swiped to archive, and its label.
+  final Color archive;
+  final Color onArchive;
+
   static ListColors of(BuildContext context) =>
       Theme.of(context).extension<ListColors>()!;
 
@@ -598,6 +609,49 @@ final class ListColors extends ThemeExtension<ListColors> {
 
   @override
   ListColors lerp(ListColors? other, double t) => other ?? this;
+}
+
+/// Follow-up reminders: sent mail back with "No reply yet", and the
+/// time a waiting one comes back.
+final class FollowUpColors extends ThemeExtension<FollowUpColors> {
+  const FollowUpColors({
+    required this.accent,
+    required this.badge,
+    required this.onBadge,
+  });
+
+  /// The waiting time and its icon, on the list and reader surfaces.
+  final Color accent;
+
+  /// Behind the "No reply yet" badge, and its text.
+  final Color badge;
+  final Color onBadge;
+
+  // Blues at least 4.5:1 for small text on every surface and the open
+  // row; the badge is a soft fill with darker (or lighter) text.
+  static const light = FollowUpColors(
+    accent: Color(0xFF0B63B0),
+    badge: Color(0xFFDCEAF8),
+    onBadge: Color(0xFF0A4F91),
+  );
+  static const dark = FollowUpColors(
+    accent: Color(0xFF6CB4F5),
+    badge: Color(0xFF1A3450),
+    onBadge: Color(0xFFBFDDFA),
+  );
+
+  /// The theme's, else [light] or [dark] by its brightness.
+  static FollowUpColors of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<FollowUpColors>() ??
+        (theme.brightness == Brightness.light ? light : dark);
+  }
+
+  @override
+  FollowUpColors copyWith() => this;
+
+  @override
+  FollowUpColors lerp(FollowUpColors? other, double t) => other ?? this;
 }
 
 /// The app's mark, as in the app icon (assets/icon/icon.svg): a

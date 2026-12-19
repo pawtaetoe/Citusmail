@@ -3,7 +3,9 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/features/inbox/state/new_since_away.dart';
+import 'package:citusmail/src/features/inbox/ui/new_since_away_section.dart';
 import 'package:citusmail/src/services/app_settings.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
@@ -227,5 +229,27 @@ void main() {
       AppSettings(store()).newSinceAway = true;
       expect(subjects(a.mail()), hasLength(3));
     });
+  });
+
+  testWidgets('"since yesterday" across the night clocks go forward', (
+    tester,
+  ) async {
+    // 8 Mar 2026: New York's 23-hour day.
+    NewSinceAway.clock = () => DateTime(2026, 3, 9, 8);
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    String since(DateTime when) => NewSinceAwayText.sinceWhen(context, when);
+    expect(since(DateTime(2026, 3, 8, 7)), 'since yesterday');
+    expect(since(DateTime(2026, 3, 8, 23, 30)), 'since yesterday');
+    expect(since(DateTime(2026, 3, 7, 22)), 'since Mar 7');
   });
 }

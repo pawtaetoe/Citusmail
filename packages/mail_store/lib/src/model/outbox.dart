@@ -67,6 +67,11 @@ sealed class OutboxAction {
           schedule: json['schedule'] == null
               ? null
               : SendSchedule._fromJson(json['schedule']),
+          draft: json['draft'] == null ? null : _string(json, 'draft'),
+          // Older entries kept the flag on the schedule.
+          failureNoticed:
+              json['failureNoticed'] == true ||
+              (json['schedule'] as Map?)?['failureNoticed'] == true,
         ),
         _ => throw FormatException('unknown action type ${json['type']}'),
       };
@@ -247,6 +252,8 @@ final class SendAction extends OutboxAction {
     this.sentMailboxId,
     this.smtpAccepted = false,
     this.schedule,
+    this.draft,
+    this.failureNoticed = false,
   }) : recipients = List.unmodifiable(recipients) {
     if (this.recipients.isEmpty) throw ArgumentError('no recipients');
   }
@@ -265,17 +272,32 @@ final class SendAction extends OutboxAction {
   /// Set when the user chose a time to send it ("Send later").
   final SendSchedule? schedule;
 
+  /// The draft's content as the compose window stores it, to bring a
+  /// failed send back for editing. Scheduled sends keep it in [schedule].
+  final String? draft;
+
+  /// The user was told that sending failed (so it is told once).
+  final bool failureNoticed;
+
   SendAction markAccepted() => _copy(smtpAccepted: true);
 
   /// The same send with [schedule] in place of the current one.
   SendAction withSchedule(SendSchedule schedule) => _copy(schedule: schedule);
 
-  SendAction _copy({bool? smtpAccepted, SendSchedule? schedule}) => SendAction(
+  SendAction withFailureNoticed(bool noticed) => _copy(failureNoticed: noticed);
+
+  SendAction _copy({
+    bool? smtpAccepted,
+    SendSchedule? schedule,
+    bool? failureNoticed,
+  }) => SendAction(
     from: from,
     recipients: recipients,
     sentMailboxId: sentMailboxId,
     smtpAccepted: smtpAccepted ?? this.smtpAccepted,
     schedule: schedule ?? this.schedule,
+    draft: draft,
+    failureNoticed: failureNoticed ?? this.failureNoticed,
   );
 
   @override
@@ -286,6 +308,8 @@ final class SendAction extends OutboxAction {
     'sentMailboxId': sentMailboxId?.value,
     'smtpAccepted': smtpAccepted,
     if (schedule case final s?) 'schedule': s._toJson(),
+    'draft': ?draft,
+    if (failureNoticed) 'failureNoticed': true,
   };
 }
 
@@ -301,7 +325,6 @@ final class SendSchedule {
     required DateTime at,
     required this.draft,
     List<int> followUps = const [],
-    this.failureNoticed = false,
   }) : at = at.toUtc(),
        followUps = List.unmodifiable(followUps) {
     if (this.at.isBefore(DateTime.utc(2000))) {
@@ -323,22 +346,16 @@ final class SendSchedule {
   /// (such as marking the replied-to message answered).
   final List<int> followUps;
 
-  /// The user was told that sending failed (so it is told once).
-  final bool failureNoticed;
-
-  SendSchedule copyWith({List<int>? followUps, bool? failureNoticed}) =>
-      SendSchedule(
-        at: at,
-        draft: draft,
-        followUps: followUps ?? this.followUps,
-        failureNoticed: failureNoticed ?? this.failureNoticed,
-      );
+  SendSchedule copyWith({List<int>? followUps}) => SendSchedule(
+    at: at,
+    draft: draft,
+    followUps: followUps ?? this.followUps,
+  );
 
   Map<String, Object?> _toJson() => {
     'at': at.millisecondsSinceEpoch,
     'draft': draft,
     'followUps': followUps,
-    if (failureNoticed) 'failureNoticed': true,
   };
 
   static SendSchedule _fromJson(Object? json) {
@@ -359,7 +376,6 @@ final class SendSchedule {
       at: DateTime.fromMillisecondsSinceEpoch(at, isUtc: true),
       draft: draft,
       followUps: followUps.cast<int>(),
-      failureNoticed: json['failureNoticed'] == true,
     );
   }
 }

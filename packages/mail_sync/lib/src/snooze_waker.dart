@@ -8,16 +8,16 @@ import 'mail_actions.dart';
 
 /// Snoozed mail that came back.
 final class BackFromSnooze {
-  const BackFromSnooze(this.messages, this.accountIds);
+  const BackFromSnooze(this.messages, this.mailboxesByAccount);
 
   static const none = BackFromSnooze([], {});
 
   /// The inbox messages, oldest return first, as they are now (unread).
   final List<WokenMessage> messages;
 
-  /// Accounts with a change queued for the server (marked unread): sync
-  /// them soon.
-  final Set<AccountId> accountIds;
+  /// The folders with a change queued for the server (marked unread),
+  /// per account: sync them soon.
+  final Map<AccountId, Set<MailboxId>> mailboxesByAccount;
 
   bool get isEmpty => messages.isEmpty;
 }
@@ -49,7 +49,7 @@ final class SnoozeWaker {
           w.reason,
           w.at,
         ),
-    ], receipt.accountIds);
+    ], receipt.mailboxesByAccount);
   }
 
   /// When to check next: the soonest snooze's time, if any.

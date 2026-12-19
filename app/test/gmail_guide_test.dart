@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/accounts/state/gmail_guide.dart';
@@ -48,6 +49,9 @@ final class _Flow {
   final verified = <(DiscoveredSettings, String)>[];
   final saved = <(DiscoveredSettings, String, String?)>[];
   final signedIn = <OAuthProvider>[];
+
+  /// Thrown by the save, when set.
+  Exception? saveError;
   String? clipboard;
   var clipboardReads = 0;
   var clipboardCleared = 0;
@@ -64,6 +68,7 @@ final class _Flow {
           : verifications.removeAt(0);
     },
     save: (settings, password, {displayName}) async {
+      if (saveError case final error?) throw error;
       saved.add((settings, password, displayName));
       return _account;
     },
@@ -395,6 +400,54 @@ void main() {
       check.complete(const VerificationResult.success());
       await pending;
       expect(guide.connected, isTrue);
+    });
+
+    testWidgets('an address already added: back to the form, saying so', (
+      tester,
+    ) async {
+      final f = _Flow()..saveError = DuplicateAccountException('me@gmail.com');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SetupPage(controller: f.controller, onDone: (_) {}),
+        ),
+      );
+      await f.controller.startGmail(
+        email: 'me@gmail.com',
+        code: 'abcdefghijklmnop',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        (f.controller.state as EnteringCredentials).error,
+        'This account is already added.',
+      );
+      expect(find.text('This account is already added.'), findsOneWidget);
+      expect(find.text(GmailGuideText.checking), findsNothing);
+      expect(f.saved, isEmpty);
+    });
+
+    test('a check that throws stops "Checking" and says so', () async {
+      final guide = GmailGuide(
+        email: 'me@gmail.com',
+        settings: KnownProvider.gmail.settingsFor('me@gmail.com'),
+        connect: (_) async => throw const FileSystemException('locked'),
+        code: 'abcdefghijklmnop',
+        step: GmailStep.paste,
+      );
+      addTearDown(guide.dispose);
+      var notified = 0;
+      guide.addListener(() => notified++);
+      await guide.connect();
+      expect(guide.connecting, isFalse);
+      expect(guide.connected, isFalse);
+      expect(guide.step, GmailStep.connect);
+      expect(
+        guide.error,
+        'Couldn\'t connect. It may have moved, or access was denied.',
+      );
+      expect(notified, 2, reason: 'started, then failed');
+      expect(guide.canConnect, isTrue, reason: 'Try again works');
+      guide.otherCode();
+      expect(guide.error, isNull);
     });
 
     testWidgets('the system Back steps back inside the guide', (tester) async {

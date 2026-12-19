@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:mail_embed/mail_embed.dart';
+import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
@@ -16,6 +17,7 @@ import 'mail_vectors.dart';
 import 'message_loader.dart';
 import 'sync_engine.dart';
 import 'text_prefetch.dart';
+import 'vacation_responder.dart';
 
 /// Builds the connector inside the worker. Must be a top-level or static
 /// function, or a closure over plain data, so it can be sent to it.
@@ -124,10 +126,13 @@ final class SyncWorker {
   Future<void> syncFolder(MailboxId mailboxId) =>
       _request(_SyncFolder(mailboxId));
 
-  /// Asks for a sync soon (after a local change).
-  void requestSync(AccountId accountId) => unawaited(
-    _request(_RequestSync(accountId)).catchError((Object _) => null),
-  );
+  /// Asks for a sync soon (after a local change): the queued changes go
+  /// to the server first, then [mailboxIds] sync, or every folder.
+  void requestSync(AccountId accountId, {Set<MailboxId>? mailboxIds}) =>
+      unawaited(
+        _request(_RequestSync(accountId, mailboxIds))
+            .catchError((Object _) => null),
+      );
 
   /// A quick look at every inbox for new mail.
   void checkInboxes() =>
@@ -138,10 +143,24 @@ final class SyncWorker {
   void reconnect() =>
       unawaited(_request(const _Reconnect()).catchError((Object _) => null));
 
-  /// Syncs the account at [at] (a delayed send becomes due then).
-  void syncAt(AccountId accountId, DateTime at) => unawaited(
-    _request(_SyncAt(accountId, at)).catchError((Object _) => null),
-  );
+  /// Syncs the account at [at] (a delayed send becomes due then): the
+  /// queued changes go to the server first, then [mailboxIds] sync, or
+  /// every folder.
+  void syncAt(AccountId accountId, DateTime at, {Set<MailboxId>? mailboxIds}) =>
+      unawaited(
+        _request(_SyncAt(accountId, at, mailboxIds))
+            .catchError((Object _) => null),
+      );
+
+  /// [requestSync] for each account's folders in [folders].
+  void requestFolderSync(Map<AccountId, Set<MailboxId>> folders) => folders
+      .forEach((id, mailboxIds) => requestSync(id, mailboxIds: mailboxIds));
+
+  /// [syncAt] for each account's folders in [folders].
+  void syncFoldersAt(Map<AccountId, Set<MailboxId>> folders, DateTime at) =>
+      folders.forEach(
+        (id, mailboxIds) => syncAt(id, at, mailboxIds: mailboxIds),
+      );
 
   /// Downloads the whole message the user opens into the store (with its
   /// attachments). Throws [BodyUnavailableException] or
@@ -184,9 +203,11 @@ final class SyncWorker {
   /// found, newest first. Throws [SyncWorkerException] (offline, refused).
   Future<List<MessageId>> searchServer(
     AccountId accountId,
-    String text,
-  ) async => (await _request(_SearchServer(accountId, text)) as List<Object?>)
-      .cast<MessageId>();
+    String text, {
+    SearchFilters filters = const SearchFilters.none(),
+  }) async =>
+      (await _request(_SearchServer(accountId, text, filters)) as List<Object?>)
+          .cast<MessageId>();
 
   /// Embeds stored mail that has no vector yet (see
   /// [SyncEngine.backfillVectors]), here in the worker, as fast as
@@ -210,9 +231,15 @@ final class SyncWorker {
 
   /// "Free up space": removes the text stored ahead of time of the emails
   /// not opened since [keepOpenedSince], here in the worker, in short
-  /// steps. Returns how many were removed.
-  Future<int> freeTextOnly(DateTime keepOpenedSince) async =>
-      await _request(_FreeTextOnly(keepOpenedSince)) as int;
+  /// steps. With [receivedBefore] (a shorter range), only of the emails
+  /// received before it ([MessageRepository.removeTextOnly]). Returns how
+  /// many were removed.
+  Future<int> freeTextOnly(
+    DateTime keepOpenedSince, {
+    DateTime? receivedBefore,
+  }) async => await _request(
+    _FreeTextOnly(keepOpenedSince, receivedBefore: receivedBefore),
+  ) as int;
 
   /// Loads older mail of a folder; returns how many messages were added.
   Future<int> fetchOlder(MailboxId mailboxId, {int count = 100}) async =>
@@ -230,6 +257,11 @@ final class SyncWorker {
   /// Removes this device's app data from the sync folder (sync turned off
   /// here). Throws [SyncWorkerException] when offline.
   Future<void> forgetAppData() => _request(const _ForgetAppData());
+
+  /// The out-of-office reply, read and written here in the worker, so a
+  /// write takes turns with the server rules' (see [SyncEngine.vacation]).
+  /// Throws [MailException], as [VacationResponder] does.
+  late final VacationResponder vacation = _WorkerVacation(this);
 
   /// Stops the worker for good.
   Future<void> close() async {
@@ -413,15 +445,15 @@ Future<void> _workerMain(_Boot boot) async {
         if (mailbox != null) {
           await engine.syncAccount(mailbox.accountId, mailboxIds: {mailboxId});
         }
-      case _RequestSync(:final accountId):
+      case _RequestSync(:final accountId, :final mailboxIds):
         // From the screen: the user just changed something.
-        engine.requestSync(accountId, replay: true);
+        engine.requestSync(accountId, mailboxIds: mailboxIds, replay: true);
       case _CheckInboxes():
         engine.checkInboxes();
       case _Reconnect():
         engine.reconnect();
-      case _SyncAt(:final accountId, :final at):
-        engine.syncAt(accountId, at);
+      case _SyncAt(:final accountId, :final at, :final mailboxIds):
+        engine.syncAt(accountId, at, mailboxIds: mailboxIds);
       case _LoadBody(:final messageId, :final background, :final textOnly):
         await engine.loadBody(
           messageId,
@@ -432,12 +464,16 @@ Future<void> _workerMain(_Boot boot) async {
         await engine.lookUpFiles(messageIds);
       case _FetchOlder(:final mailboxId, :final count):
         return engine.fetchOlder(mailboxId, count: count);
-      case _SearchServer(:final accountId, :final text):
-        return engine.searchServer(accountId, text);
+      case _SearchServer(:final accountId, :final text, :final filters):
+        return engine.searchServer(accountId, text, filters: filters);
       case _CreateFolder(:final accountId, :final name):
         return engine.createFolder(accountId, name);
       case _ForgetAppData():
         await engine.forgetAppData();
+      case _ReadVacation(:final account):
+        return engine.vacation.read(account);
+      case _WriteVacation(:final account, :final reply, :final zone):
+        await engine.vacation.write(account, reply, zone: zone);
       case _Resort():
         // Batches of 200 with a short gap, so sync work in this isolate
         // gets its turns.
@@ -471,12 +507,13 @@ Future<void> _workerMain(_Boot boot) async {
           max: max,
           stopped: () => closing,
         );
-      case _FreeTextOnly(:final keepOpenedSince):
+      case _FreeTextOnly(:final keepOpenedSince, :final receivedBefore):
         // Steps of 200 with a short gap, as for re-sorting.
         var removed = 0;
         while (!closing) {
           final n = store.messages.removeTextOnly(
             keepOpenedSince: keepOpenedSince,
+            receivedBefore: receivedBefore,
           );
           if (n == 0) break;
           removed += n;
@@ -516,6 +553,32 @@ Future<void> _workerMain(_Boot boot) async {
             onError: (Object e) => reply.send(_Failed(id, _sendable(e))),
           ),
         );
+    }
+  }
+}
+
+/// [SyncWorker.vacation]: the worker's failures become [MailException]s.
+final class _WorkerVacation implements VacationResponder {
+  _WorkerVacation(this._worker);
+
+  final SyncWorker _worker;
+
+  @override
+  Future<VacationState> read(Account account) async =>
+      await _ask(_ReadVacation(account)) as VacationState;
+
+  @override
+  Future<void> write(
+    Account account,
+    VacationReply reply, {
+    required Duration zone,
+  }) => _ask(_WriteVacation(account, reply, zone));
+
+  Future<Object?> _ask(_Command command) async {
+    try {
+      return await _worker._request(command);
+    } on SyncWorkerException catch (e) {
+      throw MailConnectionException(e.failure.message);
     }
   }
 }
@@ -678,9 +741,12 @@ final class _SyncFolder extends _Command {
 }
 
 final class _RequestSync extends _Command {
-  const _RequestSync(this.accountId);
+  const _RequestSync(this.accountId, this.mailboxIds);
 
   final AccountId accountId;
+
+  /// Null for every folder.
+  final Set<MailboxId>? mailboxIds;
 }
 
 final class _CheckInboxes extends _Command {
@@ -692,10 +758,13 @@ final class _Reconnect extends _Command {
 }
 
 final class _SyncAt extends _Command {
-  const _SyncAt(this.accountId, this.at);
+  const _SyncAt(this.accountId, this.at, this.mailboxIds);
 
   final AccountId accountId;
   final DateTime at;
+
+  /// Null for every folder.
+  final Set<MailboxId>? mailboxIds;
 }
 
 final class _LoadBody extends _Command {
@@ -732,10 +801,11 @@ final class _FetchOlder extends _Command {
 }
 
 final class _SearchServer extends _Command {
-  const _SearchServer(this.accountId, this.text);
+  const _SearchServer(this.accountId, this.text, this.filters);
 
   final AccountId accountId;
   final String text;
+  final SearchFilters filters;
 }
 
 final class _CreateFolder extends _Command {
@@ -743,6 +813,20 @@ final class _CreateFolder extends _Command {
 
   final AccountId accountId;
   final String name;
+}
+
+final class _ReadVacation extends _Command {
+  const _ReadVacation(this.account);
+
+  final Account account;
+}
+
+final class _WriteVacation extends _Command {
+  const _WriteVacation(this.account, this.reply, this.zone);
+
+  final Account account;
+  final VacationReply reply;
+  final Duration zone;
 }
 
 final class _BackfillVectors extends _Command {
@@ -760,9 +844,10 @@ final class _PrefetchText extends _Command {
 }
 
 final class _FreeTextOnly extends _Command {
-  const _FreeTextOnly(this.keepOpenedSince);
+  const _FreeTextOnly(this.keepOpenedSince, {this.receivedBefore});
 
   final DateTime keepOpenedSince;
+  final DateTime? receivedBefore;
 }
 
 final class _AccountsChanged extends _Command {

@@ -20,6 +20,7 @@ import '../services/embedding_model.dart';
 import '../services/latest_code.dart';
 import '../services/mail_notifier.dart';
 import '../services/secret_store.dart';
+import 'background_notice_actions.dart';
 import 'background_offline.dart';
 
 /// Mail checks while the app is closed (Android). The Kotlin side runs the
@@ -42,6 +43,10 @@ import 'background_offline.dart';
 /// periodic check asks the app to check instead, and Instant mail pauses
 /// ([DeferToApp]). With the app gone and Instant mail running, the
 /// periodic check asks Instant mail's engine to look at the inboxes.
+///
+/// Neither writes the server's copy of the rules ([ServerRules]): the
+/// app's out-of-office save could overlap it from another isolate. The
+/// app's engine brings the rules up to date on its next sync.
 abstract final class BackgroundMail {
   static const _task = MethodChannel('citusmail/background-task');
   static const _app = MethodChannel('citusmail/background');
@@ -56,13 +61,15 @@ abstract final class BackgroundMail {
   /// itself, and Instant mail pauses.
   ///
   /// Likewise "Available offline" in WorkManager asks the app's engine
-  /// ([prefetch]) to download the text of mail while the app runs.
+  /// ([prefetch]) to download the text of mail while the app runs, and
+  /// notification buttons go to the app ([AppNoticeActions]).
   static Future<void> setAppSyncing(
     bool on, {
     Future<bool> Function()? check,
     void Function()? prefetch,
   }) async {
     if (!Platform.isAndroid) return;
+    AppNoticeActions.appSyncing(on);
     try {
       _app.setMethodCallHandler(
         on && check != null
@@ -275,9 +282,12 @@ abstract final class BackgroundMail {
       store,
       DefaultMailConnector(KeychainCredentials(secrets)),
       syncCodes: KeychainSyncCodes(secrets),
+      serverRules: false,
     );
     // The app opened meanwhile: it syncs now, this check stops early.
     var appStarted = false;
+    // Full syncs given up on when the time ran out: still running.
+    var timedOut = const <AccountId>{};
     _task.setMethodCallHandler((call) async {
       if (call.method == 'appSyncing' && call.arguments == true) {
         appStarted = true;
@@ -313,6 +323,8 @@ abstract final class BackgroundMail {
           continue;
         }
         noteNew(report);
+        // Read or moved elsewhere since: its notification goes.
+        await notifier?.withdrawHandled(store, account.id);
         await notifier?.announce(store, account, tracker.claim(account.id));
       }
       await latestCode.update();
@@ -320,45 +332,46 @@ abstract final class BackgroundMail {
       // service syncs every folder (every 30 minutes), so this check only
       // looks at the inboxes: a cheap safety net if its connection died.
       final fullSync = !AppSettings(store).instantMail;
-      for (final account in fullSync ? accounts : const <Account>[]) {
-        if (appStarted) break;
-        if (DateTime.now().difference(started) > fullSyncBudget) break;
-        final report = await engine.syncAccount(account.id);
-        if (report == null) {
-          allOk = false;
-          continue;
+      final full = await fullSyncs(
+        fullSync ? accounts : const <Account>[],
+        engine.syncAccount,
+        budget: fullSyncBudget - DateTime.now().difference(started),
+        stop: () => appStarted,
+        onSynced: (account, report) async {
+          noteNew(report);
+          await notifier?.withdrawHandled(store, account.id);
+          await notifier?.announce(store, account, tracker.claim(account.id));
+        },
+      );
+      allOk &= full.ok;
+      timedOut = full.timedOut;
+      // Still syncing (given up on): a sync asked for now would wait
+      // behind it; the next check sends these changes.
+      Future<void> syncLater(Map<AccountId, Set<MailboxId>> folders) async {
+        for (final MapEntry(key: accountId, value: mailboxIds)
+            in folders.entries) {
+          if (!timedOut.contains(accountId)) {
+            await engine.syncAccount(accountId, mailboxIds: mailboxIds);
+          }
         }
-        noteNew(report);
-        await notifier?.announce(store, account, tracker.claim(account.id));
       }
+
       // Snoozed mail whose time came: back (unread, also on the server),
       // announced once.
       final back = SnoozeWaker(store, MailActions(store)).wake();
       await notifier?.announceBackFromSnooze(store, back);
-      for (final accountId in back.accountIds) {
-        await engine.syncAccount(accountId);
-      }
+      await syncLater(back.mailboxesByAccount);
       // Old codes leave the inbox (once agreed); the moves go to the
       // server right away.
       final tidied = CodeCleaner(
         store,
         MailActions(store),
       ).run(DateTime.now().toUtc());
-      for (final accountId in tidied?.accountIds ?? const <AccountId>{}) {
-        await engine.syncAccount(accountId);
-      }
+      await syncLater(tidied?.mailboxesByAccount ?? const {});
       // Deleted elsewhere, or too old by now: the tile lets go of it.
       await latestCode.update();
       await notifier?.remind(store);
-      // Sent mail that got no reply in time: back in the inbox, and
-      // announced (in the daytime); a reply ends a follow-up quietly.
-      FollowUpReminders(store).check();
-      if (notifier != null) {
-        await notifier.announceFollowUps(store);
-      } else {
-        // Notifications off: nothing to post later either.
-        FollowUpReminders(store).claimUnnotified();
-      }
+      await MailNotifier.followUpsDue(store, notifier);
       // Scheduled messages ("Send later") went out with the syncs above;
       // a quiet note for any that failed, and a check when the next one
       // is due.
@@ -390,9 +403,50 @@ abstract final class BackgroundMail {
       rethrow;
     } finally {
       _task.setMethodCallHandler(null);
-      await engine.dispose();
-      store.close();
+      // A sync given up on still runs: the check reports done now, and
+      // the store closes once it ends (or Android stops the process).
+      final closed = engine.dispose().whenComplete(store.close);
+      if (timedOut.isEmpty) await closed;
     }
+  }
+
+  /// The full syncs of a background check, one account at a time, until
+  /// [budget] runs out or [stop] says so (the app started). A sync still
+  /// running when the budget runs out is given up on (it fails the check,
+  /// and carries on until the engine is disposed), so the check always
+  /// ends in time and records its result.
+  @visibleForTesting
+  static Future<({bool ok, Set<AccountId> timedOut})> fullSyncs(
+    List<Account> accounts,
+    Future<AccountSyncReport?> Function(AccountId accountId) sync, {
+    required Duration budget,
+    required bool Function() stop,
+    required Future<void> Function(Account account, AccountSyncReport report)
+    onSynced,
+  }) async {
+    final clock = Stopwatch()..start();
+    var ok = true;
+    for (final account in accounts) {
+      final left = budget - clock.elapsed;
+      if (stop() || left <= Duration.zero) break;
+      var gaveUp = false;
+      // Typed nullable, so a give-up can answer null.
+      final syncing = sync(account.id).then<AccountSyncReport?>((r) => r);
+      final report = await syncing.timeout(
+        left,
+        onTimeout: () {
+          gaveUp = true;
+          return null;
+        },
+      );
+      if (gaveUp) return (ok: false, timedOut: {account.id});
+      if (report == null) {
+        ok = false;
+        continue;
+      }
+      await onSynced(account, report);
+    }
+    return (ok: ok, timedOut: const <AccountId>{});
   }
 
   /// When the background check last read emails ahead of time.
@@ -445,6 +499,7 @@ abstract final class BackgroundMail {
       DefaultMailConnector(KeychainCredentials(secrets)),
       syncCodes: KeychainSyncCodes(secrets),
       fullSyncInterval: instantFullSyncInterval,
+      serverRules: false,
     );
     final tracker = NewMailTracker(store);
     final cleaner = CodeCleaner(store, MailActions(store));
@@ -455,23 +510,31 @@ abstract final class BackgroundMail {
       if (event is! AccountSynced) return;
       unawaited(latestCode.update());
       final tidied = cleaner.run(DateTime.now().toUtc());
-      for (final accountId in tidied?.accountIds ?? const <AccountId>{}) {
-        engine.requestSync(accountId);
-      }
+      (tidied?.mailboxesByAccount ?? const {}).forEach(
+        (id, mailboxIds) => engine.requestSync(id, mailboxIds: mailboxIds),
+      );
       final mail = tracker.claim(event.accountId);
       final back = snoozes.wake();
-      for (final accountId in back.accountIds) {
-        engine.requestSync(accountId);
-      }
-      // A reply ends a follow-up; no reply in time brings it back.
-      FollowUpReminders(store).check();
+      back.mailboxesByAccount.forEach(
+        (id, mailboxIds) => engine.requestSync(id, mailboxIds: mailboxIds),
+      );
+      // A reply ends a follow-up; no reply in time brings it back,
+      // announced, or claimed with notifications off.
+      unawaited(
+        MailNotifier.followUpsDue(
+          store,
+          settings.notifications ? notifier : null,
+        ),
+      );
       final account = store.accounts.byId(event.accountId);
+      // Read or moved elsewhere: its notification goes (settled at once,
+      // before the announcement below).
+      unawaited(notifier?.withdrawHandled(store, event.accountId));
       if (account != null && settings.notifications) {
         unawaited(notifier?.announce(store, account, mail));
         unawaited(notifier?.announceBackFromSnooze(store, back));
         unawaited(notifier?.remind(store));
         unawaited(notifier?.announceFailedSends(store));
-        unawaited(notifier?.announceFollowUps(store));
       }
     });
     final deferral = DeferToApp(start: engine.start, stop: engine.stop);

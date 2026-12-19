@@ -250,10 +250,9 @@ void main() {
 
     // Told once, also across a restart.
     restart();
-    final scheduled = ScheduledSends(store, Sender(store));
-    expect(scheduled.claimFailures(), hasLength(1));
+    expect(FailedSends(store).claim(), hasLength(1));
     restart();
-    expect(ScheduledSends(store, Sender(store)).claimFailures(), isEmpty);
+    expect(FailedSends(store).claim(), isEmpty);
   });
 
   test('refused for now by the server: tried again, then sent', () async {

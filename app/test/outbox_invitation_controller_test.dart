@@ -10,6 +10,7 @@ import 'package:citusmail/src/features/compose/state/outbox_controller.dart';
 import 'package:citusmail/src/features/compose/state/send_later_times.dart';
 import 'package:citusmail/src/features/reader/state/invitation_controller.dart';
 import 'package:citusmail/src/features/reader/state/reader_state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_protocol/mail_protocol.dart';
@@ -98,6 +99,70 @@ void main() {
       expect(outbox.scheduledSends.all(), isEmpty);
       c.undoLast();
       expect(outbox.scheduledSends.all().single.at.toLocal(), _thursday8);
+    });
+
+    /// A message sent at once whose send the server refused.
+    OutboxEntry failOne() {
+      app.services.sender.send(
+        Draft(
+          accountId: c.accountId,
+          to: [const MailAddress(localPart: 'bob', domain: 'x.example')],
+          cc: [const MailAddress(localPart: 'carol', domain: 'x.example')],
+          subject: 'Trip photos',
+          body: 'Here they are.',
+          attachments: [
+            DraftAttachment(
+              fileName: 'beach.jpg',
+              mimeType: 'image/jpeg',
+              bytes: Uint8List.fromList([1, 2, 3]),
+            ),
+          ],
+        ),
+        now: _now,
+      );
+      final entry = outbox.outbox.single;
+      app.services.store.outbox.markFailed(entry.id, 'Recipient rejected');
+      return outbox.outbox.single;
+    }
+
+    test('a failed send is told about once', () {
+      final entry = failOne();
+      final shown = <(String, VoidCallback?)>[];
+      void show(String message, VoidCallback? open) =>
+          shown.add((message, open));
+      outbox.announceFailures(show);
+      outbox.announceFailures(show);
+      expect(shown, hasLength(1));
+      expect(shown.single.$1, startsWith('“Trip photos” wasn\'t sent.'));
+      // Open takes it back to compose.
+      shown.single.$2!();
+      expect(c.drafts.single.subject, 'Trip photos');
+      expect(outbox.outbox.where((e) => e.id == entry.id), isEmpty);
+    });
+
+    test('a failed message goes back to compose with its content', () {
+      final entry = failOne();
+      expect(OutboxController.canEdit(entry), isTrue);
+      outbox.editFailed(entry);
+      final draft = c.drafts.single;
+      expect(draft.to.single.address, 'bob@x.example');
+      expect(draft.cc.single.address, 'carol@x.example');
+      expect(draft.subject, 'Trip photos');
+      expect(draft.body, contains('Here they are.'));
+      expect(draft.attachments.single.fileName, 'beach.jpg');
+      expect(draft.attachments.single.bytes, [1, 2, 3]);
+      expect(outbox.outbox, isEmpty);
+    });
+
+    test('deleting a failed message can be undone', () {
+      final entry = failOne();
+      outbox.discardSend(entry);
+      expect(outbox.outbox, isEmpty);
+      expect(c.lastNotice, 'Message deleted.');
+      c.undoLast();
+      final back = outbox.outbox.single;
+      expect(back.state, OutboxState.failed);
+      expect(back.data, entry.data);
     });
   });
 

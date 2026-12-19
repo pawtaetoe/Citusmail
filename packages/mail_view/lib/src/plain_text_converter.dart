@@ -5,7 +5,9 @@
 import 'document.dart';
 
 /// Converts a plain-text body into a [RichDocument]: paragraphs, `>`
-/// quotes as quote blocks, and web and mail addresses as links.
+/// quotes as quote blocks, and web and mail addresses as links. Each
+/// paragraph runs the way its first letter does (Hebrew or Arabic right
+/// to left).
 final class PlainTextConverter {
   const PlainTextConverter({this.maxLength = 2000000});
 
@@ -65,7 +67,12 @@ final class PlainTextConverter {
         if (i > 0) inlines.add(const LineBreak());
         inlines.addAll(_linkify(paragraph[i]));
       }
-      blocks.add(ParagraphBlock(List.unmodifiable(inlines)));
+      blocks.add(
+        ParagraphBlock(
+          List.unmodifiable(inlines),
+          direction: Inline.directionOf(inlines),
+        ),
+      );
       paragraph.clear();
     }
 
@@ -80,7 +87,14 @@ final class PlainTextConverter {
           i++;
         }
         final inner = _blocks(quoted, depth + 1);
-        if (inner.isNotEmpty) blocks.add(QuoteBlock(List.unmodifiable(inner)));
+        if (inner.isNotEmpty) {
+          blocks.add(
+            QuoteBlock(
+              List.unmodifiable(inner),
+              direction: Block.firstDirection(inner),
+            ),
+          );
+        }
         continue;
       }
       if (line.text.trim().isEmpty) {

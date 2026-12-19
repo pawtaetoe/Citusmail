@@ -120,6 +120,44 @@ void main() {
     expect(find.text(offer), findsNothing);
   });
 
+  testWidgets('more than search on the device shows: the list says so, '
+      'not "No older messages", and the server is still offered', (
+    tester,
+  ) async {
+    const found = MessageListModel.searchLimit + 50;
+    app.store.messages.upsertSummaries(archive().id, [
+      for (var i = 0; i < found; i++)
+        MessageSummary(
+          uid: 100 + i,
+          receivedAt: DateTime.utc(2025, 1, 1).add(Duration(hours: i)),
+          subject: 'Alpha minutes $i',
+        ),
+    ]);
+    await show(tester);
+    await search(tester, 'alpha');
+    final list = listOf(tester);
+    expect(list.messages, hasLength(MessageListModel.searchLimit));
+    expect(list.searchCapped, isTrue);
+    expect(find.text(offer), findsOneWidget);
+
+    final footer = find.textContaining(
+      'Showing the first ${MessageListModel.searchLimit} matches',
+    );
+    await tester.scrollUntilVisible(
+      footer,
+      2000,
+      scrollable: find
+          .descendant(
+            of: find.byType(MessageListPane),
+            matching: find.byType(Scrollable),
+          )
+          .last,
+    );
+    expect(footer, findsOneWidget);
+    expect(find.text('No older messages'), findsNothing);
+    expect(find.text(offer), findsOneWidget, reason: 'above the results');
+  });
+
   testWidgets('what the server found joins the results, and opens', (
     tester,
   ) async {

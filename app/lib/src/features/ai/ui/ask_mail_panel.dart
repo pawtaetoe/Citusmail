@@ -132,6 +132,7 @@ final class _AskMailPanelState extends State<AskMailPanel> {
     builder: (context, _) {
       final location = _c.location.value;
       if (location is! SearchLocation ||
+          location.text.isEmpty ||
           !_c.services.ai.isOn(AiFeatures.ask.id)) {
         _end();
         return const SizedBox.shrink();

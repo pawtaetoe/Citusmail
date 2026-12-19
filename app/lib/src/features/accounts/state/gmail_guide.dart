@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mail_setup/mail_setup.dart';
 
+import '../../../app/app.dart' show appName;
+import '../../../core/text/problem_text.dart';
 import 'setup_controller.dart' show SetupText;
 
 /// Where the guided Gmail setup is. [intro] has no number; the others are
@@ -121,6 +123,7 @@ final class GmailGuide extends ChangeNotifier {
   GmailStep _step;
   String _code;
   VerificationResult? _failure;
+  String? _error;
   bool _connecting = false;
   bool _connected = false;
   bool _openedCreatePage = false;
@@ -149,6 +152,9 @@ final class GmailGuide extends ChangeNotifier {
     final f? => GmailProblem.of(f),
     null => null,
   };
+
+  /// Why the last check or save threw, shown on step 4.
+  String? get error => _error;
 
   bool get connecting => _connecting;
   bool get connected => _connected;
@@ -195,6 +201,7 @@ final class GmailGuide extends ChangeNotifier {
     _code = '';
     _fromClipboard = false;
     _failure = null;
+    _error = null;
     _go(GmailStep.create);
   }
 
@@ -202,6 +209,7 @@ final class GmailGuide extends ChangeNotifier {
   void otherCode() {
     if (_connecting) return;
     _failure = null;
+    _error = null;
     _go(GmailStep.paste);
   }
 
@@ -269,15 +277,22 @@ final class GmailGuide extends ChangeNotifier {
     final code = normalizedCode ?? _code.trim();
     _suggested = null;
     _failure = null;
+    _error = null;
     _connecting = true;
     _step = GmailStep.connect;
     _notify();
     final VerificationResult result;
     try {
       result = await _connect(code);
-    } finally {
+    } on Object catch (e) {
+      // Step 4 must stop showing "Checking" whatever went wrong.
       _connecting = false;
+      _error = problemText('Couldn\'t connect.', e);
+      _notify();
+      if (e is Error) rethrow;
+      return;
     }
+    _connecting = false;
     if (result.succeeded) {
       _connected = true;
       if (_fromClipboard) await _clearCopiedCode(code);
@@ -350,7 +365,7 @@ abstract final class GmailGuideText {
   static const createTitle = 'Create an app password';
   static const createSteps = [
     'Sign in if Google asks.',
-    'Type Citusmail as the app name, then tap Create.',
+    'Type $appName as the app name, then tap Create.',
     'Google shows a 16-letter code. Copy it.',
   ];
   static const notOfferedTitle = 'Don\'t see app passwords?';

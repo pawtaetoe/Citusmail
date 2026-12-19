@@ -9,6 +9,7 @@ import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
+import 'cancellable_sign_in.dart';
 import 'google_sign_in.dart';
 import 'setup_controller.dart';
 
@@ -20,13 +21,14 @@ final class Reconnector {
   Reconnector({
     required this._verify,
     required this._verifyOAuth,
-    required this._oauthSignIn,
+    required OAuthSignInFn oauthSignIn,
+    void Function()? cancelOAuthSignIn,
     required this._readSecret,
     required this._save,
     this._ownClient,
     this._useAppPassword,
     this.googleSignIn = googleSignInEnabled,
-  });
+  }) : _browserSignIn = CancellableSignIn(oauthSignIn, cancelOAuthSignIn);
 
   /// Whether this build offers Google sign-in. Off, a Google account
   /// reconnects with an app password instead ([needsAppPasswordGuide]).
@@ -34,7 +36,7 @@ final class Reconnector {
 
   final VerifyFn _verify;
   final VerifyOAuthFn _verifyOAuth;
-  final OAuthSignInFn _oauthSignIn;
+  final CancellableSignIn _browserSignIn;
   final Future<String?> Function(String key) _readSecret;
   final Future<void> Function(Account account, String secret) _save;
   final OwnClientFn? _ownClient;
@@ -112,7 +114,8 @@ final class Reconnector {
 
   /// Runs the browser sign-in for [account] again, checks the mail
   /// servers with it, and saves the new tokens. Returns what went wrong,
-  /// or null.
+  /// or null. Throws [SignInCancelled] once [cancelSignIn] stopped it:
+  /// nothing is saved, whatever the browser answers later.
   Future<String?> signInAgain(Account account) async {
     if (needsAppPasswordGuide(account)) {
       return 'Google sign-in isn\'t available in this version. Reconnect '
@@ -125,7 +128,7 @@ final class Reconnector {
     }
     final OAuthTokens tokens;
     try {
-      tokens = (await _oauthSignIn(
+      tokens = (await _browserSignIn.run(
         provider,
         account.email,
       )).issuedTo(provider.ownRegistration);
@@ -149,4 +152,7 @@ final class Reconnector {
     await _save(account, tokens.toJson());
     return null;
   }
+
+  /// Stops waiting for the browser sign-in [signInAgain] opened.
+  void cancelSignIn() => _browserSignIn.cancel();
 }

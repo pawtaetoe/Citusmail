@@ -283,6 +283,8 @@ void main() {
     Future<void> open(
       WidgetTester tester, {
       List<MailAddress> to = const [],
+      // With a subject, Send later goes straight to the sheet (no warning).
+      String subject = 'Plans',
       Size size = const Size(1200, 900),
       double textScale = 1,
     }) async {
@@ -291,7 +293,7 @@ void main() {
       addTearDown(tester.view.reset);
       controller = ComposeController(
         app.services,
-        Draft(accountId: accountId(), to: to),
+        Draft(accountId: accountId(), to: to, subject: subject),
       );
       addTearDown(controller.dispose);
       result = null;
@@ -387,6 +389,30 @@ void main() {
       await tester.tap(suggested);
       await tester.pumpAndSettle();
       expect((result! as ComposeSent).pending.scheduledFor, morning);
+    });
+
+    testWidgets('no subject: Send anyway first, then the suggestion', (
+      tester,
+    ) async {
+      mailFrom(_maya);
+      await open(tester, to: const [_maya], subject: '');
+      await hints(tester);
+      await tester.tap(find.byKey(const ValueKey('writing-hint-action')));
+      await tester.pumpAndSettle();
+      expect(find.text('Send without a subject?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('send-later-suggested')), findsNothing);
+
+      await tester.tap(find.text('Send anyway'));
+      await tester.pumpAndSettle();
+      final suggested = find.byKey(const ValueKey('send-later-suggested'));
+      expect(suggested, findsOneWidget);
+      expect(tester.widget<ListTile>(suggested).selected, isTrue);
+      await tester.tap(suggested);
+      await tester.pumpAndSettle();
+      expect(
+        (result! as ComposeSent).pending.scheduledFor,
+        DateTime.utc(2026, 11, 5, 16),
+      );
     });
 
     testWidgets('no time hint by day, nor without a consistent zone', (

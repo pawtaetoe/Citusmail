@@ -568,6 +568,109 @@ void main() {
     });
   });
 
+  group('when the password is refused', () {
+    /// An engine checking often, with what it reports in [failures] and
+    /// how many syncs it started in [started].
+    ({SyncEngine engine, List<SyncFailure> failures, List<int> started})
+    checking() {
+      final e = SyncEngine(
+        store,
+        server.connector(),
+        classifier: const HeaderRuleClassifier(),
+        fullSyncInterval: const Duration(milliseconds: 40),
+        inboxCheckInterval: const Duration(milliseconds: 20),
+        changeDelay: Duration.zero,
+      );
+      engines.add(e);
+      final failures = <SyncFailure>[];
+      final started = [0];
+      e.events.listen((event) {
+        if (event is AccountSyncFailed) failures.add(event.failure);
+        if (event is AccountSyncStarted) started[0]++;
+      });
+      return (engine: e, failures: failures, started: started);
+    }
+
+    test('background syncs, inbox checks and IDLE do not log in again until '
+        'a sync asked for directly works', () async {
+      await start(idle: true);
+      addFolders(0);
+      server.rejectPassword = true;
+      final (:engine, :failures, :started) = checking();
+      engine.start();
+      await until(() => failures.isNotEmpty, reason: 'the first sync');
+      engine.checkInboxes();
+      // Many full syncs' and inbox checks' worth.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(server.rejected, 1, reason: 'one login, not one per check');
+      expect(failures.single.kind, SyncFailureKind.authentication);
+      expect(started[0], 1);
+      expect(idling(), isFalse);
+
+      // The user retries: it is tried, and fails the same way.
+      expect(await engine.syncAccount(account.id), isNull);
+      expect(server.rejected, 2);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(server.rejected, 2, reason: 'still no background logins');
+
+      // The password works again (fixed on the server) and the user retries.
+      server.rejectPassword = false;
+      expect(await engine.syncAccount(account.id), isNotNull);
+      final synced = started[0];
+      await until(() => started[0] > synced, reason: 'checks again');
+    });
+
+    test('changing the account lets background syncs try again', () async {
+      await start();
+      addFolders(0);
+      store.mailboxes.replaceAll(account.id, [
+        ImapMailboxInfo(encodedName: 'INBOX', delimiter: '/', attributes: {}),
+      ]);
+      server.rejectPassword = true;
+      final (:engine, :failures, :started) = checking();
+      expect(await engine.syncAccount(account.id), isNull);
+      engine.checkInboxes();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(server.rejected, 1);
+
+      // The user enters the new password.
+      server.rejectPassword = false;
+      await engine.accountChanged(account.id);
+      engine.checkInboxes();
+      await until(() => started[0] == 2, reason: 'the inbox check');
+    });
+
+    test('network errors keep their normal retries', () async {
+      await start();
+      addFolders(0);
+      store.mailboxes.replaceAll(account.id, [
+        ImapMailboxInfo(encodedName: 'INBOX', delimiter: '/', attributes: {}),
+      ]);
+      server.dropOn = (command) =>
+          command.startsWith('LOGIN') || command.startsWith('AUTHENTICATE');
+      final (:engine, :failures, :started) = checking();
+      expect(await engine.syncAccount(account.id), isNull);
+      expect(failures.single.kind, SyncFailureKind.network);
+      server.dropOn = null;
+      engine.checkInboxes();
+      await until(() => started[0] == 2, reason: 'the inbox check');
+    });
+
+    test('a refusal while the engine is disposed is not reported to a '
+        'closed stream', () async {
+      await start(idle: true);
+      addFolders(0);
+      final (:engine, :failures, :started) = checking();
+      engine.start();
+      await until(idling, reason: 'IDLE');
+      server.rejectPassword = true;
+      // New logins for the sync and IDLE, refused while it shuts down.
+      engine.reconnect();
+      await engine.dispose();
+      await expectLater(engine.events, emitsDone);
+    });
+  });
+
   group('no leaks', () {
     test('every connection opened is closed after syncs, failures and '
         'dispose', () async {

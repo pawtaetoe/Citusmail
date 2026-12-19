@@ -5,11 +5,13 @@
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -58,8 +60,11 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
   @override
   void initState() {
     super.initState();
-    _model.load().then((_) => loadedWith(_model.toRead));
+    _load();
   }
+
+  /// Loads the page, then reads ahead what it found.
+  Future<void> _load() => _model.load().then((_) => loadedWith(_model.toRead));
 
   @override
   void dispose() {
@@ -142,10 +147,13 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
       child: ListenableBuilder(
         listenable: _model,
         builder: (context, _) => switch (_model.state) {
-          // As before, a first load that failed leaves the page looking.
-          Loading() || LoadFailed() => const SkeletonRows(
+          Loading() => const SkeletonRows(
             label: 'Finding subscriptions…',
             maxWidth: PageScaffold.width,
+          ),
+          LoadFailed(:final reason) => LoadFailedView(
+            reason: reason,
+            onRetry: _load,
           ),
           Loaded() => _list(context),
         },
@@ -358,10 +366,8 @@ final class _Spend extends StatelessWidget {
 
   /// Charges within the coming week are time-sensitive: citrus.
   bool _thisWeek(Subscription s) {
-    final next = s.nextCharge;
-    if (next == null) return false;
-    final days = next.difference(today).inDays;
-    return days >= 0 && days < 7;
+    final days = s.daysToNextCharge(today);
+    return days != null && days >= 0 && days < 7;
   }
 
   @override
@@ -582,24 +588,27 @@ final class _SubscriptionTile extends StatelessWidget {
     final ended = s.status != SubscriptionStatus.active;
     final material = MaterialLocalizations.of(context);
     String date(DateTime d) => material.formatMediumDate(d.toLocal());
+    // A calendar day (UTC midnight): its own date in every zone.
+    String day(DateTime d) =>
+        material.formatMediumDate(DateTime(d.year, d.month, d.day));
 
     final details = <String>[
       s.period?.label ?? Prices.cadence(s.cadence),
       switch (s.status) {
         SubscriptionStatus.cancelled when s.endsOn != null =>
-          'Cancelled, access until ${date(s.endsOn!)}',
+          'Cancelled, access until ${day(s.endsOn!)}',
         SubscriptionStatus.cancelled => 'Cancelled',
         SubscriptionStatus.lapsed when s.lastCharge != null =>
           'Last charged ${date(s.lastCharge!)}',
         SubscriptionStatus.lapsed => 'Probably ended',
         SubscriptionStatus.active when s.nextCharge != null =>
-          'Next charge about ${date(s.nextCharge!)}',
+          'Next charge about ${day(s.nextCharge!)}',
         SubscriptionStatus.active when s.lastCharge != null =>
           'Last charged ${date(s.lastCharge!)}',
         SubscriptionStatus.active => 'Active',
       },
     ];
-    final days = s.nextCharge?.difference(today).inDays;
+    final days = s.daysToNextCharge(today);
 
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -836,7 +845,7 @@ final class _HowDialog extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Citusmail looks at receipts, invoices, bills and renewal emails from '
+          '$appName looks at receipts, invoices, bills and renewal emails from '
           'the last two years, on this device. A company is listed once it has '
           'charged you, and when its mail speaks of a subscription, membership, '
           'renewal or billing period, or it charged you at a regular interval at '

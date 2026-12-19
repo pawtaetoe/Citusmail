@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
+import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
@@ -172,6 +173,13 @@ void main() {
       expect(FollowUpTimes.ago(DateTime(2026, 11, 3, 23), now), 'yesterday');
       expect(FollowUpTimes.ago(DateTime(2026, 11, 1, 10), now), '3 days ago');
       expect(FollowUpTimes.ago(DateTime(2026, 10, 14), now), '3 weeks ago');
+      // Across a clock change (US, 8 March 2026): still calendar days.
+      final monday = DateTime(2026, 3, 9, 0, 30);
+      expect(
+        FollowUpTimes.ago(DateTime(2026, 3, 8, 23, 50), monday),
+        'yesterday',
+      );
+      expect(FollowUpTimes.ago(DateTime(2026, 3, 7, 1), monday), '2 days ago');
       seedSent();
       final f = followUps().forMessage(
         sent('quote.kitchen@citusmail.test'),
@@ -451,7 +459,7 @@ void main() {
       expect(f.messageId, queuedId());
       expect(f.subject, 'Quote for the kitchen');
       expect(f.recipients.single.address, 'ana@buildright.example');
-      expect(FollowUpTimes.daysBetween(f.sentAt, f.due), 3);
+      expect(DueDates.daysBetween(f.sentAt, f.due), 3);
       expect(find.text('Waiting for a reply'), findsOneWidget);
 
       await tester.tap(find.text('Undo'));

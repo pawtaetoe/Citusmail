@@ -73,7 +73,10 @@ final class InvitationController {
     } on ComposeException {
       return 'The organizer\'s address isn\'t usable, so no answer was sent.';
     }
-    _services.worker.syncAt(pending.accountId, pending.undoUntil);
+    _services.worker.syncFoldersAt(
+      pending.mailboxesByAccount,
+      pending.undoUntil,
+    );
     final previous = answers.of(invite);
     answers.remember(invite, answer);
     changed.value++;

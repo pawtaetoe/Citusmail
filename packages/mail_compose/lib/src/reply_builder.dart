@@ -43,9 +43,11 @@ final class ReplyBuilder {
     header.writeln('Subject: ${message.subject ?? ''}');
     final to = _store.messages.addresses(message.id, 'to');
     if (to.isNotEmpty) header.writeln('To: ${to.map(_display).join(', ')}');
+    final cc = _store.messages.addresses(message.id, 'cc');
+    if (cc.isNotEmpty) header.writeln('Cc: ${cc.map(_display).join(', ')}');
     return Draft(
       accountId: message.accountId,
-      subject: _prefixed('Fwd: ', message.subject),
+      subject: forwardSubject(message.subject),
       quote: '$header\n${_text(view)}',
       attachments: [
         for (final a in [
@@ -66,7 +68,7 @@ final class ReplyBuilder {
   /// stored), with an empty text to write in.
   Draft forwardAsAttachment(StoredMessage message, Uint8List raw) => Draft(
     accountId: message.accountId,
-    subject: _prefixed('Fwd: ', message.subject),
+    subject: forwardSubject(message.subject),
     attachments: [
       DraftAttachment(
         fileName: emlName(message.subject),
@@ -127,7 +129,7 @@ final class ReplyBuilder {
       accountId: message.accountId,
       to: to,
       cc: cc,
-      subject: _prefixed('Re: ', message.subject),
+      subject: replySubject(message.subject),
       quote: '$intro\n${_quote(_text(view))}',
       inReplyTo: messageId,
       references: references.length > maxReferences
@@ -150,12 +152,35 @@ final class ReplyBuilder {
   static String _quote(String text) =>
       text.split('\n').map((line) => line.isEmpty ? '>' : '> $line').join('\n');
 
-  /// `Re: ` once: not `Re: Re: Re:`.
-  static String _prefixed(String prefix, String? subject) {
-    final text = subject?.trim() ?? '';
-    final bare = prefix.trim().toLowerCase();
-    return text.toLowerCase().startsWith(bare) ? text : '$prefix$text';
-  }
+  /// The subject of a reply: `Re: ` once, whatever reply prefixes the
+  /// original had (`RE:`, `AW:`, `SV: Re:` from other clients and
+  /// languages), never `Re: Re: AW:`.
+  static String replySubject(String? subject) =>
+      'Re: ${_strip(subject?.trim() ?? '', _replyPrefixes)}';
+
+  /// The subject of a forward: `Fwd: ` once, whatever forward prefixes
+  /// the original had (`Fw:`, `FW:`, `WG:`, `TR:`), never `Fwd: Fw:`.
+  /// A reply prefix after them stays (`Fwd: Re: Plans`).
+  static String forwardSubject(String? subject) =>
+      'Fwd: ${_strip(subject?.trim() ?? '', _forwardPrefixes)}';
+
+  // A prefix, in any letter case, maybe counted (`Re[2]:`, `Re(2):`), with
+  // the colon maybe after a space (French) or full width; repeated.
+  static RegExp _prefixes(String words) => RegExp(
+    '^(?:(?:$words)\\s*(?:\\[\\d+\\]|\\(\\d+\\))?\\s*[:\uFF1A]\\s*)+',
+    caseSensitive: false,
+  );
+
+  /// Re (English, and many others), AW (German), SV (Swedish, Danish,
+  /// Norwegian), Antw (Dutch), VS (Finnish), RES (Portuguese).
+  static final _replyPrefixes = _prefixes('re|aw|sv|antw|vs|res');
+
+  /// Fwd and Fw (English), WG (German), TR (French), RV (Spanish), VB
+  /// (Swedish), VL (Finnish), Doorst (Dutch).
+  static final _forwardPrefixes = _prefixes('fwd|fw|wg|tr|rv|vb|vl|doorst');
+
+  static String _strip(String subject, RegExp prefixes) =>
+      subject.replaceFirst(prefixes, '');
 
   static String _display(MailAddress a) {
     final name = a.displayName?.trim();

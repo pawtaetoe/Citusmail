@@ -24,6 +24,7 @@ final class RemovalReceipt extends ActionReceipt {
     this.snapshot,
     this.undoUntil,
     this.snoozes,
+    this.mailboxesByAccount,
   );
 
   final List<int> entryIds;
@@ -32,6 +33,10 @@ final class RemovalReceipt extends ActionReceipt {
 
   /// Snoozes the move or delete ended (put back by undoing it).
   final List<Snooze> snoozes;
+
+  /// The folders the change touches, per account (to sync only those):
+  /// where the messages were, and where they go.
+  final Map<AccountId, Set<MailboxId>> mailboxesByAccount;
 }
 
 /// A flag was set or cleared; undoing sets it back.
@@ -49,6 +54,15 @@ final class FlagReceipt extends ActionReceipt {
   final String flag;
   final int bit;
   final bool on;
+
+  /// The folders the change touched, per account (to sync only those).
+  Map<AccountId, Set<MailboxId>> get mailboxesByAccount {
+    final byAccount = <AccountId, Set<MailboxId>>{};
+    for (final m in changed) {
+      (byAccount[m.accountId] ??= {}).add(m.mailboxId);
+    }
+    return byAccount;
+  }
 }
 
 /// How far an action done in steps has got: [done] of [total] messages.
@@ -528,6 +542,7 @@ final class _Removal {
     MessageSnapshot.join(_snapshots),
     now.add(_actions.undoWindow),
     _snoozes,
+    _actions._store.foldersOfQueued(queue.entries.values),
   );
 }
 

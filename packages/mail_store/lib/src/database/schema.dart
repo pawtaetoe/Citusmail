@@ -601,4 +601,43 @@ const List<Migration> schemaMigrations = [
     'ALTER TABLE message_bodies ADD COLUMN opened_at INTEGER',
     'CREATE INDEX message_bodies_text_only ON message_bodies (message_id) WHERE text_only = 1',
   ]),
+
+  // Speed: "Block everyone at" a domain found the inbox's mail from it
+  // and its subdomains by a suffix match on every inbox sender, which no
+  // index can serve. The sender's domain is also stored reversed with a
+  // dot in front (`shop.example` as `elpmaxe.pohs.`), so a domain and
+  // its subdomains are one range of an index. Filled from from_domain.
+  Migration(22, [
+    'ALTER TABLE messages ADD COLUMN from_domain_reversed TEXT',
+    '''
+    CREATE TEMP TABLE reversed_domains (
+      domain TEXT PRIMARY KEY,
+      reversed TEXT NOT NULL
+    )''',
+    '''
+    WITH RECURSIVE step (domain, rest, reversed) AS (
+      SELECT DISTINCT from_domain, '.' || from_domain, '' FROM messages
+        WHERE from_domain IS NOT NULL
+      UNION ALL
+      SELECT domain, substr(rest, 2), substr(rest, 1, 1) || reversed
+        FROM step WHERE rest != ''
+    )
+    INSERT INTO temp.reversed_domains (domain, reversed)
+      SELECT domain, reversed FROM step WHERE rest = ''
+    ''',
+    '''
+    UPDATE messages SET from_domain_reversed = (
+      SELECT r.reversed FROM temp.reversed_domains r
+        WHERE r.domain = messages.from_domain)
+      WHERE from_domain IS NOT NULL''',
+    'DROP TABLE temp.reversed_domains',
+    'CREATE INDEX messages_by_mailbox_domain ON messages (mailbox_id, from_domain_reversed) WHERE from_domain_reversed IS NOT NULL',
+  ]),
+
+  // Speed: a search by filters alone (unread, has attachment, a date
+  // range) lists all mail newest first; without an index on the date
+  // alone, every message was sorted first.
+  Migration(23, [
+    'CREATE INDEX messages_by_date ON messages (received_at DESC, id DESC)',
+  ]),
 ];

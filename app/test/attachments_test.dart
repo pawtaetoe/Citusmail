@@ -89,6 +89,23 @@ void main() {
       await tester.tap(field);
       await tester.pump();
       expect(find.text('Files'), findsOneWidget, reason: 'focused');
+      // On a phone, a full touch target, so a near miss doesn't open the
+      // keyboard.
+      if (size.width < 600) {
+        expect(
+          tester
+              .getSize(
+                find.ancestor(
+                  of: find.text('Files'),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is ButtonStyleButton,
+                  ),
+                ),
+              )
+              .height,
+          greaterThanOrEqualTo(48),
+        );
+      }
 
       // Still there with the results, next to Clear search.
       await tester.enterText(field, 'photos');

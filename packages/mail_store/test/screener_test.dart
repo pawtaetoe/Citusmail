@@ -418,6 +418,7 @@ void main() {
       final a = mail('hr@acme.example', 'Welcome aboard');
       final b = mail('it@eu.acme.example', 'Your laptop');
       final c = mail('ceo@acme.example.org', 'Not the same company');
+      final e = mail('sales@notacme.example', 'Not a subdomain');
       final d = mail('noreply@acme.example', 'Weekly digest');
       store.screener.decide(
         ScreenerKind.domain,
@@ -432,6 +433,7 @@ void main() {
       expect(sectionOf(a), SmartSection.general);
       expect(sectionOf(b), SmartSection.general);
       expect(sectionOf(c), SmartSection.screener);
+      expect(sectionOf(e), SmartSection.screener);
       expect(sectionOf(d), SmartSection.newsletters);
       expect(
         store.screener.matching('noreply@acme.example')!.kind,
@@ -442,6 +444,25 @@ void main() {
         ScreenerKind.domain,
       );
       expect(store.screener.matching('x@acme.example.org'), isNull);
+    });
+
+    test('a domain decision finds its mail by one range per folder', () {
+      final plan = [
+        for (final row in store.database.select(
+          'EXPLAIN QUERY PLAN UPDATE messages SET section = section '
+          'WHERE mailbox_id IN (SELECT id FROM mailboxes) '
+          'AND from_domain_reversed >= ? AND from_domain_reversed < ?',
+          ['elpmaxe.emca.', 'elpmaxe.emca/'],
+        ))
+          row['detail'] as String,
+      ];
+      expect(
+        plan.join('\n'),
+        contains(
+          'messages_by_mailbox_domain (mailbox_id=? AND '
+          'from_domain_reversed>? AND from_domain_reversed<?)',
+        ),
+      );
     });
 
     test('Undo puts the sender back where they were', () {

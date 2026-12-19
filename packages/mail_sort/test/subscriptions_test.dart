@@ -166,16 +166,16 @@ void main() {
         hasLength(1),
       );
       expect(s.amount, const Money(600, 'SGD'));
-      expect(s.nextCharge, DateTime.utc(2026, 11, 29, 9));
+      expect(s.nextCharge, day(11, 29));
       // On the day it is due it is still due, all day; it does not move
       // on to another "tomorrow".
       expect(
         find(DateTime.utc(2026, 11, 29, 20)).single.nextCharge,
-        DateTime.utc(2026, 11, 29, 9),
+        day(11, 29),
       );
       expect(
         find(DateTime.utc(2026, 11, 30, 8)).single.nextCharge,
-        DateTime.utc(2026, 12, 29, 9),
+        day(12, 29),
       );
     });
 

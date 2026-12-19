@@ -199,6 +199,85 @@ void main() {
       expect(utf8.decode(draft.attachments.single.bytes), 'the plan');
     });
 
+    test('forward names who else got the original (Cc)', () {
+      final (message, view) = received();
+      final quote = ReplyBuilder(store).forward(message, view).quote;
+      expect(
+        quote,
+        contains('To: Alice <alice@citusmail.test>, Carol <carol@x.example>\n'),
+      );
+      expect(quote, contains('Cc: dave@x.example, ALICE@citusmail.test\n'));
+    });
+
+    test('forward leaves out Cc when the original had none', () {
+      store.messages.upsertSummaries(inbox.id, [
+        MessageSummary(
+          uid: 10,
+          receivedAt: DateTime.utc(2026, 10, 20, 9, 1),
+          subject: 'Plans',
+          from: a('bob@x.example', 'Bob'),
+          to: [a('alice@citusmail.test')],
+        ),
+      ]);
+      final (_, view) = received();
+      final message = store.messages.byUid(inbox.id, 10)!;
+      final quote = ReplyBuilder(store).forward(message, view).quote;
+      expect(quote, contains('To: alice@citusmail.test\n'));
+      expect(quote, isNot(contains('Cc:')));
+    });
+
+    test('forward subjects get one Fwd:, whatever client wrote them', () {
+      for (final (subject, forwarded) in [
+        ('Budget', 'Fwd: Budget'),
+        ('Fw: Budget', 'Fwd: Budget'),
+        ('FW: Budget', 'Fwd: Budget'),
+        ('Fwd: Budget', 'Fwd: Budget'),
+        ('FWD:Budget', 'Fwd: Budget'),
+        ('Fwd: Fw: FW: Budget', 'Fwd: Budget'),
+        ('WG: Termin', 'Fwd: Termin'),
+        ('TR : Réunion', 'Fwd: Réunion'),
+        ('RV: Reunión', 'Fwd: Reunión'),
+        ('Fwd[2]: Budget', 'Fwd: Budget'),
+        ('Re: Plans', 'Fwd: Re: Plans'),
+        ('Fw: Re: Plans', 'Fwd: Re: Plans'),
+        ('  Fw:   Budget  ', 'Fwd: Budget'),
+        ('Fwdx: Budget', 'Fwd: Fwdx: Budget'),
+        ('Trip: Rome', 'Fwd: Trip: Rome'),
+        ('', 'Fwd: '),
+      ]) {
+        expect(
+          ReplyBuilder.forwardSubject(subject),
+          forwarded,
+          reason: subject,
+        );
+      }
+      expect(ReplyBuilder.forwardSubject(null), 'Fwd: ');
+    });
+
+    test('reply subjects get one Re:, whatever client wrote them', () {
+      for (final (subject, replied) in [
+        ('Plans', 'Re: Plans'),
+        ('Re: Plans', 'Re: Plans'),
+        ('RE: Plans', 'Re: Plans'),
+        ('re:Plans', 'Re: Plans'),
+        ('Re: RE: Re: Plans', 'Re: Plans'),
+        ('AW: Termin', 'Re: Termin'),
+        ('SV: Möte', 'Re: Möte'),
+        ('Antw: Afspraak', 'Re: Afspraak'),
+        ('VS: Kokous', 'Re: Kokous'),
+        ('Re[3]: Plans', 'Re: Plans'),
+        ('Re (2): Plans', 'Re: Plans'),
+        ('Re\uFF1A Plans', 'Re: Plans'),
+        ('AW: Re: Termin', 'Re: Termin'),
+        ('Fwd: Plans', 'Re: Fwd: Plans'),
+        ('Regards: Plans', 'Re: Regards: Plans'),
+        ('Reunion', 'Re: Reunion'),
+      ]) {
+        expect(ReplyBuilder.replySubject(subject), replied, reason: subject);
+      }
+      expect(ReplyBuilder.replySubject(null), 'Re: ');
+    });
+
     test('forward keeps a photo shown in the text, not a logo', () {
       final photo = Uint8List.fromList(List.filled(150 * 1024, 7));
       final logo = Uint8List.fromList(List.filled(3000, 9));
@@ -362,6 +441,47 @@ void main() {
       expect(store_.onDevice().single.body, 'x');
     });
 
+    test('drafts kept on the device are listed, opened and deleted', () {
+      final bob = addAccount('bob@citusmail.test');
+      expect(store_.hasDraftsFolder(alice.id), isTrue);
+      expect(store_.hasDraftsFolder(bob.id), isFalse);
+      store_.close(Draft(accountId: bob.id, subject: 'Plans', body: 'one'));
+      store_.close(
+        Draft(
+          accountId: bob.id,
+          body: 'two',
+          attachments: [
+            DraftAttachment(
+              fileName: 'list.txt',
+              mimeType: 'text/plain',
+              bytes: Uint8List.fromList(utf8.encode('eggs')),
+            ),
+          ],
+        ),
+      );
+      // Being written for an account with a Drafts folder: not kept.
+      store_.save(Draft(accountId: alice.id, body: 'open now'));
+
+      expect(store_.keptOnDeviceCounts(), {bob.id: 2});
+      final kept = store_.keptOnDevice(bob.id);
+      expect(kept.map((d) => d.body), ['one', 'two']);
+      expect(kept.first.subject, 'Plans');
+      expect(kept.last.attachments.single.fileName, 'list.txt');
+
+      // Opened and closed again: still one draft, changed.
+      final again = store_.load(kept.first.id!)!.copyWith(body: 'one more');
+      expect(store_.close(again), DraftOutcome.keptOnDevice);
+      expect(store_.keptOnDevice(bob.id).map((d) => d.body), [
+        'one more',
+        'two',
+      ]);
+
+      store_.discard(kept.last);
+      expect(store_.keptOnDevice(bob.id).single.body, 'one more');
+      expect(store_.keptOnDeviceCounts(), {bob.id: 1});
+      expect(store.outbox.all(bob.id), isEmpty, reason: 'nothing on a server');
+    });
+
     test('a saved draft opens again with all fields, Bcc included', () {
       const messages = OutgoingMessages();
       final draft = Draft(
@@ -463,6 +583,14 @@ void main() {
       expect(sent.inReplyTo, [message.messageId]);
       expect(store.messages.byId(message.id)!.flags.answered, isTrue);
       expect(store.drafts.all(), isEmpty);
+      // All the sync after it looks at: Sent, Drafts and the original's.
+      final sentBox = store.mailboxes.bySpecialUse(alice.id, SpecialUse.sent);
+      expect(pending.mailboxesByAccount, {
+        alice.id: {sentBox!.id, drafts.id, message.mailboxId},
+      });
+      expect(DraftStore(store).foldersOf(alice.id), {
+        alice.id: {drafts.id},
+      });
     });
 
     test('asking for a read receipt: the standard header, and remembered', () {
@@ -741,25 +869,83 @@ void main() {
       expect(scheduled.edit(only(), now: now), isNull);
       expect(scheduled.nextDue(now: now), isNull);
     });
+  });
 
-    test('a failure is reported once', () {
+  group('failed sends', () {
+    late Sender sender;
+    late FailedSends failed;
+    final now = DateTime(2026, 11, 4, 9, 10);
+    setUp(() {
+      sender = Sender(store);
+      failed = FailedSends(store);
+    });
+
+    void failAll() {
+      for (final e in store.outbox.sends()) {
+        store.outbox.markFailed(e.id, '550 mailbox unavailable');
+      }
+    }
+
+    test('every failure is reported once, scheduled or not', () {
       sender.schedule(
         Draft(accountId: alice.id, to: [a('bob@x.example')], body: 'x'),
-        thursday,
+        DateTime(2026, 11, 5, 8),
         now: now,
       );
       sender.send(
         Draft(accountId: alice.id, to: [a('carol@x.example')], body: 'y'),
         now: now,
       );
-      expect(scheduled.claimFailures(), isEmpty);
-      for (final e in store.outbox.sends()) {
-        store.outbox.markFailed(e.id, '550 mailbox unavailable');
-      }
-      final claimed = scheduled.claimFailures();
-      expect(claimed, hasLength(1), reason: 'only the scheduled one');
-      expect(claimed.single.entry.lastError, '550 mailbox unavailable');
-      expect(scheduled.claimFailures(), isEmpty);
+      expect(failed.claim(), isEmpty);
+      failAll();
+      final claimed = failed.claim();
+      expect(claimed, hasLength(2));
+      expect(claimed.first.lastError, '550 mailbox unavailable');
+      expect(failed.claim(), isEmpty);
+
+      // Tried again and failed again: reported again, once.
+      failed.retry(claimed.last);
+      expect(store.outbox.byId(claimed.last.id)!.state, OutboxState.pending);
+      expect(failed.claim(), isEmpty);
+      store.outbox.markFailed(claimed.last.id, '550 still unavailable');
+      expect(failed.claim().single.id, claimed.last.id);
+      expect(failed.claim(), isEmpty);
+    });
+
+    test('a failed message goes back to compose with its content', () {
+      sender.send(
+        Draft(
+          accountId: alice.id,
+          to: [a('bob@x.example', 'Bob')],
+          cc: [a('carol@x.example')],
+          bcc: [a('dave@x.example')],
+          subject: 'Trip photos',
+          body: 'Here they are.',
+          attachments: [
+            DraftAttachment(
+              fileName: 'beach.jpg',
+              mimeType: 'image/jpeg',
+              bytes: Uint8List.fromList([1, 2, 3]),
+            ),
+          ],
+        ),
+        now: now,
+      );
+      final entry = store.outbox.sends().single;
+      expect(failed.edit(entry), isNull, reason: 'not failed');
+
+      failAll();
+      final draft = failed.edit(store.outbox.sends().single)!;
+      expect(draft.id, isNotNull, reason: 'saved on the device');
+      expect(draft.to.single.address, 'bob@x.example');
+      expect(draft.cc.single.address, 'carol@x.example');
+      expect(draft.bcc.single.address, 'dave@x.example');
+      expect(draft.subject, 'Trip photos');
+      expect(draft.body, 'Here they are.');
+      expect(draft.attachments.single.fileName, 'beach.jpg');
+      expect(draft.attachments.single.bytes, [1, 2, 3]);
+      expect(store.outbox.sends(), isEmpty);
+      expect(store.drafts.byId(draft.id!), isNotNull);
     });
   });
 

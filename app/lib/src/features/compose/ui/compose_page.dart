@@ -2,14 +2,18 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mail_ai/mail_ai.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_store/mail_store.dart' show AccountId, SignOff;
 
 import '../../../core/state/validation.dart';
 import '../../../core/text/mail_text.dart';
+import '../../../core/text/problem_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
@@ -19,6 +23,7 @@ import '../../inbox/ui/mail_shell.dart';
 import '../../organise/ui/follow_up_sheet.dart';
 import '../state/compose_controller.dart';
 import '../state/compose_fields.dart';
+import '../state/send_warnings.dart';
 import '../state/writing_hints.dart';
 import 'recipient_field.dart';
 import 'send_later_sheet.dart';
@@ -27,7 +32,9 @@ import 'writing_hint_line.dart';
 import 'writing_sheet.dart';
 
 /// The compose window. Closing it keeps the draft (in the Drafts folder);
-/// it returns a [ComposeResult] to whoever opened it.
+/// it returns a [ComposeResult] to whoever opened it. Ctrl+Enter (Cmd+Enter
+/// on a Mac) sends as the Send button does; Esc closes as Close does,
+/// once open suggestions or menus have taken their own Esc.
 final class ComposePage extends StatefulWidget {
   const ComposePage({
     super.key,
@@ -59,37 +66,126 @@ final class _ComposePageState extends State<ComposePage> {
     text: widget.controller.draft.quote,
   );
   final _bodyFocus = FocusNode();
+  final _scroll = ScrollController();
   final _signOffMenu = MenuController();
 
   ComposeController get _c => widget.controller;
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    // The app hidden, paused or about to end: the last edits are saved now.
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed) _c.flush();
+      },
+    );
     // Replies start above the quote.
     _body.selection = const TextSelection.collapsed(offset: 0);
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _c.flush();
     _subject.dispose();
     _body.dispose();
     _quote.dispose();
     _bodyFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   void _close() => Navigator.of(context).pop(_c.close());
 
-  void _send() {
+  /// Keys act only while this window is on top: not under a dialog, and
+  /// not again while it closes.
+  void _fromKeys(VoidCallback action) {
+    if (ModalRoute.isCurrentOf(context) ?? true) action();
+  }
+
+  static const _sendKeys = [
+    SingleActivator(
+      LogicalKeyboardKey.enter,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.enter,
+      meta: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.numpadEnter,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.numpadEnter,
+      meta: true,
+      includeRepeats: false,
+    ),
+  ];
+
+  Future<void> _send() async {
+    if (!_c.readyToSend()) {
+      _showProblems();
+      return;
+    }
+    if (!await _confirmWarnings() || !mounted) return;
     final result = _c.send();
     if (result != null) Navigator.of(context).pop(result);
+  }
+
+  /// What stops the message sits at the top of the header, which may be
+  /// scrolled away: it comes back into view.
+  void _showProblems() {
+    if (!_scroll.hasClients || _scroll.offset == 0) return;
+    if (CitusMotion.reduced(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(
+        0,
+        duration: CitusMotion.medium,
+        curve: CitusMotion.standard,
+      );
+    }
+  }
+
+  /// Asks once about likely slips; true to send (also when there are none).
+  Future<bool> _confirmWarnings() async {
+    final warnings = _c.sendWarnings;
+    if (warnings.isEmpty) return true;
+    return confirmDialog(
+      context,
+      title: warnings.length == 1
+          ? switch (warnings.single) {
+              SendWarning.noSubject => 'Send without a subject?',
+              SendWarning.noAttachment => 'Send without an attachment?',
+            }
+          : 'Send this message?',
+      message: [
+        for (final w in warnings)
+          switch (w) {
+            SendWarning.noSubject => 'It has no subject.',
+            SendWarning.noAttachment =>
+              'It mentions an attachment, but nothing is attached.',
+          },
+      ].join('\n'),
+      confirm: 'Send anyway',
+    );
   }
 
   /// "Send later": choose a time, then it waits in the Outbox. From the
   /// late-hour hint, 8:00 in the morning their time comes first.
   Future<void> _sendLater([LocalTimeHint? hint]) async {
-    if (!_c.readyToSend()) return;
+    if (!_c.readyToSend()) {
+      _showProblems();
+      return;
+    }
+    if (!await _confirmWarnings() || !mounted) return;
     final at = await SendLaterSheet.pick(
       context,
       suggested: hint == null
@@ -199,28 +295,34 @@ final class _ComposePageState extends State<ComposePage> {
     final refused = <String>[];
     var total = _c.draft.attachmentBytes;
     for (final file in files) {
-      // The size first: a file too large to send is never read.
-      switch (ComposeFields.attachment(
-        file.name,
-        await file.length(),
-        alreadyAttached: total,
-      )) {
-        case Invalid(:final reason):
-          refused.add(reason);
-        case Valid(value: final name):
-          final bytes = await file.readAsBytes();
-          total += bytes.length;
-          added.add(
-            DraftAttachment(
-              fileName: name,
-              mimeType: _mimeType(name),
-              bytes: bytes,
-            ),
-          );
+      // Removed, not allowed, or a cloud file that won't download.
+      try {
+        // The size first: a file too large to send is never read.
+        switch (ComposeFields.attachment(
+          file.name,
+          await file.length(),
+          alreadyAttached: total,
+        )) {
+          case Invalid(:final reason):
+            refused.add(reason);
+          case Valid(value: final name):
+            final bytes = await file.readAsBytes();
+            total += bytes.length;
+            added.add(
+              DraftAttachment(
+                fileName: name,
+                mimeType: _mimeType(name),
+                bytes: bytes,
+              ),
+            );
+        }
+      } on Exception catch (error) {
+        refused.add(problemText('Couldn\'t read ${file.name}.', error));
       }
     }
     if (!mounted) return;
     setState(() => _attachProblem = refused.isEmpty ? null : refused.join(' '));
+    if (refused.isNotEmpty) _showProblems();
     if (added.isNotEmpty) _c.addAttachments(added);
   }
 
@@ -263,8 +365,28 @@ final class _ComposePageState extends State<ComposePage> {
     ComposeProblem.accountMissing => 'Choose the account to send from.',
   };
 
+  // Esc reaches the window only once suggestions, menus and the text
+  // toolbar inside have let it pass.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      DismissIntent: CallbackAction<DismissIntent>(
+        onInvoke: (_) {
+          _fromKeys(_close);
+          return null;
+        },
+      ),
+    },
+    child: CallbackShortcuts(
+      bindings: {
+        for (final keys in _sendKeys)
+          keys: () => _fromKeys(() => unawaited(_send())),
+      },
+      child: _window(context),
+    ),
+  );
+
+  Widget _window(BuildContext context) {
     final theme = Theme.of(context);
     return PopScope(
       canPop: false,
@@ -404,9 +526,10 @@ final class _ComposePageState extends State<ComposePage> {
                   ],
                 ),
               );
-              // On a wide window the fields stay a readable column in the
-              // middle; the toolbar keeps the full width.
-              final fields = Column(
+              // The header (From, To, Cc, Bcc, Subject, notices) scrolls
+              // with the text: many recipients, large text or the keyboard
+              // never squeeze the text out of sight.
+              final header = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (accounts.length > 1)
@@ -543,62 +666,67 @@ final class _ComposePageState extends State<ComposePage> {
                         ],
                       ),
                     ),
-                  Expanded(
-                    // What the user writes, then the sign-off, then the
-                    // quote of a reply; the space below focuses the text.
-                    child: CustomScrollView(
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          sliver: SliverList.list(
-                            children: [
-                              TextField(
-                                controller: _body,
-                                focusNode: _bodyFocus,
-                                autofocus: draft.to.isNotEmpty,
-                                onChanged: _c.setBody,
-                                minLines: 4,
-                                maxLines: null,
-                                keyboardType: TextInputType.multiline,
-                                textAlignVertical: TextAlignVertical.top,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  height: 1.45,
-                                ),
-                                decoration: CitusmailTheme.bareField(
-                                  hintText: 'Write your message',
-                                ),
-                              ),
-                              _SignOffBlock(
-                                menu: _signOffMenu,
-                                signOff: draft.signOff,
-                                signOffs: _c.signOffs,
-                                onSelected: _pickSignOff,
-                              ),
-                              if (_quote.text.isNotEmpty)
-                                TextField(
-                                  key: const ValueKey('compose-quote'),
-                                  controller: _quote,
-                                  onChanged: _c.setQuote,
-                                  maxLines: null,
-                                  keyboardType: TextInputType.multiline,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    height: 1.45,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  decoration: CitusmailTheme.bareField(),
-                                ),
-                            ],
+                ],
+              );
+              // On a wide window the fields stay a readable column in the
+              // middle; the toolbar keeps the full width. Below the header:
+              // what the user writes, then the sign-off, then the quote of
+              // a reply; the space below focuses the text.
+              final fields = CustomScrollView(
+                key: const ValueKey('compose-scroll'),
+                controller: _scroll,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.manual,
+                slivers: [
+                  SliverToBoxAdapter(child: header),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverList.list(
+                      children: [
+                        TextField(
+                          controller: _body,
+                          focusNode: _bodyFocus,
+                          autofocus: draft.to.isNotEmpty,
+                          onChanged: _c.setBody,
+                          minLines: 4,
+                          maxLines: null,
+                          keyboardType: TextInputType.multiline,
+                          textAlignVertical: TextAlignVertical.top,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            height: 1.45,
+                          ),
+                          decoration: CitusmailTheme.bareField(
+                            hintText: 'Write your message',
                           ),
                         ),
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _bodyFocus.requestFocus,
-                            child: const SizedBox(height: 48),
-                          ),
+                        _SignOffBlock(
+                          menu: _signOffMenu,
+                          signOff: draft.signOff,
+                          signOffs: _c.signOffs,
+                          onSelected: _pickSignOff,
                         ),
+                        if (_quote.text.isNotEmpty)
+                          TextField(
+                            key: const ValueKey('compose-quote'),
+                            controller: _quote,
+                            onChanged: _c.setQuote,
+                            maxLines: null,
+                            keyboardType: TextInputType.multiline,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              height: 1.45,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            decoration: CitusmailTheme.bareField(),
+                          ),
                       ],
+                    ),
+                  ),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _bodyFocus.requestFocus,
+                      child: const SizedBox(height: 48),
                     ),
                   ),
                 ],

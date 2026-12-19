@@ -13,6 +13,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -293,10 +294,13 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
   );
 
   Widget _body(BuildContext context) => switch (_model.state) {
-    // As before, a first load that failed leaves the page looking.
-    Loading() || LoadFailed() => const SkeletonRows(
+    Loading() => const SkeletonRows(
       label: 'Looking through your mail…',
       maxWidth: 820,
+    ),
+    LoadFailed(:final reason) => LoadFailedView(
+      reason: reason,
+      onRetry: _model.load,
     ),
     Loaded() => _senders(context),
   };

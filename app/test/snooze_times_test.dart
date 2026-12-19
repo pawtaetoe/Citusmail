@@ -142,4 +142,17 @@ void main() {
     expect(describe(DateTime(2026, 11, 14, 8)), 'Nov 14, 8:00');
     expect(describe(DateTime(2027, 2, 1, 8)), 'Feb 1 2027, 8:00');
   });
+
+  test('describing a time across a clock change', () {
+    // Saturday 7 March 2026, the eve of US summer time.
+    final now = DateTime(2026, 3, 7, 23);
+    String describe(DateTime t) => SnoozeTimes.describe(
+      t,
+      now: now,
+      time: (t) => '${t.hour}:${t.minute.toString().padLeft(2, '0')}',
+    );
+    expect(describe(DateTime(2026, 3, 8, 8)), 'Tomorrow 8:00');
+    expect(describe(DateTime(2026, 3, 9, 8)), 'Mon 8:00');
+    expect(describe(DateTime(2026, 3, 14, 8)), 'Mar 14, 8:00');
+  });
 }

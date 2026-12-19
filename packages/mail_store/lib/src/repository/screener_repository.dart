@@ -11,6 +11,7 @@ import '../model/message.dart';
 import 'app_data_sync_repository.dart';
 import 'message_repository.dart';
 import 'section_sql.dart';
+import 'sender_domain.dart';
 import 'synced_preferences.dart';
 
 /// What a Screener decision names: one address, or everyone at a domain
@@ -347,11 +348,12 @@ final class ScreenerRepository {
       'from_address = ? COLLATE NOCASE',
       [value],
     ),
-    // Domains are [a-z0-9.-] (see BlockedSender.normalize): safe in LIKE.
+    // The domain and its subdomains: per folder, one range of an index.
     ScreenerKind.domain => SectionSql.refresh(
       _db,
-      'from_domain = ? OR from_domain LIKE ?',
-      [value, '%.$value'],
+      'mailbox_id IN (SELECT id FROM mailboxes) '
+      'AND from_domain_reversed >= ? AND from_domain_reversed < ?',
+      SenderDomain.range(value),
     ),
   };
 

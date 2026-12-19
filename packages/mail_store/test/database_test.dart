@@ -511,6 +511,55 @@ void main() {
       );
     });
 
+    test('version 21 mail gets its reversed sender domain', () {
+      openAt(21)
+        ..execute(
+          'INSERT INTO messages (id, mailbox_id, uid, received_at, from_address, from_domain) VALUES '
+          "(1, 1, 1, 0, 'ana@news.shop.example', 'news.shop.example'), "
+          "(2, 1, 2, 0, 'bo@shop.example', 'shop.example'), "
+          "(3, 1, 3, 0, 'no-at-sign', NULL), "
+          "(4, 1, 4, 0, 'cy@shop.example', 'shop.example')",
+        )
+        ..close();
+      temp.store = MailStore.open(temp.path, temp.key);
+      final db = temp.store.database;
+      expect(
+        db
+            .select(
+              'SELECT id, from_address, from_domain, from_domain_reversed FROM messages ORDER BY id',
+            )
+            .map((r) => [for (final v in r.values) v]),
+        [
+          [
+            1,
+            'ana@news.shop.example',
+            'news.shop.example',
+            'elpmaxe.pohs.swen.',
+          ],
+          [2, 'bo@shop.example', 'shop.example', 'elpmaxe.pohs.'],
+          [3, 'no-at-sign', null, null],
+          [4, 'cy@shop.example', 'shop.example', 'elpmaxe.pohs.'],
+        ],
+      );
+      expect(
+        db.select(
+          "SELECT name FROM sqlite_master WHERE name = 'messages_by_mailbox_domain'",
+        ),
+        hasLength(1),
+      );
+      expect(
+        db.select("SELECT name FROM sqlite_temp_master WHERE type = 'table'"),
+        isEmpty,
+      );
+      final account = temp.store.accounts.all().single;
+      expect(
+        temp.store.messages
+            .inboxFromDomain(account.id, 'shop.example')
+            .map((m) => m.uid),
+        [4, 2, 1],
+      );
+    });
+
     test('a failing migration rolls back completely', () {
       temp.store.close();
       final broken = [

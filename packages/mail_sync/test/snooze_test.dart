@@ -136,7 +136,9 @@ void main() {
       expect(back.messages.single.message.subject, 'Proposal draft');
       expect(back.messages.single.message.flags.seen, isFalse);
       expect(back.messages.single.message.backFromSnooze, isTrue);
-      expect(back.accountIds, {phone.account.id});
+      expect(back.mailboxesByAccount, {
+        phone.account.id: {m.mailboxId},
+      });
       final queued = phone.store.outbox.all(phone.account.id).single.action;
       expect(queued, isA<SetFlagsAction>());
       expect((queued as SetFlagsAction).remove, [r'\Seen']);

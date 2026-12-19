@@ -121,8 +121,11 @@ class _SetupPageState extends State<SetupPage> {
   Future<void> _back(SetupState state) async {
     switch (state) {
       // A check is running: wait for its answer.
-      case Discovering() || Verifying() || SigningIn() || SetupDone():
+      case Discovering() || Verifying() || SetupDone():
         return;
+      // Waiting for the browser: stop and step back.
+      case SigningIn():
+        widget.controller.cancelSignIn();
       // A step back inside the guide; out of it from its intro.
       case SettingUpGmail(:final guide):
         if (guide.connecting) return;
@@ -221,6 +224,7 @@ class _SetupPageState extends State<SetupPage> {
           text:
               'Sign in on ${provider.name}\'s page in your browser, then come back '
               'here.',
+          onCancel: controller.cancelSignIn,
         ),
         Discovering(:final step) => _Busy(
           key: const ValueKey('discovering'),
@@ -834,9 +838,12 @@ class _OwnClientFormState extends State<_OwnClientForm> {
 }
 
 class _Busy extends StatelessWidget {
-  const _Busy({super.key, required this.text});
+  const _Busy({super.key, required this.text, this.onCancel});
 
   final String text;
+
+  /// Shown as a Cancel button when the wait can be stopped.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -845,6 +852,14 @@ class _Busy extends StatelessWidget {
       const CircularProgressIndicator(),
       const SizedBox(height: 24),
       Text(text, textAlign: TextAlign.center),
+      if (onCancel case final cancel?) ...[
+        const SizedBox(height: 24),
+        CitusButton(
+          variant: CitusButtonVariant.outline,
+          onPressed: cancel,
+          child: const Text('Cancel'),
+        ),
+      ],
     ],
   );
 }

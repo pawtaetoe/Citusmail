@@ -9,9 +9,11 @@ import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_view/mail_view.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -81,7 +83,7 @@ final class CalendarView extends StatefulWidget {
     builder: (context) => CitusDialog(
       title: const Text('What is on the calendar?'),
       description:
-          'Everything with a date that Citusmail found in your mail, on this '
+          'Everything with a date that $appName found in your mail, on this '
           'device: flights, trains and hotel stays from Trips, appointments, '
           'and tickets, tours, meetings and interviews from Events.\n\n'
           'Times are yours when the email gives an exact time; a flight or a '
@@ -153,9 +155,13 @@ final class _CalendarViewState extends State<CalendarView> {
     child: ListenableBuilder(
       listenable: _model,
       builder: (context, _) => switch (_model.state) {
-        Loading() || LoadFailed() => const SkeletonRows(
+        Loading() => const SkeletonRows(
           label: 'Putting the calendar together…',
           maxWidth: PageScaffold.width,
+        ),
+        LoadFailed(:final reason) => LoadFailedView(
+          reason: reason,
+          onRetry: _model.load,
         ),
         Loaded() => Stack(
           children: [
@@ -594,8 +600,12 @@ final class _MonthGrid extends StatelessWidget {
     this.itemsOn,
   });
 
-  /// A day's height on a phone.
-  static const phoneCellHeight = 40.0;
+  /// A day's height on a phone: a full 48dp touch target, as the seven
+  /// columns are narrow.
+  static const phoneCellHeight = 48.0;
+
+  /// The weekday letters' row (not something to tap).
+  static const _weekdayHeight = 40.0;
 
   final DateTime month;
 
@@ -698,7 +708,7 @@ final class _MonthGrid extends StatelessWidget {
                   for (final w in _weekdays)
                     SizedBox(
                       width: width,
-                      height: phoneCellHeight,
+                      height: _weekdayHeight,
                       // Over the day numbers: centred, or at the
                       // start of each wide day.
                       child: Align(
@@ -787,6 +797,8 @@ final class _DayCell extends StatelessWidget {
     );
     final label =
         '${material.formatFullDate(day)}'
+        // Today is marked only by a border: say it.
+        '${isToday ? ', today' : ''}'
         '${switch (items?.length) {
           null => busy ? ', something on' : '',
           0 => '',
