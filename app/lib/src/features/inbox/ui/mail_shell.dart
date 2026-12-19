@@ -205,25 +205,41 @@ final class _MailShellState extends State<MailShell> {
     );
   }
 
-  /// A short notice at the bottom; with [undo], an Undo button.
+  /// A short notice at the bottom; with [undo], an Undo button (also on
+  /// Z and Ctrl+Z while it shows).
   void _notice(String text, {VoidCallback? undo}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undo == null
-            ? SnackBar(
-                content: Text(text),
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 3),
-              )
-            : undoSnackBar(
-                content: Text(text),
-                onUndo: undo,
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 5),
-              ),
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (undo == null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(text),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
       );
+      return;
+    }
+    final shown = messenger.showSnackBar(
+      undoSnackBar(
+        content: Text(text),
+        onUndo: undo,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+      ),
+    );
+    void byKey() {
+      _controller.undoNotice = null;
+      shown.close();
+      undo();
+    }
+
+    _controller.undoNotice = byKey;
+    unawaited(
+      shown.closed.then((_) {
+        if (_controller.undoNotice == byKey) _controller.undoNotice = null;
+      }),
+    );
   }
 
   /// A message that could not be sent; [open] takes it back to compose.

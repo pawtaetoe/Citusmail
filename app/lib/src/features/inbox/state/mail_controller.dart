@@ -327,6 +327,10 @@ final class MailController {
   /// Tells the user something; with [undo], offers to take it back.
   void Function(String message, {VoidCallback? undo})? onNotice;
 
+  /// The Undo of the notice on screen, while it offers one (set by the
+  /// screen that shows notices): Z and Ctrl+Z press it.
+  VoidCallback? undoNotice;
+
   /// What the focused controllers call to tell the user something.
   void _notify(String message, {VoidCallback? undo}) =>
       onNotice?.call(message, undo: undo);

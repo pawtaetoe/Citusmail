@@ -432,6 +432,112 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   });
 
+  List<String?> inbox() => [
+    for (final m in store.messages.list(const MessageQuery.inbox())) m.subject,
+  ];
+
+  MailController shellController(WidgetTester tester) =>
+      tester.widget<MessageTile>(find.byType(MessageTile).first).controller;
+
+  testWidgets('keyboard: a held E archives once; a held J keeps moving', (
+    tester,
+  ) async {
+    await show(tester, const Size(1400, 900));
+    await tester.tap(find.text('Lunch?'));
+    await settle(tester);
+    final before = inbox().length;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyE);
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyE);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyE);
+    await tester.pump();
+    expect(inbox(), hasLength(before - 1));
+    expect(inbox(), isNot(contains('Lunch?')));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ);
+    await settle(tester);
+    final first = shellController(tester).selected;
+    expect(first, isNotNull);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyJ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+    await settle(tester);
+    final next = shellController(tester).selected;
+    expect(next, isNotNull);
+    expect(next!.id, isNot(first!.id));
+  });
+
+  testWidgets('keyboard: Enter opens the row in focus, numpad Enter too', (
+    tester,
+  ) async {
+    await show(tester, const Size(1400, 900));
+    // No row in focus: numpad Enter opens the first, as Enter does.
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+    await settle(tester);
+    final first = shellController(tester).selected;
+    expect(first, isNotNull);
+    expect(first!.subject, isNot('Lunch?'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    for (final (subject, key) in [
+      ('Lunch?', LogicalKeyboardKey.enter),
+      ('Hello there', LogicalKeyboardKey.numpadEnter),
+    ]) {
+      Focus.of(tester.element(find.text(subject))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+      expect(shellController(tester).selected?.subject, subject);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+    }
+  });
+
+  testWidgets('keyboard: Z and Ctrl+Z undo, while Undo shows', (tester) async {
+    await show(tester, const Size(1400, 900));
+    for (final ctrl in [false, true]) {
+      await tester.tap(find.text('Lunch?'));
+      await settle(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.pump();
+      expect(find.text('Archived'), findsOneWidget);
+      expect(inbox(), isNot(contains('Lunch?')));
+      if (ctrl) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      if (ctrl) await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(inbox(), contains('Lunch?'), reason: 'ctrl: $ctrl');
+      expect(find.text('Archived'), findsNothing);
+      expect(shellController(tester).undoNotice, isNull);
+    }
+
+    // Once Undo is gone, Z does nothing.
+    await tester.tap(find.text('Lunch?'));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Archived'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.pump();
+    expect(inbox(), isNot(contains('Lunch?')));
+  });
+
+  testWidgets('keyboard: letters work with Caps Lock on', (tester) async {
+    await show(tester, const Size(1400, 900));
+    await tester.tap(find.text('Lunch?'));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE, character: 'E');
+    await tester.pump();
+    expect(find.text('Archived'), findsOneWidget);
+    expect(inbox(), isNot(contains('Lunch?')));
+  });
+
   testWidgets('without a Trash folder, delete asks first: it is for good', (
     tester,
   ) async {

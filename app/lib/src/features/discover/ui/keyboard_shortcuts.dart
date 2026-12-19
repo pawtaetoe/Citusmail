@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -41,23 +42,39 @@ final class MailKeyboardShortcuts extends StatelessWidget {
   /// "Add account" in the command bar.
   final VoidCallback? onAddAccount;
 
-  static const shortcuts = [
-    _Shortcut('J / K', 'Next / previous message'),
-    _Shortcut('Enter', 'Open the first message'),
-    _Shortcut('Space', 'Peek at the message in focus (it stays unread)'),
-    _Shortcut('Esc', 'Close the message, or cancel the selection'),
-    _Shortcut('E', 'Archive'),
-    _Shortcut('# or Delete', 'Move to Trash'),
-    _Shortcut('V', 'Move to folder'),
-    _Shortcut('B', 'Snooze, or change the snooze time'),
-    _Shortcut('S', 'Pin or unpin'),
-    _Shortcut('U', 'Mark as read or unread'),
-    _Shortcut('X', 'Select the open message'),
-    _Shortcut('R / A / F', 'Reply / Reply all / Forward'),
-    _Shortcut('C', 'New message'),
-    _Shortcut('/', 'Search'),
-    _Shortcut('?', 'These shortcuts'),
+  static final shortcuts = [
+    const _Shortcut('J / K', 'Next / previous message'),
+    const _Shortcut('Enter', 'Open the message in focus, or the first'),
+    const _Shortcut('Space', 'Peek at the message in focus (it stays unread)'),
+    const _Shortcut('Esc', 'Close the message, or cancel the selection'),
+    const _Shortcut('E', 'Archive'),
+    const _Shortcut('# or Delete', 'Move to Trash'),
+    _Shortcut('Z or ${_mac ? 'Cmd' : 'Ctrl'}+Z', 'Undo, while Undo shows'),
+    const _Shortcut('V', 'Move to folder'),
+    const _Shortcut('B', 'Snooze, or change the snooze time'),
+    const _Shortcut('S', 'Pin or unpin'),
+    const _Shortcut('U', 'Mark as read or unread'),
+    const _Shortcut('X', 'Select the open message'),
+    const _Shortcut('R / A / F', 'Reply / Reply all / Forward'),
+    const _Shortcut('C', 'New message'),
+    const _Shortcut('/', 'Search'),
+    const _Shortcut('?', 'These shortcuts'),
   ];
+
+  static bool get _mac => defaultTargetPlatform == TargetPlatform.macOS;
+
+  /// Z, or Ctrl+Z (Cmd+Z on a Mac); not Shift, which is Redo elsewhere.
+  static bool _isUndo(KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.keyZ) {
+      return false;
+    }
+    final k = HardwareKeyboard.instance;
+    if (k.isAltPressed || k.isShiftPressed) return false;
+    final ctrl = k.isControlPressed;
+    final meta = k.isMetaPressed;
+    if (!ctrl && !meta) return true;
+    return _mac ? meta && !ctrl : ctrl && !meta;
+  }
 
   /// Whether a text field has the keyboard (then keys are text).
   static bool _typing() {
@@ -77,14 +94,25 @@ final class MailKeyboardShortcuts extends StatelessWidget {
       return KeyEventResult.handled;
     }
     if (_typing()) return KeyEventResult.ignored;
+    if (_isUndo(event)) {
+      final undo = controller.undoNotice;
+      if (undo == null) return KeyEventResult.ignored;
+      undo();
+      return KeyEventResult.handled;
+    }
     final keys = HardwareKeyboard.instance;
     if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed) {
       return KeyEventResult.ignored;
     }
+    // Caps Lock gives 'E' for e: the letters match either way (Shift+E
+    // stays free).
+    final character = keys.isShiftPressed
+        ? event.character
+        : event.character?.toLowerCase();
     final c = controller;
     final targets = c.targets;
     final reader = c.reader.value;
-    final handled = switch ((event.logicalKey, event.character)) {
+    final handled = switch ((event.logicalKey, character)) {
       (LogicalKeyboardKey.escape, _) => () {
         if (c.selecting) {
           c.clearSelection();
@@ -92,7 +120,8 @@ final class MailKeyboardShortcuts extends StatelessWidget {
           c.closeMessage();
         }
       },
-      (LogicalKeyboardKey.enter, _) when c.selected == null =>
+      (LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter, _)
+          when c.selected == null =>
         () => c.openNext(),
       (LogicalKeyboardKey.delete, _) => _delete,
       (_, 'j') => () => c.openNext(),
@@ -120,6 +149,11 @@ final class MailKeyboardShortcuts extends StatelessWidget {
       _ => null,
     };
     if (handled == null) return KeyEventResult.ignored;
+    // A held key repeats only moving: a held E must not archive message
+    // after message (each one opens, and so is read, as the last goes).
+    if (event is KeyRepeatEvent && character != 'j' && character != 'k') {
+      return KeyEventResult.handled;
+    }
     handled();
     return KeyEventResult.handled;
   }

@@ -219,10 +219,14 @@ final class _MessageTileState extends State<MessageTile> {
           onExit: (_) => setState(() => _hovered = false),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            // Space peeks; Enter opens, as a tap does.
+            // Space peeks; Enter opens this row, as a tap does (not the
+            // first row, as the mail shortcuts' Enter would).
             child: Shortcuts(
               shortcuts: const {
                 SingleActivator(LogicalKeyboardKey.space): _PeekIntent(),
+                SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                SingleActivator(LogicalKeyboardKey.numpadEnter):
+                    ActivateIntent(),
               },
               child: Actions(
                 actions: {
