@@ -86,7 +86,14 @@ final class FolderController {
         RuleField.subject => 'Enter some text.',
       };
     }
-    if (includeExisting) _worker.requestSync(mailbox.accountId);
+    if (includeExisting) {
+      // The rule moves inbox mail on the inbox's next sync.
+      final inbox = _store.mailboxes.inbox(mailbox.accountId);
+      _worker.requestSync(
+        mailbox.accountId,
+        mailboxIds: {?inbox?.id, mailbox.id},
+      );
+    }
     return null;
   }
 

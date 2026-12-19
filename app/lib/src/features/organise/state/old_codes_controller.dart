@@ -53,9 +53,7 @@ final class OldCodesController {
       return;
     }
     for (final receipt in done.receipts) {
-      for (final id in receipt.accountIds) {
-        _worker.syncAt(id, receipt.undoUntil);
-      }
+      _worker.syncFoldersAt(receipt.mailboxesByAccount, receipt.undoUntil);
     }
     _refresh();
     _notify(

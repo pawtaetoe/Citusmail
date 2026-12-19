@@ -147,9 +147,7 @@ final class SnoozeController {
     try {
       final back = SnoozeWaker(_store, _services.actions).wake(now: now);
       if (!back.isEmpty) {
-        for (final id in back.accountIds) {
-          _services.worker.requestSync(id);
-        }
+        _services.worker.requestFolderSync(back.mailboxesByAccount);
         _refresh();
         onBackFromSnooze?.call(back);
       }

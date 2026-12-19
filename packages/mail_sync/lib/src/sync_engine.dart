@@ -772,15 +772,16 @@ final class SyncEngine {
   /// comes out of its undo delay, or a "Send later" message is due), as
   /// the user's work ([replayNow]), then syncs it: the message goes out
   /// then rather than at the next periodic sync, and without waiting for
-  /// a sync under way.
-  void syncAt(AccountId accountId, DateTime at) {
+  /// a sync under way. Only [mailboxIds] sync when given (the folders
+  /// the change touched), else every folder.
+  void syncAt(AccountId accountId, DateTime at, {Set<MailboxId>? mailboxIds}) {
     final delay = at.difference(DateTime.now());
     _scheduled.add(
       Timer(delay.isNegative ? Duration.zero : delay, () {
         if (_stop == null) return;
         unawaited(() async {
           await replayNow(accountId);
-          await syncAccount(accountId);
+          await syncAccount(accountId, mailboxIds: mailboxIds);
         }());
       }),
     );

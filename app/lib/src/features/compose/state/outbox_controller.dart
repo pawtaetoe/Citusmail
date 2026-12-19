@@ -50,7 +50,7 @@ final class OutboxController {
 
   void retrySend(OutboxEntry entry) {
     _failed.retry(entry);
-    _services.worker.requestSync(entry.accountId);
+    _services.worker.requestFolderSync(_store.foldersOfQueued([entry.id]));
     _refresh();
   }
 
@@ -122,7 +122,10 @@ final class OutboxController {
       _notify(_tooLate);
       return;
     }
-    _services.worker.syncAt(pending.accountId, pending.undoUntil);
+    _services.worker.syncFoldersAt(
+      pending.mailboxesByAccount,
+      pending.undoUntil,
+    );
     _notify(
       'Sending…',
       undo: () {
@@ -148,7 +151,10 @@ final class OutboxController {
     } on ArgumentError {
       // Its time has come meanwhile: send it.
       pending = _services.sender.send(draft, now: SendLaterTimes.clock());
-      _services.worker.syncAt(pending.accountId, pending.undoUntil);
+      _services.worker.syncFoldersAt(
+        pending.mailboxesByAccount,
+        pending.undoUntil,
+      );
     }
     if (from != null) {
       final sentAt = pending.scheduledFor ?? SendLaterTimes.clock();
@@ -222,7 +228,9 @@ final class OutboxController {
       _notify(_tooLate);
       return;
     }
-    _services.worker.requestSync(s.entry.accountId);
+    _services.worker.requestFolderSync(
+      _services.drafts.foldersOf(s.entry.accountId),
+    );
     _notify(
       outcome == DraftOutcome.savedToServer
           ? 'It won\'t be sent. It\'s in Drafts.'
@@ -232,9 +240,12 @@ final class OutboxController {
 
   /// A sync at the scheduled time (and on Android, a background check).
   void _armScheduled(PendingSend pending) {
-    _services.worker.syncAt(pending.accountId, pending.undoUntil);
+    _services.worker.syncFoldersAt(
+      pending.mailboxesByAccount,
+      pending.undoUntil,
+    );
     if (pending.scheduledFor case final at?) {
-      _services.worker.syncAt(pending.accountId, at);
+      _services.worker.syncFoldersAt(pending.mailboxesByAccount, at);
     }
     unawaited(BackgroundMail.checkWhenDue(_store));
   }

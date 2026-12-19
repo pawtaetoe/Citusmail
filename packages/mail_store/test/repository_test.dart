@@ -817,6 +817,59 @@ void main() {
       expect(due.last.data, [3]);
     });
 
+    test('the folders queued changes touch, per account', () {
+      final boxes = store.mailboxes.replaceAll(account.id, [
+        folder('INBOX'),
+        folder('Archive', use: 'Archive'),
+        folder('Trash', use: 'Trash'),
+      ]);
+      final [inbox, archive, trash] = [for (final b in boxes) b.id];
+      final other = temp.addAccount('bob@citusmail.test');
+      int queue(AccountId id, OutboxAction action) => store.outbox
+          .enqueue(id, action, data: action is SendAction ? Uint8List(1) : null)
+          .id;
+
+      final move = queue(
+        account.id,
+        MoveAction(
+          mailboxId: inbox,
+          uidValidity: 9,
+          uids: [1],
+          targetMailboxId: archive,
+        ),
+      );
+      final delete = queue(
+        account.id,
+        DeleteAction(mailboxId: archive, uidValidity: 9, uids: [2]),
+      );
+      // No Sent folder: the account is still named, so its queue goes.
+      final send = queue(
+        other.id,
+        SendAction(from: 'bob@citusmail.test', recipients: ['a@x.example']),
+      );
+      final flag = queue(
+        account.id,
+        SetFlagsAction(
+          mailboxId: inbox,
+          uidValidity: 9,
+          uids: [3],
+          add: [r'\Seen'],
+        ),
+      );
+
+      expect(store.foldersOfQueued([move]), {
+        account.id: {inbox, archive},
+      });
+      expect(store.foldersOfQueued([delete, send]), {
+        account.id: {archive, trash},
+        other.id: <MailboxId>{},
+      });
+      expect(store.foldersOfQueued([flag]), {
+        account.id: {inbox},
+      });
+      expect(store.foldersOfQueued(const []), isEmpty);
+    });
+
     test('retry later, give up, retry by hand, complete', () {
       final entry = store.outbox.enqueue(
         account.id,

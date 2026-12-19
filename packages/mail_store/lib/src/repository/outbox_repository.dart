@@ -142,6 +142,21 @@ final class OutboxRepository {
   /// The entry [id], if it is still queued.
   OutboxEntry? byId(int id) => _byId(id);
 
+  /// Those of the entries [ids] still queued (and readable).
+  List<OutboxEntry> byIds(Iterable<int> ids) {
+    final list = ids.toSet().toList(growable: false);
+    if (list.isEmpty) return const [];
+    return _db
+        .select(
+          'SELECT $_columns FROM outbox WHERE id IN '
+          '(${List.filled(list.length, '?').join(', ')})',
+          list,
+        )
+        .map(_tryFromRow)
+        .nonNulls
+        .toList(growable: false);
+  }
+
   /// Pending entries of an account whose retry time has come, oldest
   /// first. An entry that cannot be read is marked failed and skipped, so
   /// one corrupted entry never blocks the queue.

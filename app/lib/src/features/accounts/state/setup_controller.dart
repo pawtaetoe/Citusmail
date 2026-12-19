@@ -12,6 +12,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/text/problem_text.dart';
+import 'cancellable_sign_in.dart';
 import 'gmail_guide.dart';
 import 'google_sign_in.dart';
 
@@ -128,12 +129,6 @@ typedef FindHostingServerFn = Future<String?> Function(
   VerificationResult failure,
 );
 
-/// Signs in on a provider's page and returns the tokens.
-typedef OAuthSignInFn = Future<OAuthTokens> Function(
-  OAuthProvider provider,
-  String email,
-);
-
 /// Checks settings with an access token (XOAUTH2).
 typedef VerifyOAuthFn = Future<VerificationResult> Function(
   DiscoveredSettings settings,
@@ -194,6 +189,10 @@ final class SetupController extends ChangeNotifier {
 
   /// Stops a running [_oauthSignIn] (closes its browser wait).
   final void Function()? _cancelOAuthSignIn;
+  late final _browserSignIn = CancellableSignIn(
+    _oauthSignIn!,
+    _cancelOAuthSignIn,
+  );
   final VerifyOAuthFn? _verifyOAuth;
   final SaveOAuthFn? _saveOAuth;
   final OwnClientFn? _ownClient;
@@ -337,17 +336,18 @@ final class SetupController extends ChangeNotifier {
       EnteringOwnClient(:final provider) => EnteringOwnClient(provider),
       _ => const EnteringCredentials(),
     };
-    final generation = ++_signInGeneration;
     _set(SigningIn(provider));
     final OAuthTokens tokens;
     try {
       // Renewals must later use the same registration.
-      tokens = (await _oauthSignIn!(
+      tokens = (await _browserSignIn.run(
         provider,
         _email,
       )).issuedTo(provider.ownRegistration);
+    } on SignInCancelled {
+      // Cancelled while the browser was open: the late answer is dropped.
+      return;
     } on OAuthException catch (e) {
-      if (generation != _signInGeneration) return;
       return _set(
         EnteringCredentials(
           error: switch (e.problem) {
@@ -362,13 +362,10 @@ final class SetupController extends ChangeNotifier {
         ),
       );
     } on TimeoutException {
-      if (generation != _signInGeneration) return;
       return _set(
         const EnteringCredentials(error: 'Sign-in took too long. Try again.'),
       );
     }
-    // Cancelled while the browser was open: the late answer is dropped.
-    if (generation != _signInGeneration) return;
     final settings = DiscoveredSettings(
       email: _email,
       imap: ServerCandidate(
@@ -409,13 +406,10 @@ final class SetupController extends ChangeNotifier {
   /// before it. A late answer is ignored and no account is added.
   void cancelSignIn() {
     if (_state is! SigningIn) return;
-    _signInGeneration++;
-    _cancelOAuthSignIn?.call();
+    _browserSignIn.cancel();
     _set(_beforeSignIn);
   }
 
-  /// Bumped by each sign-in and by [cancelSignIn]; a stale one is dropped.
-  int _signInGeneration = 0;
   SetupState _beforeSignIn = const EnteringCredentials();
 
   SetupState _state = const EnteringCredentials();

@@ -307,11 +307,13 @@ final class _MailShellState extends State<MailShell> {
 
   static Reconnector _defaultReconnector(AppServices services) {
     const verifier = AccountVerifier();
+    final browser = OAuthBrowser(TokenClient(WebClient()));
     return Reconnector(
       verify: verifier.verify,
       verifyOAuth: (settings, token) =>
           verifier.verify(settings, token, oauth: true),
-      oauthSignIn: OAuthBrowser(TokenClient(WebClient())).signIn,
+      oauthSignIn: browser.signIn,
+      cancelOAuthSignIn: browser.cancel,
       readSecret: services.secrets.read,
       save: services.replaceSecret,
       ownClient: OwnOAuthClients(services.secrets).read,

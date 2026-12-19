@@ -82,6 +82,14 @@ final class DraftStore {
   bool hasDraftsFolder(AccountId accountId) =>
       _store.mailboxes.bySpecialUse(accountId, SpecialUse.drafts) != null;
 
+  /// The folders a draft change in [accountId] touches on the server:
+  /// all a sync after it needs to look at (its Drafts folder, if any).
+  Map<AccountId, Set<MailboxId>> foldersOf(AccountId accountId) => {
+    accountId: {
+      ?_store.mailboxes.bySpecialUse(accountId, SpecialUse.drafts)?.id,
+    },
+  };
+
   /// The drafts of [accountId] on the device, oldest first: for an
   /// account without a Drafts folder, every draft it keeps.
   List<Draft> keptOnDevice(AccountId accountId) => [

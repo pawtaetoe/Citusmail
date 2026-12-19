@@ -258,7 +258,9 @@ final class ComposeController extends ChangeNotifier {
       // The copy in the first account's Drafts folder goes now: saving
       // or sending only replaces copies in the account it goes from.
       services.drafts.discard(_draft.copyWith(clearId: true));
-      services.worker.requestSync(_draft.accountId);
+      services.worker.requestFolderSync(
+        services.drafts.foldersOf(_draft.accountId),
+      );
       next = next.copyWith(clearSaved: true);
     }
     _update(signOffChosen ? next : _withDefaultSignOff(next));
@@ -574,9 +576,12 @@ final class ComposeController extends ChangeNotifier {
     try {
       final pending = _sendOrSchedule(at);
       _finish();
-      services.worker.syncAt(pending.accountId, pending.undoUntil);
+      services.worker.syncFoldersAt(
+        pending.mailboxesByAccount,
+        pending.undoUntil,
+      );
       if (pending.scheduledFor case final due?) {
-        services.worker.syncAt(pending.accountId, due);
+        services.worker.syncFoldersAt(pending.mailboxesByAccount, due);
         unawaited(BackgroundMail.checkWhenDue(services.store));
       }
       final followUp = _remind(pending);
@@ -666,7 +671,9 @@ final class ComposeController extends ChangeNotifier {
         ? DraftOutcome.discarded
         : services.drafts.close(_draft);
     _finish();
-    services.worker.requestSync(_draft.accountId);
+    services.worker.requestFolderSync(
+      services.drafts.foldersOf(_draft.accountId),
+    );
     return ComposeClosed(outcome);
   }
 
@@ -674,7 +681,9 @@ final class ComposeController extends ChangeNotifier {
   ComposeResult discard() {
     services.drafts.discard(_draft);
     _finish();
-    services.worker.requestSync(_draft.accountId);
+    services.worker.requestFolderSync(
+      services.drafts.foldersOf(_draft.accountId),
+    );
     return const ComposeClosed(DraftOutcome.discarded);
   }
 

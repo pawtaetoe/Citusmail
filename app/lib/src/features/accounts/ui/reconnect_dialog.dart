@@ -11,6 +11,7 @@ import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../reader/ui/link_opener.dart';
+import '../state/cancellable_sign_in.dart';
 import '../state/reconnect.dart';
 import 'gmail_reconnect_page.dart';
 
@@ -68,7 +69,13 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
       _busy = true;
       _error = null;
     });
-    final error = await action();
+    final String? error;
+    try {
+      error = await action();
+    } on SignInCancelled {
+      // [_cancelSignIn] already stepped back.
+      return;
+    }
     if (!mounted) return;
     if (error == null) {
       Navigator.pop(context, true);
@@ -78,6 +85,15 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
         _error = error;
       });
     }
+  }
+
+  /// Waiting for the browser sign-in, which Cancel and Back stop.
+  bool get _signingIn => _busy && _account.usesOAuth;
+
+  /// Stops the browser sign-in and goes back to before it, as setup does.
+  void _cancelSignIn() {
+    widget.reconnector.cancelSignIn();
+    setState(() => _busy = false);
   }
 
   /// The account reconnects through the guided Gmail setup instead.
@@ -109,7 +125,7 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
     if (_guideOnly) return _guideDialog(context);
     final oauth = _account.usesOAuth;
     final appPassword = _known?.appPasswordUrl;
-    return CitusDialog(
+    final dialog = CitusDialog(
       title: Text(oauth ? 'Sign in again' : 'Update password'),
       width: 400,
       content: Column(
@@ -191,7 +207,9 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
       actions: [
         CitusButton(
           variant: CitusButtonVariant.outline,
-          onPressed: () => Navigator.pop(context, false),
+          onPressed: _signingIn
+              ? _cancelSignIn
+              : () => Navigator.pop(context, false),
           child: const Text('Cancel'),
         ),
         CitusButton(
@@ -203,6 +221,14 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
           child: Text(oauth ? 'Continue with $_providerName' : 'Save'),
         ),
       ],
+    );
+    // Back (or Escape) while the browser is open stops the sign-in only.
+    return PopScope(
+      canPop: !_signingIn,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _signingIn) _cancelSignIn();
+      },
+      child: dialog,
     );
   }
 

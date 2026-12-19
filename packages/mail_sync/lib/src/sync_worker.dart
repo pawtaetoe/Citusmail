@@ -143,10 +143,24 @@ final class SyncWorker {
   void reconnect() =>
       unawaited(_request(const _Reconnect()).catchError((Object _) => null));
 
-  /// Syncs the account at [at] (a delayed send becomes due then).
-  void syncAt(AccountId accountId, DateTime at) => unawaited(
-    _request(_SyncAt(accountId, at)).catchError((Object _) => null),
-  );
+  /// Syncs the account at [at] (a delayed send becomes due then): the
+  /// queued changes go to the server first, then [mailboxIds] sync, or
+  /// every folder.
+  void syncAt(AccountId accountId, DateTime at, {Set<MailboxId>? mailboxIds}) =>
+      unawaited(
+        _request(_SyncAt(accountId, at, mailboxIds))
+            .catchError((Object _) => null),
+      );
+
+  /// [requestSync] for each account's folders in [folders].
+  void requestFolderSync(Map<AccountId, Set<MailboxId>> folders) => folders
+      .forEach((id, mailboxIds) => requestSync(id, mailboxIds: mailboxIds));
+
+  /// [syncAt] for each account's folders in [folders].
+  void syncFoldersAt(Map<AccountId, Set<MailboxId>> folders, DateTime at) =>
+      folders.forEach(
+        (id, mailboxIds) => syncAt(id, at, mailboxIds: mailboxIds),
+      );
 
   /// Downloads the whole message the user opens into the store (with its
   /// attachments). Throws [BodyUnavailableException] or
@@ -438,8 +452,8 @@ Future<void> _workerMain(_Boot boot) async {
         engine.checkInboxes();
       case _Reconnect():
         engine.reconnect();
-      case _SyncAt(:final accountId, :final at):
-        engine.syncAt(accountId, at);
+      case _SyncAt(:final accountId, :final at, :final mailboxIds):
+        engine.syncAt(accountId, at, mailboxIds: mailboxIds);
       case _LoadBody(:final messageId, :final background, :final textOnly):
         await engine.loadBody(
           messageId,
@@ -744,10 +758,13 @@ final class _Reconnect extends _Command {
 }
 
 final class _SyncAt extends _Command {
-  const _SyncAt(this.accountId, this.at);
+  const _SyncAt(this.accountId, this.at, this.mailboxIds);
 
   final AccountId accountId;
   final DateTime at;
+
+  /// Null for every folder.
+  final Set<MailboxId>? mailboxIds;
 }
 
 final class _LoadBody extends _Command {

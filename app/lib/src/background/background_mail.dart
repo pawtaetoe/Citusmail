@@ -347,26 +347,27 @@ abstract final class BackgroundMail {
       timedOut = full.timedOut;
       // Still syncing (given up on): a sync asked for now would wait
       // behind it; the next check sends these changes.
-      Future<void> syncLater(AccountId accountId) async {
-        if (!timedOut.contains(accountId)) await engine.syncAccount(accountId);
+      Future<void> syncLater(Map<AccountId, Set<MailboxId>> folders) async {
+        for (final MapEntry(key: accountId, value: mailboxIds)
+            in folders.entries) {
+          if (!timedOut.contains(accountId)) {
+            await engine.syncAccount(accountId, mailboxIds: mailboxIds);
+          }
+        }
       }
 
       // Snoozed mail whose time came: back (unread, also on the server),
       // announced once.
       final back = SnoozeWaker(store, MailActions(store)).wake();
       await notifier?.announceBackFromSnooze(store, back);
-      for (final accountId in back.accountIds) {
-        await syncLater(accountId);
-      }
+      await syncLater(back.mailboxesByAccount);
       // Old codes leave the inbox (once agreed); the moves go to the
       // server right away.
       final tidied = CodeCleaner(
         store,
         MailActions(store),
       ).run(DateTime.now().toUtc());
-      for (final accountId in tidied?.accountIds ?? const <AccountId>{}) {
-        await syncLater(accountId);
-      }
+      await syncLater(tidied?.mailboxesByAccount ?? const {});
       // Deleted elsewhere, or too old by now: the tile lets go of it.
       await latestCode.update();
       await notifier?.remind(store);
@@ -509,14 +510,14 @@ abstract final class BackgroundMail {
       if (event is! AccountSynced) return;
       unawaited(latestCode.update());
       final tidied = cleaner.run(DateTime.now().toUtc());
-      for (final accountId in tidied?.accountIds ?? const <AccountId>{}) {
-        engine.requestSync(accountId);
-      }
+      (tidied?.mailboxesByAccount ?? const {}).forEach(
+        (id, mailboxIds) => engine.requestSync(id, mailboxIds: mailboxIds),
+      );
       final mail = tracker.claim(event.accountId);
       final back = snoozes.wake();
-      for (final accountId in back.accountIds) {
-        engine.requestSync(accountId);
-      }
+      back.mailboxesByAccount.forEach(
+        (id, mailboxIds) => engine.requestSync(id, mailboxIds: mailboxIds),
+      );
       // A reply ends a follow-up; no reply in time brings it back,
       // announced, or claimed with notifications off.
       unawaited(

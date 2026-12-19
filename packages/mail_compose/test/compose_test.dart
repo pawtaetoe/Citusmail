@@ -583,6 +583,14 @@ void main() {
       expect(sent.inReplyTo, [message.messageId]);
       expect(store.messages.byId(message.id)!.flags.answered, isTrue);
       expect(store.drafts.all(), isEmpty);
+      // All the sync after it looks at: Sent, Drafts and the original's.
+      final sentBox = store.mailboxes.bySpecialUse(alice.id, SpecialUse.sent);
+      expect(pending.mailboxesByAccount, {
+        alice.id: {sentBox!.id, drafts.id, message.mailboxId},
+      });
+      expect(DraftStore(store).foldersOf(alice.id), {
+        alice.id: {drafts.id},
+      });
     });
 
     test('asking for a read receipt: the standard header, and remembered', () {
