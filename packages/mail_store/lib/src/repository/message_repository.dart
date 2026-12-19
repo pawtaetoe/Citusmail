@@ -131,18 +131,20 @@ final class MessageRepository {
   ) => _db.transaction(() {
     final ids = <MessageId>[];
     for (final s in summaries) {
+      final domain = _domainOf(s.from);
       final rowId =
           _db
                   .select(
                     'INSERT INTO messages (mailbox_id, uid, message_id_header, in_reply_to, thread_references, '
                     'subject, from_name, from_address, sent_at, received_at, size, flags, keywords, mod_seq, '
-                    'has_attachments, category, category_source, list_id, snippet, code, listed_at, from_domain) '
-                    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+                    'has_attachments, category, category_source, list_id, snippet, code, listed_at, from_domain, '
+                    'from_domain_reversed) '
+                    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
                     'ON CONFLICT (mailbox_id, uid) DO UPDATE SET '
                     'message_id_header = excluded.message_id_header, in_reply_to = excluded.in_reply_to, '
                     'thread_references = excluded.thread_references, subject = excluded.subject, '
                     'from_name = excluded.from_name, from_address = excluded.from_address, '
-                    'from_domain = excluded.from_domain, '
+                    'from_domain = excluded.from_domain, from_domain_reversed = excluded.from_domain_reversed, '
                     'sent_at = excluded.sent_at, received_at = excluded.received_at, size = excluded.size, '
                     'flags = excluded.flags, keywords = excluded.keywords, mod_seq = excluded.mod_seq, '
                     'has_attachments = excluded.has_attachments, snippet = excluded.snippet, '
@@ -177,7 +179,8 @@ final class MessageRepository {
                       s.snippet,
                       s.code,
                       s.receivedAt.toUtc().millisecondsSinceEpoch,
-                      _domainOf(s.from),
+                      domain,
+                      domain == null ? null : _reversedDomain(domain),
                     ],
                   )
                   .first
@@ -658,9 +661,9 @@ final class MessageRepository {
     return _db
         .select(
           'SELECT $_columns $_from WHERE m.mailbox_id = ? '
-          'AND (lower(m.from_address) LIKE ? OR lower(m.from_address) LIKE ?) '
+          'AND m.from_domain_reversed >= ? AND m.from_domain_reversed < ? '
           'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
-          [inbox.first.value, '%@$d', '%.$d', limit.clamp(1, 5000)],
+          [inbox.first.value, ..._reversedDomainRange(d), limit.clamp(1, 5000)],
         )
         .map(_fromRow)
         .toList(growable: false);
@@ -1859,6 +1862,19 @@ final class MessageRepository {
   static String? _domainOf(MailAddress? from) {
     final domain = from?.domain.toLowerCase();
     return domain == null || domain.isEmpty ? null : domain;
+  }
+
+  /// [domain] reversed with a dot in front (`messages.from_domain_reversed`):
+  /// `shop.example` is `elpmaxe.pohs.`, so its subdomains share the prefix.
+  static String _reversedDomain(String domain) =>
+      String.fromCharCodes('.$domain'.runes.toList().reversed);
+
+  /// The `[from, to)` range of `from_domain_reversed` holding [domain] and
+  /// its subdomains: everything after `elpmaxe.pohs.` and before
+  /// `elpmaxe.pohs/` ('/' sorts right after '.').
+  static List<String> _reversedDomainRange(String domain) {
+    final from = _reversedDomain(domain);
+    return [from, '${from.substring(0, from.length - 1)}/'];
   }
 
   /// Indexes subject and participants, keeping any body text already

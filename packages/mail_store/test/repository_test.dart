@@ -1789,6 +1789,26 @@ void main() {
       );
       expect(store.messages.inboxFromDomain(account.id, '%'), isEmpty);
     });
+
+    test('inbox mail from a domain is one range of an index', () {
+      final plan = [
+        for (final row in store.database.select(
+          'EXPLAIN QUERY PLAN SELECT m.id FROM messages m '
+          'WHERE m.mailbox_id = ? '
+          'AND m.from_domain_reversed >= ? AND m.from_domain_reversed < ? '
+          'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
+          [inbox.id.value, 'elpmaxe.pohs.', 'elpmaxe.pohs/', 2000],
+        ))
+          row['detail'] as String,
+      ];
+      expect(
+        plan.join('\n'),
+        contains(
+          'messages_by_mailbox_domain (mailbox_id=? AND '
+          'from_domain_reversed>? AND from_domain_reversed<?)',
+        ),
+      );
+    });
   });
 
   group('blocked senders', () {
