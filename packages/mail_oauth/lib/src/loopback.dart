@@ -6,6 +6,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'oauth.dart';
+
 /// Catches the browser's answer to a sign-in on desktops (RFC 8252
 /// loopback redirect): a one-time listener on 127.0.0.1, at a random port,
 /// that takes exactly one answer and closes.
@@ -32,9 +34,17 @@ final class LoopbackReceiver {
 
   /// The answer's full address, once it arrives. [accept] decides whether
   /// a request is the answer (it must carry the right `state`); others get
-  /// a 404 and waiting goes on. Throws [TimeoutException] if none comes.
+  /// a 404 and waiting goes on. Throws [TimeoutException] if none comes,
+  /// or [OAuthException] (cancelled) once [close] is called first.
   Future<Uri> answer(bool Function(Uri uri) accept) async {
     final completer = Completer<Uri>();
+    void closed() {
+      if (completer.isCompleted) return;
+      completer.completeError(
+        const OAuthException(OAuthProblem.cancelled, 'sign-in was cancelled'),
+      );
+    }
+
     final subscription = _server.listen((request) async {
       final uri = redirectUri.resolve(request.uri.toString());
       final response = request.response
@@ -50,7 +60,7 @@ final class LoopbackReceiver {
       response.write(_page(failed));
       await response.close();
       completer.complete(uri);
-    });
+    }, onDone: closed);
     try {
       return await completer.future.timeout(timeout);
     } finally {
@@ -59,6 +69,7 @@ final class LoopbackReceiver {
     }
   }
 
+  /// Stops listening; a pending [answer] ends as cancelled.
   Future<void> close() => _server.close(force: true);
 
   static String _page(bool failed) {

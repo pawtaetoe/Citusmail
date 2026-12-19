@@ -126,10 +126,13 @@ final class SyncWorker {
   Future<void> syncFolder(MailboxId mailboxId) =>
       _request(_SyncFolder(mailboxId));
 
-  /// Asks for a sync soon (after a local change).
-  void requestSync(AccountId accountId) => unawaited(
-    _request(_RequestSync(accountId)).catchError((Object _) => null),
-  );
+  /// Asks for a sync soon (after a local change): the queued changes go
+  /// to the server first, then [mailboxIds] sync, or every folder.
+  void requestSync(AccountId accountId, {Set<MailboxId>? mailboxIds}) =>
+      unawaited(
+        _request(_RequestSync(accountId, mailboxIds))
+            .catchError((Object _) => null),
+      );
 
   /// A quick look at every inbox for new mail.
   void checkInboxes() =>
@@ -428,9 +431,9 @@ Future<void> _workerMain(_Boot boot) async {
         if (mailbox != null) {
           await engine.syncAccount(mailbox.accountId, mailboxIds: {mailboxId});
         }
-      case _RequestSync(:final accountId):
+      case _RequestSync(:final accountId, :final mailboxIds):
         // From the screen: the user just changed something.
-        engine.requestSync(accountId, replay: true);
+        engine.requestSync(accountId, mailboxIds: mailboxIds, replay: true);
       case _CheckInboxes():
         engine.checkInboxes();
       case _Reconnect():
@@ -724,9 +727,12 @@ final class _SyncFolder extends _Command {
 }
 
 final class _RequestSync extends _Command {
-  const _RequestSync(this.accountId);
+  const _RequestSync(this.accountId, this.mailboxIds);
 
   final AccountId accountId;
+
+  /// Null for every folder.
+  final Set<MailboxId>? mailboxIds;
 }
 
 final class _CheckInboxes extends _Command {

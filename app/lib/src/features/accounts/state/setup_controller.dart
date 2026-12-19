@@ -166,6 +166,7 @@ final class SetupController extends ChangeNotifier {
     required this._verify,
     required this._save,
     this._oauthSignIn,
+    this._cancelOAuthSignIn,
     this._verifyOAuth,
     this._saveOAuth,
     this._ownClient,
@@ -190,6 +191,9 @@ final class SetupController extends ChangeNotifier {
   final VerifyFn _verify;
   final SaveFn _save;
   final OAuthSignInFn? _oauthSignIn;
+
+  /// Stops a running [_oauthSignIn] (closes its browser wait).
+  final void Function()? _cancelOAuthSignIn;
   final VerifyOAuthFn? _verifyOAuth;
   final SaveOAuthFn? _saveOAuth;
   final OwnClientFn? _ownClient;
@@ -329,6 +333,11 @@ final class SetupController extends ChangeNotifier {
         ),
       );
     }
+    _beforeSignIn = switch (_state) {
+      EnteringOwnClient(:final provider) => EnteringOwnClient(provider),
+      _ => const EnteringCredentials(),
+    };
+    final generation = ++_signInGeneration;
     _set(SigningIn(provider));
     final OAuthTokens tokens;
     try {
@@ -338,6 +347,7 @@ final class SetupController extends ChangeNotifier {
         _email,
       )).issuedTo(provider.ownRegistration);
     } on OAuthException catch (e) {
+      if (generation != _signInGeneration) return;
       return _set(
         EnteringCredentials(
           error: switch (e.problem) {
@@ -352,10 +362,13 @@ final class SetupController extends ChangeNotifier {
         ),
       );
     } on TimeoutException {
+      if (generation != _signInGeneration) return;
       return _set(
         const EnteringCredentials(error: 'Sign-in took too long. Try again.'),
       );
     }
+    // Cancelled while the browser was open: the late answer is dropped.
+    if (generation != _signInGeneration) return;
     final settings = DiscoveredSettings(
       email: _email,
       imap: ServerCandidate(
@@ -391,6 +404,19 @@ final class SetupController extends ChangeNotifier {
     }
     _set(SetupDone(account));
   }
+
+  /// Stops waiting for the browser sign-in and goes back to the step
+  /// before it. A late answer is ignored and no account is added.
+  void cancelSignIn() {
+    if (_state is! SigningIn) return;
+    _signInGeneration++;
+    _cancelOAuthSignIn?.call();
+    _set(_beforeSignIn);
+  }
+
+  /// Bumped by each sign-in and by [cancelSignIn]; a stale one is dropped.
+  int _signInGeneration = 0;
+  SetupState _beforeSignIn = const EnteringCredentials();
 
   SetupState _state = const EnteringCredentials();
   String _email = '';

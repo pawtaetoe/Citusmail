@@ -181,6 +181,34 @@ void main() {
     );
   });
 
+  test('a change scoped to its folder replays it and syncs only that '
+      'folder', () async {
+    final account = server.addAccount(store);
+    final e = engine();
+    expect(await e.syncAccount(account.id), isNotNull);
+    final inbox = store.mailboxes.inbox(account.id)!;
+    final message = store.messages
+        .list(MessageQuery(mailboxIds: [inbox.id], limit: 10))
+        .first;
+    MailActions(store).markRead([message]);
+    final synced = <AccountSyncReport>[];
+    e.events.listen((event) {
+      if (event case AccountSynced(:final report)) synced.add(report);
+    });
+    final mark = server.commands.length;
+
+    e.requestSync(account.id, mailboxIds: {inbox.id}, replay: true);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    expect(server.since(mark, 'UID STORE'), hasLength(1), reason: 'replayed');
+    expect(synced.single.mailboxes.keys, [inbox.id]);
+    expect(
+      [...server.since(mark, 'SELECT'), ...server.since(mark, 'EXAMINE')],
+      everyElement(contains('INBOX')),
+      reason: 'no other folder opened',
+    );
+  });
+
   test('a waiting sync is dropped when the engine stops', () async {
     final account = server.addAccount(store);
     final e = engine();

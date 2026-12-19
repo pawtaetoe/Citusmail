@@ -147,9 +147,7 @@ final class MessageActions {
     int count, {
     bool alwaysUndo = false,
   }) {
-    for (final id in receipt.accountIds) {
-      _services.worker.requestSync(id);
-    }
+    _syncFoldersOf(receipt);
     _selection.clear();
     _refresh();
     if (count > 1 || alwaysUndo) {
@@ -167,14 +165,20 @@ final class MessageActions {
               receipt.changed.length,
               (progress) => _mail.undoInSteps(receipt, progress: progress),
             );
-            for (final id in receipt.accountIds) {
-              _services.worker.requestSync(id);
-            }
+            _syncFoldersOf(receipt);
             _refresh();
           }());
         },
       );
     }
+  }
+
+  /// Sends a flag change up, syncing only the folders it touched.
+  void _syncFoldersOf(FlagReceipt receipt) {
+    receipt.mailboxesByAccount.forEach(
+      (id, mailboxIds) =>
+          _services.worker.requestSync(id, mailboxIds: mailboxIds),
+    );
   }
 
   /// Runs an action in steps, saying what it does and how far it got in

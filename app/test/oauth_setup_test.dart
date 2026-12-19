@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -67,10 +68,15 @@ final class _Flow {
     this.signInError,
     this.verifyResult = const VerificationResult.success(),
     bool configured = true,
+    this.answer,
   }) : provider = configured ? _microsoft : OAuthProvider.microsoft;
 
   final OAuthProvider provider;
   final OAuthException? signInError;
+
+  /// When set, the browser answers only once this completes.
+  final Completer<OAuthTokens>? answer;
+  var cancelled = 0;
   final VerificationResult verifyResult;
   final signedIn = <String>[];
   final verifiedWith = <String>[];
@@ -88,12 +94,14 @@ final class _Flow {
     oauthSignIn: (provider, email) async {
       signedIn.add(email);
       if (signInError case final e?) throw e;
+      if (answer case final answer?) return answer.future;
       return OAuthTokens(
         accessToken: 'AT',
         refreshToken: 'RT',
         expiresAt: DateTime.utc(2030),
       );
     },
+    cancelOAuthSignIn: () => cancelled++,
     verifyOAuth: (settings, token) async {
       verifiedWith.add(token);
       return verifyResult;
@@ -162,6 +170,63 @@ void main() {
       );
       expect(button.onPressed, isNull);
       expect(flow.signedIn, isEmpty);
+    });
+
+    Future<void> waitForBrowser(WidgetTester tester) async {
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email address'),
+        'me@outlook.com',
+      );
+      await tester.pump();
+      await tester.ensureVisible(find.text('Continue with Microsoft'));
+      await tester.tap(find.text('Continue with Microsoft'));
+      // The spinner never settles while the browser is open.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('in your browser'), findsOneWidget);
+    }
+
+    Future<void> answerLate(WidgetTester tester, _Flow flow) async {
+      flow.answer!.complete(
+        OAuthTokens(
+          accessToken: 'AT',
+          refreshToken: 'RT',
+          expiresAt: DateTime.utc(2030),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(flow.controller.state, isA<EnteringCredentials>());
+      expect(flow.verifiedWith, isEmpty);
+      expect(flow.saved, isEmpty);
+    }
+
+    testWidgets('Cancel while the browser is open steps back at once', (
+      tester,
+    ) async {
+      final flow = _Flow(answer: Completer());
+      await show(tester, flow);
+      await waitForBrowser(tester);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      final state = flow.controller.state;
+      expect(state, isA<EnteringCredentials>());
+      expect((state as EnteringCredentials).error, isNull);
+      expect(flow.cancelled, 1);
+      expect(find.text('Continue with Microsoft'), findsOneWidget);
+      await answerLate(tester, flow);
+    });
+
+    testWidgets('Back while the browser is open cancels the sign-in', (
+      tester,
+    ) async {
+      final flow = _Flow(answer: Completer());
+      await show(tester, flow);
+      await waitForBrowser(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(flow.controller.state, isA<EnteringCredentials>());
+      expect(flow.cancelled, 1);
+      await answerLate(tester, flow);
     });
 
     testWidgets('a cancelled sign-in returns to the start, saving nothing', (

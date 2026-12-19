@@ -22,6 +22,7 @@ SetupController newSetupController(AppServices services) {
     verify: verifier.verify,
     save: services.addAccount,
     oauthSignIn: browser.signIn,
+    cancelOAuthSignIn: browser.cancel,
     verifyOAuth: (settings, token) =>
         verifier.verify(settings, token, oauth: true),
     saveOAuth: services.addOAuthAccount,

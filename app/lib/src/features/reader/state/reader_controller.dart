@@ -56,7 +56,11 @@ final class ReaderController {
     if (_compose.isDraft(message)) return _compose.editDraft(message);
     if (!message.flags.seen) {
       _services.actions.markRead([message]);
-      _services.worker.requestSync(message.accountId);
+      // Only this folder, not every folder of the account.
+      _services.worker.requestSync(
+        message.accountId,
+        mailboxIds: {message.mailboxId},
+      );
       message = _store.messages.byId(message.id) ?? message;
       _list.refresh();
       _counts.refresh();

@@ -49,6 +49,15 @@ final class FlagReceipt extends ActionReceipt {
   final String flag;
   final int bit;
   final bool on;
+
+  /// The folders the change touched, per account (to sync only those).
+  Map<AccountId, Set<MailboxId>> get mailboxesByAccount {
+    final byAccount = <AccountId, Set<MailboxId>>{};
+    for (final m in changed) {
+      (byAccount[m.accountId] ??= {}).add(m.mailboxId);
+    }
+    return byAccount;
+  }
 }
 
 /// How far an action done in steps has got: [done] of [total] messages.
