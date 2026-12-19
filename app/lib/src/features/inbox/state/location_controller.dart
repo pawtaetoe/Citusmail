@@ -12,6 +12,19 @@ import 'mail_location.dart';
 import 'message_list_model.dart';
 import 'selection_controller.dart';
 
+/// How the sync of a view folder (Gmail's Starred, Important), started
+/// when it was opened, stands.
+enum ViewLoad {
+  /// Not a view folder, or its sync finished.
+  idle,
+
+  /// Syncing: an empty list may just be mail on its way.
+  loading,
+
+  /// The sync failed: an empty list is not known to be empty.
+  failed,
+}
+
 /// Where the user is (the inbox, a section, a folder, a search), and
 /// showing more of that list: stored mail first, then older mail from the
 /// server.
@@ -35,22 +48,49 @@ final class LocationController {
 
   final location = ValueNotifier<MailLocation>(const InboxLocation());
 
+  /// The sync of the view folder on screen.
+  final viewLoad = ValueNotifier<ViewLoad>(ViewLoad.idle);
+
+  /// Counts view syncs started: only the latest one's outcome shows.
+  int _viewSyncs = 0;
+
   void goTo(MailLocation target) {
     _selection.clear();
     location.value = target;
     _list.show(target);
-    // Views like Gmail's Starred are not synced in the background.
-    if (target case FolderLocation(:final mailboxId)
-        when _store.mailboxes.byId(mailboxId)?.isView ?? false) {
-      unawaited(
-        _worker
-            .syncFolder(mailboxId)
-            .then((_) {
-              if (!_disposed) _refresh();
-            })
-            .catchError((Object _) {}),
-      );
-    }
+    _viewSyncs++;
+    viewLoad.value = ViewLoad.idle;
+    _syncView();
+  }
+
+  /// Syncs the view folder on screen again, after its sync failed.
+  void retryView() => _syncView();
+
+  /// Views like Gmail's Starred are not synced in the background, only
+  /// when opened.
+  void _syncView() {
+    final at = location.value;
+    if (at is! FolderLocation) return;
+    final mailbox = _store.mailboxes.byId(at.mailboxId);
+    if (mailbox == null || !mailbox.isView) return;
+    // The engine reports a failed sync as an event, not by throwing: a
+    // sync that worked saved the folder's sync time.
+    final before = mailbox.syncState.lastSyncAt;
+    final started = ++_viewSyncs;
+    viewLoad.value = ViewLoad.loading;
+    unawaited(() async {
+      var synced = false;
+      try {
+        await _worker.syncFolder(at.mailboxId);
+        final after = _store.mailboxes.byId(at.mailboxId)?.syncState;
+        synced = after?.lastSyncAt != null && after?.lastSyncAt != before;
+      } on Object {
+        // Offline or the worker is gone: the folder says so.
+      }
+      if (_disposed || started != _viewSyncs) return;
+      viewLoad.value = synced ? ViewLoad.idle : ViewLoad.failed;
+      if (synced) _refresh();
+    }());
   }
 
   /// Searches for [text], keeping the filters chosen beside the search.
@@ -166,5 +206,6 @@ final class LocationController {
   void dispose() {
     _disposed = true;
     location.dispose();
+    viewLoad.dispose();
   }
 }

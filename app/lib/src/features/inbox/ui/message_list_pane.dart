@@ -17,6 +17,7 @@ import '../../../core/theme/motion.dart';
 import '../../../core/widgets/delete_confirm.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/list_note.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_tidy_sheet.dart';
@@ -32,6 +33,7 @@ import '../../organise/ui/follow_ups_list.dart';
 import '../../organise/ui/move_dialog.dart';
 import '../../organise/ui/screener_page.dart';
 import '../../organise/ui/snooze_sheet.dart';
+import '../state/location_controller.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import '../state/message_list_model.dart';
@@ -791,6 +793,7 @@ final class _MessagesState extends State<_Messages> {
       _openId,
       _c.codesOffer,
       _arriving,
+      _c.locationController.viewLoad,
     ]),
     builder: (context, _) {
       final list = _c.list;
@@ -978,6 +981,21 @@ final class _MessagesState extends State<_Messages> {
                 'hand.',
           ),
           _ when firstCheck => arriving,
+          // A view folder (Gmail's Starred) syncs when opened: empty
+          // only once that worked.
+          FolderLocation() => switch (_c.locationController.viewLoad.value) {
+            ViewLoad.loading => const SkeletonRows(label: 'Loading messages…'),
+            ViewLoad.failed => LoadFailedView(
+              reason:
+                  "Couldn't load this folder. Check your connection, then "
+                  'try again.',
+              onRetry: _c.locationController.retryView,
+            ),
+            ViewLoad.idle => const EmptyState(
+              icon: AppIcons.mail,
+              text: 'No messages here.',
+            ),
+          },
           _ => const EmptyState(icon: AppIcons.mail, text: 'No messages here.'),
         };
       }
@@ -1003,6 +1021,20 @@ final class _MessagesState extends State<_Messages> {
                       ? Text(
                           'Each comes back to the top of your inbox at the '
                           'time shown.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        )
+                      // Search on the device stops here; the server
+                      // search above may find the rest.
+                      : list.searchCapped
+                      ? Text(
+                          'Showing the first ${MessageListModel.searchLimit} '
+                          'matches on this device. Narrow the search, or '
+                          'search the server, to find the rest.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Theme.of(context)

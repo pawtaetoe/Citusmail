@@ -135,6 +135,9 @@ final class MessageListModel extends ChangeNotifier {
   /// offers to search all of its mail on the server.
   static const fewResults = SearchResults.enough;
 
+  /// Search: the most results search on the device shows.
+  static const searchLimit = 200;
+
   /// Search: how many of [messages] search on the device found (the rest
   /// came from the servers).
   int localResults = 0;
@@ -145,10 +148,16 @@ final class MessageListModel extends ChangeNotifier {
   /// Search: the stored messages the servers found, newest first.
   List<MessageId> _serverFound = const [];
 
+  /// Search: the device found [searchLimit] results, so there may be
+  /// more than are shown.
+  bool get searchCapped =>
+      _location is SearchLocation && localResults >= searchLimit;
+
   /// Search: whether to offer searching the servers (the device found
-  /// little).
+  /// little, or more than it shows).
   bool get offersServerSearch =>
-      _location is SearchLocation && localResults < fewResults;
+      _location is SearchLocation &&
+      (localResults < fewResults || searchCapped);
 
   void serverSearchStarted(AccountId accountId) {
     serverSearches = {
@@ -283,7 +292,7 @@ final class MessageListModel extends ChangeNotifier {
         SearchLocation(:final text, exact: true, :final choices) =>
           _store.messages.search(
             text,
-            limit: 200,
+            limit: searchLimit,
             filters: choices.filtersAt(DateTime.now()),
           ),
         SearchLocation(:final text, :final choices) => _searchForgiving(
@@ -323,7 +332,7 @@ final class MessageListModel extends ChangeNotifier {
   List<StoredMessage> _searchForgiving(String text, SearchFilters filters) {
     final found = _store.messages.searchForgiving(
       text,
-      limit: 200,
+      limit: searchLimit,
       filters: filters,
     );
     searchCorrection = found.correctedText;
