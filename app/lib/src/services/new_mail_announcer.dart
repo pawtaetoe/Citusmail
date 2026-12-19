@@ -44,9 +44,9 @@ final class NewMailAnnouncer {
     unawaited(notifier.remind(_services.store));
     // Follow-ups held back overnight go out in the morning.
     followUpsBack();
-    // A message scheduled with "Send later" that failed: a quiet note,
-    // also while the app is in front (the Outbox shows it too).
-    if (_services.settings.notifications) {
+    // A message that could not be sent: a quiet note while the app is
+    // away. In front, the mail screen tells the user itself.
+    if (_services.settings.notifications && !inFront) {
       unawaited(notifier.announceFailedSends(_services.store));
     }
     if (mail.isEmpty) return;
@@ -59,6 +59,14 @@ final class NewMailAnnouncer {
       unawaited(notifier.announce(_services.store, account, mail));
     }
   }
+
+  /// Whether the user has the app in front: the mail screen then tells
+  /// them what failed to send, not a notification. Unknown counts as in
+  /// front (as before the first lifecycle change).
+  static bool get inFront => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+    _ => false,
+  };
 
   /// Announces snoozed mail that came back, by the same rules as new
   /// mail: not while the user is looking at the app (the list shows it on

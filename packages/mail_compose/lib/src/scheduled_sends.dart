@@ -3,10 +3,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:mail_store/mail_store.dart';
-import 'package:mail_view/mail_view.dart';
 
 import 'draft.dart';
 import 'draft_store.dart';
+import 'failed_sends.dart';
 import 'sender.dart';
 
 /// A message waiting in the outbox for the time the user chose.
@@ -111,47 +111,9 @@ final class ScheduledSends {
         return draft == null ? null : _drafts.close(draft);
       });
 
-  /// Scheduled messages that failed to send and that the user has not
-  /// been told about yet. Each is returned once (the mark is written in
-  /// the same transaction), also when the app and the background check
-  /// look at the same time.
-  List<ScheduledSend> claimFailures() => _store.transaction(() {
-    final claimed = <ScheduledSend>[];
-    for (final s in all()) {
-      if (s.entry.state != OutboxState.failed || s.schedule.failureNoticed) {
-        continue;
-      }
-      final action = s.entry.action as SendAction;
-      _store.outbox.updateAction(
-        s.entry.id,
-        action.withSchedule(s.schedule.copyWith(failureNoticed: true)),
-      );
-      claimed.add(s);
-    }
-    return claimed;
-  });
-
   /// The draft [s] was made from, with its attachments (read back from
   /// the queued message).
-  Draft draftOf(ScheduledSend s) {
-    final data = s.entry.data;
-    final attachments = data == null
-        ? const <DraftAttachment>[]
-        : [
-            for (final a in MessageView.parse(data).attachments)
-              DraftAttachment(
-                fileName: a.fileName,
-                mimeType: a.mimeType,
-                bytes: a.bytes(),
-              ),
-          ];
-    return Draft.decodeContent(
-      s.schedule.draft,
-      id: 0,
-      accountId: s.entry.accountId,
-      attachments: attachments,
-    ).copyWith(clearId: true);
-  }
+  Draft draftOf(ScheduledSend s) => FailedSends.draftOf(s.entry)!;
 
   /// Removes [s] and what goes with it from the queue, if nothing has
   /// been tried yet, and undoes the local "answered" mark. Returns its

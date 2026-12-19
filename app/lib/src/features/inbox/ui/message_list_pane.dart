@@ -20,6 +20,7 @@ import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_tidy_sheet.dart';
 import '../../ai/ui/ask_mail_panel.dart';
+import '../../compose/state/outbox_controller.dart';
 import '../../compose/state/send_later_times.dart';
 import '../../compose/ui/send_later_sheet.dart';
 import '../../discover/ui/whats_new.dart';
@@ -37,6 +38,7 @@ import 'inbox_summary_line.dart';
 import 'message_tile.dart';
 import 'new_since_away_section.dart';
 import 'search_correction_line.dart';
+import 'search_filter_bar.dart';
 import 'server_search_line.dart';
 
 /// The middle pane: search and compose, the view's header (or the bulk
@@ -85,8 +87,9 @@ final class MessageListPane extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (controlsAtBottom)
-          SizedBox(
-            height: 48,
+          // At least 48 px, taller with large text.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: _ViewHeader(controller: controller, tabRoot: tabRoot),
           )
         else ...[
@@ -96,8 +99,8 @@ final class MessageListPane extends StatelessWidget {
             searchFocus: searchFocus,
             leading: leading,
           ),
-          SizedBox(
-            height: 48,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: ValueListenableBuilder(
               valueListenable: controller.selection,
               builder: (context, selected, _) => selected.isEmpty
@@ -110,6 +113,7 @@ final class MessageListPane extends StatelessWidget {
             ),
           ),
         ],
+        SearchFilterBar(controller: controller, searchFocus: searchFocus),
         // After an update: what is new, once.
         WhatsNewCard(controller: controller),
         // Searching with the "Ask your mail" assistant on: its answer.
@@ -157,8 +161,8 @@ final class MessageSelectionControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: controller.selection,
-    builder: (context, selected, _) => SizedBox(
-      height: 60,
+    builder: (context, selected, _) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
       child: _SelectionBar(
         controller: controller,
         count: selected.length,
@@ -293,7 +297,9 @@ final class _TopBarState extends State<_TopBar> with WidgetsBindingObserver {
                                 IconButton(
                                   tooltip: 'Clear search',
                                   icon: const Icon(AppIcons.close, size: 18),
-                                  onPressed: () => widget.controller.search(''),
+                                  onPressed: () => widget.controller.goTo(
+                                    const InboxLocation(),
+                                  ),
                                 )
                               else
                                 const SizedBox(width: 6),
@@ -399,7 +405,8 @@ final class _ViewHeader extends StatelessWidget {
       OutboxLocation() => 'Outbox',
       SnoozedLocation() => 'Snoozed',
       FollowUpsLocation() => 'Waiting for a reply',
-      SearchLocation(:final text) => 'Results for "$text"',
+      SearchLocation(:final text) =>
+        text.isEmpty ? 'Filtered mail' : 'Results for "$text"',
       InboxLocation() => 'Inbox',
     };
     final folder = location is FolderLocation
@@ -1404,6 +1411,12 @@ final class _OutboxTile extends StatelessWidget {
                   icon: AppIcons.retry,
                   onPressed: () => controller.retrySend(entry),
                 ),
+                if (OutboxController.canEdit(entry))
+                  CitusButton.icon(
+                    tooltip: 'Edit',
+                    icon: AppIcons.compose,
+                    onPressed: () => controller.editFailed(entry),
+                  ),
                 CitusButton.icon(
                   tooltip: 'Delete',
                   icon: AppIcons.delete,

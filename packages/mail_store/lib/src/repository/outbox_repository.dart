@@ -108,6 +108,29 @@ final class OutboxRepository {
     return _db.updatedRows > 0;
   }
 
+  /// Puts back an entry the user removed (Undo), under its old id when
+  /// that is still free. Returns it, or null if its account is gone.
+  OutboxEntry? restore(OutboxEntry entry) => _db.transaction(() {
+    final idFree = _byIdRow(entry.id) == null;
+    _db.execute(
+      'INSERT INTO outbox ($_columns) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? '
+      'WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?)',
+      [
+        idFree ? entry.id : null,
+        entry.accountId.value,
+        entry.action.encode(),
+        entry.data,
+        entry.state.name,
+        entry.attempts,
+        entry.lastError,
+        entry.createdAt.millisecondsSinceEpoch,
+        entry.notBefore.millisecondsSinceEpoch,
+        entry.accountId.value,
+      ],
+    );
+    return _db.updatedRows == 0 ? null : _byId(_db.lastInsertRowId);
+  });
+
   /// Every queued send of every account, oldest first (for the Outbox).
   List<OutboxEntry> sends() => _db
       .select('SELECT $_columns FROM outbox ORDER BY id')
@@ -203,9 +226,12 @@ final class OutboxRepository {
           as int;
 
   OutboxEntry? _byId(int id) {
-    final rows = _db.select('SELECT $_columns FROM outbox WHERE id = ?', [id]);
-    return rows.isEmpty ? null : _tryFromRow(rows.first);
+    final row = _byIdRow(id);
+    return row == null ? null : _tryFromRow(row);
   }
+
+  Row? _byIdRow(int id) =>
+      _db.select('SELECT $_columns FROM outbox WHERE id = ?', [id]).firstOrNull;
 
   static String _shorten(String text) =>
       text.length > _maxErrorLength ? text.substring(0, _maxErrorLength) : text;

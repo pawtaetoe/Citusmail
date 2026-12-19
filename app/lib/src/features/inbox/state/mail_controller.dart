@@ -14,6 +14,7 @@ import 'package:mail_view/mail_view.dart';
 import '../../../background/background_mail.dart';
 import '../../../core/state/validation.dart';
 import '../../../services/app_services.dart';
+import '../../../services/new_mail_announcer.dart';
 import '../../accounts/state/account_order.dart';
 import '../../accounts/state/own_addresses.dart';
 import '../../compose/state/compose_fields.dart';
@@ -363,6 +364,10 @@ final class MailController {
   /// Searches for exactly what was typed, without correcting typos.
   void searchExactly(String text) => locationController.searchExactly(text);
 
+  /// Narrows the search on screen to [choices] (filters alone search too).
+  void filterSearch(SearchChoices choices) =>
+      locationController.filter(choices);
+
   /// Searches all of [accountId]'s mail on its server, for the search on
   /// screen.
   Future<void> searchOnServer(AccountId accountId) =>
@@ -541,7 +546,22 @@ final class MailController {
   /// is often why someone switches back), then snoozed mail and
   /// follow-ups that are due. After a minute away the mail connections
   /// may have died quietly, so they are opened afresh.
-  void onResume() => awayController.onResume();
+  void onResume() {
+    awayController.onResume();
+    announceFailedSends();
+  }
+
+  /// Shows a message that could not be sent, with a way to open it
+  /// ([open] is null when it can't go back to compose).
+  void Function(String message, VoidCallback? open)? onSendFailed;
+
+  /// Tells the user about each send that failed since the last look,
+  /// while the app is in front (away, a notification does instead).
+  void announceFailedSends() {
+    final show = onSendFailed;
+    if (show == null || _disposed || !NewMailAnnouncer.inFront) return;
+    outboxController.announceFailures(show);
+  }
 
   /// Snoozed mail and follow-ups whose time came.
   void _wakeDue() {
@@ -756,6 +776,8 @@ final class MailController {
 
   void discardSend(OutboxEntry entry) => outboxController.discardSend(entry);
 
+  void editFailed(OutboxEntry entry) => outboxController.editFailed(entry);
+
   // ---------------------------------------------------------- send later
 
   /// Messages scheduled with "Send later".
@@ -794,6 +816,8 @@ final class MailController {
     }
     // A sync starting changes nothing stored yet.
     if (event is AccountSyncStarted) return;
+    // Sends are tried during a sync: tell the user about any that failed.
+    announceFailedSends();
     // Several events arrive close together: refresh once, a little after
     // the first (later ones don't push it back, so a busy sync still
     // shows new mail).

@@ -12,11 +12,13 @@ import 'package:mail_sync/mail_sync.dart';
 
 import '../../../background/background_mail.dart';
 import '../../../core/state/notice.dart';
+import '../../../core/text/problem_text.dart';
 import '../../../services/app_services.dart';
+import '../../../services/mail_notifier.dart';
 import 'compose_starter.dart';
 import 'send_later_times.dart';
 
-/// Mail on its way out: failed sends to retry or discard, and messages
+/// Mail on its way out: failed sends to retry, edit or delete, and messages
 /// scheduled with "Send later" (send now, another time, keep writing,
 /// don't send), each keeping its follow-up reminder.
 final class OutboxController {
@@ -26,7 +28,8 @@ final class OutboxController {
     this._compose, {
     required this._refresh,
     required this._notify,
-  }) : scheduledSends = ScheduledSends(_services.store, _services.sender);
+  }) : scheduledSends = ScheduledSends(_services.store, _services.sender),
+       _failed = FailedSends(_services.store);
 
   final AppServices _services;
 
@@ -43,15 +46,63 @@ final class OutboxController {
   /// Messages waiting to be sent or failed, oldest first.
   List<OutboxEntry> get outbox => _store.outbox.sends();
 
+  final FailedSends _failed;
+
   void retrySend(OutboxEntry entry) {
-    _store.outbox.retryFailed(entry.id);
+    _failed.retry(entry);
     _services.worker.requestSync(entry.accountId);
     _refresh();
   }
 
+  /// Deletes a failed message, with Undo.
   void discardSend(OutboxEntry entry) {
-    _store.outbox.discardFailed(entry.id);
+    final current = _store.outbox.byId(entry.id);
+    if (current == null || !_store.outbox.discardFailed(entry.id)) return;
     _refresh();
+    _notify(
+      'Message deleted.',
+      undo: () {
+        _store.outbox.restore(current);
+        _refresh();
+      },
+    );
+  }
+
+  /// Whether a failed message can go back to compose.
+  static bool canEdit(OutboxEntry entry) => switch (entry.action) {
+    SendAction(:final draft, :final schedule) =>
+      (schedule?.draft ?? draft) != null,
+    _ => false,
+  };
+
+  /// Takes a failed message back to compose to fix it (it is kept as a
+  /// draft until sent again).
+  void editFailed(OutboxEntry entry) {
+    final draft = _failed.edit(entry);
+    // Not sent: no reminder for it.
+    if (draft != null) _followUps.cancel(_messageId(entry) ?? '');
+    _refresh();
+    if (draft == null) {
+      _notify('It\'s no longer in the Outbox.');
+      return;
+    }
+    _compose.show(draft);
+  }
+
+  /// Tells the user once about each message that could not be sent, with
+  /// a way to open it ([open] is null when it can't go back to compose).
+  void announceFailures(
+    void Function(String message, VoidCallback? open) show,
+  ) {
+    for (final entry in _failed.claim()) {
+      show(
+        problemText(
+          '“${MailNotifier.failedSubject(entry)}” wasn\'t sent.',
+          entry.lastError ?? '',
+        ),
+        canEdit(entry) ? () => editFailed(entry) : null,
+      );
+    }
   }
 
   /// Messages scheduled with "Send later".
@@ -115,15 +166,15 @@ final class OutboxController {
   /// a new Message-ID ([pending], sent at its time or [now]), keeping the
   /// time between sending and the reminder.
   void _followScheduled(ScheduledSend s, PendingSend pending, DateTime now) {
-    final id = _scheduledId(s);
+    final id = _messageId(s.entry);
     if (id == null) return;
     final sentAt = pending.scheduledFor ?? now;
     _followUps.move(id, pending.messageId, shift: sentAt.difference(s.at));
   }
 
-  /// The Message-ID a scheduled message was to go out with.
-  static String? _scheduledId(ScheduledSend s) {
-    final data = s.entry.data;
+  /// The Message-ID a queued message was to go out with.
+  static String? _messageId(OutboxEntry entry) {
+    final data = entry.data;
     return data == null ? null : const MimeParser().parse(data).messageId;
   }
 
@@ -152,7 +203,7 @@ final class OutboxController {
   void editScheduled(ScheduledSend s) {
     final draft = scheduledSends.edit(s, now: SendLaterTimes.clock());
     // Not sent: no reminder for it.
-    if (draft != null) _followUps.cancel(_scheduledId(s) ?? '');
+    if (draft != null) _followUps.cancel(_messageId(s.entry) ?? '');
     _refresh();
     if (draft == null) {
       _notify(_tooLate);
@@ -163,7 +214,7 @@ final class OutboxController {
 
   /// Doesn't send a scheduled message: it goes to Drafts instead.
   void cancelScheduled(ScheduledSend s) {
-    final id = _scheduledId(s);
+    final id = _messageId(s.entry);
     final outcome = scheduledSends.cancel(s, now: SendLaterTimes.clock());
     if (outcome != null) _followUps.cancel(id ?? '');
     _refresh();

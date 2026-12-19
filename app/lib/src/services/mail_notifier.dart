@@ -259,44 +259,51 @@ final class MailNotifier {
 
   static const _reminderSummaryId = 0x2FFFFFFF;
 
-  /// Tells the user, quietly and once, about each message scheduled with
-  /// "Send later" that could not be sent (it waits in the Outbox, with
-  /// Try again). With the app lock on, only that one was not sent.
+  /// Tells the user, quietly and once, about each message that could not
+  /// be sent (it waits in the Outbox, with Try again and Edit). With the
+  /// app lock on, only that one was not sent.
   Future<void> announceFailedSends(MailStore store) async {
-    final List<ScheduledSend> failed;
+    final List<OutboxEntry> failed;
     try {
-      failed = ScheduledSends(store, Sender(store)).claimFailures();
+      failed = FailedSends(store).claim();
     } on Object catch (e) {
-      debugPrint('send later: ${e.runtimeType}');
+      debugPrint('failed sends: ${e.runtimeType}');
       return;
     }
     final hide = AppLock.isEnabledIn(store);
-    for (final s in failed) {
-      final data = s.entry.data;
-      final subject = data == null
-          ? null
-          : const MimeParser().parse(data).subject?.trim();
+    for (final entry in failed) {
+      final scheduled = ScheduledSend.of(entry) != null;
       await _plugin.show(
-        id: _failedSendBase | (s.entry.id & 0x0FFFFFFF),
-        title: 'A scheduled email wasn\'t sent',
+        id: _failedSendBase | (entry.id & 0x0FFFFFFF),
+        title: scheduled
+            ? 'A scheduled email wasn\'t sent'
+            : 'An email wasn\'t sent',
         body: hide
             ? 'Unlock $_appName to see it in the Outbox.'
-            : '“${subject == null || subject.isEmpty ? '(no subject)' : subject}” '
-                  'is in your Outbox. Open it to try again.',
+            : '“${failedSubject(entry)}” is in your Outbox. '
+                  'Open it to try again or edit it.',
         notificationDetails: _failedSendDetails,
       );
     }
   }
 
-  /// Notification ids of failed scheduled sends, apart from mail's.
+  /// The subject of a message that was not sent, for telling the user.
+  static String failedSubject(OutboxEntry entry) {
+    final data = entry.data;
+    final subject = data == null
+        ? null
+        : const MimeParser().parse(data).subject?.trim();
+    return subject == null || subject.isEmpty ? '(no subject)' : subject;
+  }
+
+  /// Notification ids of failed sends, apart from mail's.
   static const _failedSendBase = 0x30000000;
 
   static const _failedSendDetails = NotificationDetails(
     android: AndroidNotificationDetails(
       'send_failures',
-      'Scheduled emails not sent',
-      channelDescription:
-          'A message scheduled with Send later could not be sent',
+      'Emails not sent',
+      channelDescription: 'A message could not be sent',
       // Quiet: no sound, no pop-up.
       importance: Importance.low,
       priority: Priority.low,

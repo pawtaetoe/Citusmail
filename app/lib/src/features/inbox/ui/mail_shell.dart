@@ -103,6 +103,7 @@ final class _MailShellState extends State<MailShell> {
       ).then((_) => _controller.refresh()),
     );
     _controller.onNotice = _notice;
+    _controller.onSendFailed = _sendFailed;
     _controller.working.addListener(_working);
     _controller.onReconnect = (account) => unawaited(_reconnect(account));
     _controller.onBackFromSnooze = (back) => _announcer?.backFromSnooze(back);
@@ -222,6 +223,25 @@ final class _MailShellState extends State<MailShell> {
                 behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 5),
               ),
+      );
+  }
+
+  /// A message that could not be sent; [open] takes it back to compose.
+  void _sendFailed(String text, VoidCallback? open) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          behavior: SnackBarBehavior.floating,
+          // Longer than a notice: it asks the user to do something.
+          duration: const Duration(seconds: 8),
+          persist: false,
+          action: open == null
+              ? null
+              : SnackBarAction(label: 'Open', onPressed: open),
+        ),
       );
   }
 

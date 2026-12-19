@@ -892,7 +892,7 @@ void main() {
 
     group('scheduled sends', () {
       final at = DateTime.utc(2026, 11, 5, 7); // Thu 8:00 in Berlin
-      SendAction scheduled({bool noticed = false}) => SendAction(
+      SendAction scheduled() => SendAction(
         from: 'alice@citusmail.test',
         recipients: ['bob@x.example'],
         sentMailboxId: MailboxId(3),
@@ -900,7 +900,6 @@ void main() {
           at: at,
           draft: '{"v":1,"subject":"Quarterly numbers"}',
           followUps: const [7],
-          failureNoticed: noticed,
         ),
       );
 
@@ -915,19 +914,38 @@ void main() {
         expect(action.schedule!.at, at);
         expect(action.schedule!.draft, contains('Quarterly numbers'));
         expect(action.schedule!.followUps, [7]);
-        expect(action.schedule!.failureNoticed, isFalse);
+        expect(action.failureNoticed, isFalse);
         expect(action.encode(), scheduled().encode());
 
         final accepted = action.markAccepted();
         expect(accepted.smtpAccepted, isTrue);
         expect(accepted.schedule!.at, at);
+        final noticed = accepted.withFailureNoticed(true);
         expect(
-          accepted
-              .withSchedule(action.schedule!.copyWith(failureNoticed: true))
-              .schedule!
-              .failureNoticed,
+          (OutboxAction.decode(noticed.encode()) as SendAction).failureNoticed,
           isTrue,
         );
+        expect(noticed.schedule!.followUps, [7]);
+      });
+
+      test('a failure noticed under the older layout stays noticed', () {
+        final old = OutboxAction.decode(
+          '{"type":"send","from":"a@x.example","recipients":["b@x"],'
+          '"schedule":{"at":1793862000000,"draft":"{}","followUps":[],'
+          '"failureNoticed":true}}',
+        );
+        expect((old as SendAction).failureNoticed, isTrue);
+      });
+
+      test('a plain send keeps its draft for editing after a failure', () {
+        final plain = SendAction(
+          from: 'a@x.example',
+          recipients: ['b@x'],
+          draft: '{"v":1,"subject":"Lunch"}',
+        ).withFailureNoticed(true).markAccepted();
+        final back = OutboxAction.decode(plain.encode()) as SendAction;
+        expect(back.draft, contains('Lunch'));
+        expect(back.failureNoticed, isTrue);
       });
 
       test('a plain send stays as it was stored before', () {
@@ -1472,6 +1490,30 @@ void main() {
       store.outbox.markFailed(entry.id, 'rejected');
       expect(store.outbox.discardFailed(entry.id), isTrue);
       expect(store.outbox.sends(), isEmpty);
+    });
+
+    test('a discarded entry comes back as it was', () {
+      final entry = send();
+      store.outbox.markFailed(entry.id, 'rejected');
+      final failed = store.outbox.byId(entry.id)!;
+      store.outbox.discardFailed(entry.id);
+
+      final back = store.outbox.restore(failed)!;
+      expect(back.id, entry.id);
+      expect(back.state, OutboxState.failed);
+      expect(back.lastError, 'rejected');
+      expect(back.attempts, failed.attempts);
+      expect(back.data, failed.data);
+      expect(back.createdAt, failed.createdAt);
+
+      // Its id was taken meanwhile: it comes back under another one.
+      store.outbox.discardFailed(entry.id);
+      final other = send();
+      expect(other.id, entry.id, reason: 'SQLite reuses the highest id');
+      final again = store.outbox.restore(failed);
+      expect(again!.id, isNot(other.id));
+      expect(again.lastError, 'rejected');
+      expect(store.outbox.sends(), hasLength(2));
     });
 
     test('remove-draft actions need a real Message-ID', () {

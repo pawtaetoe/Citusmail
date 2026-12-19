@@ -741,25 +741,83 @@ void main() {
       expect(scheduled.edit(only(), now: now), isNull);
       expect(scheduled.nextDue(now: now), isNull);
     });
+  });
 
-    test('a failure is reported once', () {
+  group('failed sends', () {
+    late Sender sender;
+    late FailedSends failed;
+    final now = DateTime(2026, 11, 4, 9, 10);
+    setUp(() {
+      sender = Sender(store);
+      failed = FailedSends(store);
+    });
+
+    void failAll() {
+      for (final e in store.outbox.sends()) {
+        store.outbox.markFailed(e.id, '550 mailbox unavailable');
+      }
+    }
+
+    test('every failure is reported once, scheduled or not', () {
       sender.schedule(
         Draft(accountId: alice.id, to: [a('bob@x.example')], body: 'x'),
-        thursday,
+        DateTime(2026, 11, 5, 8),
         now: now,
       );
       sender.send(
         Draft(accountId: alice.id, to: [a('carol@x.example')], body: 'y'),
         now: now,
       );
-      expect(scheduled.claimFailures(), isEmpty);
-      for (final e in store.outbox.sends()) {
-        store.outbox.markFailed(e.id, '550 mailbox unavailable');
-      }
-      final claimed = scheduled.claimFailures();
-      expect(claimed, hasLength(1), reason: 'only the scheduled one');
-      expect(claimed.single.entry.lastError, '550 mailbox unavailable');
-      expect(scheduled.claimFailures(), isEmpty);
+      expect(failed.claim(), isEmpty);
+      failAll();
+      final claimed = failed.claim();
+      expect(claimed, hasLength(2));
+      expect(claimed.first.lastError, '550 mailbox unavailable');
+      expect(failed.claim(), isEmpty);
+
+      // Tried again and failed again: reported again, once.
+      failed.retry(claimed.last);
+      expect(store.outbox.byId(claimed.last.id)!.state, OutboxState.pending);
+      expect(failed.claim(), isEmpty);
+      store.outbox.markFailed(claimed.last.id, '550 still unavailable');
+      expect(failed.claim().single.id, claimed.last.id);
+      expect(failed.claim(), isEmpty);
+    });
+
+    test('a failed message goes back to compose with its content', () {
+      sender.send(
+        Draft(
+          accountId: alice.id,
+          to: [a('bob@x.example', 'Bob')],
+          cc: [a('carol@x.example')],
+          bcc: [a('dave@x.example')],
+          subject: 'Trip photos',
+          body: 'Here they are.',
+          attachments: [
+            DraftAttachment(
+              fileName: 'beach.jpg',
+              mimeType: 'image/jpeg',
+              bytes: Uint8List.fromList([1, 2, 3]),
+            ),
+          ],
+        ),
+        now: now,
+      );
+      final entry = store.outbox.sends().single;
+      expect(failed.edit(entry), isNull, reason: 'not failed');
+
+      failAll();
+      final draft = failed.edit(store.outbox.sends().single)!;
+      expect(draft.id, isNotNull, reason: 'saved on the device');
+      expect(draft.to.single.address, 'bob@x.example');
+      expect(draft.cc.single.address, 'carol@x.example');
+      expect(draft.bcc.single.address, 'dave@x.example');
+      expect(draft.subject, 'Trip photos');
+      expect(draft.body, 'Here they are.');
+      expect(draft.attachments.single.fileName, 'beach.jpg');
+      expect(draft.attachments.single.bytes, [1, 2, 3]);
+      expect(store.outbox.sends(), isEmpty);
+      expect(store.drafts.byId(draft.id!), isNotNull);
     });
   });
 
