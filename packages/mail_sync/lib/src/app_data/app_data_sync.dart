@@ -128,7 +128,11 @@ final class AppDataSync {
 
   /// [account], for code without an [AppDataSync] (the settings screen).
   static Account? accountIn(MailStore store) {
-    final all = store.accounts.all();
+    // One waiting for sign-in here can't reach the sync folder.
+    final all = [
+      for (final a in store.accounts.all())
+        if (!a.needsSignIn) a,
+    ];
     final chosen = switch (accountSetting.readOrNull(store.settings)) {
       final id? => AccountId(id),
       null => null,

@@ -640,4 +640,11 @@ const List<Migration> schemaMigrations = [
   Migration(23, [
     'CREATE INDEX messages_by_date ON messages (received_at DESC, id DESC)',
   ]),
+
+  // An account that came from another device by sync, without its
+  // password: it waits for the user to sign in on this device and
+  // doesn't sync until then.
+  Migration(24, [
+    'ALTER TABLE accounts ADD COLUMN needs_sign_in INTEGER NOT NULL DEFAULT 0 CHECK (needs_sign_in IN (0, 1))',
+  ]),
 ];

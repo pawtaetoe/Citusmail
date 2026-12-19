@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:mail_appsync/mail_appsync.dart';
+import 'package:mail_protocol/mail_protocol.dart' show ConnectionSecurity;
 import 'package:mail_store/mail_store.dart';
 
 /// What applying the merged state changed on this device.
@@ -19,6 +20,10 @@ final class AppliedChanges {
   /// The synced preferences ([SyncedPreferences]) that changed here, so
   /// the settings shown can be read again.
   final preferences = <String>{};
+
+  /// Whether an account was added or removed here, so the list of
+  /// accounts shown can be read again.
+  bool accounts = false;
 
   bool get any => added + removed > 0;
 
@@ -139,6 +144,7 @@ final class AppDataSnapshotter {
       );
     }
     for (final account in _store.accounts.all()) {
+      put(_accountRecord(account, me));
       for (final u in _store.unsubscriptions.forAccount(account.id)) {
         put(
           SyncRecord(
@@ -206,6 +212,35 @@ final class AppDataSnapshotter {
     }
     return out;
   }
+
+  /// An account's settings, never its secrets (see [SyncedAccount]). Its
+  /// time is when it was added, kept when it came from another device, so
+  /// a removal there after that wins on every device.
+  static SyncRecord _accountRecord(Account account, String device) =>
+      SyncRecord(
+        key: AppDataKeys.account(account.email),
+        kind: RecordKind.account,
+        changedAt: account.createdAt.millisecondsSinceEpoch,
+        device: device,
+        data: SyncedAccount(
+          email: account.email,
+          displayName: account.displayName,
+          username: account.username,
+          imap: _server(account.imap),
+          smtp: _server(account.smtp),
+          order: account.sortOrder,
+          oauthProvider: account.oauthProvider,
+        ).toJson(),
+      );
+
+  static SyncedServer _server(ServerSettings s) =>
+      SyncedServer(host: s.host, port: s.port, security: s.security.name);
+
+  static ServerSettings _settings(SyncedServer s) => ServerSettings(
+    host: s.host,
+    port: s.port,
+    security: ConnectionSecurity.values.byName(s.security),
+  );
 
   /// Makes this device's data match [merged], and remembers [merged].
   AppliedChanges apply(Map<String, SyncRecord> merged) =>
@@ -337,6 +372,8 @@ final class AppDataSnapshotter {
           );
           changes.added++;
         }
+      case RecordKind.account:
+        _applyAccount(r, at, changes);
       case RecordKind.signOff:
         _applySignOff(r, at, changes);
       case RecordKind.signOffDefaults:
@@ -390,6 +427,44 @@ final class AppDataSnapshotter {
           changes.added++;
         }
     }
+  }
+
+  /// An account from another device is added waiting for sign-in here.
+  /// A removal there takes away only such an account, never one the user
+  /// signed in to on this device: that one is theirs to remove.
+  void _applyAccount(SyncRecord r, DateTime at, AppliedChanges changes) {
+    final email = _keyPart(r.key, 0);
+    final existing = _account(email);
+    if (r.deleted) {
+      if (existing == null) return;
+      if (!existing.needsSignIn ||
+          existing.createdAt.millisecondsSinceEpoch > r.changedAt) {
+        changes.skipped++;
+        return;
+      }
+      _store.accounts.removeAndRecord(existing, at: at, device: r.device);
+      changes.removed++;
+      changes.accounts = true;
+      return;
+    }
+    if (existing != null) return;
+    final synced = SyncedAccount.fromJson(r.data);
+    if (synced.email.toLowerCase() != email) {
+      throw const FormatException('account does not match its key');
+    }
+    _store.accounts.addFromSync(
+      NewAccount(
+        email: synced.email,
+        displayName: synced.displayName,
+        username: synced.username,
+        imap: _settings(synced.imap),
+        smtp: _settings(synced.smtp),
+        oauthProvider: synced.oauthProvider,
+      ),
+      createdAt: at,
+    );
+    changes.added++;
+    changes.accounts = true;
   }
 
   void _applySignOff(SyncRecord r, DateTime at, AppliedChanges changes) {

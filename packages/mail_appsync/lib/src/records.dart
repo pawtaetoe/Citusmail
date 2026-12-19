@@ -30,6 +30,107 @@ enum RecordKind {
   /// sync; every other setting stays on its device. A device on a version
   /// from before this kind can't read snapshots that contain it.
   preference,
+
+  /// An account the user has on another device: its address, servers and
+  /// how it signs in ([SyncedAccount]), never a password or token. Sealed
+  /// apart from the other kinds (see [SnapshotSealer]), so devices on
+  /// versions from before it still read everything else.
+  account;
+
+  /// Kinds sealed in the snapshot's second list, which versions from
+  /// before them ignore. Every kind added from now on goes there.
+  bool get _extension => this == account;
+}
+
+/// The settings of an account that sync ([RecordKind.account]): only what
+/// another device needs to offer it for sign-in. Built from an allowlist,
+/// so a password, OAuth token or client secret can never be in it, and
+/// reading one ignores any other field.
+final class SyncedAccount {
+  SyncedAccount({
+    required this.email,
+    required this.username,
+    required this.imap,
+    required this.smtp,
+    required this.order,
+    this.displayName,
+    this.oauthProvider,
+  });
+
+  final String email;
+  final String? displayName;
+  final String username;
+  final SyncedServer imap;
+  final SyncedServer smtp;
+
+  /// The account's place in the list on the device it came from.
+  final int order;
+
+  /// The OAuth provider it signs in with (`google`), or null for a
+  /// password.
+  final String? oauthProvider;
+
+  Map<String, Object?> toJson() => {
+    'email': email,
+    'displayName': ?displayName,
+    'username': username,
+    'imap': imap.toJson(),
+    'smtp': smtp.toJson(),
+    'oauthProvider': ?oauthProvider,
+    'order': order,
+  };
+
+  /// Throws [FormatException] when a field is missing or of the wrong type.
+  static SyncedAccount fromJson(Map<String, Object?> json) {
+    final email = json['email'], username = json['username'];
+    final name = json['displayName'], provider = json['oauthProvider'];
+    final order = json['order'];
+    if (email is! String ||
+        username is! String ||
+        order is! int ||
+        (name != null && name is! String) ||
+        (provider != null && provider is! String)) {
+      throw const FormatException('malformed account');
+    }
+    return SyncedAccount(
+      email: email,
+      displayName: name as String?,
+      username: username,
+      imap: SyncedServer.fromJson(json['imap']),
+      smtp: SyncedServer.fromJson(json['smtp']),
+      order: order,
+      oauthProvider: provider as String?,
+    );
+  }
+}
+
+/// A server of a [SyncedAccount]. [security] is the name of mail_protocol's
+/// `ConnectionSecurity`.
+final class SyncedServer {
+  const SyncedServer({
+    required this.host,
+    required this.port,
+    required this.security,
+  });
+
+  final String host;
+  final int port;
+  final String security;
+
+  Map<String, Object?> toJson() => {
+    'host': host,
+    'port': port,
+    'security': security,
+  };
+
+  static SyncedServer fromJson(Object? json) {
+    if (json is! Map) throw const FormatException('malformed server');
+    final host = json['host'], port = json['port'], security = json['security'];
+    if (host is! String || port is! int || security is! String) {
+      throw const FormatException('malformed server');
+    }
+    return SyncedServer(host: host, port: port, security: security);
+  }
 }
 
 /// One piece of app data, or the fact that it was removed.
@@ -163,7 +264,16 @@ final class SnapshotSealer {
         'v': 1,
         'dev': snapshot.device,
         'at': snapshot.createdAt,
-        'r': [for (final r in snapshot.records) r.toJson()],
+        'r': [
+          for (final r in snapshot.records)
+            if (!r.kind._extension) r.toJson(),
+        ],
+        // Versions from before these kinds ignore this list, and only
+        // skip the records in it instead of the whole snapshot.
+        'x': [
+          for (final r in snapshot.records)
+            if (r.kind._extension) r.toJson(),
+        ],
       }),
     );
     if (json.length > SyncSnapshot.maxBytes) {
@@ -213,14 +323,20 @@ final class SnapshotSealer {
         decoded['r'] is! List) {
       throw const FormatException('malformed snapshot');
     }
-    final raw = decoded['r'] as List;
+    final extra = decoded['x'];
+    final raw = [...decoded['r'] as List, if (extra is List) ...extra];
     if (raw.length > SyncSnapshot.maxRecords) {
       throw const FormatException('too many records');
     }
     return SyncSnapshot(
       device: device,
       createdAt: decoded['at'] as int,
-      records: [for (final r in raw) SyncRecord.fromJson(r)],
+      records: [
+        for (final r in raw)
+          // A kind from a later version: skipped, the rest still syncs.
+          if (r is! Map || RecordKind.values.any((k) => k.name == r['t']))
+            SyncRecord.fromJson(r),
+      ],
     );
   }
 

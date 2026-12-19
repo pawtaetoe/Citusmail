@@ -148,6 +148,39 @@ void main() {
         );
       }
     });
+
+    test('one from another device waits for sign-in on this one', () {
+      final at = DateTime.utc(2026, 11, 2, 8);
+      final mine = temp.addAccount();
+      final synced = store.accounts.addFromSync(
+        NewAccount(
+          email: 'alice@example.com',
+          username: 'alice',
+          imap: mine.imap,
+          smtp: mine.smtp,
+        ),
+        createdAt: at,
+      );
+      expect(mine.needsSignIn, isFalse);
+      expect(synced.needsSignIn, isTrue);
+      expect(synced.createdAt, at);
+      store.accounts.markSignedIn(synced.id);
+      final signedIn = store.accounts.byId(synced.id)!;
+      expect(signedIn.needsSignIn, isFalse);
+      expect(signedIn.createdAt, at, reason: 'the sync time is kept');
+    });
+
+    test('removing one records it for the other devices', () {
+      final a = temp.addAccount('Alice@example.com');
+      final at = DateTime.utc(2026, 11, 2, 8);
+      store.accounts.removeAndRecord(a, at: at, device: 'phone');
+      expect(store.accounts.byId(a.id), isNull);
+      final gone = store.appDataSync.tombstones().single;
+      expect(gone.key, AppDataKeys.account('alice@example.com'));
+      expect(gone.kind, 'account');
+      expect(gone.deletedAt, at);
+      expect(gone.device, 'phone');
+    });
   });
 
   group('sign-in method', () {

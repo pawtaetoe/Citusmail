@@ -246,8 +246,9 @@ void main() {
 
     test('a record survives sealing and opening', () {
       phone.store.snoozes.snooze('<odd id>@x', now.add(Duration(hours: 9)));
-      final record = phone.snapshotter.localRecords().values.single;
-      expect(record.kind, RecordKind.snooze);
+      final record = phone.snapshotter.localRecords().values.singleWhere(
+        (r) => r.kind == RecordKind.snooze,
+      );
       final copy = SyncRecord.fromJson(record.toJson());
       expect(copy.key, AppDataKeys.snooze('<odd id>@x'));
       expect(

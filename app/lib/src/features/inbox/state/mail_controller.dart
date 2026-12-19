@@ -844,6 +844,10 @@ final class MailController {
       tidyCodes();
       wakeSnoozes();
       checkFollowUps();
+      // An account added or removed on another device.
+      if (event.report.appData?.changes.accounts ?? false) {
+        accountOrder.changed.value++;
+      }
     }
     // A sync starting changes nothing stored yet.
     if (event is AccountSyncStarted) return;

@@ -311,7 +311,7 @@ final class AppServices {
     String password, {
     String? displayName,
   }) async {
-    final account = store.accounts.add(
+    return _add(
       NewAccount(
         email: settings.email,
         displayName: displayName,
@@ -327,15 +327,8 @@ final class AppServices {
           security: settings.smtp.security,
         ),
       ),
+      password,
     );
-    try {
-      await secrets.write(account.keychainKey, password);
-    } on Object {
-      store.accounts.remove(account.id);
-      rethrow;
-    }
-    await worker.accountsChanged();
-    return account;
   }
 
   /// Saves an account that signs in with [provider]: settings in the
@@ -347,7 +340,7 @@ final class AppServices {
     OAuthTokens tokens, {
     String? displayName,
   }) async {
-    final account = store.accounts.add(
+    return _add(
       NewAccount(
         email: settings.email,
         displayName: displayName,
@@ -364,15 +357,56 @@ final class AppServices {
         ),
         oauthProvider: provider.id,
       ),
+      tokens.toJson(),
     );
-    try {
-      await secrets.write(account.keychainKey, tokens.toJson());
-    } on Object {
-      store.accounts.remove(account.id);
-      rethrow;
+  }
+
+  /// Adds [account] with its [secret]. One of the same address that came
+  /// from another device and waits for sign-in here is signed in instead,
+  /// with these settings.
+  Future<Account> _add(NewAccount account, String secret) async {
+    final waiting = store.accounts
+        .all()
+        .where(
+          (a) =>
+              a.needsSignIn &&
+              a.email.toLowerCase() == account.email.toLowerCase(),
+        )
+        .firstOrNull;
+    if (waiting == null) {
+      final added = store.accounts.add(account);
+      try {
+        await secrets.write(added.keychainKey, secret);
+      } on Object {
+        store.accounts.remove(added.id);
+        rethrow;
+      }
+      await worker.accountsChanged();
+      return added;
     }
+    await secrets.write(waiting.keychainKey, secret);
+    store.transaction(() {
+      store.accounts.update(
+        Account(
+          id: waiting.id,
+          email: waiting.email,
+          displayName: account.displayName ?? waiting.displayName,
+          username: account.username,
+          imap: account.imap,
+          smtp: account.smtp,
+          sortOrder: waiting.sortOrder,
+          createdAt: waiting.createdAt,
+        ),
+      );
+      store.accounts.setSignIn(
+        waiting.id,
+        oauthProvider: account.oauthProvider,
+      );
+      store.accounts.markSignedIn(waiting.id);
+    });
+    attention.clear(waiting.id);
     await worker.accountsChanged();
-    return account;
+    return store.accounts.byId(waiting.id)!;
   }
 
   /// Replaces an account's password or OAuth tokens (already checked with
@@ -381,6 +415,8 @@ final class AppServices {
   /// login).
   Future<void> replaceSecret(Account account, String secret) async {
     await secrets.write(account.keychainKey, secret);
+    // One that came from another device works here from now on.
+    store.accounts.markSignedIn(account.id);
     attention.clear(account.id);
     await worker.accountsChanged();
     try {
@@ -405,6 +441,7 @@ final class AppServices {
       store.accounts.setSignIn(account.id, oauthProvider: previous);
       rethrow;
     }
+    store.accounts.markSignedIn(account.id);
     attention.clear(account.id);
     await worker.accountsChanged();
     try {
@@ -425,7 +462,8 @@ final class AppServices {
       ShownNotices(store).forget(account.id);
     }
     store.transaction(() {
-      store.accounts.remove(account.id);
+      // Other devices learn of it: one waiting for sign-in there goes too.
+      store.accounts.removeAndRecord(account);
       // Kept in the settings, not with the account's mail.
       FollowUpReminders(store).forgetAccount(account.id);
     });

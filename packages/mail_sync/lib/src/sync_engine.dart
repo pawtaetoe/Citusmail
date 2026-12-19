@@ -284,7 +284,8 @@ final class SyncEngine {
     if (request.background && _signInRefused.contains(accountId)) return null;
     try {
       final account = _store.accounts.byId(accountId);
-      if (account == null) return null;
+      // Came from another device: waits for the user to sign in here.
+      if (account == null || account.needsSignIn) return null;
       _emit(AccountSyncStarted(accountId));
       final report = await _synchronizer.sync(
         account,
@@ -458,7 +459,10 @@ final class SyncEngine {
   /// there would end the sync worker.
   List<Account> _accounts() {
     try {
-      return _store.accounts.all();
+      return [
+        for (final a in _store.accounts.all())
+          if (!a.needsSignIn) a,
+      ];
     } on Object {
       return const [];
     }

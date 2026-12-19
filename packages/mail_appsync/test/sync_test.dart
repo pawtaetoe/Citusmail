@@ -229,4 +229,193 @@ void main() {
     expect(() => _r('', at: 1), throwsArgumentError);
     expect(() => _r('x' * 601, at: 1), throwsArgumentError);
   });
+
+  group('accounts', () {
+    final keys = SyncCode.generate(Random(6)).keys;
+    const allowed = {
+      'email',
+      'displayName',
+      'username',
+      'imap',
+      'smtp',
+      'oauthProvider',
+      'order',
+    };
+    Map<String, Object?> server(String host) => {
+      'host': host,
+      'port': 993,
+      'security': 'tls',
+    };
+    final withSecrets = <String, Object?>{
+      'email': 'alice@example.com',
+      'displayName': 'Alice',
+      'username': 'alice',
+      'imap': {...server('imap.example.com'), 'password': 'hunter2'},
+      'smtp': server('smtp.example.com'),
+      'oauthProvider': 'google',
+      'order': 2,
+      'password': 'hunter2',
+      'tokens': {'access': 'at-123', 'refresh': 'rt-456'},
+      'clientSecret': 'cs-789',
+    };
+    SyncRecord account(int at, {bool deleted = false}) => SyncRecord(
+      key: 'account:["alice@example.com"]',
+      kind: RecordKind.account,
+      changedAt: at,
+      device: 'a',
+      data: deleted ? const {} : SyncedAccount.fromJson(withSecrets).toJson(),
+      deleted: deleted,
+    );
+    Uint8List sealRaw(Map<String, Object?> body) {
+      final nonce = Uint8List(ChaCha20Poly1305.nonceLength);
+      final sealed = ChaCha20Poly1305.encrypt(
+        keys.encryptionKey,
+        nonce,
+        utf8.encode(jsonEncode(body)),
+        aad: [
+          ...ascii.encode('CMSYNC1'),
+          ...ascii.encode(keys.syncId),
+          0,
+          ...utf8.encode('a'),
+        ],
+      );
+      return Uint8List.fromList([
+        ...ascii.encode('CMSYNC1'),
+        ...nonce,
+        ...sealed,
+      ]);
+    }
+
+    Map<String, Object?> decrypt(Uint8List bytes) {
+      final header = 7 + ChaCha20Poly1305.nonceLength;
+      final json = ChaCha20Poly1305.decrypt(
+        keys.encryptionKey,
+        bytes.sublist(7, header),
+        bytes.sublist(header),
+        aad: [
+          ...ascii.encode('CMSYNC1'),
+          ...ascii.encode(keys.syncId),
+          0,
+          ...utf8.encode('a'),
+        ],
+      );
+      return jsonDecode(utf8.decode(json)) as Map<String, Object?>;
+    }
+
+    test('round-trips its settings', () {
+      final a = SyncedAccount.fromJson(withSecrets);
+      final back = SyncedAccount.fromJson(a.toJson());
+      expect(back.email, 'alice@example.com');
+      expect(back.displayName, 'Alice');
+      expect(back.username, 'alice');
+      expect(back.imap.host, 'imap.example.com');
+      expect(back.imap.port, 993);
+      expect(back.imap.security, 'tls');
+      expect(back.smtp.host, 'smtp.example.com');
+      expect(back.oauthProvider, 'google');
+      expect(back.order, 2);
+    });
+
+    test('never serialises a secret', () {
+      final a = SyncedAccount.fromJson(withSecrets);
+      expect(a.toJson().keys.toSet(), everyElement(isIn(allowed)));
+      expect((a.toJson()['imap']! as Map).keys.toSet(), {
+        'host',
+        'port',
+        'security',
+      });
+      final sealer = SnapshotSealer(keys, random: Random(1));
+      final bytes = sealer.seal(
+        SyncSnapshot(device: 'a', createdAt: 1, records: [account(5)]),
+      );
+      final plain = jsonEncode(decrypt(bytes));
+      for (final secret in ['hunter2', 'at-123', 'rt-456', 'cs-789']) {
+        expect(plain, isNot(contains(secret)));
+      }
+      for (final key in ['password', 'tokens', 'clientSecret']) {
+        expect(plain, isNot(contains(key)));
+      }
+    });
+
+    test('rejects a malformed account', () {
+      expect(
+        () => SyncedAccount.fromJson({...withSecrets, 'email': 3}),
+        throwsFormatException,
+      );
+      expect(
+        () => SyncedAccount.fromJson({...withSecrets, 'imap': 'x'}),
+        throwsFormatException,
+      );
+    });
+
+    test('are sealed apart from the records older versions read', () {
+      final sealer = SnapshotSealer(keys, random: Random(1));
+      final bytes = sealer.seal(
+        SyncSnapshot(
+          device: 'a',
+          createdAt: 1,
+          records: [_r('block:["x@example.com"]', at: 1), account(5)],
+        ),
+      );
+      final body = decrypt(bytes);
+      // An older version reads only `r`, where every kind is one it knows.
+      expect([for (final r in body['r']! as List) (r as Map)['t']], ['block']);
+      expect(
+        [for (final r in body['x']! as List) (r as Map)['t']],
+        ['account'],
+      );
+      final back = sealer.open(bytes, device: 'a');
+      expect(back.records.map((r) => r.kind), [
+        RecordKind.block,
+        RecordKind.account,
+      ]);
+      expect(
+        SyncedAccount.fromJson(back.records.last.data).email,
+        'alice@example.com',
+      );
+    });
+
+    test('a kind from a later version is skipped, the rest opens', () {
+      final sealer = SnapshotSealer(keys);
+      final known = _r('block:["x@example.com"]', at: 1).toJson();
+      const unknown = {
+        'k': 'later:1',
+        't': 'fromTheFuture',
+        'at': 1,
+        'dev': 'a',
+        'd': {'x': 1},
+      };
+      final back = sealer.open(
+        sealRaw({
+          'v': 1,
+          'dev': 'a',
+          'at': 1,
+          'r': [known, unknown],
+          'x': [unknown],
+        }),
+        device: 'a',
+      );
+      expect(back.records.map((r) => r.key), ['block:["x@example.com"]']);
+    });
+
+    test('a snapshot without the account list still opens', () {
+      final back = SnapshotSealer(keys).open(
+        sealRaw({
+          'v': 1,
+          'dev': 'a',
+          'at': 1,
+          'r': [_r('block:["x@example.com"]', at: 1).toJson()],
+        }),
+        device: 'a',
+      );
+      expect(back.records, hasLength(1));
+    });
+
+    test('a later removal wins the merge', () {
+      final live = account(5);
+      final gone = account(9, deleted: true);
+      expect(SyncRecord.newer(live, gone), same(gone));
+      expect(SyncRecord.newer(gone, live), same(gone));
+    });
+  });
 }
