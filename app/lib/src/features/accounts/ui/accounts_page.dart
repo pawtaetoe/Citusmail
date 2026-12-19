@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/motion.dart';
@@ -449,7 +450,7 @@ final class _HowDialog extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Citusmail looks at the mail on this device for welcome and "confirm '
+          '$appName looks at the mail on this device for welcome and "confirm '
           'your email" messages, sign-in codes, password resets, new sign-in '
           'alerts, account changes, bank and broker statements and receipts. '
           'Each company is listed once, with the address its mail was sent '

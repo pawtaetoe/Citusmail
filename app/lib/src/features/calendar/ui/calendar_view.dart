@@ -9,6 +9,7 @@ import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_view/mail_view.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
@@ -82,7 +83,7 @@ final class CalendarView extends StatefulWidget {
     builder: (context) => CitusDialog(
       title: const Text('What is on the calendar?'),
       description:
-          'Everything with a date that Citusmail found in your mail, on this '
+          'Everything with a date that $appName found in your mail, on this '
           'device: flights, trains and hotel stays from Trips, appointments, '
           'and tickets, tours, meetings and interviews from Events.\n\n'
           'Times are yours when the email gives an exact time; a flight or a '

@@ -10,6 +10,7 @@ import 'package:mail_store/mail_store.dart' show AccountId, SignOff;
 
 import '../../../core/state/validation.dart';
 import '../../../core/text/mail_text.dart';
+import '../../../core/text/problem_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
@@ -199,24 +200,29 @@ final class _ComposePageState extends State<ComposePage> {
     final refused = <String>[];
     var total = _c.draft.attachmentBytes;
     for (final file in files) {
-      // The size first: a file too large to send is never read.
-      switch (ComposeFields.attachment(
-        file.name,
-        await file.length(),
-        alreadyAttached: total,
-      )) {
-        case Invalid(:final reason):
-          refused.add(reason);
-        case Valid(value: final name):
-          final bytes = await file.readAsBytes();
-          total += bytes.length;
-          added.add(
-            DraftAttachment(
-              fileName: name,
-              mimeType: _mimeType(name),
-              bytes: bytes,
-            ),
-          );
+      // Removed, not allowed, or a cloud file that won't download.
+      try {
+        // The size first: a file too large to send is never read.
+        switch (ComposeFields.attachment(
+          file.name,
+          await file.length(),
+          alreadyAttached: total,
+        )) {
+          case Invalid(:final reason):
+            refused.add(reason);
+          case Valid(value: final name):
+            final bytes = await file.readAsBytes();
+            total += bytes.length;
+            added.add(
+              DraftAttachment(
+                fileName: name,
+                mimeType: _mimeType(name),
+                bytes: bytes,
+              ),
+            );
+        }
+      } on Exception catch (error) {
+        refused.add(problemText('Couldn\'t read ${file.name}.', error));
       }
     }
     if (!mounted) return;

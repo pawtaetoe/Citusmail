@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mail_setup/mail_setup.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -574,7 +575,7 @@ class _Numbered extends StatelessWidget {
   final String text;
 
   /// The names on Google's page, in bold.
-  static final _bold = RegExp(r'Citusmail|Create');
+  static final _bold = RegExp('${RegExp.escape(appName)}|Create');
 
   @override
   Widget build(BuildContext context) {

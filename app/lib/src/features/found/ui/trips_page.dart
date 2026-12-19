@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/motion.dart';
@@ -546,7 +547,7 @@ final class _HowDialog extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Citusmail looks at booking emails from the last year, on this '
+          '$appName looks at booking emails from the last year, on this '
           'device. Many airlines, hotels and booking sites add the booking '
           'details to their emails for mail apps to read; for some others, '
           'the booking reference, flight numbers, airports, dates and '

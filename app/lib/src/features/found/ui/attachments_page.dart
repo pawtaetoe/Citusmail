@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_trust/mail_trust.dart';
 import 'package:mail_view/mail_view.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
@@ -709,7 +710,7 @@ final class _HowDialog extends StatelessWidget {
   Widget build(BuildContext context) => CitusDialog(
     title: const Text('How is this found?'),
     description:
-        'Citusmail lists the attachments of the emails on this device, from '
+        '$appName lists the attachments of the emails on this device, from '
         'every account and folder except Trash, Junk and Drafts, newest first. '
         'Their names and sizes come with each email when it arrives, so '
         'nothing is downloaded to list them. Logos and pictures that are only '

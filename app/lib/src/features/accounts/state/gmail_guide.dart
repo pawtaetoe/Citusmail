@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:mail_setup/mail_setup.dart';
 
+import '../../../app/app.dart' show appName;
 import 'setup_controller.dart' show SetupText;
 
 /// Where the guided Gmail setup is. [intro] has no number; the others are
@@ -350,7 +351,7 @@ abstract final class GmailGuideText {
   static const createTitle = 'Create an app password';
   static const createSteps = [
     'Sign in if Google asks.',
-    'Type Citusmail as the app name, then tap Create.',
+    'Type $appName as the app name, then tap Create.',
     'Google shows a 16-letter code. Copy it.',
   ];
   static const notOfferedTitle = 'Don\'t see app passwords?';

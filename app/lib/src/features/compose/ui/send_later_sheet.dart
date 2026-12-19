@@ -5,6 +5,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/inset_sheet.dart';
 import '../../organise/state/snooze_times.dart';
@@ -93,23 +94,23 @@ abstract final class SendLaterSheet {
   static String get whenItGoes =>
       defaultTargetPlatform == TargetPlatform.android
       ? 'It waits in your Outbox on this phone and goes out at that time, '
-            'also while Citusmail is closed (Android may hold it a few '
+            'also while $appName is closed (Android may hold it a few '
             'minutes to save battery). If the phone is off then, it will '
-            'send when Citusmail next runs.'
+            'send when $appName next runs.'
       : 'It waits in your Outbox on this device and goes out at that time '
-            'while Citusmail is running. If Citusmail is closed or the '
-            'device is off then, it will send when Citusmail next runs.';
+            'while $appName is running. If $appName is closed or the '
+            'device is off then, it will send when $appName next runs.';
 
   /// The Outbox's note while it holds scheduled messages.
   static String get outboxNote =>
       defaultTargetPlatform == TargetPlatform.android
       ? 'Scheduled messages stay on this phone until they go out, so they '
-            'are sent once, from here. Citusmail sends them in the '
+            'are sent once, from here. $appName sends them in the '
             'background too; if the phone is off at that time, a message '
-            'will send when Citusmail next runs.'
+            'will send when $appName next runs.'
       : 'Scheduled messages stay on this device until they go out, so they '
-            'are sent once, from here. Citusmail needs to be running at that '
-            'time; if it isn\'t, a message will send when Citusmail next runs.';
+            'are sent once, from here. $appName needs to be running at that '
+            'time; if it isn\'t, a message will send when $appName next runs.';
 }
 
 final class _SendLaterPanel extends StatelessWidget {

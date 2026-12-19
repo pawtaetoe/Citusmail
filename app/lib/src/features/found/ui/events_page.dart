@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
@@ -458,7 +459,7 @@ final class _HowDialog extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Citusmail looks at ticket, booking and invitation emails from the '
+          '$appName looks at ticket, booking and invitation emails from the '
           'last year, on this device. Some ticket sites add the details to '
           'their emails for mail apps to read, and invitations carry a '
           'calendar event; for the others, an email that confirms a booking '

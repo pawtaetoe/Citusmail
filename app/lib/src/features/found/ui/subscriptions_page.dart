@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
@@ -843,7 +844,7 @@ final class _HowDialog extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Citusmail looks at receipts, invoices, bills and renewal emails from '
+          '$appName looks at receipts, invoices, bills and renewal emails from '
           'the last two years, on this device. A company is listed once it has '
           'charged you, and when its mail speaks of a subscription, membership, '
           'renewal or billing period, or it charged you at a regular interval at '

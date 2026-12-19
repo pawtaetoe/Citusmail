@@ -2,6 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:citusmail/main.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/accounts/state/setup_controller.dart';
@@ -9,6 +12,7 @@ import 'package:citusmail/src/features/accounts/ui/setup_page.dart';
 import 'package:citusmail/src/services/app_services.dart';
 import 'package:citusmail/src/services/secret_store.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_setup/mail_setup.dart';
@@ -570,8 +574,33 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('disk on fire'), findsOneWidget);
+      expect(
+        find.text('Something unexpected went wrong. Try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('disk on fire'), findsNothing);
       expect(reported.single.exception, isA<StateError>());
+
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.tap(find.text('Copy details'));
+      await tester.pump();
+      expect(copied, 'StateError: Bad state: disk on fire');
+      expect(find.text('Details copied'), findsOneWidget);
 
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
@@ -588,6 +617,58 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Start fresh'), findsOneWidget);
+    });
+
+    testWidgets('Start fresh can be tapped once, and a failure is shown', (
+      tester,
+    ) async {
+      final reported = <FlutterErrorDetails>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = previous);
+      final resets = <Completer<void>>[];
+      var startups = 0;
+
+      await tester.pumpWidget(
+        CitusmailApp(
+          startup: () async {
+            startups++;
+            return const StartupDataUnreadable('/tmp/x.db');
+          },
+          resetLocalData: (path) {
+            final reset = Completer<void>();
+            resets.add(reset);
+            return reset.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start fresh'));
+      await tester.pump();
+      await tester.tap(find.text('Start fresh'), warnIfMissed: false);
+      await tester.pump();
+      expect(resets, hasLength(1), reason: 'busy while deleting');
+
+      resets.single.completeError(
+        const FileSystemException('Cannot delete file', '/tmp/x.db'),
+      );
+      await tester.pump();
+      expect(
+        find.text(
+          'The local data couldn\'t be deleted. It may have moved, or access '
+          'was denied.',
+        ),
+        findsOneWidget,
+      );
+      expect(reported.single.exception, isA<FileSystemException>());
+      expect(startups, 1, reason: 'no fresh start after a failed reset');
+
+      await tester.tap(find.text('Start fresh'));
+      await tester.pump();
+      resets.last.complete();
+      await tester.pumpAndSettle();
+      expect(resets, hasLength(2));
+      expect(startups, 2);
     });
   });
 

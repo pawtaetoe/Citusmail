@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/detail_scaffold.dart';
@@ -133,7 +134,7 @@ final class AccountDetailPage extends StatelessWidget {
                   'No longer use it? To close it, sign in on the '
                   '${a.name} website or app and look for "Delete '
                   'account" or "Close account" in its settings. '
-                  'Citusmail doesn\'t open their site for you: go '
+                  '$appName doesn\'t open their site for you: go '
                   'there yourself, so you know it is the real one.',
                 ),
               ),

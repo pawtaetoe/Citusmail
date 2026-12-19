@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:mail_ai/mail_ai.dart';
 
+import '../../../core/text/problem_text.dart';
 import '../../ai/state/ai_task.dart';
 
 /// What the user asked "Write with AI" for.
@@ -436,7 +437,7 @@ final class WritingRun extends AiTask<String> {
       '$recipient declined to write this one.',
     _NoText() => '$recipient sent back no text. Try again.',
     final AiException e => e.explain(recipient),
-    _ => 'Something went wrong: $error',
+    _ => problemText('$recipient couldn\'t help just now.', error),
   };
 }
 
