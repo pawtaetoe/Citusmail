@@ -91,6 +91,19 @@ final class ReaderController {
         SyncFailureKind.server =>
           'The server had a problem: ${e.failure.message}',
       });
+    } on Object catch (error, stack) {
+      // A bug (parsing, the store): reported, and the pane offers a retry
+      // instead of spinning.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'citusmail',
+          context: ErrorDescription('while opening a message'),
+        ),
+      );
+      if (_disposed || selected?.id != message.id) return;
+      reader.value = ReaderFailed(message, 'This message couldn\'t be shown.');
     }
   }
 

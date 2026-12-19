@@ -311,7 +311,11 @@ final class _Header extends StatelessWidget {
         ReaderLoading() => [
           const Padding(
             padding: EdgeInsets.all(32),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Opening message',
+              ),
+            ),
           ),
         ],
         ReaderFailed(:final reason) => [
