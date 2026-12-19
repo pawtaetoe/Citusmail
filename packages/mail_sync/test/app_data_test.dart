@@ -466,6 +466,43 @@ void main() {
       expect(aliceOn(phone), isNull, reason: 'not brought back either');
     });
 
+    test('changes on a device that keeps it never undo a removal', () {
+      final mine = addAlice();
+      _exchange(phone, laptop);
+      final there = aliceOn(laptop)!;
+      laptop.store.accounts.markSignedIn(there.id);
+      phone.store.accounts.removeAndRecord(
+        mine,
+        at: mine.createdAt.add(const Duration(minutes: 1)),
+      );
+      // Edited and moved on the laptop after the removal.
+      laptop.store.accounts.update(
+        Account(
+          id: there.id,
+          email: there.email,
+          displayName: 'Alice at work',
+          username: there.username,
+          imap: there.imap,
+          smtp: there.smtp,
+          sortOrder: there.sortOrder,
+          createdAt: there.createdAt,
+          oauthProvider: there.oauthProvider,
+        ),
+      );
+      laptop.store.accounts.reorder([there.id, laptop.account.id]);
+      for (var round = 0; round < 3; round++) {
+        _exchange(phone, laptop);
+      }
+      expect(aliceOn(phone), isNull);
+      final record = phone.snapshotter.localRecords().values.singleWhere(
+        (r) => r.kind == RecordKind.account && r.key.contains(email),
+      );
+      expect(record.deleted, isTrue);
+      final kept = aliceOn(laptop)!;
+      expect(kept.needsSignIn, isFalse);
+      expect(kept.displayName, 'Alice at work');
+    });
+
     test('one added here again after a removal comes back', () {
       final first = addAlice();
       phone.store.accounts.removeAndRecord(first, at: longAgo);

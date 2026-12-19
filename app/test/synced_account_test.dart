@@ -11,6 +11,7 @@ import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
@@ -115,10 +116,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Enter password'), findsOneWidget);
     expect(find.textContaining('Added on another device'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('reconnect-server')))
+          .textSpan!
+          .toPlainText(),
+      'Incoming server: imap.example.com',
+    );
     await tester.enterText(find.widgetWithText(TextField, 'Password'), 'pw');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(saved, ['pw']);
+  });
+
+  test('a provider sign-in never starts for servers not its own', () async {
+    final bob = synced(oauthProvider: 'microsoft');
+    var signIns = 0;
+    final reconnector = Reconnector(
+      verify: (settings, password) async => const VerificationResult.success(),
+      verifyOAuth: (settings, token) async =>
+          const VerificationResult.success(),
+      oauthSignIn: (provider, email) async {
+        signIns++;
+        throw StateError('no');
+      },
+      readSecret: (key) async => null,
+      save: (account, secret) async => fail('nothing is saved'),
+      ownClient: (id) async => OAuthRegistration('own-client'),
+    );
+    final error = await reconnector.signInAgain(bob);
+    expect(error, contains("imap.example.com isn't a Microsoft mail server"));
+    expect(signIns, 0);
   });
 
   group('in the app services', () {

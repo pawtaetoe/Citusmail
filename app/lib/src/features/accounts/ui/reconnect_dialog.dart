@@ -147,6 +147,8 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
               'once on this one to get its mail here.',
             ),
             const SizedBox(height: 8),
+            _server(context),
+            const SizedBox(height: 8),
           ],
           if (oauth)
             Text(
@@ -261,6 +263,10 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
       children: [
         Text(_account.email, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
+        if (_account.needsSignIn) ...[
+          _server(context),
+          const SizedBox(height: 8),
+        ],
         const Text(guideNotice),
         const SizedBox(height: 8),
         const Text('Your mail stays as it is.'),
@@ -278,6 +284,22 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
         child: const Text('Reconnect with an app password'),
       ),
     ],
+  );
+
+  /// Where the password or sign-in goes. An account from another device
+  /// brings its servers with it: shown before anything is typed, so one
+  /// that isn't the user's own mail server is seen.
+  Widget _server(BuildContext context) => Text.rich(
+    key: const Key('reconnect-server'),
+    TextSpan(
+      children: [
+        const TextSpan(text: 'Incoming server: '),
+        TextSpan(
+          text: _account.imap.host,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ],
+    ),
   );
 
   void _submitPassword() {
