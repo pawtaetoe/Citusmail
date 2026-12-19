@@ -6,6 +6,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'server_rules.dart';
+import 'sieve_script_lock.dart';
 
 /// Whether an account's server can send an out-of-office reply.
 enum VacationSupport {
@@ -35,11 +36,14 @@ final class VacationState {
 /// Reads and writes the out-of-office reply on the mail server, as a
 /// marked part of the script the server runs ([SieveVacation]), so the
 /// user's other rules stay as they are. With no script running, it goes
-/// in the app's own ([ServerRules.scriptName]).
+/// in the app's own ([ServerRules.scriptName]). A write holds
+/// [SieveScriptLock], ahead of the rules' changes.
 interface class VacationResponder {
-  VacationResponder(this._open);
+  VacationResponder(this._open, {SieveScriptLock? lock})
+    : _lock = lock ?? SieveScriptLock();
 
   final SieveOpener _open;
+  final SieveScriptLock _lock;
 
   /// Throws [MailException] when the server could not be asked.
   Future<VacationState> read(Account account) async {
@@ -76,17 +80,19 @@ interface class VacationResponder {
   }) async {
     final client = await _open(account);
     try {
-      final target = await _target(client);
-      await client.putScript(
-        target.name,
-        SieveVacation.apply(
-          target.script,
-          reply,
-          addresses: [account.email],
-          zone: zone,
-        ),
-      );
-      if (!target.active) await client.setActive(target.name);
+      await _lock.run(account.id, user: true, () async {
+        final target = await _target(client);
+        await client.putScript(
+          target.name,
+          SieveVacation.apply(
+            target.script,
+            reply,
+            addresses: [account.email],
+            zone: zone,
+          ),
+        );
+        if (!target.active) await client.setActive(target.name);
+      });
     } finally {
       await client.logout();
     }

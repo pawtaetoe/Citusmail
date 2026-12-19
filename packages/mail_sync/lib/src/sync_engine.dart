@@ -24,9 +24,11 @@ import 'screener_archiver.dart';
 import 'sender_blocker.dart';
 import 'server_rules.dart';
 import 'server_search.dart';
+import 'sieve_script_lock.dart';
 import 'summary_mapper.dart';
 import 'sync_connections.dart';
 import 'text_prefetch.dart';
+import 'vacation_responder.dart';
 
 /// Something the UI may want to show.
 sealed class SyncEvent {
@@ -115,13 +117,20 @@ final class SyncEngine {
       blocker: SenderBlocker(_store),
       screener: ScreenerArchiver(_store),
       appData: appData,
-      serverRules: ServerRules(_store, _connector.sieve),
+      serverRules: ServerRules(_store, _connector.sieve, lock: _sieveLock),
       connections: _syncConnections,
     );
   }
 
   final MailStore _store;
   final MailConnector _connector;
+
+  /// The server rules' changes to each account's Sieve script and the
+  /// user's ([vacation]) take turns.
+  final _sieveLock = SieveScriptLock();
+
+  /// The out-of-office reply, written in turn with the server rules.
+  late final vacation = VacationResponder(_connector.sieve, lock: _sieveLock);
 
   /// Every connection of an account counts here: the syncs', the
   /// on-demand ones and IDLE.

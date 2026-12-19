@@ -9,6 +9,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'sender_blocker.dart';
+import 'sieve_script_lock.dart';
 
 /// Writes the user's blocked senders and folder rules as a Sieve script
 /// (RFC 5228), so the mail server sorts mail as it arrives, even while no
@@ -171,13 +172,20 @@ typedef SieveOpener = Future<ManageSieveClient> Function(Account account);
 ///
 /// Runs after each sync, but connects only when something changed, once a
 /// day to check, or an hour after a failure. Its problems never fail the
-/// sync.
+/// sync. Each change to the script holds [SieveScriptLock], behind the
+/// user's.
 final class ServerRules {
-  ServerRules(this._store, this._open, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  ServerRules(
+    this._store,
+    this._open, {
+    SieveScriptLock? lock,
+    DateTime Function()? now,
+  }) : _lock = lock ?? SieveScriptLock(),
+       _now = now ?? DateTime.now;
 
   final MailStore _store;
   final SieveOpener _open;
+  final SieveScriptLock _lock;
   final DateTime Function() _now;
 
   /// On: rules run on the server too (off by default); shared with the
@@ -282,7 +290,8 @@ final class ServerRules {
     return _save(account, result);
   }
 
-  /// Opens a session, runs [action], logs out. Connection problems on the
+  /// Opens a session, runs [action] holding the lock, logs out (the user's
+  /// change waits for no login). Connection problems on the
   /// ManageSieve port mean the server doesn't offer it (the mail sync
   /// just reached the same server).
   Future<ServerRulesStatus> _session(
@@ -301,8 +310,12 @@ final class ServerRules {
       return ServerRulesStatus(ServerRulesState.failed, now, detail: e.message);
     }
     try {
-      return await action(client) ??
-          ServerRulesStatus(ServerRulesState.nothingToRun, now);
+      final status = await _lock.run(
+        account.id,
+        () => action(client),
+        user: false,
+      );
+      return status ?? ServerRulesStatus(ServerRulesState.nothingToRun, now);
     } on MailException catch (e) {
       return ServerRulesStatus(ServerRulesState.failed, now, detail: e.message);
     } finally {

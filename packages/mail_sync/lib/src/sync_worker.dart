@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:mail_embed/mail_embed.dart';
+import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
@@ -16,6 +17,7 @@ import 'mail_vectors.dart';
 import 'message_loader.dart';
 import 'sync_engine.dart';
 import 'text_prefetch.dart';
+import 'vacation_responder.dart';
 
 /// Builds the connector inside the worker. Must be a top-level or static
 /// function, or a closure over plain data, so it can be sent to it.
@@ -231,6 +233,11 @@ final class SyncWorker {
   /// here). Throws [SyncWorkerException] when offline.
   Future<void> forgetAppData() => _request(const _ForgetAppData());
 
+  /// The out-of-office reply, read and written here in the worker, so a
+  /// write takes turns with the server rules' (see [SyncEngine.vacation]).
+  /// Throws [MailException], as [VacationResponder] does.
+  late final VacationResponder vacation = _WorkerVacation(this);
+
   /// Stops the worker for good.
   Future<void> close() async {
     if (_closed) return;
@@ -438,6 +445,10 @@ Future<void> _workerMain(_Boot boot) async {
         return engine.createFolder(accountId, name);
       case _ForgetAppData():
         await engine.forgetAppData();
+      case _ReadVacation(:final account):
+        return engine.vacation.read(account);
+      case _WriteVacation(:final account, :final reply, :final zone):
+        await engine.vacation.write(account, reply, zone: zone);
       case _Resort():
         // Batches of 200 with a short gap, so sync work in this isolate
         // gets its turns.
@@ -516,6 +527,32 @@ Future<void> _workerMain(_Boot boot) async {
             onError: (Object e) => reply.send(_Failed(id, _sendable(e))),
           ),
         );
+    }
+  }
+}
+
+/// [SyncWorker.vacation]: the worker's failures become [MailException]s.
+final class _WorkerVacation implements VacationResponder {
+  _WorkerVacation(this._worker);
+
+  final SyncWorker _worker;
+
+  @override
+  Future<VacationState> read(Account account) async =>
+      await _ask(_ReadVacation(account)) as VacationState;
+
+  @override
+  Future<void> write(
+    Account account,
+    VacationReply reply, {
+    required Duration zone,
+  }) => _ask(_WriteVacation(account, reply, zone));
+
+  Future<Object?> _ask(_Command command) async {
+    try {
+      return await _worker._request(command);
+    } on SyncWorkerException catch (e) {
+      throw MailConnectionException(e.failure.message);
     }
   }
 }
@@ -743,6 +780,20 @@ final class _CreateFolder extends _Command {
 
   final AccountId accountId;
   final String name;
+}
+
+final class _ReadVacation extends _Command {
+  const _ReadVacation(this.account);
+
+  final Account account;
+}
+
+final class _WriteVacation extends _Command {
+  const _WriteVacation(this.account, this.reply, this.zone);
+
+  final Account account;
+  final VacationReply reply;
+  final Duration zone;
 }
 
 final class _BackfillVectors extends _Command {

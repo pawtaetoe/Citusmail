@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -55,6 +56,10 @@ final class FakeSieveServer {
   String? active;
   int sessions = 0;
 
+  /// Called when the next PUTSCRIPT arrives; the script is stored and
+  /// answered once its future completes.
+  Future<void> Function()? beforeNextPut;
+
   int get port => _server.port;
 
   void _listen() => _server.listen((socket) {
@@ -79,9 +84,19 @@ final class FakeSieveServer {
             final script = utf8.decode(buffer.sublist(0, n));
             buffer = buffer.sublist(n + 2);
             final name = RegExp(r'"([^"]*)"').firstMatch(pending!)!.group(1)!;
-            scripts[name] = script;
             pending = null;
-            socket.add(utf8.encode('OK\r\n'));
+            void store() {
+              scripts[name] = script;
+              socket.add(utf8.encode('OK\r\n'));
+            }
+
+            final gate = beforeNextPut;
+            beforeNextPut = null;
+            if (gate == null) {
+              store();
+            } else {
+              unawaited(gate().then((_) => store()));
+            }
             continue;
           }
           final end = buffer.indexOf(0x0A);
