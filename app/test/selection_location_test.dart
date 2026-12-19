@@ -146,6 +146,12 @@ void main() {
       expect(list.loadingOlder, isFalse);
       expect(list.visible.length, 5);
       expect(list.reachedEnd, isFalse, reason: 'offline is not the end');
+      expect(list.olderFailed, isTrue, reason: 'the footer offers a retry');
+      final again = location.loadMore();
+      expect(list.loadingOlder, isTrue);
+      expect(list.olderFailed, isFalse);
+      await again;
+      expect(list.loadingOlder, isFalse);
     });
 
     test('older mail still loading for a place left behind does not show, '

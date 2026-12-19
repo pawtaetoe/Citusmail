@@ -63,9 +63,12 @@ abstract base class PageModel<T> extends ChangeNotifier {
     if (_running case final running?) return running.future;
     final done = _running = Completer<void>();
     // A reload keeps the data shown: tell the page, so it can show that it
-    // is checking for news.
+    // is checking for news. A retry after a failed first load shows the
+    // page loading again.
     // (Told a moment later: load() may be called while a page is built.)
-    if (_state is Loaded<T>) scheduleMicrotask(notify);
+    final before = _state;
+    if (before is LoadFailed<T>) _state = Loading<T>();
+    if (before is! Loading<T>) scheduleMicrotask(notify);
     unawaited(_run(done));
     return done.future;
   }

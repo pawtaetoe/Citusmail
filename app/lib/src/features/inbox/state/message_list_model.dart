@@ -193,6 +193,9 @@ final class MessageListModel extends ChangeNotifier {
   bool reachedEnd = false;
   bool loadingOlder = false;
 
+  /// The last fetch of older mail failed: the footer offers a retry.
+  bool olderFailed = false;
+
   /// Messages in the order they appear (for keyboard moves and opening the
   /// next message after one is archived).
   List<StoredMessage> get visible => showsSections
@@ -211,6 +214,7 @@ final class MessageListModel extends ChangeNotifier {
     messages = const [];
     reachedEnd = false;
     loadingOlder = false;
+    olderFailed = false;
     serverSearches = const {};
     _serverFound = const [];
     _refresh(changed: true);
@@ -403,8 +407,13 @@ final class MessageListModel extends ChangeNotifier {
     return true;
   }
 
-  void setLoadingOlder(bool loading, {bool reachedEnd = false}) {
+  void setLoadingOlder(
+    bool loading, {
+    bool reachedEnd = false,
+    bool failed = false,
+  }) {
     loadingOlder = loading;
+    olderFailed = failed;
     if (reachedEnd) this.reachedEnd = true;
     notifyListeners();
   }
@@ -518,7 +527,8 @@ final class _Shown {
       serverSearches = list.serverSearches,
       snoozedUntil = list.snoozedUntil,
       reachedEnd = list.reachedEnd,
-      loadingOlder = list.loadingOlder;
+      loadingOlder = list.loadingOlder,
+      olderFailed = list.olderFailed;
 
   final MailLocation location;
   final List<(SmartSection, bool, int, int, List<StoredMessage>)> sections;
@@ -533,6 +543,7 @@ final class _Shown {
   final Map<String, DateTime> snoozedUntil;
   final bool reachedEnd;
   final bool loadingOlder;
+  final bool olderFailed;
 
   bool same(_Shown o) =>
       location == o.location &&
@@ -542,6 +553,7 @@ final class _Shown {
       localResults == o.localResults &&
       reachedEnd == o.reachedEnd &&
       loadingOlder == o.loadingOlder &&
+      olderFailed == o.olderFailed &&
       identical(serverSearches, o.serverSearches) &&
       mapEquals(snoozedUntil, o.snoozedUntil) &&
       _sameSections(o) &&

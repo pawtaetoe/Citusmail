@@ -709,7 +709,10 @@ final class _MessagesState extends State<_Messages> {
     super.initState();
     _scroll.addListener(() {
       final p = _scroll.position;
-      if (!_c.list.showsSections && p.pixels > p.maxScrollExtent - 600) {
+      // After a failure, only the footer's button tries again.
+      if (!_c.list.showsSections &&
+          !_c.list.olderFailed &&
+          p.pixels > p.maxScrollExtent - 600) {
         _c.loadMore();
       }
     });
@@ -1002,6 +1005,26 @@ final class _MessagesState extends State<_Messages> {
                                 .colorScheme
                                 .onSurfaceVariant,
                           ),
+                        )
+                      : list.olderFailed
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              "Couldn't load older messages.",
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            ),
+                            CitusButton(
+                              variant: CitusButtonVariant.link,
+                              onPressed: _c.loadMore,
+                              child: const Text('Try again'),
+                            ),
+                          ],
                         )
                       : CitusButton(
                           variant: CitusButtonVariant.link,

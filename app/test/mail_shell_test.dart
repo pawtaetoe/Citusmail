@@ -861,6 +861,39 @@ void main() {
     expect(find.byType(MessageTile).evaluate().length, lessThan(30));
   });
 
+  testWidgets('older mail that fails to load offers a retry, not a spinner', (
+    tester,
+  ) async {
+    final archive = store.mailboxes
+        .forAccount(store.accounts.all().single.id)
+        .firstWhere((b) => b.encodedName == 'Archive');
+    store.messages.upsertSummaries(archive.id, [
+      for (var i = 100; i < 103; i++)
+        MessageSummary(
+          uid: i,
+          receivedAt: DateTime.utc(2025, 1, 1).add(Duration(minutes: i)),
+          subject: 'Kept $i',
+          from: MailAddress(localPart: 'p$i', domain: 'x.example'),
+        ),
+    ]);
+    await show(tester, const Size(1400, 900));
+    await tester.tap(find.text('Archive'));
+    await tester.pump();
+    // Offline here: the server can't be reached.
+    await tester.tap(find.text('Load older messages'));
+    await settle(tester);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text("Couldn't load older messages."), findsOneWidget);
+    expect(find.text('No older messages'), findsNothing);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    expect(find.text("Couldn't load older messages."), findsNothing);
+    await settle(tester);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
   testWidgets('search finds stored mail', (tester) async {
     await show(tester, const Size(1400, 900));
     await tester.enterText(find.byType(TextField), 'parcel');

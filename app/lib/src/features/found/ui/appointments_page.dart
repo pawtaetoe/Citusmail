@@ -9,6 +9,7 @@ import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -54,8 +55,11 @@ final class _AppointmentsPageState extends State<AppointmentsPage>
   @override
   void initState() {
     super.initState();
-    _model.load().then((_) => loadedWith(_model.toRead));
+    _load();
   }
+
+  /// Loads the page, then reads ahead what it found.
+  Future<void> _load() => _model.load().then((_) => loadedWith(_model.toRead));
 
   @override
   void dispose() {
@@ -108,10 +112,13 @@ final class _AppointmentsPageState extends State<AppointmentsPage>
       child: ListenableBuilder(
         listenable: _model,
         builder: (context, _) => switch (_model.state) {
-          // As before, a first load that failed leaves the page looking.
-          Loading() || LoadFailed() => const SkeletonRows(
+          Loading() => const SkeletonRows(
             label: 'Finding appointments…',
             maxWidth: PageScaffold.width,
+          ),
+          LoadFailed(:final reason) => LoadFailedView(
+            reason: reason,
+            onRetry: _load,
           ),
           Loaded() => _list(context),
         },

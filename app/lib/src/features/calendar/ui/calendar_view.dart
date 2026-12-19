@@ -12,6 +12,7 @@ import 'package:mail_view/mail_view.dart';
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -153,9 +154,13 @@ final class _CalendarViewState extends State<CalendarView> {
     child: ListenableBuilder(
       listenable: _model,
       builder: (context, _) => switch (_model.state) {
-        Loading() || LoadFailed() => const SkeletonRows(
+        Loading() => const SkeletonRows(
           label: 'Putting the calendar together…',
           maxWidth: PageScaffold.width,
+        ),
+        LoadFailed(:final reason) => LoadFailedView(
+          reason: reason,
+          onRetry: _model.load,
         ),
         Loaded() => Stack(
           children: [

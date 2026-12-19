@@ -112,13 +112,28 @@ final class LocationController {
       for (final mailboxId in folders) {
         added += await _worker.fetchOlder(mailboxId);
       }
-    } on SyncWorkerException {
-      // Offline: not the end, so the next scroll tries again.
+    } on Object catch (error, stack) {
+      // Not the end: the footer offers to try again.
       failed = true;
+      // Offline is expected; anything else is a bug worth reporting.
+      if (error is! SyncWorkerException) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'citusmail',
+            context: ErrorDescription('while loading older mail'),
+          ),
+        );
+      }
     }
     // Moved on meanwhile: the list shows another place, with its own end.
     if (_disposed || location.value != at) return;
-    _list.setLoadingOlder(false, reachedEnd: !failed && added == 0);
+    _list.setLoadingOlder(
+      false,
+      reachedEnd: !failed && added == 0,
+      failed: failed,
+    );
     _list.loadMoreStored();
   }
 

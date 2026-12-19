@@ -11,6 +11,7 @@ import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
@@ -101,8 +102,11 @@ final class _PrivacyReportPageState extends State<PrivacyReportPage> {
         child: ListenableBuilder(
           listenable: _model,
           builder: (context, _) => switch (_model.state) {
-            // As before, a first load that failed leaves the page counting.
-            Loading() || LoadFailed() => _Counting(progress: _model.progress),
+            Loading() => _Counting(progress: _model.progress),
+            LoadFailed(:final reason) => LoadFailedView(
+              reason: reason,
+              onRetry: _model.load,
+            ),
             Loaded() => _report(phone: phone, periods: periods),
           },
         ),

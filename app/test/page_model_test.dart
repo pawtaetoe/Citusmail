@@ -134,6 +134,24 @@ void main() {
       expect(reported.single.exception, isA<StateError>());
     });
 
+    test(
+      'a retry after a failed first load shows loading, then the data',
+      () async {
+        final model = _Model();
+        final first = model.load();
+        model.fetches.single.completeError(StateError('broken'));
+        await first;
+        final states = <String>[];
+        model.addListener(() => states.add(describe(model.state)));
+        final retry = model.load();
+        expect(model.state, isA<Loading<String>>());
+        await Future<void>.delayed(Duration.zero);
+        model.fetches.last.complete('a');
+        await retry;
+        expect(states, ['loading', 'loaded a']);
+      },
+    );
+
     test('a failed reload keeps what was loaded', () async {
       final model = _Model();
       final first = model.load();
