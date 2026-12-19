@@ -19,6 +19,7 @@ import '../../organise/state/follow_up_times.dart';
 import 'address_book.dart';
 import 'compose_fields.dart';
 import 'send_later_times.dart';
+import 'send_warnings.dart';
 import 'writing_help.dart';
 import 'writing_hints.dart';
 
@@ -546,6 +547,19 @@ final class ComposeController extends ChangeNotifier {
     _draft = services.drafts.save(_draft);
   }
 
+  /// Saves a change still waiting for autosave now (the app was hidden or
+  /// the window went away). Nothing waiting: nothing saved.
+  void flush() {
+    final pending = _autosave;
+    if (pending == null || !pending.isActive) return;
+    pending.cancel();
+    _saveNow();
+  }
+
+  /// Likely slips (no subject, a file mentioned but none attached) to ask
+  /// about before sending.
+  Set<SendWarning> get sendWarnings => SendWarnings.of(_draft);
+
   /// Sends, after turning typed text into recipients; with [at], at that
   /// time ("Send later"; it waits in the Outbox until then). Returns null
   /// (and sets [problems]) if the message cannot be sent yet.
@@ -671,7 +685,7 @@ final class ComposeController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _autosave?.cancel();
+    flush();
     _hints?.dispose();
     for (final list in [to, cc, bcc]) {
       list.dispose();

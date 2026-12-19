@@ -20,6 +20,7 @@ import '../../inbox/ui/mail_shell.dart';
 import '../../organise/ui/follow_up_sheet.dart';
 import '../state/compose_controller.dart';
 import '../state/compose_fields.dart';
+import '../state/send_warnings.dart';
 import '../state/writing_hints.dart';
 import 'recipient_field.dart';
 import 'send_later_sheet.dart';
@@ -64,15 +65,25 @@ final class _ComposePageState extends State<ComposePage> {
 
   ComposeController get _c => widget.controller;
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    // The app hidden, paused or about to end: the last edits are saved now.
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed) _c.flush();
+      },
+    );
     // Replies start above the quote.
     _body.selection = const TextSelection.collapsed(offset: 0);
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _c.flush();
     _subject.dispose();
     _body.dispose();
     _quote.dispose();
@@ -82,15 +93,40 @@ final class _ComposePageState extends State<ComposePage> {
 
   void _close() => Navigator.of(context).pop(_c.close());
 
-  void _send() {
+  Future<void> _send() async {
+    if (!_c.readyToSend() || !await _confirmWarnings() || !mounted) return;
     final result = _c.send();
     if (result != null) Navigator.of(context).pop(result);
+  }
+
+  /// Asks once about likely slips; true to send (also when there are none).
+  Future<bool> _confirmWarnings() async {
+    final warnings = _c.sendWarnings;
+    if (warnings.isEmpty) return true;
+    return confirmDialog(
+      context,
+      title: warnings.length == 1
+          ? switch (warnings.single) {
+              SendWarning.noSubject => 'Send without a subject?',
+              SendWarning.noAttachment => 'Send without an attachment?',
+            }
+          : 'Send this message?',
+      message: [
+        for (final w in warnings)
+          switch (w) {
+            SendWarning.noSubject => 'It has no subject.',
+            SendWarning.noAttachment =>
+              'It mentions an attachment, but nothing is attached.',
+          },
+      ].join('\n'),
+      confirm: 'Send anyway',
+    );
   }
 
   /// "Send later": choose a time, then it waits in the Outbox. From the
   /// late-hour hint, 8:00 in the morning their time comes first.
   Future<void> _sendLater([LocalTimeHint? hint]) async {
-    if (!_c.readyToSend()) return;
+    if (!_c.readyToSend() || !await _confirmWarnings() || !mounted) return;
     final at = await SendLaterSheet.pick(
       context,
       suggested: hint == null

@@ -222,6 +222,7 @@ void main() {
       await tester.tap(find.byTooltip('New message (C)'));
       await tester.pumpAndSettle();
       await tester.enterText(toField(), 'bob@x.example,');
+      await tester.enterText(field('Subject'), 'Lunch');
       await tester.longPress(find.text('Send'));
       await settle(tester);
       expect(find.byType(BottomSheet), findsOneWidget, reason: 'phone: sheet');
