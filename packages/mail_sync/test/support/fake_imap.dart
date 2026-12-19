@@ -180,6 +180,13 @@ final class FakeImap {
   /// Logins refused for [maxLoggedIn].
   int refused = 0;
 
+  /// Whether every login is refused for its password (it was changed or
+  /// revoked).
+  bool rejectPassword = false;
+
+  /// Logins refused for [rejectPassword].
+  int rejected = 0;
+
   /// Commands since [mark] whose name starts with [prefix].
   List<String> since(int mark, String prefix) => [
     for (final c in commands.skip(mark))
@@ -356,6 +363,11 @@ final class FakeImap {
         case 'CAPABILITY':
           return '* CAPABILITY $_capabilities\r\n$tag OK done\r\n';
         case 'AUTHENTICATE' || 'LOGIN':
+          if (rejectPassword) {
+            rejected++;
+            return '$tag NO [AUTHENTICATIONFAILED] Invalid credentials '
+                '(Failure)\r\n';
+          }
           if (maxLoggedIn case final max? when loggedIn >= max) {
             refused++;
             return '$tag NO [ALERT] Too many simultaneous connections. '

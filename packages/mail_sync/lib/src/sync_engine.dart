@@ -133,6 +133,13 @@ final class SyncEngine {
   final Backoff _backoff;
   final _refusals = <AccountId, ({int count, DateTime until})>{};
 
+  /// Accounts whose server refused their password or sign-in (wrong,
+  /// changed or revoked), which retrying cannot fix: no periodic sync,
+  /// inbox check or IDLE logs in again (providers lock an account after
+  /// repeated failed logins) until a sync asked for directly works
+  /// ([syncAccount]) or the account changes ([accountChanged]).
+  final Set<AccountId> _signInRefused = {};
+
   /// App data sync between the user's devices; null without a code source.
   final AppDataSync? appData;
 
@@ -207,6 +214,9 @@ final class SyncEngine {
   /// covers every folder, and views like Gmail's Starred asked for are
   /// added), and every caller gets that sync's report. Different accounts
   /// sync side by side. While the engine stops, nothing new starts (null).
+  ///
+  /// Asked for directly, it also tries an account whose sign-in was
+  /// refused, and once that works its background syncs start again.
   Future<AccountSyncReport?> syncAccount(
     AccountId accountId, {
     Set<MailboxId>? mailboxIds,
@@ -254,6 +264,8 @@ final class SyncEngine {
     AccountId accountId,
     _SyncRequest request,
   ) async {
+    // Asked for before the account's sign-in was refused.
+    if (request.background && _signInRefused.contains(accountId)) return null;
     try {
       final account = _store.accounts.byId(accountId);
       if (account == null) return null;
@@ -264,6 +276,7 @@ final class SyncEngine {
         alsoMailboxIds: request.full ? request.mailboxIds : const {},
       );
       _refusals.remove(accountId);
+      _signInRefused.remove(accountId);
       _emit(AccountSynced(accountId, report));
       return report;
     } on Object catch (e) {
@@ -274,9 +287,18 @@ final class SyncEngine {
           until: DateTime.now().add(_backoff.after(count - 1)),
         );
       }
-      _emit(AccountSyncFailed(accountId, SyncFailure.from(e)));
+      _failed(accountId, SyncFailure.from(e));
       return null;
     }
+  }
+
+  /// Reports [failure]; a refused sign-in also stops [accountId]'s
+  /// background logins ([_signInRefused]).
+  void _failed(AccountId accountId, SyncFailure failure) {
+    if (failure.kind == SyncFailureKind.authentication) {
+      _signInRefused.add(accountId);
+    }
+    _emit(AccountSyncFailed(accountId, failure));
   }
 
   void _emit(SyncEvent event) {
@@ -293,8 +315,13 @@ final class SyncEngine {
     AccountId accountId, {
     Set<MailboxId>? mailboxIds,
     bool replay = false,
+  }) => _request(accountId, _SyncRequest(mailboxIds), replay: replay);
+
+  void _request(
+    AccountId accountId,
+    _SyncRequest request, {
+    bool replay = false,
   }) {
-    final request = _SyncRequest(mailboxIds);
     if (_pendingRequests[accountId] case final pending?) {
       pending.request = pending.request.join(request);
       pending.replay |= replay;
@@ -368,7 +395,9 @@ final class SyncEngine {
     _watch();
     _periodic = Timer.periodic(fullSyncInterval, (_) {
       for (final account in _accounts()) {
-        if (!_backingOff(account.id)) unawaited(syncAccount(account.id));
+        if (!_backingOff(account.id)) {
+          unawaited(_sync(account.id, _SyncRequest.background(null)));
+        }
       }
     });
     if (inboxCheckInterval case final interval?) {
@@ -389,8 +418,10 @@ final class SyncEngine {
   }
 
   /// Whether [accountId]'s server refused a login for having too many
-  /// connections a short while ago: background syncs wait then.
+  /// connections a short while ago, or refused its sign-in: background
+  /// syncs wait then.
   bool _backingOff(AccountId accountId) {
+    if (_signInRefused.contains(accountId)) return true;
     final refusals = _refusals[accountId];
     return refusals != null && DateTime.now().isBefore(refusals.until);
   }
@@ -400,7 +431,9 @@ final class SyncEngine {
     for (final account in _accounts()) {
       if (_backingOff(account.id)) continue;
       final inbox = _inboxOf(account.id);
-      if (inbox != null) requestSync(account.id, mailboxIds: {inbox.id});
+      if (inbox != null) {
+        _request(account.id, _SyncRequest.background({inbox.id}));
+      }
     }
   }
 
@@ -773,6 +806,7 @@ final class SyncEngine {
     await _syncConnections.close(accountId);
     await connections.forget(accountId);
     _refusals.remove(accountId);
+    _signInRefused.remove(accountId);
   }
 
   /// After accounts were added, removed or changed: [accountChanged] for
@@ -798,17 +832,21 @@ final class SyncEngine {
     return account;
   }
 
+  /// A sync of [account], then IDLE on its inbox until [stop]; neither
+  /// while its sign-in is refused, so it does not log in again.
   Future<void> _runAccount(Account account, Future<void> stop) async {
-    await syncAccount(account.id);
+    if (_signInRefused.contains(account.id)) return;
+    await _sync(account.id, _SyncRequest.background(null));
+    if (_signInRefused.contains(account.id)) return;
     final inbox = _inboxOf(account.id);
     if (inbox == null) return;
     await IdleWatcher(_connector, budget: connections).watch(
       account,
       inbox,
       stop: stop,
-      onChange: () => requestSync(account.id, mailboxIds: {inbox.id}),
-      onFailure: (failure) =>
-          _events.add(AccountSyncFailed(account.id, failure)),
+      onChange: () => _request(account.id, _SyncRequest.background({inbox.id})),
+      // It may end after dispose closed the events: _failed drops it then.
+      onFailure: (failure) => _failed(account.id, failure),
     );
   }
 }
@@ -816,18 +854,28 @@ final class SyncEngine {
 /// What a sync covers: every folder ([full], plus [mailboxIds] that a full
 /// sync leaves out, such as Gmail's Starred), or only [mailboxIds].
 final class _SyncRequest {
-  _SyncRequest(Set<MailboxId>? mailboxIds)
+  _SyncRequest(Set<MailboxId>? mailboxIds) : this._of(mailboxIds, false);
+
+  /// One nobody asked for (periodic, an inbox check, IDLE): dropped when
+  /// it comes to run while the account's sign-in is refused.
+  _SyncRequest.background(Set<MailboxId>? mailboxIds)
+    : this._of(mailboxIds, true);
+
+  _SyncRequest._of(Set<MailboxId>? mailboxIds, this.background)
     : full = mailboxIds == null,
       mailboxIds = {...?mailboxIds};
 
-  _SyncRequest._(this.full, this.mailboxIds);
+  _SyncRequest._(this.full, this.mailboxIds, this.background);
 
   final bool full;
   final Set<MailboxId> mailboxIds;
+  final bool background;
 
-  /// One sync that covers both.
-  _SyncRequest join(_SyncRequest other) =>
-      _SyncRequest._(full || other.full, {...mailboxIds, ...other.mailboxIds});
+  /// One sync that covers both; asked for if either was.
+  _SyncRequest join(_SyncRequest other) => _SyncRequest._(full || other.full, {
+    ...mailboxIds,
+    ...other.mailboxIds,
+  }, background && other.background);
 }
 
 /// An account's syncs: the one running (until [done]) and the next.
