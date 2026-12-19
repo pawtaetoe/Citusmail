@@ -5,6 +5,7 @@
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:citusmail/src/features/settings/ui/vacation_page.dart';
+import 'package:citusmail/src/services/app_services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
@@ -246,6 +247,27 @@ void main() {
       await show(tester);
       await tester.pump();
       expect(find.text('Not supported by this server'), findsOneWidget);
+    });
+
+    test('the app saves through the sync worker', () async {
+      // Built as the app builds it: no responder of its own, so a save
+      // takes turns with the worker's server rules.
+      final worker = app.services.worker;
+      final services = AppServices(
+        app.services.store,
+        app.services.secrets,
+        worker,
+      );
+      expect(services.vacation, same(worker.vacation));
+      await expectLater(
+        services.vacation.write(
+          app.services.store.accounts.all().single,
+          VacationReply(on: true, subject: 'Away', message: 'Back soon.'),
+          zone: Duration.zero,
+        ),
+        throwsA(isA<MailException>()),
+        reason: 'the worker cannot reach the server',
+      );
     });
   });
 }

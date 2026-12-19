@@ -14,12 +14,16 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   late List<String> calls;
   late Completer<void> stopping;
+  late Completer<void> starting;
 
   ForegroundSync sync({
     bool pauseWhenHidden = true,
     Duration pauseAfter = Duration.zero,
   }) => ForegroundSync(
-    start: () async => calls.add('start'),
+    start: () async {
+      calls.add('start');
+      await starting.future;
+    },
     stop: () async {
       calls.add('stop');
       await stopping.future;
@@ -36,6 +40,7 @@ void main() {
   setUp(() {
     calls = [];
     stopping = Completer<void>()..complete();
+    starting = Completer<void>()..complete();
   });
 
   test('hidden on a phone: pauses, then starts again on return', () async {
@@ -126,5 +131,53 @@ void main() {
     await settle();
     expect(calls, isEmpty);
     expect(s.paused, isFalse);
+  });
+
+  test('closed while a resume is starting: stopped again', () async {
+    final s = sync()..hidden();
+    await settle();
+    starting = Completer<void>();
+    expect(s.shown(), isTrue);
+    await settle();
+    expect(calls, ['stop', 'stopped', 'start'], reason: 'still starting');
+    s.dispose();
+    starting.complete();
+    await settle();
+    expect(calls, ['stop', 'stopped', 'start', 'stop', 'stopped']);
+    s.hidden();
+    expect(s.shown(), isFalse, reason: 'closed: no more changes');
+    await settle();
+    expect(calls, hasLength(5));
+  });
+
+  test('closed before a queued resume begins: it never starts', () async {
+    stopping = Completer<void>();
+    final s = sync()..hidden();
+    await settle();
+    expect(s.shown(), isTrue);
+    s.dispose();
+    stopping.complete();
+    await settle();
+    expect(calls, ['stop', 'stopped']);
+  });
+
+  test('a failed start while closing still stops', () async {
+    final s = ForegroundSync(
+      start: () async {
+        calls.add('start');
+        await starting.future;
+        throw StateError('worker gone');
+      },
+      stop: () async => calls.add('stop'),
+      pauseWhenHidden: true,
+      pauseAfter: Duration.zero,
+    );
+    starting = Completer<void>();
+    unawaited(s.begin());
+    await settle();
+    s.dispose();
+    starting.complete();
+    await settle();
+    expect(calls, ['start', 'stop']);
   });
 }

@@ -14,7 +14,8 @@ import 'package:flutter/foundation.dart';
 /// minimized window still gets mail.
 ///
 /// Changes are applied one at a time: a start always waits for the stop
-/// before it.
+/// before it. Once disposed, a start not yet begun is dropped and one
+/// still running is followed by a stop, so nothing keeps syncing.
 final class ForegroundSync {
   ForegroundSync({
     required this.start,
@@ -40,17 +41,18 @@ final class ForegroundSync {
 
   Timer? _pending;
   bool _paused = false;
+  bool _disposed = false;
   Future<void> _changes = Future.value();
 
   /// Whether the engine is paused (or pausing).
   bool get paused => _paused;
 
   /// The first start, when the mail screen opens.
-  Future<void> begin() => _change(start);
+  Future<void> begin() => _change(_start);
 
   /// The app went to the background: a pause once it stays away.
   void hidden() {
-    if (!pauseWhenHidden || _paused || _pending != null) return;
+    if (_disposed || !pauseWhenHidden || _paused || _pending != null) return;
     _pending = Timer(pauseAfter, () {
       _pending = null;
       _paused = true;
@@ -63,16 +65,29 @@ final class ForegroundSync {
   bool shown() {
     _pending?.cancel();
     _pending = null;
-    if (!_paused) return false;
+    if (_disposed || !_paused) return false;
     _paused = false;
-    unawaited(_change(start));
+    unawaited(_change(_start));
     return true;
   }
 
-  /// The mail screen closed: no pause after it.
+  /// The mail screen closed: no pause after it, and no start still on
+  /// its way (see [_start]).
   void dispose() {
+    _disposed = true;
     _pending?.cancel();
     _pending = null;
+  }
+
+  /// A start that sees [dispose] before it begins is dropped; one that
+  /// sees it while starting stops again, in the same change.
+  Future<void> _start() async {
+    if (_disposed) return;
+    try {
+      await start();
+    } finally {
+      if (_disposed) await stop();
+    }
   }
 
   Future<void> _change(Future<void> Function() change) =>

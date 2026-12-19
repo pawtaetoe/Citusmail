@@ -70,10 +70,8 @@ final class AppServices {
             embeddingModel: embeddingModel,
           )
         : StoreReader.inline(store),
-    vacation ??
-        VacationResponder(
-          DefaultMailConnector(KeychainCredentials(secrets)).sieve,
-        ),
+    // In the worker: a save takes turns with the server rules' changes.
+    vacation ?? worker.vacation,
   );
 
   AppServices._(
