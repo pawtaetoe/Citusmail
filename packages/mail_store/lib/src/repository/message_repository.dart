@@ -954,18 +954,34 @@ final class MessageRepository {
   /// text; the emails stay, with their previews, and their text is
   /// downloaded again when opened. Returns how many were removed (call
   /// again until 0).
+  ///
+  /// With [receivedBefore] (a shorter "Available offline" range), only
+  /// those of emails received before it, and never in a Drafts folder.
+  /// Whole messages, the emails themselves (their headers and previews),
+  /// drafts and the outbox are never touched.
   int removeTextOnly({
     required DateTime keepOpenedSince,
+    DateTime? receivedBefore,
     int limit = 200,
   }) => _db.transaction(() {
-    final ids = [
-      for (final row in _db.select(
-        'SELECT message_id FROM message_bodies WHERE text_only = 1 '
-        'AND (opened_at IS NULL OR opened_at < ?) LIMIT ?',
-        [keepOpenedSince.toUtc().millisecondsSinceEpoch, limit.clamp(1, 5000)],
-      ))
-        row['message_id'] as int,
-    ];
+    final opened = keepOpenedSince.toUtc().millisecondsSinceEpoch;
+    final max = limit.clamp(1, 5000);
+    final rows = receivedBefore == null
+        ? _db.select(
+            'SELECT message_id FROM message_bodies WHERE text_only = 1 '
+            'AND (opened_at IS NULL OR opened_at < ?) LIMIT ?',
+            [opened, max],
+          )
+        : _db.select(
+            'SELECT b.message_id FROM message_bodies b '
+            'JOIN messages m ON m.id = b.message_id '
+            'JOIN mailboxes f ON f.id = m.mailbox_id '
+            'WHERE b.text_only = 1 AND m.received_at < ? '
+            'AND (b.opened_at IS NULL OR b.opened_at < ?) '
+            "AND f.special_use IS NOT 'drafts' LIMIT ?",
+            [receivedBefore.toUtc().millisecondsSinceEpoch, opened, max],
+          );
+    final ids = [for (final row in rows) row['message_id'] as int];
     if (ids.isEmpty) return 0;
     _db.execute(
       'DELETE FROM message_bodies WHERE message_id IN (${_placeholders(ids.length)})',

@@ -88,7 +88,8 @@ final class OfflineMailSettings extends StatefulWidget {
       'kept encrypted on this device. On a phone it runs only on Wi-Fi '
       'while charging; on a computer, not on battery. Free up space '
       'removes the downloaded text, except for emails you opened in the '
-      'last 30 days.';
+      'last 30 days. A shorter range removes the downloaded text of the '
+      'older emails the same way; the emails stay, with their previews.';
 
   @override
   State<OfflineMailSettings> createState() => _OfflineMailSettingsState();

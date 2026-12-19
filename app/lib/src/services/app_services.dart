@@ -111,6 +111,8 @@ final class AppServices {
         store,
         prefetch: worker.prefetchText,
         free: worker.freeTextOnly,
+        prune: (before, keep) =>
+            worker.freeTextOnly(keep, receivedBefore: before),
         power: devicePower,
         powerChanges: Platform.isAndroid ? PowerChanges.android : null,
         reads: reads,

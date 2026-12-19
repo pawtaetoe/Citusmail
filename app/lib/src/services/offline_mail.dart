@@ -106,6 +106,7 @@ final class OfflineMail extends ChangeNotifier {
     this._store, {
     required this._prefetch,
     required this._free,
+    this._prune,
     required this._power,
     this._powerChanges,
     bool? android,
@@ -120,6 +121,13 @@ final class OfflineMail extends ChangeNotifier {
   final MailStore _store;
   final TextPrefetcher _prefetch;
   final Future<int> Function(DateTime keepOpenedSince) _free;
+
+  /// Removes the text downloaded ahead of time of the emails received
+  /// before `receivedBefore`, but of those opened since `keepOpenedSince`
+  /// (the sync worker's [SyncWorker.freeTextOnly]); null: here, in short
+  /// steps.
+  final Future<int> Function(DateTime receivedBefore, DateTime keepOpenedSince)?
+  _prune;
   final Future<PowerState> Function() _power;
 
   /// Fires when the device's power or network changes; listened to only
@@ -153,11 +161,16 @@ final class OfflineMail extends ChangeNotifier {
   int _fetched = 0;
   OfflineActivity _activity = OfflineActivity.idle;
   OfflinePause? _paused;
+  Future<int>? _pruning;
+  bool _pruneAgain = false;
 
   /// How far back the text of mail is kept on this device.
   OfflineRange get range => OfflineRange.read(_store);
   set range(OfflineRange value) {
+    final before = range;
     OfflineRange.setting.write(_store.settings, value);
+    // A shorter range frees the space of the text outside it.
+    if (_shorter(value, than: before)) unawaited(_pruneLogged());
     if (value.on) {
       // A wider range has more to download.
       if (_activity == OfflineActivity.done) _activity = OfflineActivity.idle;
@@ -329,6 +342,79 @@ final class OfflineMail extends ChangeNotifier {
     if (removed > 0) MessageReads.bodiesRemoved(_store);
     notifyListeners();
     return removed;
+  }
+
+  /// Whether [range] keeps less than [than] (both on): what is outside
+  /// it is removed ([pruneOutsideRange]).
+  bool _shorter(OfflineRange range, {required OfflineRange than}) {
+    if (!range.on || !than.on || range == than) return false;
+    final now = _now();
+    final since = range.since(now);
+    final before = than.since(now);
+    return since != null && (before == null || since.isAfter(before));
+  }
+
+  /// Removes the text downloaded ahead of time of the emails older than
+  /// [range] (after it was made shorter), once, in short steps in the
+  /// sync worker. The emails stay, with their previews, and open in full
+  /// online as before; whole messages (opened online), drafts and the
+  /// outbox are never touched, nor the text of emails opened in the last
+  /// [keepOpened], as by [freeUpSpace]. A change of the range while it
+  /// runs is followed by one more pass. Returns how many were removed.
+  Future<int> pruneOutsideRange() {
+    if (_pruning case final running?) {
+      _pruneAgain = true;
+      return running;
+    }
+    return _pruning = _prunePasses();
+  }
+
+  Future<int> _prunePasses() async {
+    var removed = 0;
+    try {
+      do {
+        _pruneAgain = false;
+        final range = this.range;
+        final since = range.on ? range.since(_now()) : null;
+        if (since == null || _stopped) break;
+        final keep = _now().subtract(keepOpened);
+        removed += await switch (_prune) {
+          final prune? => prune(since, keep),
+          null => _pruneHere(since, keep),
+        };
+      } while (_pruneAgain && !_stopped);
+    } finally {
+      _pruning = null;
+      if (removed > 0) MessageReads.bodiesRemoved(_store);
+      // The space shown in Settings is read again.
+      if (!_stopped) notifyListeners();
+    }
+    return removed;
+  }
+
+  /// [MessageRepository.removeTextOnly] in steps of 200 on this store.
+  Future<int> _pruneHere(DateTime receivedBefore, DateTime keep) async {
+    var removed = 0;
+    while (!_stopped) {
+      final n = _store.messages.removeTextOnly(
+        keepOpenedSince: keep,
+        receivedBefore: receivedBefore,
+      );
+      if (n == 0) break;
+      removed += n;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    return removed;
+  }
+
+  Future<void> _pruneLogged() async {
+    try {
+      await pruneOutsideRange();
+    } on Object catch (e) {
+      // The text stays; removed with the next shorter range or "Free up
+      // space".
+      debugPrint('offline mail prune: ${e.runtimeType}');
+    }
   }
 
   /// Stops (the app is closing); a batch under way ends in the worker.

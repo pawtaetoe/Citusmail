@@ -214,9 +214,15 @@ final class SyncWorker {
 
   /// "Free up space": removes the text stored ahead of time of the emails
   /// not opened since [keepOpenedSince], here in the worker, in short
-  /// steps. Returns how many were removed.
-  Future<int> freeTextOnly(DateTime keepOpenedSince) async =>
-      await _request(_FreeTextOnly(keepOpenedSince)) as int;
+  /// steps. With [receivedBefore] (a shorter range), only of the emails
+  /// received before it ([MessageRepository.removeTextOnly]). Returns how
+  /// many were removed.
+  Future<int> freeTextOnly(
+    DateTime keepOpenedSince, {
+    DateTime? receivedBefore,
+  }) async => await _request(
+    _FreeTextOnly(keepOpenedSince, receivedBefore: receivedBefore),
+  ) as int;
 
   /// Loads older mail of a folder; returns how many messages were added.
   Future<int> fetchOlder(MailboxId mailboxId, {int count = 100}) async =>
@@ -484,12 +490,13 @@ Future<void> _workerMain(_Boot boot) async {
           max: max,
           stopped: () => closing,
         );
-      case _FreeTextOnly(:final keepOpenedSince):
+      case _FreeTextOnly(:final keepOpenedSince, :final receivedBefore):
         // Steps of 200 with a short gap, as for re-sorting.
         var removed = 0;
         while (!closing) {
           final n = store.messages.removeTextOnly(
             keepOpenedSince: keepOpenedSince,
+            receivedBefore: receivedBefore,
           );
           if (n == 0) break;
           removed += n;
@@ -814,9 +821,10 @@ final class _PrefetchText extends _Command {
 }
 
 final class _FreeTextOnly extends _Command {
-  const _FreeTextOnly(this.keepOpenedSince);
+  const _FreeTextOnly(this.keepOpenedSince, {this.receivedBefore});
 
   final DateTime keepOpenedSince;
+  final DateTime? receivedBefore;
 }
 
 final class _AccountsChanged extends _Command {
