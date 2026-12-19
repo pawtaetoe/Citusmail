@@ -48,6 +48,7 @@ abstract final class AppIcons {
   static const allFeatures = Icons.explore_outlined;
   static const screenedSenders = Icons.rule;
   static const signOff = Icons.draw_outlined;
+  static const outOfOffice = Icons.beach_access_outlined;
 
   // Mail folders and Smart Inbox sections.
   static const drafts = Icons.edit_note;

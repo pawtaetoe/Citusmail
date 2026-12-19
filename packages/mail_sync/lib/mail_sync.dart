@@ -35,4 +35,5 @@ export 'src/sync_engine.dart';
 export 'src/sync_lease.dart';
 export 'src/sync_worker.dart';
 export 'src/text_prefetch.dart';
+export 'src/vacation_responder.dart';
 export 'src/write_steps.dart';

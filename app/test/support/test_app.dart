@@ -95,6 +95,7 @@ final class TestApp {
     AiProviderFactory? aiProviders,
     bool readsInIsolate = false,
     EmbeddingBytes? embeddingModel,
+    VacationResponder? vacation,
   }) async {
     final directory = Directory.systemTemp.createTempSync('citusmail_app_test');
 
@@ -238,6 +239,8 @@ final class TestApp {
         pinRounds: 1000,
         aiProviders: aiProviders ?? _noAi,
         embeddingModel: embeddingModel,
+        vacation:
+            vacation ?? VacationResponder(const _OfflineConnector().sieve),
       ),
       key,
     );

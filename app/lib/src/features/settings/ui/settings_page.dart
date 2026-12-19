@@ -45,6 +45,7 @@ import 'feature_settings.dart';
 import 'image_senders_page.dart';
 import 'offline_settings.dart';
 import 'settings_catalog.dart';
+import 'vacation_page.dart';
 
 /// One account's server rules, in words.
 String serverRulesText(ServerRulesStatus? status) => switch (status?.state) {
@@ -920,6 +921,21 @@ final class _SettingsPageState extends State<SettingsPage> {
               Navigator.of(context).popUntil((route) => route.isFirst);
               add();
             },
+          ),
+        ),
+      if (accounts.isNotEmpty)
+        _find(
+          SettingId.outOfOffice,
+          ListTile(
+            leading: const Icon(AppIcons.outOfOffice),
+            title: const Text('Out-of-office reply'),
+            subtitle: const Text('Answer new mail for you while you are away'),
+            trailing: const Icon(AppIcons.chevron),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => VacationPage(services: widget.services),
+              ),
+            ),
           ),
         ),
       _find(

@@ -53,6 +53,7 @@ final class AppServices {
     int pinRounds = PinHasher.iterations,
     AiProviderFactory? aiProviders,
     EmbeddingBytes? embeddingModel,
+    VacationResponder? vacation,
   }) => AppServices._(
     store,
     secrets,
@@ -69,6 +70,10 @@ final class AppServices {
             embeddingModel: embeddingModel,
           )
         : StoreReader.inline(store),
+    vacation ??
+        VacationResponder(
+          DefaultMailConnector(KeychainCredentials(secrets)).sieve,
+        ),
   );
 
   AppServices._(
@@ -80,6 +85,7 @@ final class AppServices {
     this._databasePath,
     this.ai,
     this.reads,
+    this.vacation,
   ) : deviceSync = DeviceSync(store, secrets, worker),
       virusTotal = VirusTotalChecks(store, secrets, web),
       linkSafety = LinkSafety(
@@ -182,6 +188,9 @@ final class AppServices {
   /// "Available offline": the text of recent mail, never its attachments,
   /// downloaded ahead of time (started by the mail screen).
   final OfflineMail offlineMail;
+
+  /// The out-of-office reply on each account's mail server.
+  final VacationResponder vacation;
 
   /// The device's power and network, for the work done only while it
   /// can spare them: Android's from the platform, a desktop's from the

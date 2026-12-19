@@ -108,7 +108,8 @@ enum ServerRulesState {
   /// The script is on the server and active.
   active,
 
-  /// Nothing to run (no blocks or folder rules); no script is left.
+  /// Nothing to run (no blocks or folder rules); no script is left, but
+  /// for an out-of-office reply kept in it.
   nothingToRun,
 
   /// The server runs another script (the user's own, or another app's);
@@ -165,7 +166,8 @@ typedef SieveOpener = Future<ManageSieveClient> Function(Account account);
 
 /// Keeps the server's copy of the rules up to date, when the user turned
 /// it on: one script named [scriptName], stored and activated only if the
-/// server runs no other script. Turning it off removes the script.
+/// server runs no other script. Turning it off removes the script. An
+/// out-of-office reply in it is kept either way.
 ///
 /// Runs after each sync, but connects only when something changed, once a
 /// day to check, or an hour after a failure. Its problems never fail the
@@ -264,7 +266,11 @@ final class ServerRules {
           detail: other.name,
         );
       }
-      await client.putScript(scriptName, script);
+      final old = ours == null ? '' : await client.getScript(scriptName);
+      await client.putScript(
+        scriptName,
+        SieveVacation.carry(from: old, into: script),
+      );
       if (ours?.active != true) await client.setActive(scriptName);
       return ServerRulesStatus(
         ServerRulesState.active,
@@ -304,7 +310,8 @@ final class ServerRules {
     }
   }
 
-  /// Deactivates and deletes our script, if it is there.
+  /// Deactivates and deletes our script, if it is there; one holding an
+  /// out-of-office reply is cut down to the reply instead.
   static Future<void> _remove(
     ManageSieveClient client, {
     SieveScriptInfo? existing,
@@ -315,6 +322,14 @@ final class ServerRules {
             .where((s) => s.name == scriptName)
             .firstOrNull;
     if (ours == null) return;
+    final reply = SieveVacation.carry(
+      from: await client.getScript(scriptName),
+      into: '',
+    );
+    if (reply.isNotEmpty) {
+      await client.putScript(scriptName, reply);
+      return;
+    }
     if (ours.active) await client.setActive(null);
     await client.deleteScript(scriptName);
   }
