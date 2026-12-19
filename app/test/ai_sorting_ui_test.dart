@@ -24,9 +24,17 @@ import 'support/test_app.dart';
 
 void main() {
   late TestApp app;
+  // Each provider made follows a keychain read for its key.
+  var made = 0;
 
   setUp(() async {
-    app = await TestApp.create(aiProviders: (_) => FakeAiProvider());
+    made = 0;
+    app = await TestApp.create(
+      aiProviders: (_) {
+        made++;
+        return FakeAiProvider();
+      },
+    );
   });
   tearDown(() => app.dispose());
 
@@ -121,6 +129,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(confirmed(), isTrue);
       expect(find.byKey(const ValueKey('ai-sorting-waiting')), findsNothing);
+    });
+
+    testWidgets('waiting for an OK: the key is read once across rebuilds', (
+      tester,
+    ) async {
+      await addProvider();
+      app.services.ai.setOn(AiSorter.featureId, true);
+      made = 0;
+      await show(tester, tile());
+      expect(find.byKey(const ValueKey('ai-sorting-waiting')), findsOneWidget);
+      expect(made, 1);
+      // Unrelated changes rebuild the settings; the row stays put.
+      for (var i = 0; i < 3; i++) {
+        app.services.ai.changes.value++;
+        await tester.pump();
+        expect(
+          find.byKey(const ValueKey('ai-sorting-waiting')),
+          findsOneWidget,
+        );
+      }
+      expect(made, 1);
     });
 
     test('found by search, and listed with the features', () {

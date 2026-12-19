@@ -793,6 +793,8 @@ final class _DayCell extends StatelessWidget {
     );
     final label =
         '${material.formatFullDate(day)}'
+        // Today is marked only by a border: say it.
+        '${isToday ? ', today' : ''}'
         '${switch (items?.length) {
           null => busy ? ', something on' : '',
           0 => '',

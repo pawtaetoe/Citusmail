@@ -132,7 +132,8 @@ class _GmailGuideViewState extends State<GmailGuideView> {
     GmailStep.twoStep => GmailGuideText.twoStepTitle,
     GmailStep.create => GmailGuideText.createTitle,
     GmailStep.paste => GmailGuideText.pasteTitle,
-    GmailStep.connect when _guide.failure != null => GmailGuideText.failedTitle,
+    GmailStep.connect when _guide.failure != null || _guide.error != null =>
+      GmailGuideText.failedTitle,
     GmailStep.connect => GmailGuideText.connectTitle,
   };
 
@@ -365,8 +366,8 @@ class _GmailGuideViewState extends State<GmailGuideView> {
 
   List<Widget> _connect(BuildContext context) {
     final failure = _guide.failure;
-    final problem = _guide.problem;
-    if (failure == null || problem == null) {
+    final error = _guide.error;
+    if (error == null && failure == null) {
       return [
         const SizedBox(height: 24),
         Center(
@@ -391,7 +392,12 @@ class _GmailGuideViewState extends State<GmailGuideView> {
         ),
       ];
     }
-    final message = GmailGuideText.problem(problem, failure, _guide.settings);
+    // A thrown error has no Gmail-specific advice: try again or go back.
+    final problem = error == null
+        ? GmailProblem.of(failure!)
+        : GmailProblem.other;
+    final message =
+        error ?? GmailGuideText.problem(problem, failure!, _guide.settings);
     Widget main(
       String label,
       VoidCallback onPressed, {

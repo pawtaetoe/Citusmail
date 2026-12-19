@@ -294,6 +294,17 @@ void main() {
         find.byKey(ValueKey('calendar-cell-${today.toIso8601String()}')),
         findsOneWidget,
       );
+      // Screen readers hear which day is today, and only that one.
+      final semantics = tester.ensureSemantics();
+      final material = MaterialLocalizations.of(tester.element(cells().first));
+      expect(
+        find.bySemanticsLabel(
+          RegExp('^${RegExp.escape(material.formatFullDate(today))}, today'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp(', today')), findsOneWidget);
+      semantics.dispose();
       // The next week, then the whole month.
       await tester.tap(find.byTooltip('Next week'));
       await tester.pumpAndSettle();

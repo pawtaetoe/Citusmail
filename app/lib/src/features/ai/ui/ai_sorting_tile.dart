@@ -54,7 +54,11 @@ final class AiSortingTile extends StatelessWidget {
             onChanged: ready ? (value) => _turn(context, value) : null,
           ),
           if (on && sorter != null) ...[
-            _Agreement(ai: ai),
+            _Agreement(
+              ai: ai,
+              choice: choice,
+              baseUrl: ai.providerSettings.baseUrl(choice.provider),
+            ),
             ListTile(
               title: const Text('At most, each time mail is checked'),
               trailing: CitusSelect<int>(
@@ -140,14 +144,41 @@ final class AiSortingTile extends StatelessWidget {
 
 /// On, but not agreed to for the provider in use (it was changed): says
 /// so, with a button to agree. Nothing is sent until then.
-final class _Agreement extends StatelessWidget {
-  const _Agreement({required this.ai});
+///
+/// The provider is looked up (a keychain read) once, and again only when
+/// [choice] or [baseUrl] changes, not on every rebuild of the settings.
+final class _Agreement extends StatefulWidget {
+  const _Agreement({required this.ai, required this.choice, this.baseUrl});
 
   final AiAssistant ai;
+  final AiChoice choice;
+
+  /// A custom endpoint's address: the recipient asked about.
+  final Uri? baseUrl;
+
+  @override
+  State<_Agreement> createState() => _AgreementState();
+}
+
+final class _AgreementState extends State<_Agreement> {
+  late Future<AiFeatureProvider?> _provider = _lookUp();
+
+  Future<AiFeatureProvider?> _lookUp() =>
+      widget.ai.providerFor(AiSortingTile.feature.id);
+
+  @override
+  void didUpdateWidget(_Agreement old) {
+    super.didUpdateWidget(old);
+    if (old.ai != widget.ai ||
+        old.choice != widget.choice ||
+        old.baseUrl != widget.baseUrl) {
+      _provider = _lookUp();
+    }
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
-    future: ai.providerFor(AiSortingTile.feature.id),
+    future: _provider,
     builder: (context, snapshot) {
       final provider = snapshot.data;
       if (provider == null || !provider.needsConfirmation) {
@@ -158,7 +189,7 @@ final class _Agreement extends StatelessWidget {
         title: Text('Waiting for your OK to send to ${provider.recipient}'),
         trailing: CitusButton(
           variant: CitusButtonVariant.link,
-          onPressed: () => AiSortingTile.confirm(context, ai, provider),
+          onPressed: () => AiSortingTile.confirm(context, widget.ai, provider),
           child: const Text('Review'),
         ),
       );

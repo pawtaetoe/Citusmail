@@ -11,6 +11,7 @@ import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
+import '../../../core/text/problem_text.dart';
 import 'gmail_guide.dart';
 import 'google_sign_in.dart';
 
@@ -377,12 +378,17 @@ final class SetupController extends ChangeNotifier {
         EnteringCredentials(error: SetupText.problem(result, settings)),
       );
     }
-    final account = await _saveOAuth!(
-      settings,
-      provider,
-      tokens,
-      displayName: _displayName,
-    );
+    final Account account;
+    try {
+      account = await _saveOAuth!(
+        settings,
+        provider,
+        tokens,
+        displayName: _displayName,
+      );
+    } on Exception catch (e) {
+      return _saveFailed(e);
+    }
     _set(SetupDone(account));
   }
 
@@ -479,8 +485,14 @@ final class SetupController extends ChangeNotifier {
         ),
       );
     }
-    final account = await _save(settings, _password, displayName: _displayName);
-    _password = '';
+    final Account account;
+    try {
+      account = await _save(settings, _password, displayName: _displayName);
+    } on Exception catch (e) {
+      return _saveFailed(e);
+    } finally {
+      _password = '';
+    }
     _set(SetupDone(account));
   }
 
@@ -561,11 +573,15 @@ final class SetupController extends ChangeNotifier {
     final guide = (_state as SettingUpGmail).guide;
     final result = await _verify(guide.settings, code);
     if (!result.succeeded) return result;
-    final account = await _save(
-      guide.settings,
-      code,
-      displayName: _displayName,
-    );
+    final Account account;
+    try {
+      account = await _save(guide.settings, code, displayName: _displayName);
+    } on Exception catch (e) {
+      _saveFailed(e);
+      scheduleMicrotask(guide.dispose);
+      // The guide stops waiting; the form shows why.
+      rethrow;
+    }
     _set(SetupDone(account));
     // Gone from the screen with the step after this one.
     scheduleMicrotask(guide.dispose);
@@ -588,6 +604,15 @@ final class SetupController extends ChangeNotifier {
     if (_state case SettingUpGmail(:final guide)) guide.dispose();
     _set(const EnteringCredentials());
   }
+
+  /// Back to the form with why the checked account couldn't be saved.
+  void _saveFailed(Exception error) => _set(
+    EnteringCredentials(
+      error: error is DuplicateAccountException
+          ? 'This account is already added.'
+          : problemText('Couldn\'t save the account.', error),
+    ),
+  );
 
   void _set(SetupState state) {
     _state = state;

@@ -54,6 +54,9 @@ final class Script {
   final verified = <(DiscoveredSettings, String)>[];
   final saved = <(DiscoveredSettings, String, String?)>[];
 
+  /// Thrown by the save, when set.
+  Exception? saveError;
+
   /// What the hosting server lookup finds after a host name mismatch.
   String? hostingServer;
   final lookedUp = <(DiscoveredSettings, VerificationResult)>[];
@@ -70,6 +73,7 @@ final class Script {
           : verifications.removeAt(0);
     },
     save: (settings, password, {displayName}) async {
+      if (saveError case final error?) throw error;
       saved.add((settings, password, displayName));
       return account;
     },
@@ -309,6 +313,35 @@ void main() {
           found(),
         ),
         contains('user name or password'),
+      );
+    });
+
+    test('an address already added: back to the form, saying so', () async {
+      final s = Script()
+        ..saveError = DuplicateAccountException('me@foglane.cc');
+      await s.controller.start(
+        email: 'me@foglane.cc',
+        password: 'pw',
+        askMozillaConsent: noMozilla,
+      );
+      await s.controller.useSettings(found());
+      expect(
+        (s.controller.state as EnteringCredentials).error,
+        'This account is already added.',
+      );
+    });
+
+    test('any other save failure: back to the form, in plain words', () async {
+      final s = Script()..saveError = const FileSystemException('locked');
+      await s.controller.start(
+        email: 'me@foglane.cc',
+        password: 'pw',
+        askMozillaConsent: noMozilla,
+      );
+      await s.controller.useSettings(found());
+      expect(
+        (s.controller.state as EnteringCredentials).error,
+        'Couldn\'t save the account. It may have moved, or access was denied.',
       );
     });
 
