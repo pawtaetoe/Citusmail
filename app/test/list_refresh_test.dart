@@ -83,15 +83,13 @@ void main() {
         ),
       ),
     );
-    final bobInbox = store().mailboxes
-        .replaceAll(bob.id, [
-          ImapMailboxInfo(
-            encodedName: 'INBOX',
-            delimiter: '/',
-            attributes: const {},
-          ),
-        ])
-        .single;
+    final bobInbox = store().mailboxes.replaceAll(bob.id, [
+      ImapMailboxInfo(
+        encodedName: 'INBOX',
+        delimiter: '/',
+        attributes: const {},
+      ),
+    ]).single;
     final reads = controller.list.rowReads;
     arrive(bobInbox, 'For Bob');
     synced(bob.id);
@@ -131,11 +129,7 @@ void main() {
     );
     expect(lunch.flags.seen, isFalse);
     store().messages.updateFlags(inbox.id, [
-      (
-        uid: lunch.uid,
-        flags: MessageFlags.fromImap([r'\Seen']),
-        modSeq: null,
-      ),
+      (uid: lunch.uid, flags: MessageFlags.fromImap([r'\Seen']), modSeq: null),
     ]);
     store().messages.removeUids(inbox.id, [1]);
     synced(alice.id);
@@ -153,9 +147,8 @@ void main() {
     arrive(inbox, 'Arrived just now');
     synced(alice.id);
     await settle();
-    expect(
-      [for (final m in controller.list.visible) m.subject],
-      contains('Arrived just now'),
-    );
+    expect([
+      for (final m in controller.list.visible) m.subject,
+    ], contains('Arrived just now'));
   });
 }
