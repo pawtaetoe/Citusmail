@@ -14,6 +14,7 @@ import 'search_query.dart';
 import 'search_words.dart';
 import 'search_words_repository.dart';
 import 'section_sql.dart';
+import 'sender_domain.dart';
 
 /// Which messages to list. Results are newest first; page with [before].
 final class MessageQuery {
@@ -180,7 +181,7 @@ final class MessageRepository {
                       s.code,
                       s.receivedAt.toUtc().millisecondsSinceEpoch,
                       domain,
-                      domain == null ? null : _reversedDomain(domain),
+                      domain == null ? null : SenderDomain.reversed(domain),
                     ],
                   )
                   .first
@@ -663,7 +664,7 @@ final class MessageRepository {
           'SELECT $_columns $_from WHERE m.mailbox_id = ? '
           'AND m.from_domain_reversed >= ? AND m.from_domain_reversed < ? '
           'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
-          [inbox.first.value, ..._reversedDomainRange(d), limit.clamp(1, 5000)],
+          [inbox.first.value, ...SenderDomain.range(d), limit.clamp(1, 5000)],
         )
         .map(_fromRow)
         .toList(growable: false);
@@ -1862,19 +1863,6 @@ final class MessageRepository {
   static String? _domainOf(MailAddress? from) {
     final domain = from?.domain.toLowerCase();
     return domain == null || domain.isEmpty ? null : domain;
-  }
-
-  /// [domain] reversed with a dot in front (`messages.from_domain_reversed`):
-  /// `shop.example` is `elpmaxe.pohs.`, so its subdomains share the prefix.
-  static String _reversedDomain(String domain) =>
-      String.fromCharCodes('.$domain'.runes.toList().reversed);
-
-  /// The `[from, to)` range of `from_domain_reversed` holding [domain] and
-  /// its subdomains: everything after `elpmaxe.pohs.` and before
-  /// `elpmaxe.pohs/` ('/' sorts right after '.').
-  static List<String> _reversedDomainRange(String domain) {
-    final from = _reversedDomain(domain);
-    return [from, '${from.substring(0, from.length - 1)}/'];
   }
 
   /// Indexes subject and participants, keeping any body text already

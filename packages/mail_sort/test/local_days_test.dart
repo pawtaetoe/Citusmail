@@ -45,6 +45,22 @@ void main() {
     });
   }
 
+  test('appointment zones by the written day, not the local one', () {
+    // US summer time ends on Sunday 1 Nov 2026.
+    Duration? offset(String text) => AppointmentText.momentsIn(
+      text,
+      DateTime.utc(2026, 10, 20),
+    ).firstOrNull?.start.offset;
+    expect(
+      offset('Saturday 31 October 2026 at 9:00 AM Eastern Time'),
+      const Duration(hours: -4),
+    );
+    expect(
+      offset('Sunday 1 November 2026 at 9:00 AM Eastern Time'),
+      const Duration(hours: -5),
+    );
+  });
+
   // A labelled date up to the day before the local day of sending.
   String? eventDay(String text, DateTime sent) =>
       EventText.whenIn(text, sent)?.start.wall.toIso8601String();
@@ -58,6 +74,21 @@ void main() {
         startsWith('2026-11-09'),
       );
       expect(eventDay('Date: Sunday 8 November 2026\n', sent), isNull);
+    });
+
+    test('trip and appointment dates from the local day, ahead of UTC', () {
+      // 04:00 on Friday 1 Jan 2027 in Singapore, still 31 Dec in UTC.
+      final sent = DateTime.utc(2026, 12, 31, 20);
+      DateTime? day(String text) => TripText.datesIn(text, sent).first.day;
+      expect(day('Check-in: 29 Dec'), DateTime(2027, 12, 29));
+      expect(day('Check-in: 30 Dec'), DateTime(2026, 12, 30));
+      expect(
+        AppointmentText.momentsIn(
+          'See you tomorrow at 3pm',
+          sent,
+        ).first.start.wall,
+        DateTime.utc(2027, 1, 2, 15),
+      );
     });
 
     test('subscription dates from the local day, ahead of UTC', () {
@@ -88,6 +119,21 @@ void main() {
         startsWith('2026-11-08'),
       );
       expect(eventDay('Date: Saturday 7 November 2026\n', sent), isNull);
+    });
+
+    test('trip and appointment dates from the local day, behind UTC', () {
+      // 22:00 on Thursday 31 Dec in New York, already 1 Jan 2027 in UTC.
+      final sent = DateTime.utc(2027, 1, 1, 3);
+      DateTime? day(String text) => TripText.datesIn(text, sent).first.day;
+      expect(day('Check-in: 28 Dec'), DateTime(2027, 12, 28));
+      expect(day('Check-in: 29 Dec'), DateTime(2026, 12, 29));
+      expect(
+        AppointmentText.momentsIn(
+          'See you tomorrow at 3pm',
+          sent,
+        ).first.start.wall,
+        DateTime.utc(2027, 1, 1, 15),
+      );
     });
 
     test('subscription dates from the local day, behind UTC', () {
