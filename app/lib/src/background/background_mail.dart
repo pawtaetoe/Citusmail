@@ -323,6 +323,8 @@ abstract final class BackgroundMail {
           continue;
         }
         noteNew(report);
+        // Read or moved elsewhere since: its notification goes.
+        await notifier?.withdrawHandled(store, account.id);
         await notifier?.announce(store, account, tracker.claim(account.id));
       }
       await latestCode.update();
@@ -337,6 +339,7 @@ abstract final class BackgroundMail {
         stop: () => appStarted,
         onSynced: (account, report) async {
           noteNew(report);
+          await notifier?.withdrawHandled(store, account.id);
           await notifier?.announce(store, account, tracker.claim(account.id));
         },
       );
@@ -523,6 +526,9 @@ abstract final class BackgroundMail {
         ),
       );
       final account = store.accounts.byId(event.accountId);
+      // Read or moved elsewhere: its notification goes (settled at once,
+      // before the announcement below).
+      unawaited(notifier?.withdrawHandled(store, event.accountId));
       if (account != null && settings.notifications) {
         unawaited(notifier?.announce(store, account, mail));
         unawaited(notifier?.announceBackFromSnooze(store, back));

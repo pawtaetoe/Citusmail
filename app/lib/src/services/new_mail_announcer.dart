@@ -14,7 +14,9 @@ import 'mail_notifier.dart';
 /// While the app runs: after each sync, claims new mail and announces it,
 /// unless the user is looking at the app (then the list shows it); posts
 /// reminders of bills and trials when it is time; and announces snoozed
-/// mail that came back ([backFromSnooze]). Also keeps the "Latest code"
+/// mail that came back ([backFromSnooze]). Takes down notifications of
+/// mail since read, moved or deleted, here or elsewhere, as each sync
+/// starts (every change here asks for one) and ends. Also keeps the "Latest code"
 /// tile's value up to date ([LatestCode]): a new code, or one deleted
 /// here (a sync follows every change).
 final class NewMailAnnouncer {
@@ -34,6 +36,9 @@ final class NewMailAnnouncer {
     // Also when offline: a code deleted here is let go of at once.
     if (event is AccountSynced || event is AccountSyncFailed) {
       unawaited(_latestCode.update());
+    }
+    if (_notifier case final notifier?) {
+      unawaited(notifier.withdrawHandled(_services.store, event.accountId));
     }
     if (event is! AccountSynced) return;
     // Always claimed, so mail seen here is not announced later by the

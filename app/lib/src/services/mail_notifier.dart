@@ -20,6 +20,7 @@ import 'app_settings.dart';
 import 'mail_notices.dart';
 import 'notice_actions.dart';
 import 'reminders.dart';
+import 'shown_notices.dart';
 
 /// Shows new-mail notifications through the system: one per message with
 /// the sender, the subject and a short preview, a Copy code button for
@@ -27,6 +28,8 @@ import 'reminders.dart';
 /// ([NoticeAction]). On Android they are bundled per account under a
 /// summary, and the lock screen shows only that there is new mail; with
 /// the app lock on, nothing but that there is new mail is shown anywhere.
+/// A notification goes once its mail is read, moved or deleted
+/// ([withdrawHandled]).
 final class MailNotifier {
   MailNotifier._(this._plugin, this._layout);
 
@@ -153,19 +156,86 @@ final class MailNotifier {
       true;
 
   /// Announces [mail] of [account] as the settings in [store] say: with
-  /// previews or not, and only "New mail" while the app lock is on.
-  Future<void> announce(MailStore store, Account account, NewMail mail) => show(
-    account,
-    mail,
-    hideContent: AppLock.isEnabledIn(store),
-    previews: AppSettings(store).notificationPreviews,
-    actions: NoticeAction.availableIn(store, account.id),
-  );
+  /// previews or not, and only "New mail" while the app lock is on. Notes
+  /// what it posted ([ShownNotices]), to take it down later.
+  Future<void> announce(MailStore store, Account account, NewMail mail) async {
+    final hide = AppLock.isEnabledIn(store);
+    final posted = await show(
+      account,
+      mail,
+      hideContent: hide,
+      previews: AppSettings(store).notificationPreviews,
+      actions: NoticeAction.availableIn(store, account.id),
+    );
+    if (posted.isEmpty) return;
+    ShownNotices(store).add(
+      account.id,
+      // With "And N more", also the mail it counts.
+      [
+        for (final m in mail.messages)
+          if (!MailNotices.quiet(m)) m.id,
+      ],
+      summary: !posted.any((n) => n.isSummary)
+          ? ShownSummary.none
+          : hide
+          ? ShownSummary.locked
+          : ShownSummary.list,
+    );
+  }
+
+  /// Takes down the notifications of [accountId]'s mail handled since it
+  /// was announced: read, archived, deleted, moved or snoozed, here or on
+  /// another device. The summary goes with the last of them; on Android,
+  /// until then it is updated quietly. Cheap when nothing is up (one
+  /// small read), so it runs on every sync.
+  Future<void> withdrawHandled(MailStore store, AccountId accountId) async {
+    final HandledNotices? done;
+    try {
+      done = ShownNotices(store).settle(accountId);
+    } on Object catch (e) {
+      debugPrint('withdraw notifications: ${e.runtimeType}');
+      return;
+    }
+    if (done == null) return;
+    for (final id in done.handled) {
+      await _plugin.cancel(id: MailNotices.idFor(id));
+    }
+    if (done.summary == ShownSummary.none) return;
+    final summaryId = MailNotices.summaryId(accountId);
+    if (done.remaining.isEmpty) {
+      await _plugin.cancel(id: summaryId);
+      return;
+    }
+    // Desktop: "And N more" stays until none is left. Android: cancelling
+    // a summary would also take down the mail still in its group.
+    final account = store.accounts.byId(accountId);
+    if (_layout != NoticeLayout.grouped || account == null) return;
+    final remaining = NewMail(
+      accountId,
+      done.remaining,
+      total: done.remaining.length,
+    );
+    final notice =
+        done.summary == ShownSummary.locked || AppLock.isEnabledIn(store)
+        ? MailNotices.locked(accountId, remaining.total)
+        : MailNotices.summary(
+            account,
+            remaining,
+            previews: AppSettings(store).notificationPreviews,
+          );
+    await _plugin.show(
+      id: notice.id,
+      title: notice.title,
+      body: notice.body,
+      notificationDetails: detailsFor(account, notice, silent: true),
+      payload: notice.payload,
+    );
+  }
 
   /// Announces [mail] of [account] (see [MailNotices.build]). With
   /// [hideContent] (the app lock is on), only that there is new mail.
-  /// Each message gets the buttons of [actions].
-  Future<void> show(
+  /// Each message gets the buttons of [actions]. Returns what it posted.
+  Future<List<MailNotice>> show(
     Account account,
     NewMail mail, {
     bool hideContent = false,
@@ -194,6 +264,7 @@ final class MailNotifier {
         payload: notice.payload,
       );
     }
+    return notices;
   }
 
   /// Announces snoozed mail that came back, one notification each, as
@@ -204,6 +275,7 @@ final class MailNotifier {
   ) async {
     final hide = AppLock.isEnabledIn(store);
     final previews = AppSettings(store).notificationPreviews;
+    final shown = <AccountId, List<MessageId>>{};
     for (final woken in back.messages) {
       final account = store.accounts.byId(woken.message.accountId);
       if (account == null) continue;
@@ -223,6 +295,10 @@ final class MailNotifier {
         ),
         payload: notice.payload,
       );
+      (shown[account.id] ??= []).add(woken.message.id);
+    }
+    for (final MapEntry(key: accountId, value: ids) in shown.entries) {
+      ShownNotices(store).add(accountId, ids);
     }
   }
 
@@ -452,12 +528,14 @@ final class MailNotifier {
   /// How [notice] looks on each system. When [bundled], its summary makes
   /// the sound (Android), not each message. A message's notice gets Copy
   /// code (with a code), then the buttons of [actions], at most three.
+  /// [silent] for an update (Android): no sound, no pop-up.
   @visibleForTesting
   static NotificationDetails detailsFor(
     Account account,
     MailNotice notice, {
     bool bundled = false,
     List<NoticeAction> actions = const [],
+    bool silent = false,
   }) {
     final messageId = notice.messageId;
     final copyAction = notice.copyActionId;
@@ -482,6 +560,7 @@ final class MailNotifier {
         groupAlertBehavior: bundled
             ? GroupAlertBehavior.summary
             : GroupAlertBehavior.all,
+        silent: silent,
         subText: account.email,
         when: notice.receivedAt?.millisecondsSinceEpoch,
         showWhen: notice.receivedAt != null,
@@ -550,7 +629,13 @@ Future<void> notificationActionInBackground(
     if (copied) return;
     final button = NoticeAction.parse(response.actionId);
     if (button == null) return;
-    await BackgroundNoticeActions.run(button.action, button.messageId);
+    await BackgroundNoticeActions.run(
+      button.action,
+      button.messageId,
+      // The summary goes with the last message, or shows one fewer.
+      done: (store, accountId) async =>
+          (await MailNotifier.create())?.withdrawHandled(store, accountId),
+    );
   } on Object catch (e) {
     debugPrint('notification action: ${e.runtimeType}');
   }

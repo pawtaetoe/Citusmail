@@ -26,6 +26,9 @@ typedef SendQueued = Future<void> Function(
   AccountId accountId,
 );
 
+/// Takes down what [accountId]'s handled mail left on screen.
+typedef Withdraw = Future<void> Function(MailStore store, AccountId accountId);
+
 /// Hands a pressed button to the app's own engine; true once it acted.
 typedef HandOff = Future<bool> Function(NoticeAction action, MessageId id);
 
@@ -35,7 +38,8 @@ typedef HandOff = Future<bool> Function(NoticeAction action, MessageId id);
 /// and sends it with its next sync, so no second engine syncs alongside.
 /// Otherwise the change is made here as the app makes it ([NoticeActions])
 /// and replayed to the server at once, on this engine's own connection;
-/// what fails is retried by the next sync. Nothing happens with
+/// what fails is retried by the next sync; [done] then clears what the
+/// change left on screen (a summary). Nothing happens with
 /// notifications off or the app lock on. Presses run one at a time (the
 /// engine is reused).
 abstract final class BackgroundNoticeActions {
@@ -47,9 +51,10 @@ abstract final class BackgroundNoticeActions {
     OpenStore open = AppStartup.openExisting,
     HandOff handOff = AppNoticeActions.handOff,
     SendQueued send = _replay,
+    Withdraw? done,
   }) {
     final next = _last.then(
-      (_) => _run(action, messageId, open, handOff, send),
+      (_) => _run(action, messageId, open, handOff, send, done),
     );
     _last = next.then((_) {}, onError: (Object _) {});
     return next;
@@ -61,6 +66,7 @@ abstract final class BackgroundNoticeActions {
     OpenStore open,
     HandOff handOff,
     SendQueued send,
+    Withdraw? done,
   ) async {
     final opened = await open();
     if (opened == null) return;
@@ -75,7 +81,9 @@ abstract final class BackgroundNoticeActions {
         store,
         MailActions(store),
       ).perform(action, messageId);
-      if (accountId != null) await send(store, secrets, accountId);
+      if (accountId == null) return;
+      await done?.call(store, accountId);
+      await send(store, secrets, accountId);
     } finally {
       store.close();
     }
