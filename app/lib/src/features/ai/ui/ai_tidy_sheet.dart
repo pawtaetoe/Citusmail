@@ -126,7 +126,9 @@ abstract final class AiTidySheet {
       PinsLocation() => 'Pins',
       SearchLocation() => 'these search results',
       SnoozedLocation() => 'Snoozed',
-      OutboxLocation() || FollowUpsLocation() => 'this list',
+      OutboxLocation() ||
+      FollowUpsLocation() ||
+      DeviceDraftsLocation() => 'this list',
     };
     return c.trimmed
         ? 'The ${TidyCandidates.cap} newest emails in $where'

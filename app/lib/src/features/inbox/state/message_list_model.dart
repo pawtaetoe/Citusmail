@@ -226,8 +226,14 @@ final class MessageListModel extends ChangeNotifier {
   void refresh() => _refresh(changed: false);
 
   void _refresh({required bool changed}) {
-    // The Outbox's entries are read by the screen itself.
-    final before = changed || _location is OutboxLocation ? null : _Shown(this);
+    // The Outbox's entries and drafts on the device are read by the
+    // screen itself.
+    final before =
+        changed ||
+            _location is OutboxLocation ||
+            _location is DeviceDraftsLocation
+        ? null
+        : _Shown(this);
     final location = _location;
     followUps = switch (location) {
       InboxLocation(:final accountId) => _followUps(
@@ -284,7 +290,9 @@ final class MessageListModel extends ChangeNotifier {
           text,
           choices.filtersAt(DateTime.now()),
         ),
-        OutboxLocation() || FollowUpsLocation() => const [],
+        OutboxLocation() ||
+        FollowUpsLocation() ||
+        DeviceDraftsLocation() => const [],
         SnoozedLocation() => [for (final s in snoozed) s.message],
         _ => _store.messages.list(_query(location, limit: wanted)),
       };
@@ -456,7 +464,8 @@ final class MessageListModel extends ChangeNotifier {
     SearchLocation() ||
     OutboxLocation() ||
     SnoozedLocation() ||
-    FollowUpsLocation() => throw StateError('not paged'),
+    FollowUpsLocation() ||
+    DeviceDraftsLocation() => throw StateError('not paged'),
   };
 
   /// Follow-ups (of [accountId], or every account) with their sent

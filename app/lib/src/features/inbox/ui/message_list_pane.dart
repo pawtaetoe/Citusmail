@@ -16,6 +16,7 @@ import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
 import '../../../core/widgets/delete_confirm.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/list_note.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_tidy_sheet.dart';
@@ -34,6 +35,7 @@ import '../../organise/ui/snooze_sheet.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import '../state/message_list_model.dart';
+import 'device_drafts_view.dart';
 import 'inbox_summary_line.dart';
 import 'message_tile.dart';
 import 'new_since_away_section.dart';
@@ -403,6 +405,7 @@ final class _ViewHeader extends StatelessWidget {
       },
       PinsLocation() => 'Pins',
       OutboxLocation() => 'Outbox',
+      DeviceDraftsLocation() => 'Drafts',
       SnoozedLocation() => 'Snoozed',
       FollowUpsLocation() => 'Waiting for a reply',
       SearchLocation(:final text) =>
@@ -799,6 +802,9 @@ final class _MessagesState extends State<_Messages> {
           ? SliverToBoxAdapter(child: CodeCleanupBanner(controller: _c))
           : null;
       if (list.location is OutboxLocation) return _outbox();
+      if (list.location case DeviceDraftsLocation(:final accountId)) {
+        return DeviceDraftsView(controller: _c, accountId: accountId);
+      }
       if (list.location is FollowUpsLocation) {
         return FollowUpsView(controller: _c);
       }
@@ -1064,7 +1070,8 @@ final class _MessagesState extends State<_Messages> {
       separatorBuilder: (_, i) =>
           note && i == 0 ? const SizedBox.shrink() : const Divider(indent: 16),
       itemBuilder: (context, i) {
-        if (note && i == 0) return const _SendLaterNote();
+        // Scheduled messages: what it takes for them to go out.
+        if (note && i == 0) return ListNote(SendLaterSheet.outboxNote);
         return _OutboxTile(entry: entries[i - (note ? 1 : 0)], controller: _c);
       },
     );
@@ -1487,42 +1494,4 @@ final class _ScheduledMenu extends StatelessWidget {
         ),
     ],
   );
-}
-
-/// Above the Outbox list while it holds scheduled messages: what it takes
-/// for them to go out, and that they stay on this device.
-final class _SendLaterNote extends StatelessWidget {
-  const _SendLaterNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            AppIcons.info,
-            size: 20,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              SendLaterSheet.outboxNote,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

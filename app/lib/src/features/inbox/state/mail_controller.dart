@@ -19,6 +19,7 @@ import '../../accounts/state/account_order.dart';
 import '../../accounts/state/own_addresses.dart';
 import '../../compose/state/compose_fields.dart';
 import '../../compose/state/compose_starter.dart';
+import '../../compose/state/device_drafts_controller.dart';
 import '../../compose/state/outbox_controller.dart';
 import '../../organise/state/blocking_controller.dart';
 import '../../organise/state/folder_controller.dart';
@@ -192,6 +193,12 @@ final class MailController {
       refresh: refresh,
       notify: _notify,
     );
+    deviceDrafts = DeviceDraftsController(
+      services.drafts,
+      composeStarter,
+      refresh: refresh,
+      notify: _notify,
+    );
     accountOrder = AccountOrder(_store);
     syncStatusController.onEvent = _onSyncEvent;
 
@@ -276,6 +283,9 @@ final class MailController {
 
   /// Failed and scheduled sends.
   late final OutboxController outboxController;
+
+  /// Drafts kept on this device (accounts with no Drafts folder).
+  late final DeviceDraftsController deviceDrafts;
 
   /// The accounts' order.
   late final AccountOrder accountOrder;

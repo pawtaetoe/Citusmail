@@ -136,3 +136,19 @@ final class FollowUpsLocation extends MailLocation {
   @override
   int get hashCode => (FollowUpsLocation).hashCode;
 }
+
+/// Drafts kept on this device, for an account without a Drafts folder on
+/// its server.
+final class DeviceDraftsLocation extends MailLocation {
+  const DeviceDraftsLocation(this.accountId);
+
+  @override
+  final AccountId accountId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DeviceDraftsLocation && other.accountId == accountId;
+
+  @override
+  int get hashCode => Object.hash(DeviceDraftsLocation, accountId);
+}

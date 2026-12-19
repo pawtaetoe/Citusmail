@@ -362,6 +362,47 @@ void main() {
       expect(store_.onDevice().single.body, 'x');
     });
 
+    test('drafts kept on the device are listed, opened and deleted', () {
+      final bob = addAccount('bob@citusmail.test');
+      expect(store_.hasDraftsFolder(alice.id), isTrue);
+      expect(store_.hasDraftsFolder(bob.id), isFalse);
+      store_.close(Draft(accountId: bob.id, subject: 'Plans', body: 'one'));
+      store_.close(
+        Draft(
+          accountId: bob.id,
+          body: 'two',
+          attachments: [
+            DraftAttachment(
+              fileName: 'list.txt',
+              mimeType: 'text/plain',
+              bytes: Uint8List.fromList(utf8.encode('eggs')),
+            ),
+          ],
+        ),
+      );
+      // Being written for an account with a Drafts folder: not kept.
+      store_.save(Draft(accountId: alice.id, body: 'open now'));
+
+      expect(store_.keptOnDeviceCounts(), {bob.id: 2});
+      final kept = store_.keptOnDevice(bob.id);
+      expect(kept.map((d) => d.body), ['one', 'two']);
+      expect(kept.first.subject, 'Plans');
+      expect(kept.last.attachments.single.fileName, 'list.txt');
+
+      // Opened and closed again: still one draft, changed.
+      final again = store_.load(kept.first.id!)!.copyWith(body: 'one more');
+      expect(store_.close(again), DraftOutcome.keptOnDevice);
+      expect(store_.keptOnDevice(bob.id).map((d) => d.body), [
+        'one more',
+        'two',
+      ]);
+
+      store_.discard(kept.last);
+      expect(store_.keptOnDevice(bob.id).single.body, 'one more');
+      expect(store_.keptOnDeviceCounts(), {bob.id: 1});
+      expect(store.outbox.all(bob.id), isEmpty, reason: 'nothing on a server');
+    });
+
     test('a saved draft opens again with all fields, Bcc included', () {
       const messages = OutgoingMessages();
       final draft = Draft(

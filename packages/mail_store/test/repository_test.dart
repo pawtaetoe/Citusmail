@@ -1572,6 +1572,28 @@ void main() {
       );
     });
 
+    test('drafts are listed and counted per account', () {
+      final other = temp.addAccount('bob@citusmail.test');
+      expect(store.drafts.countsByAccount(), isEmpty);
+      int save(Account a, String content) => store.drafts.save(
+        accountId: a.id,
+        content: content,
+        attachments: const [],
+      );
+      final first = save(account, '{"subject":"one"}');
+      save(other, '{"subject":"other"}');
+      final second = save(account, '{"subject":"two"}');
+
+      expect(store.drafts.forAccount(account.id).map((d) => d.id), [
+        first,
+        second,
+      ]);
+      expect(store.drafts.countsByAccount(), {account.id: 2, other.id: 1});
+
+      store.drafts.delete(first);
+      expect(store.drafts.countsByAccount(), {account.id: 1, other.id: 1});
+    });
+
     test('drafts go with their account', () {
       final id = store.drafts.save(
         accountId: account.id,

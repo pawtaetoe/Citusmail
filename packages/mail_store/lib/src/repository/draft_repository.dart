@@ -72,6 +72,22 @@ final class DraftRepository {
       .map(_fromRow)
       .toList(growable: false);
 
+  /// The drafts of [accountId], oldest first.
+  List<StoredDraft> forAccount(AccountId accountId) => _db
+      .select('SELECT $_columns FROM drafts WHERE account_id = ? ORDER BY id', [
+        accountId.value,
+      ])
+      .map(_fromRow)
+      .toList(growable: false);
+
+  /// How many drafts each account has (accounts with none are left out).
+  Map<AccountId, int> countsByAccount() => {
+    for (final r in _db.select(
+      'SELECT account_id, COUNT(*) AS n FROM drafts GROUP BY account_id',
+    ))
+      AccountId(r['account_id'] as int): r['n'] as int,
+  };
+
   List<StoredDraftAttachment> attachments(int draftId) => _db
       .select(
         'SELECT file_name, mime_type, data FROM draft_attachments WHERE draft_id = ? ORDER BY position',

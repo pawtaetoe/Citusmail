@@ -376,21 +376,39 @@ final class Sidebar extends StatelessWidget {
                                 for (final (mailbox, depth) in _folders(
                                   store,
                                   account,
+                                  deviceDrafts:
+                                      (counts.deviceDrafts[account.id] ?? 0) >
+                                      0,
                                 ))
-                                  _Entry(
-                                    icon: MailText.folderIcon(mailbox),
-                                    indent: depth + (several ? 1 : 0),
-                                    label: MailText.folder(mailbox),
-                                    badge: mailbox.specialUse == null
-                                        ? counts.folderUnread[mailbox.id] ?? 0
-                                        : 0,
-                                    selected:
-                                        here ==
+                                  if (mailbox == null)
+                                    _Entry(
+                                      icon: AppIcons.drafts,
+                                      indent: several ? 1 : 0,
+                                      label: 'Drafts',
+                                      selected:
+                                          here ==
+                                          DeviceDraftsLocation(account.id),
+                                      onTap: () =>
+                                          go(DeviceDraftsLocation(account.id)),
+                                    )
+                                  else
+                                    _Entry(
+                                      icon: MailText.folderIcon(mailbox),
+                                      indent: depth + (several ? 1 : 0),
+                                      label: MailText.folder(mailbox),
+                                      badge: mailbox.specialUse == null
+                                          ? counts.folderUnread[mailbox.id] ?? 0
+                                          : 0,
+                                      selected:
+                                          here ==
+                                          FolderLocation(
+                                            mailbox.id,
+                                            account.id,
+                                          ),
+                                      onTap: () => go(
                                         FolderLocation(mailbox.id, account.id),
-                                    onTap: () => go(
-                                      FolderLocation(mailbox.id, account.id),
+                                      ),
                                     ),
-                                  ),
                               ],
                             ),
                           // Pages about your mail, apart from the places to
@@ -491,7 +509,13 @@ final class Sidebar extends StatelessWidget {
 
   /// The account's folders other than the inbox: standard folders first,
   /// then the rest as a tree (depth from the folder separator).
-  static List<(StoredMailbox, int)> _folders(MailStore store, Account account) {
+  /// [deviceDrafts] adds Drafts kept on this device (no mailbox) after Sent,
+  /// for an account whose server has no Drafts folder.
+  static List<(StoredMailbox?, int)> _folders(
+    MailStore store,
+    Account account, {
+    required bool deviceDrafts,
+  }) {
     const order = [
       SpecialUse.sent,
       SpecialUse.drafts,
@@ -520,8 +544,11 @@ final class Sidebar extends StatelessWidget {
       return relative.clamp(0, 4);
     }
 
+    final sent = special.where((m) => m.specialUse == SpecialUse.sent).length;
     return [
-      for (final m in special) (m, 0),
+      for (final m in special.take(sent)) (m, 0),
+      if (deviceDrafts) (null, 0),
+      for (final m in special.skip(sent)) (m, 0),
       for (final m in others)
         if (m.selectable ||
             others.any((o) => o != m && o.name.startsWith(m.name)))

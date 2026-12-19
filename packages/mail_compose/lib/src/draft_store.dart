@@ -71,11 +71,30 @@ final class DraftStore {
     );
   }
 
-  /// Drafts still on the device (normally none: a draft is moved to the
-  /// server when its window closes, so these are left from a crash).
+  /// Drafts still on the device: left from a crash (a draft is moved to
+  /// the server when its window closes), or [keptOnDevice].
   List<Draft> onDevice() => [
     for (final stored in _store.drafts.all()) ?load(stored.id),
   ];
+
+  /// Whether [accountId] has a Drafts folder on its server. Without one,
+  /// closed drafts stay on the device ([keptOnDevice]).
+  bool hasDraftsFolder(AccountId accountId) =>
+      _store.mailboxes.bySpecialUse(accountId, SpecialUse.drafts) != null;
+
+  /// The drafts of [accountId] on the device, oldest first: for an
+  /// account without a Drafts folder, every draft it keeps.
+  List<Draft> keptOnDevice(AccountId accountId) => [
+    for (final stored in _store.drafts.forAccount(accountId)) ?load(stored.id),
+  ];
+
+  /// How many drafts each account without a Drafts folder keeps on the
+  /// device (accounts with none are left out).
+  Map<AccountId, int> keptOnDeviceCounts() => {
+    for (final MapEntry(key: id, :value)
+        in _store.drafts.countsByAccount().entries)
+      if (!hasDraftsFolder(id)) id: value,
+  };
 
   /// The compose window closed: an empty draft is dropped (with its older
   /// server copy); anything else goes to the server's Drafts folder,
