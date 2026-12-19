@@ -303,6 +303,23 @@ final class MailNotifier {
     }
   }
 
+  /// After a background sync: sent mail that got no reply in time comes
+  /// back in the inbox, announced by [notifier]. Without one
+  /// (notifications off) it is claimed all the same, so turning
+  /// notifications on later does not post every one at once.
+  static Future<void> followUpsDue(
+    MailStore store,
+    MailNotifier? notifier, {
+    DateTime? now,
+  }) async {
+    FollowUpReminders(store).check(now: now);
+    if (notifier != null) {
+      await notifier.announceFollowUps(store, now: now);
+    } else {
+      FollowUpReminders(store).claimUnnotified();
+    }
+  }
+
   /// The follow-up notifications to post now (see [announceFollowUps]);
   /// each returned follow-up is claimed once, whether posted or not,
   /// except at night, when they wait.

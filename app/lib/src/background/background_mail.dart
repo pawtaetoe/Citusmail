@@ -278,6 +278,8 @@ abstract final class BackgroundMail {
     );
     // The app opened meanwhile: it syncs now, this check stops early.
     var appStarted = false;
+    // Full syncs given up on when the time ran out: still running.
+    var timedOut = const <AccountId>{};
     _task.setMethodCallHandler((call) async {
       if (call.method == 'appSyncing' && call.arguments == true) {
         appStarted = true;
@@ -320,23 +322,30 @@ abstract final class BackgroundMail {
       // service syncs every folder (every 30 minutes), so this check only
       // looks at the inboxes: a cheap safety net if its connection died.
       final fullSync = !AppSettings(store).instantMail;
-      for (final account in fullSync ? accounts : const <Account>[]) {
-        if (appStarted) break;
-        if (DateTime.now().difference(started) > fullSyncBudget) break;
-        final report = await engine.syncAccount(account.id);
-        if (report == null) {
-          allOk = false;
-          continue;
-        }
-        noteNew(report);
-        await notifier?.announce(store, account, tracker.claim(account.id));
+      final full = await fullSyncs(
+        fullSync ? accounts : const <Account>[],
+        engine.syncAccount,
+        budget: fullSyncBudget - DateTime.now().difference(started),
+        stop: () => appStarted,
+        onSynced: (account, report) async {
+          noteNew(report);
+          await notifier?.announce(store, account, tracker.claim(account.id));
+        },
+      );
+      allOk &= full.ok;
+      timedOut = full.timedOut;
+      // Still syncing (given up on): a sync asked for now would wait
+      // behind it; the next check sends these changes.
+      Future<void> syncLater(AccountId accountId) async {
+        if (!timedOut.contains(accountId)) await engine.syncAccount(accountId);
       }
+
       // Snoozed mail whose time came: back (unread, also on the server),
       // announced once.
       final back = SnoozeWaker(store, MailActions(store)).wake();
       await notifier?.announceBackFromSnooze(store, back);
       for (final accountId in back.accountIds) {
-        await engine.syncAccount(accountId);
+        await syncLater(accountId);
       }
       // Old codes leave the inbox (once agreed); the moves go to the
       // server right away.
@@ -345,20 +354,12 @@ abstract final class BackgroundMail {
         MailActions(store),
       ).run(DateTime.now().toUtc());
       for (final accountId in tidied?.accountIds ?? const <AccountId>{}) {
-        await engine.syncAccount(accountId);
+        await syncLater(accountId);
       }
       // Deleted elsewhere, or too old by now: the tile lets go of it.
       await latestCode.update();
       await notifier?.remind(store);
-      // Sent mail that got no reply in time: back in the inbox, and
-      // announced (in the daytime); a reply ends a follow-up quietly.
-      FollowUpReminders(store).check();
-      if (notifier != null) {
-        await notifier.announceFollowUps(store);
-      } else {
-        // Notifications off: nothing to post later either.
-        FollowUpReminders(store).claimUnnotified();
-      }
+      await MailNotifier.followUpsDue(store, notifier);
       // Scheduled messages ("Send later") went out with the syncs above;
       // a quiet note for any that failed, and a check when the next one
       // is due.
@@ -390,9 +391,50 @@ abstract final class BackgroundMail {
       rethrow;
     } finally {
       _task.setMethodCallHandler(null);
-      await engine.dispose();
-      store.close();
+      // A sync given up on still runs: the check reports done now, and
+      // the store closes once it ends (or Android stops the process).
+      final closed = engine.dispose().whenComplete(store.close);
+      if (timedOut.isEmpty) await closed;
     }
+  }
+
+  /// The full syncs of a background check, one account at a time, until
+  /// [budget] runs out or [stop] says so (the app started). A sync still
+  /// running when the budget runs out is given up on (it fails the check,
+  /// and carries on until the engine is disposed), so the check always
+  /// ends in time and records its result.
+  @visibleForTesting
+  static Future<({bool ok, Set<AccountId> timedOut})> fullSyncs(
+    List<Account> accounts,
+    Future<AccountSyncReport?> Function(AccountId accountId) sync, {
+    required Duration budget,
+    required bool Function() stop,
+    required Future<void> Function(Account account, AccountSyncReport report)
+    onSynced,
+  }) async {
+    final clock = Stopwatch()..start();
+    var ok = true;
+    for (final account in accounts) {
+      final left = budget - clock.elapsed;
+      if (stop() || left <= Duration.zero) break;
+      var gaveUp = false;
+      // Typed nullable, so a give-up can answer null.
+      final syncing = sync(account.id).then<AccountSyncReport?>((r) => r);
+      final report = await syncing.timeout(
+        left,
+        onTimeout: () {
+          gaveUp = true;
+          return null;
+        },
+      );
+      if (gaveUp) return (ok: false, timedOut: {account.id});
+      if (report == null) {
+        ok = false;
+        continue;
+      }
+      await onSynced(account, report);
+    }
+    return (ok: ok, timedOut: const <AccountId>{});
   }
 
   /// When the background check last read emails ahead of time.
@@ -463,15 +505,20 @@ abstract final class BackgroundMail {
       for (final accountId in back.accountIds) {
         engine.requestSync(accountId);
       }
-      // A reply ends a follow-up; no reply in time brings it back.
-      FollowUpReminders(store).check();
+      // A reply ends a follow-up; no reply in time brings it back,
+      // announced, or claimed with notifications off.
+      unawaited(
+        MailNotifier.followUpsDue(
+          store,
+          settings.notifications ? notifier : null,
+        ),
+      );
       final account = store.accounts.byId(event.accountId);
       if (account != null && settings.notifications) {
         unawaited(notifier?.announce(store, account, mail));
         unawaited(notifier?.announceBackFromSnooze(store, back));
         unawaited(notifier?.remind(store));
         unawaited(notifier?.announceFailedSends(store));
-        unawaited(notifier?.announceFollowUps(store));
       }
     });
     final deferral = DeferToApp(start: engine.start, stop: engine.stop);

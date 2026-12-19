@@ -25,6 +25,7 @@ import '../../accounts/ui/reconnect_dialog.dart';
 import '../../compose/ui/compose_launcher.dart';
 import '../../discover/ui/keyboard_shortcuts.dart';
 import '../../reader/ui/reader_pane.dart';
+import '../state/foreground_sync.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import 'message_list_pane.dart';
@@ -69,7 +70,16 @@ final class MailShell extends StatefulWidget {
 }
 
 final class _MailShellState extends State<MailShell> {
-  late final MailController _controller = MailController(widget.services);
+  late final MailController _controller = MailController(
+    widget.services,
+    foreground: _foreground,
+  );
+
+  /// The sync engine: paused while the app stays hidden on a phone.
+  late final ForegroundSync _foreground = ForegroundSync(
+    start: _startSync,
+    stop: _stopSync,
+  );
   final _scaffold = GlobalKey<ScaffoldState>();
   final _searchFocus = FocusNode(debugLabel: 'search');
   final _shellFocus = FocusNode(debugLabel: 'mail shell');
@@ -105,18 +115,7 @@ final class _MailShellState extends State<MailShell> {
         return AppExitResponse.exit;
       },
     );
-    // Android: while this engine syncs, the background check and Instant
-    // mail leave the mail to it (one set of connections per account).
-    unawaited(
-      widget.services.worker.start().then(
-        (_) => BackgroundMail.setAppSyncing(
-          true,
-          check: _checkForBackground,
-          prefetch: widget.services.offlineMail.request,
-        ),
-        onError: (Object _) {},
-      ),
-    );
+    unawaited(_foreground.begin());
     widget.services.linkSafety.start();
     widget.services.autoRead.start(widget.services.worker.events);
     widget.services.offlineMail.start(widget.services.worker.events);
@@ -125,6 +124,23 @@ final class _MailShellState extends State<MailShell> {
       unawaited(_startNotifications());
       unawaited(_startBackground());
     }
+  }
+
+  /// Android: while this engine syncs, the background check and Instant
+  /// mail leave the mail to it (one set of connections per account).
+  Future<void> _startSync() async {
+    await widget.services.worker.start();
+    await BackgroundMail.setAppSyncing(
+      true,
+      check: _checkForBackground,
+      prefetch: widget.services.offlineMail.request,
+    );
+  }
+
+  /// Paused: connections closed first, then the background path takes over.
+  Future<void> _stopSync() async {
+    await widget.services.worker.stop();
+    await BackgroundMail.setAppSyncing(false);
   }
 
   /// The periodic background check, done by this engine while the app
@@ -140,6 +156,7 @@ final class _MailShellState extends State<MailShell> {
 
   @override
   void dispose() {
+    _foreground.dispose();
     unawaited(BackgroundMail.setAppSyncing(false));
     unawaited(_announcer?.dispose());
     _controller.working.removeListener(_working);

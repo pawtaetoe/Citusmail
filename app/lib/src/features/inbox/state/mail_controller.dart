@@ -32,6 +32,7 @@ import '../../reader/state/invitation_controller.dart';
 import '../../reader/state/reader_controller.dart';
 import '../../reader/state/reader_state.dart';
 import 'away_controller.dart';
+import 'foreground_sync.dart';
 import 'inbox_summary.dart';
 import 'location_controller.dart';
 import 'mail_counts.dart';
@@ -67,7 +68,8 @@ export 'sync_status.dart' show SyncIdle, SyncProblem, SyncRunning, SyncStatus;
 /// docs/architecture.md); what goes back up is a callback: [refresh] to
 /// re-read the screen, [onNotice] to tell the user something.
 final class MailController {
-  MailController(this.services)
+  /// [foreground] pauses the sync engine while the app stays hidden.
+  MailController(this.services, {ForegroundSync? foreground})
     : list = MessageListModel(services.store),
       followUps = FollowUpReminders(services.store),
       syncStatusController = SyncStatusController(
@@ -142,6 +144,7 @@ final class MailController {
       followUpController,
       refresh: refresh,
       notify: _notify,
+      foreground: foreground,
     );
     oldCodesController = OldCodesController(
       CodeCleaner(_store, services.actions),
