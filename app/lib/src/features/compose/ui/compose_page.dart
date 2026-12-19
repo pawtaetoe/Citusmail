@@ -2,8 +2,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mail_ai/mail_ai.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_store/mail_store.dart' show AccountId, SignOff;
@@ -29,7 +32,9 @@ import 'writing_hint_line.dart';
 import 'writing_sheet.dart';
 
 /// The compose window. Closing it keeps the draft (in the Drafts folder);
-/// it returns a [ComposeResult] to whoever opened it.
+/// it returns a [ComposeResult] to whoever opened it. Ctrl+Enter (Cmd+Enter
+/// on a Mac) sends as the Send button does; Esc closes as Close does,
+/// once open suggestions or menus have taken their own Esc.
 final class ComposePage extends StatefulWidget {
   const ComposePage({
     super.key,
@@ -94,6 +99,35 @@ final class _ComposePageState extends State<ComposePage> {
   }
 
   void _close() => Navigator.of(context).pop(_c.close());
+
+  /// Keys act only while this window is on top: not under a dialog, and
+  /// not again while it closes.
+  void _fromKeys(VoidCallback action) {
+    if (ModalRoute.isCurrentOf(context) ?? true) action();
+  }
+
+  static const _sendKeys = [
+    SingleActivator(
+      LogicalKeyboardKey.enter,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.enter,
+      meta: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.numpadEnter,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.numpadEnter,
+      meta: true,
+      includeRepeats: false,
+    ),
+  ];
 
   Future<void> _send() async {
     if (!_c.readyToSend()) {
@@ -331,8 +365,28 @@ final class _ComposePageState extends State<ComposePage> {
     ComposeProblem.accountMissing => 'Choose the account to send from.',
   };
 
+  // Esc reaches the window only once suggestions, menus and the text
+  // toolbar inside have let it pass.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      DismissIntent: CallbackAction<DismissIntent>(
+        onInvoke: (_) {
+          _fromKeys(_close);
+          return null;
+        },
+      ),
+    },
+    child: CallbackShortcuts(
+      bindings: {
+        for (final keys in _sendKeys)
+          keys: () => _fromKeys(() => unawaited(_send())),
+      },
+      child: _window(context),
+    ),
+  );
+
+  Widget _window(BuildContext context) {
     final theme = Theme.of(context);
     return PopScope(
       canPop: false,

@@ -57,6 +57,11 @@ final class MailKeyboardShortcuts extends StatelessWidget {
     const _Shortcut('X', 'Select the open message'),
     const _Shortcut('R / A / F', 'Reply / Reply all / Forward'),
     const _Shortcut('C', 'New message'),
+    _Shortcut(
+      '${_mac ? 'Cmd' : 'Ctrl'}+Enter',
+      'Send, while writing a message',
+    ),
+    const _Shortcut('Esc', 'Close the message being written (keeps the draft)'),
     const _Shortcut('/', 'Search'),
     const _Shortcut('?', 'These shortcuts'),
   ];
