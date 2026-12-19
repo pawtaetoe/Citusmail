@@ -583,8 +583,9 @@ final class _CodeLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final size = style?.fontSize ?? 12;
-    return SizedBox(
-      height: size * (style?.height ?? 1.35),
+    // At least one preview line; taller with larger text.
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: size * (style?.height ?? 1.35)),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Tooltip(

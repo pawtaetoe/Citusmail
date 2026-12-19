@@ -8,6 +8,8 @@ import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mail_protocol/mail_protocol.dart';
+import 'package:mail_store/mail_store.dart';
 
 import 'support/test_app.dart';
 
@@ -65,6 +67,45 @@ void main() {
     );
     expect(
       tester.getRect(find.text('Lunch?')).bottom,
+      lessThanOrEqualTo(tester.getRect(tile).bottom),
+    );
+  });
+
+  testWidgets('large text: the code line grows instead of clipping', (
+    tester,
+  ) async {
+    final inbox = app.store.mailboxes.inbox(
+      app.store.accounts.all().single.id,
+    )!;
+    app.store.messages.upsertSummaries(inbox.id, [
+      MessageSummary(
+        uid: 20,
+        receivedAt: DateTime.utc(2026, 10, 20, 8),
+        subject: 'Your verification code',
+        from: const MailAddress(localPart: 'no-reply', domain: 'bank.example'),
+        category: MessageCategory.codes,
+        code: '482913',
+      ),
+    ]);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show(tester);
+    // Below the tidy-up offer, off a phone screen at this size.
+    await tester.ensureVisible(find.text('482913', skipOffstage: false));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // The 13 px preview at line height 1.35, doubled: about 35 px.
+    final code = find.text('482913');
+    expect(tester.getSize(code).height, greaterThan(34));
+    final copy = find.byKey(const ValueKey('copy-code-482913'));
+    expect(
+      tester.getRect(code).bottom,
+      lessThanOrEqualTo(tester.getRect(copy).bottom),
+    );
+    final tile = find.ancestor(of: code, matching: find.byType(MessageTile));
+    expect(
+      tester.getRect(copy).bottom,
       lessThanOrEqualTo(tester.getRect(tile).bottom),
     );
   });
