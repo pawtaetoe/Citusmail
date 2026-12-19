@@ -362,6 +362,8 @@ void main() {
       expect(find.byKey(const ValueKey('calendar-panes')), findsNothing);
       expect(monthPane, findsNothing);
       expect(cells(), findsNWidgets(7));
+      // Days a finger can hit: 48dp tall.
+      expect(tester.getSize(cell(_today())).height, greaterThanOrEqualTo(48));
       expect(chips(), findsNothing);
       expect(find.byKey(const ValueKey('calendar-fold')), findsOneWidget);
       // The week sits in the list, above what is coming up.

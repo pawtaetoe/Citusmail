@@ -345,7 +345,7 @@ final class _FilesButton extends StatelessWidget {
     tooltip: 'Attachments from all your mail',
     variant: CitusButtonVariant.link,
     size: CitusSize.sm,
-    compact: true,
+    // Not compact: a near miss on a phone would open the keyboard.
     icon: AppIcons.attachment,
     onPressed: onPressed,
     child: const Text('Files'),

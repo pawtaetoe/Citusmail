@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:mail_ai/mail_ai.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
@@ -598,8 +599,15 @@ final class _SettingsPageState extends State<SettingsPage> {
           subtitle: const Text(
             'Subscriptions you pay every month, not just yearly ones.',
           ),
-          value: settings.monthlyRenewals,
-          onChanged: (on) => setState(() => settings.monthlyRenewals = on),
+          // Shown off, and greyed, while reminders are off; the stored
+          // choice comes back when they are turned on again.
+          value:
+              settings.notifications &&
+              settings.reminders &&
+              settings.monthlyRenewals,
+          onChanged: settings.notifications && settings.reminders
+              ? (on) => setState(() => settings.monthlyRenewals = on)
+              : null,
         ),
       ),
       _find(
@@ -2014,29 +2022,40 @@ final class SettingExplained extends StatefulWidget {
 final class _ExplainedState extends State<SettingExplained> {
   bool _open = false;
 
+  void _toggle() => setState(() => _open = !_open);
+
   @override
   Widget build(BuildContext context) {
     final more = widget.more;
     if (more == null) return Text(widget.summary);
+    final label = _open ? 'Show less' : 'Learn more';
+    final spoken = switch (widget.about) {
+      final about? => '$label about $about',
+      null => label,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(widget.summary),
         if (_open)
           Padding(padding: const EdgeInsets.only(top: 4), child: Text(more)),
-        CitusButton(
-          variant: CitusButtonVariant.link,
-          size: CitusSize.sm,
-          flush: true,
-          compact: true,
-          onPressed: () => setState(() => _open = !_open),
-          child: Text(
-            _open ? 'Show less' : 'Learn more',
-            semanticsLabel: switch (widget.about) {
-              final about? =>
-                _open ? 'Show less about $about' : 'Learn more about $about',
-              null => null,
-            },
+        // The tile merges everything in it into one node whose double-tap
+        // flips the switch, so a screen reader reaches this as one of the
+        // tile's actions instead of as a button of its own.
+        Semantics(
+          customSemanticsActions: {
+            CustomSemanticsAction(label: spoken): _toggle,
+          },
+          child: ExcludeSemantics(
+            // Not compact: a finger gets the full 48dp, so a near miss
+            // doesn't flip the switch.
+            child: CitusButton(
+              variant: CitusButtonVariant.link,
+              size: CitusSize.sm,
+              flush: true,
+              onPressed: _toggle,
+              child: Text(label),
+            ),
           ),
         ),
       ],
