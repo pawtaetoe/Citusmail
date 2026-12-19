@@ -23,6 +23,7 @@ import '../background/background_mail.dart';
 import '../features/reader/state/summaries.dart';
 import '../features/security/state/app_lock.dart';
 import '../features/security/state/pin_hasher.dart';
+import 'account_attention.dart';
 import 'ai_assistant.dart';
 import 'ai_sorter.dart';
 import 'app_settings.dart';
@@ -85,6 +86,7 @@ final class AppServices {
     this.reads,
     this.vacation,
   ) : deviceSync = DeviceSync(store, secrets, worker),
+      attention = AccountAttention(worker.events),
       virusTotal = VirusTotalChecks(store, secrets, web),
       linkSafety = LinkSafety(
         store,
@@ -142,6 +144,9 @@ final class AppServices {
 
   /// App data sync between the user's devices.
   final DeviceSync deviceSync;
+
+  /// Accounts whose server refused the password or sign-in.
+  final AccountAttention attention;
 
   /// Optional Google Safe Browsing link checks (off by default).
   final LinkSafety linkSafety;
@@ -365,9 +370,13 @@ final class AppServices {
   }
 
   /// Replaces an account's password or OAuth tokens (already checked with
-  /// a real login) and checks for mail with them right away.
+  /// a real login) and checks for mail with them right away. The sync
+  /// engine logs in in the background again (it stopped after a refused
+  /// login).
   Future<void> replaceSecret(Account account, String secret) async {
     await secrets.write(account.keychainKey, secret);
+    attention.clear(account.id);
+    await worker.accountsChanged();
     try {
       await worker.syncNow(account.id);
     } on SyncWorkerException {
@@ -390,6 +399,7 @@ final class AppServices {
       store.accounts.setSignIn(account.id, oauthProvider: previous);
       rethrow;
     }
+    attention.clear(account.id);
     await worker.accountsChanged();
     try {
       await worker.syncNow(account.id);
@@ -406,6 +416,7 @@ final class AppServices {
       FollowUpReminders(store).forgetAccount(account.id);
     });
     await secrets.delete(account.keychainKey);
+    attention.clear(account.id);
     await worker.accountsChanged();
   }
 
@@ -417,6 +428,7 @@ final class AppServices {
 
   Future<void> _close() async {
     await _syncEvents.cancel();
+    await attention.dispose();
     autoRead.stop();
     offlineMail.stop();
     aiSort.stop();
