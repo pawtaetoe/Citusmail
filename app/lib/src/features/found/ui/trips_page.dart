@@ -235,8 +235,7 @@ final class _Overview extends StatelessWidget {
         live.firstOrNull;
     String? when;
     if (next != null) {
-      final today = DateTime(now.year, now.month, now.day);
-      final days = next.start.day.difference(today).inDays;
+      final days = DueDates.daysBetween(now, next.start.day);
       when = switch (days) {
         <= 0 => 'now',
         1 => 'tomorrow',

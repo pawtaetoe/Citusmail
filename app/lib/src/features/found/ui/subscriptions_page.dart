@@ -366,10 +366,8 @@ final class _Spend extends StatelessWidget {
 
   /// Charges within the coming week are time-sensitive: citrus.
   bool _thisWeek(Subscription s) {
-    final next = s.nextCharge;
-    if (next == null) return false;
-    final days = next.difference(today).inDays;
-    return days >= 0 && days < 7;
+    final days = s.daysToNextCharge(today);
+    return days != null && days >= 0 && days < 7;
   }
 
   @override
@@ -590,24 +588,27 @@ final class _SubscriptionTile extends StatelessWidget {
     final ended = s.status != SubscriptionStatus.active;
     final material = MaterialLocalizations.of(context);
     String date(DateTime d) => material.formatMediumDate(d.toLocal());
+    // A calendar day (UTC midnight): its own date in every zone.
+    String day(DateTime d) =>
+        material.formatMediumDate(DateTime(d.year, d.month, d.day));
 
     final details = <String>[
       s.period?.label ?? Prices.cadence(s.cadence),
       switch (s.status) {
         SubscriptionStatus.cancelled when s.endsOn != null =>
-          'Cancelled, access until ${date(s.endsOn!)}',
+          'Cancelled, access until ${day(s.endsOn!)}',
         SubscriptionStatus.cancelled => 'Cancelled',
         SubscriptionStatus.lapsed when s.lastCharge != null =>
           'Last charged ${date(s.lastCharge!)}',
         SubscriptionStatus.lapsed => 'Probably ended',
         SubscriptionStatus.active when s.nextCharge != null =>
-          'Next charge about ${date(s.nextCharge!)}',
+          'Next charge about ${day(s.nextCharge!)}',
         SubscriptionStatus.active when s.lastCharge != null =>
           'Last charged ${date(s.lastCharge!)}',
         SubscriptionStatus.active => 'Active',
       },
     ];
-    final days = s.nextCharge?.difference(today).inDays;
+    final days = s.daysToNextCharge(today);
 
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),

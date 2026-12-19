@@ -134,6 +134,11 @@ abstract final class DueDates {
     return DateTime.utc(local.year, local.month, local.day);
   }
 
+  /// Whole calendar days from [from] to [to] where the user is, so a
+  /// 23-hour day at a DST change still counts as one.
+  static int daysBetween(DateTime from, DateTime to) =>
+      dayOf(to).difference(dayOf(from)).inDays;
+
   // ---------------------------------------------------------------- due
 
   /// Words just before a due date ("Due date:", "Please pay by").

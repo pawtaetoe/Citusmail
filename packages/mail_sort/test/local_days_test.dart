@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:mail_sort/mail_sort.dart';
+import 'package:mail_store/mail_store.dart';
 import 'package:test/test.dart';
 
 // The local zone is fixed per process, so each zone runs in a child
@@ -14,11 +15,24 @@ const _zoneVariable = 'MAIL_SORT_TEST_ZONE';
 // Printed by a child whose TZ did not set the local zone.
 const _zoneNotSet = 'MAIL_SORT_ZONE_NOT_SET';
 
-// Each zone's offset on 1 July 2026, and the Sunday it leaves summer time.
+// Each zone's offset on 1 July 2026, and the Sundays it starts and
+// leaves summer time.
 const _zones = {
-  'Europe/London': (summer: Duration(hours: 1), fallBack: (2026, 10, 25)),
-  'America/New_York': (summer: Duration(hours: -4), fallBack: (2026, 11, 1)),
-  'Asia/Singapore': (summer: Duration(hours: 8), fallBack: null),
+  'Europe/London': (
+    summer: Duration(hours: 1),
+    springForward: (2026, 3, 29),
+    fallBack: (2026, 10, 25),
+  ),
+  'America/New_York': (
+    summer: Duration(hours: -4),
+    springForward: (2026, 3, 8),
+    fallBack: (2026, 11, 1),
+  ),
+  'Asia/Singapore': (
+    summer: Duration(hours: 8),
+    springForward: null,
+    fallBack: null,
+  ),
 };
 
 void main() {
@@ -42,6 +56,23 @@ void main() {
       expect(e('Arriving tomorrow'), DateTime(y, m, d + 1));
       expect(e('Arriving Friday'), DateTime(y, m, d + 5));
       expect(e('Arriving today'), DateTime(y, m, d));
+    });
+  }
+
+  final springForward = _zones[zone]!.springForward;
+  if (springForward != null) {
+    test('days between dates across the 23-hour day', () {
+      final (y, m, d) = springForward;
+      expect(DueDates.daysBetween(DateTime(y, m, d), DateTime(y, m, d + 1)), 1);
+      expect(
+        DueDates.daysBetween(DateTime(y, m, d - 1, 12), DateTime(y, m, d + 1)),
+        2,
+      );
+      expect(DueDates.daysBetween(DateTime(y, m, d, 23), DateTime(y, m, d)), 0);
+      expect(
+        DueDates.daysBetween(DateTime(y, m, d + 1), DateTime(y, m, d - 1)),
+        -2,
+      );
     });
   }
 
@@ -134,6 +165,39 @@ void main() {
         ).first.start.wall,
         DateTime.utc(2027, 1, 1, 15),
       );
+    });
+
+    test('days to a subscription\'s next charge, behind UTC', () {
+      final s = Subscription(
+        company: 'streamly.example',
+        name: 'Streamly',
+        records: const [],
+        cadence: Cadence.monthly,
+        amount: null,
+        status: SubscriptionStatus.active,
+        nextCharge: DateTime.utc(2026, 11, 11),
+      );
+      // 15:00 and 23:30 on 10 Nov in New York, already 11 Nov in UTC.
+      expect(s.daysToNextCharge(DateTime(2026, 11, 10, 15)), 1);
+      expect(s.daysToNextCharge(DateTime(2026, 11, 10, 23, 30)), 1);
+      expect(s.daysToNextCharge(DateTime(2026, 11, 11, 8)), 0);
+      expect(s.daysToNextCharge(DateTime(2026, 11, 12)), -1);
+    });
+
+    test('a next charge is the local day of the receipt, behind UTC', () {
+      // 21:00 on the 9th in New York, already the 10th in UTC.
+      final found = SubscriptionFinder.find([
+        for (final (i, m) in [8, 9, 10].indexed)
+          SubscriptionEmail(
+            messageId: MessageId(i + 1),
+            company: 'streamly.example',
+            senderName: 'Streamly',
+            subject: 'Your Streamly receipt',
+            text: 'Your membership has been renewed. Total \$12.99',
+            at: DateTime.utc(2026, m, 10, 1),
+          ),
+      ], now: DateTime(2026, 10, 20, 12));
+      expect(found.single.nextCharge, DateTime.utc(2026, 11, 9));
     });
 
     test('subscription dates from the local day, behind UTC', () {
