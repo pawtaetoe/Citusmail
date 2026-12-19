@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
+import '../../../services/store_reader.dart';
 import 'mail_location.dart';
 import 'new_since_away.dart';
 import 'same_content.dart';
@@ -59,15 +60,38 @@ final class ServerSearchState {
   final int found;
 }
 
+/// What a flat list read: its messages and, for a search, the typos
+/// corrected.
+typedef _FlatRead = ({List<StoredMessage> messages, String? correction});
+
 /// What the message list shows, loaded a page at a time. Every query reads
 /// an index, so the cost depends on what is on screen, not on the size of
 /// the mailbox.
+///
+/// After a sync ([refreshAfterSync]) it reads again only when the store
+/// changed, and a folder's or a search's rows are read off the UI
+/// isolate, with [reads] (inline by default).
 final class MessageListModel extends ChangeNotifier {
-  MessageListModel(this._store) : away = NewSinceAway(_store) {
+  MessageListModel(this._store, {StoreReader? reads})
+    : _reads = reads ?? StoreReader.inline(_store),
+      away = NewSinceAway(_store) {
     _collapsed = _readCollapsed();
   }
 
   final MailStore _store;
+  final StoreReader _reads;
+
+  /// How many times the shown rows were read, for tests.
+  @visibleForTesting
+  int rowReads = 0;
+
+  /// The store's stamp at the last read of the rows.
+  (int, int)? _readStamp;
+
+  /// Bumped by every read of the rows: a read after a sync still running
+  /// then is dropped (what it read may be older).
+  int _generation = 0;
+  bool _disposed = false;
 
   /// When the user was away, for "New since you were away".
   final NewSinceAway away;
@@ -234,7 +258,62 @@ final class MessageListModel extends ChangeNotifier {
   /// nothing new, nothing is built again.
   void refresh() => _refresh(changed: false);
 
+  /// Whether a sync of [accountId] can change what is shown.
+  bool concerns(AccountId accountId) =>
+      _location.accountId == null || _location.accountId == accountId;
+
+  /// [refresh] after a sync: nothing is read when the store did not
+  /// change since the last read, and a folder's or a search's rows are
+  /// read off the UI isolate (the Smart Inbox's few rows per section, and
+  /// the short lists, here).
+  Future<void> refreshAfterSync() async {
+    final stamp = _changes.stamp;
+    if (stamp == _readStamp) return;
+    final location = _location;
+    if (!_readsElsewhere(location)) {
+      _refresh(changed: false);
+      return;
+    }
+    final generation = ++_generation;
+    rowReads++;
+    _FlatRead read;
+    try {
+      read = await _reads.run(_flatTask(location, _wanted, DateTime.now()));
+    } on Object catch (error) {
+      if (_disposed || generation != _generation) return;
+      // The helper isolate failed: read here instead.
+      debugPrint('list read: ${error.runtimeType}');
+      _refresh(changed: false);
+      return;
+    }
+    if (_disposed || generation != _generation) return;
+    _readStamp = stamp;
+    final before = _Shown(this);
+    _showFlat(location, read);
+    if (!before.same(_Shown(this))) notifyListeners();
+  }
+
+  /// Lists whose rows [refreshAfterSync] reads off the UI isolate: the
+  /// paged ones and searches.
+  static bool _readsElsewhere(MailLocation location) => switch (location) {
+    InboxLocation() ||
+    OutboxLocation() ||
+    SnoozedLocation() ||
+    FollowUpsLocation() ||
+    DeviceDraftsLocation() => false,
+    SectionLocation() ||
+    FolderLocation() ||
+    PinsLocation() ||
+    SearchLocation() => true,
+  };
+
+  /// Rows to read again: what is loaded, at least a page.
+  int get _wanted => messages.length < flatPage ? flatPage : messages.length;
+
   void _refresh({required bool changed}) {
+    _generation++;
+    _readStamp = _changes.stamp;
+    rowReads++;
     // The Outbox's entries and drafts on the device are read by the
     // screen itself.
     final before =
@@ -280,42 +359,79 @@ final class MessageListModel extends ChangeNotifier {
             ),
       ];
     } else {
-      final wanted = messages.length < flatPage ? flatPage : messages.length;
       final snoozed = location is SnoozedLocation
           ? _store.snoozes.list()
           : const <SnoozedMessage>[];
       snoozedUntil = {
         for (final s in snoozed) s.snooze.messageId: s.snooze.until,
       };
-      searchCorrection = null;
-      messages = switch (location) {
-        SearchLocation(:final text, exact: true, :final choices) =>
-          _store.messages.search(
-            text,
-            limit: searchLimit,
-            filters: choices.filtersAt(DateTime.now()),
-          ),
-        SearchLocation(:final text, :final choices) => _searchForgiving(
-          text,
-          choices.filtersAt(DateTime.now()),
-        ),
+      _showFlat(location, switch (location) {
         OutboxLocation() ||
         FollowUpsLocation() ||
-        DeviceDraftsLocation() => const [],
-        SnoozedLocation() => [for (final s in snoozed) s.message],
-        _ => _store.messages.list(_query(location, limit: wanted)),
-      };
-      if (location is SearchLocation) {
-        localResults = messages.length;
-        if (_serverFound.isNotEmpty) messages = _withServerFound(messages);
-      }
-      if (location is SearchLocation ||
-          location is SnoozedLocation ||
-          location is FollowUpsLocation) {
-        reachedEnd = true;
-      }
+        DeviceDraftsLocation() => (messages: const [], correction: null),
+        SnoozedLocation() => (
+          messages: [for (final s in snoozed) s.message],
+          correction: null,
+        ),
+        _ => _readFlat(_store, location, _wanted, DateTime.now()),
+      });
     }
     if (before == null || !before.same(_Shown(this))) notifyListeners();
+  }
+
+  /// Shows [read], the rows of the flat list at [location].
+  void _showFlat(MailLocation location, _FlatRead read) {
+    searchCorrection = read.correction;
+    messages = read.messages;
+    if (location is SearchLocation) {
+      localResults = messages.length;
+      if (_serverFound.isNotEmpty) messages = _withServerFound(messages);
+    }
+    if (location is SearchLocation ||
+        location is SnoozedLocation ||
+        location is FollowUpsLocation) {
+      reachedEnd = true;
+    }
+  }
+
+  /// [_readFlat] as a [StoreTask] (it holds only plain values).
+  static StoreTask<_FlatRead> _flatTask(
+    MailLocation location,
+    int wanted,
+    DateTime now,
+  ) =>
+      (store) => _readFlat(store, location, wanted, now);
+
+  /// The first [wanted] rows of a paged list, or a search's results.
+  static _FlatRead _readFlat(
+    MailStore store,
+    MailLocation location,
+    int wanted,
+    DateTime now,
+  ) {
+    switch (location) {
+      case SearchLocation(:final text, exact: true, :final choices):
+        return (
+          messages: store.messages.search(
+            text,
+            limit: searchLimit,
+            filters: choices.filtersAt(now),
+          ),
+          correction: null,
+        );
+      case SearchLocation(:final text, :final choices):
+        final found = store.messages.searchForgiving(
+          text,
+          limit: searchLimit,
+          filters: choices.filtersAt(now),
+        );
+        return (messages: found.messages, correction: found.correctedText);
+      default:
+        return (
+          messages: store.messages.list(_query(location, limit: wanted)),
+          correction: null,
+        );
+    }
   }
 
   /// [local] results, then those only the servers found, newest first
@@ -327,16 +443,6 @@ final class MessageListModel extends ChangeNotifier {
         if (!shown.contains(id)) ?_store.messages.byId(id),
     ]..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
     return [...local, ...more];
-  }
-
-  List<StoredMessage> _searchForgiving(String text, SearchFilters filters) {
-    final found = _store.messages.searchForgiving(
-      text,
-      limit: searchLimit,
-      filters: filters,
-    );
-    searchCorrection = found.correctedText;
-    return found.messages;
   }
 
   SectionState _loadSection(SectionState state, SectionCount count) {
@@ -428,6 +534,8 @@ final class MessageListModel extends ChangeNotifier {
     if (reachedEnd || messages.isEmpty || showsSections) return false;
     final page = _store.messages.list(_query(_location, before: messages.last));
     if (page.isEmpty) return false;
+    // A read after a sync still running would drop this page.
+    _generation++;
     messages = [...messages, ...page];
     notifyListeners();
     return true;
@@ -444,7 +552,7 @@ final class MessageListModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  MessageQuery _query(
+  static MessageQuery _query(
     MailLocation location, {
     StoredMessage? before,
     int limit = flatPage,
@@ -524,6 +632,12 @@ final class MessageListModel extends ChangeNotifier {
 
   static List<AccountId>? _accounts(AccountId? accountId) =>
       accountId == null ? null : [accountId];
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   Set<SmartSection> _readCollapsed() {
     final stored = collapsedSetting.readOrNull(_store.settings);

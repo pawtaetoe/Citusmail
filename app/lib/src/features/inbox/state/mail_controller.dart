@@ -72,7 +72,7 @@ export 'sync_status.dart' show SyncIdle, SyncProblem, SyncRunning, SyncStatus;
 final class MailController {
   /// [foreground] pauses the sync engine while the app stays hidden.
   MailController(this.services, {ForegroundSync? foreground})
-    : list = MessageListModel(services.store),
+    : list = MessageListModel(services.store, reads: services.reads),
       followUps = FollowUpReminders(services.store),
       syncStatusController = SyncStatusController(
         services.store,
@@ -314,6 +314,9 @@ final class MailController {
   InboxSummary? _summary;
 
   Timer? _refreshSoon;
+
+  /// Whether a sync event since the last refresh concerns the list.
+  bool _listStale = false;
   bool _disposed = false;
 
   /// How many times the screen was read again ([refresh]), for tests that
@@ -398,8 +401,22 @@ final class MailController {
   /// show changed; the open message too when [quiet] (after a sync).
   void refresh({bool quiet = false}) {
     if (_disposed) return;
-    refreshes++;
     list.refresh();
+    _refreshAroundList(quiet: quiet);
+  }
+
+  /// [refresh] after sync events: the list is read again only when one
+  /// of them concerns it, and only if the store changed.
+  void _refreshAfterSync() {
+    if (_disposed) return;
+    if (_listStale) unawaited(list.refreshAfterSync());
+    _listStale = false;
+    _refreshAroundList(quiet: true);
+  }
+
+  /// What [refresh] reads besides the list.
+  void _refreshAroundList({required bool quiet}) {
+    refreshes++;
     // A setting the line follows may have changed without the list.
     _summary?.update();
     countsController.refresh();
@@ -832,12 +849,13 @@ final class MailController {
     if (event is AccountSyncStarted) return;
     // Sends are tried during a sync: tell the user about any that failed.
     announceFailedSends();
+    _listStale = _listStale || list.concerns(event.accountId);
     // Several events arrive close together: refresh once, a little after
     // the first (later ones don't push it back, so a busy sync still
     // shows new mail).
     _refreshSoon ??= Timer(refreshDelay, () {
       _refreshSoon = null;
-      refresh(quiet: true);
+      _refreshAfterSync();
     });
   }
 
