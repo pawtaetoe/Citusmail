@@ -32,6 +32,7 @@ import 'device_sync.dart';
 import 'embedding_model.dart';
 import 'link_safety.dart';
 import 'offline_mail.dart';
+import 'power_changes.dart';
 import 'remote_images.dart';
 import 'secret_store.dart';
 import 'store_reader.dart';
@@ -111,6 +112,7 @@ final class AppServices {
         prefetch: worker.prefetchText,
         free: worker.freeTextOnly,
         power: devicePower,
+        powerChanges: Platform.isAndroid ? PowerChanges.android : null,
         reads: reads,
       ),
       aiSort = AiSorter(store, ai, worker.loadBodyInBackground) {

@@ -36,6 +36,9 @@ class MainActivity : FlutterFragmentActivity() {
         LatestCode.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // Where the embedding model is; asked by the background isolates.
         ModelAsset.register(flutterEngine.dartExecutor.binaryMessenger, this)
+        // Plugged in, battery saving, Wi-Fi: "Available offline" starts
+        // again when it may.
+        PowerChanges.register(flutterEngine.dartExecutor.binaryMessenger, this)
         // The periodic check (kept if already scheduled; does nothing until
         // an account exists).
         BackgroundSyncWorker.schedule(this)
