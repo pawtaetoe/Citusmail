@@ -21,3 +21,4 @@ export 'src/plain_text_converter.dart';
 export 'src/safe_file_name.dart';
 export 'src/text_parts.dart';
 export 'src/trackers.dart';
+export 'src/writing_direction.dart';

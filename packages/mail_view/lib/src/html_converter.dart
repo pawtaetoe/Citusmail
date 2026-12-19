@@ -11,6 +11,7 @@ import 'package:html/parser.dart' as html;
 import 'document.dart';
 import 'image_header.dart';
 import 'trackers.dart';
+import 'writing_direction.dart';
 
 /// An image part of the message, found by its Content-ID.
 typedef ContentIdImage = ({Uint8List bytes, String mimeType});
@@ -70,11 +71,12 @@ final class HtmlConverter {
     final converter = _Conversion(limits, resolveContentId)
       ..truncated = tooLong;
     final root = _Sink();
+    final top = document.documentElement;
     try {
       converter.walkChildren(
-        document.documentElement ?? document,
+        top ?? document,
         root,
-        const _Context(),
+        _Context(direction: WritingDirection.fromHtml(top?.attributes['dir'])),
       );
       root.flush(converter);
     } on _LimitReached {
@@ -97,18 +99,35 @@ final class _LimitReached implements Exception {
 
 /// Inherited formatting while walking the tree.
 final class _Context {
-  const _Context({this.style = TextStyleFlags.none, this.link, this.depth = 0});
+  const _Context({
+    this.style = TextStyleFlags.none,
+    this.link,
+    this.depth = 0,
+    this.direction,
+  });
 
   final TextStyleFlags style;
   final Uri? link;
   final int depth;
+
+  /// From the nearest `dir` attribute; null means detect from the text.
+  final WritingDirection? direction;
 
   _Context deeper({TextStyleFlags? style, Uri? link, bool keepLink = true}) =>
       _Context(
         style: style ?? this.style,
         link: link ?? (keepLink ? this.link : null),
         depth: depth + 1,
+        direction: direction,
       );
+
+  /// This context under an element's `dir` attribute (`auto` detects).
+  _Context directed(String? dir) => _Context(
+    style: style,
+    link: link,
+    depth: depth,
+    direction: WritingDirection.fromHtml(dir),
+  );
 }
 
 /// Collects blocks, and the inline content of the paragraph being built.
@@ -116,6 +135,10 @@ final class _Sink {
   final blocks = <Block>[];
   final _inlines = <Inline>[];
   bool _spaceWanted = false;
+
+  // The `dir` around the paragraph's first text, if it had one.
+  WritingDirection? _direction;
+  bool _directionTaken = false;
 
   bool get _hasContent => _inlines.any(
     (i) =>
@@ -131,6 +154,7 @@ final class _Sink {
     final words = collapsed.trim();
     if (words.isEmpty) return;
     final needsSpace = _spaceWanted && _inlines.isNotEmpty && !_endsWithBreak;
+    _takeDirection(context);
     _append(
       TextRun(
         needsSpace ? ' $words' : words,
@@ -142,8 +166,16 @@ final class _Sink {
   }
 
   /// Text that keeps its spaces and line breaks (inside `<pre>`).
-  void addRaw(String text, _Context context) =>
-      _append(TextRun(text, style: context.style, link: context.link));
+  void addRaw(String text, _Context context) {
+    _takeDirection(context);
+    _append(TextRun(text, style: context.style, link: context.link));
+  }
+
+  void _takeDirection(_Context context) {
+    if (_directionTaken) return;
+    _direction = context.direction;
+    _directionTaken = true;
+  }
 
   void addInline(Inline inline) {
     if ((inline is ImageInline || inline is RemoteImageInline) &&
@@ -188,13 +220,19 @@ final class _Sink {
       while (end > start && _inlines[end - 1] is LineBreak) {
         end--;
       }
+      final inlines = _inlines.sublist(start, end);
       addBlock(
-        ParagraphBlock(List.unmodifiable(_inlines.sublist(start, end))),
+        ParagraphBlock(
+          List.unmodifiable(inlines),
+          direction: _direction ?? Inline.directionOf(inlines),
+        ),
         conversion,
       );
     }
     _inlines.clear();
     _spaceWanted = false;
+    _direction = null;
+    _directionTaken = false;
   }
 
   void addBlock(Block block, _Conversion conversion) {
@@ -333,19 +371,22 @@ final class _Conversion {
     }
   }
 
-  void walk(dom.Node node, _Sink sink, _Context context) {
+  void walk(dom.Node node, _Sink sink, _Context outer) {
     if (node is dom.Text) {
       countText(node.data.length);
-      sink.addText(node.data, context);
+      sink.addText(node.data, outer);
       return;
     }
     if (node is! dom.Element) return; // comments, doctype
-    if (context.depth >= limits.maxDepth) {
+    if (outer.depth >= limits.maxDepth) {
       truncated = true;
       return;
     }
     final name = node.localName?.toLowerCase() ?? '';
     if (_dropped.contains(name) || _isHidden(node)) return;
+    final context = node.attributes.containsKey('dir')
+        ? outer.directed(node.attributes['dir'])
+        : outer;
 
     final inner = context.deeper();
     switch (name) {
@@ -415,7 +456,14 @@ final class _Conversion {
         walkChildren(node, quote, inner);
         quote.flush(this);
         if (quote.blocks.isNotEmpty) {
-          sink.addBlock(QuoteBlock(List.unmodifiable(quote.blocks)), this);
+          sink.addBlock(
+            QuoteBlock(
+              List.unmodifiable(quote.blocks),
+              direction:
+                  context.direction ?? Block.firstDirection(quote.blocks),
+            ),
+            this,
+          );
         }
       case 'ul' || 'ol' || 'menu' || 'dir':
         _list(node, sink, inner, ordered: name == 'ol');
@@ -429,7 +477,11 @@ final class _Conversion {
           final inlines = heading.takeInlines(this);
           if (inlines.isNotEmpty) {
             sink.addBlock(
-              HeadingBlock(level, List.unmodifiable(inlines)),
+              HeadingBlock(
+                level,
+                List.unmodifiable(inlines),
+                direction: context.direction ?? Inline.directionOf(inlines),
+              ),
               this,
             );
           }
@@ -506,7 +558,11 @@ final class _Conversion {
     if (loose.blocks.isNotEmpty) items.add(List.unmodifiable(loose.blocks));
     if (items.isNotEmpty) {
       sink.addBlock(
-        ListBlock(ordered: ordered, items: List.unmodifiable(items)),
+        ListBlock(
+          ordered: ordered,
+          items: List.unmodifiable(items),
+          direction: context.direction ?? Block.firstDirection(items.first),
+        ),
         this,
       );
     }

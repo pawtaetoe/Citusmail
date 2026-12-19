@@ -153,4 +153,26 @@ void main() {
     expect(find.bySemanticsLabel('Link to shop.example'), findsNothing);
     semantics.dispose();
   });
+
+  testWidgets('a right-to-left paragraph lays out right to left', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: Scaffold(
+          body: BlockView(
+            block: ParagraphBlock(const [
+              TextRun('שלום עולם'),
+            ], direction: WritingDirection.rtl),
+            onLink: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(
+      Directionality.of(tester.element(find.text('שלום עולם'))),
+      TextDirection.rtl,
+    );
+  });
 }

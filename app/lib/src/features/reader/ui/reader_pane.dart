@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mail_compose/mail_compose.dart';
-import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
@@ -16,6 +15,7 @@ import 'package:mail_view/mail_view.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/text/mail_text.dart';
+import '../../../core/text/text_direction.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/theme/motion.dart';
@@ -38,6 +38,7 @@ import '../../settings/ui/image_senders_page.dart';
 import '../state/summaries.dart';
 import 'attachment_save_flow.dart';
 import 'attachment_saver.dart';
+import 'files_not_downloaded.dart';
 import 'invitation_card.dart';
 import 'link_opener.dart';
 import 'read_receipt_line.dart';
@@ -90,6 +91,53 @@ final class ReaderPane extends StatelessWidget {
     builder: (context, reader, _) =>
         ReaderFadeIn(id: reader.message?.id, child: _content(context, reader)),
   );
+
+  /// Saves [attachment] of the open email to Downloads, asking first if
+  /// the checks found its name risky. [context] is the pane's, which
+  /// outlives the attachment chips.
+  Future<void> _save(BuildContext context, AttachmentView attachment) {
+    final reader = controller.reader.value;
+    final trust = reader is ReaderReady ? reader.trust : TrustReport.empty;
+    return AttachmentSaveFlow.save(
+      context,
+      fileName: attachment.fileName,
+      bytes: attachment.bytes,
+      verdict: trust.attachment(attachment.fileName),
+      virusTotal: controller.services.virusTotal.enabled
+          ? controller.services.virusTotal.file
+          : null,
+      offline: controller.offline.value.offline,
+    );
+  }
+
+  /// The files of an email whose text alone is here: a tap downloads the
+  /// email and saves that file, all from the one tap.
+  Widget _filesNotDownloaded(BuildContext context, ReaderReady reader) {
+    final id = reader.message.id;
+    return FilesNotDownloaded(
+      key: ValueKey('files-${id.value}'),
+      files: reader.files,
+      trust: reader.trust,
+      offline: () => controller.offline.value.offline,
+      usesOAuth: () =>
+          controller.services.store.accounts
+              .byId(reader.message.accountId)
+              ?.usesOAuth ??
+          false,
+      download: () async {
+        await controller.readerController.downloadWhole(reader);
+        return switch (controller.reader.value) {
+          ReaderReady(:final message, :final view, textOnly: false)
+              when message.id == id =>
+            view.attachments,
+          _ => null,
+        };
+      },
+      onDownloaded: (attachment) {
+        if (context.mounted) _save(context, attachment);
+      },
+    );
+  }
 
   Widget _content(BuildContext context, ReaderState reader) {
     final message = reader.message;
@@ -177,20 +225,13 @@ final class ReaderPane extends StatelessWidget {
                               _Attachments(
                                 attachments: view.attachments,
                                 trust: trust ?? TrustReport.empty,
-                                virusTotal:
-                                    controller.services.virusTotal.enabled
-                                    ? controller.services.virusTotal.file
-                                    : null,
-                                offline: controller.offline.value.offline,
+                                onSave: (a) => _save(context, a),
                               ),
                             ] else if (reader is ReaderReady &&
                                 reader.textOnly &&
                                 reader.files.isNotEmpty) ...[
                               const SizedBox(height: 16),
-                              _FilesNotDownloaded(
-                                controller: controller,
-                                reader: reader,
-                              ),
+                              _filesNotDownloaded(context, reader),
                             ],
                             if (reader is ReaderReady)
                               QuickReplySection(
@@ -282,119 +323,129 @@ final class _Header extends StatelessWidget {
   final MailController controller;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        MailText.subject(message),
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
-      const SizedBox(height: 18),
-      _Sender(message: message, reader: reader),
-      ReadReceiptLine(controller: controller, message: message),
-      const SizedBox(height: 20),
-      if (controller.blockFor(message) case final block?)
-        _BlockedNotice(controller: controller, block: block),
-      if (controller.snoozedUntil(message) case final until?)
-        _SnoozedNotice(controller: controller, message: message, until: until)
-      else if (message.backFromSnooze)
-        _Notice(
-          icon: AppIcons.snooze,
-          text:
-              'Back from snooze '
-              '(${SnoozeSheet.describe(context, message.listedAt)}).',
+  Widget build(BuildContext context) {
+    final subject = MailText.subject(message);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          subject,
+          style: Theme.of(context).textTheme.headlineSmall,
+          textDirection: textDirectionOf(subject),
         ),
-      if (controller.followUpFor(message) case final f?)
-        _FollowUpNotice(controller: controller, message: message, followUp: f),
-      AiSortNotice(controller: controller, message: message),
-      ...switch (reader) {
-        ReaderLoading() => [
-          const Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(
-              child: CircularProgressIndicator(
-                semanticsLabel: 'Opening message',
+        const SizedBox(height: 18),
+        _Sender(message: message, reader: reader),
+        ReadReceiptLine(controller: controller, message: message),
+        const SizedBox(height: 20),
+        if (controller.blockFor(message) case final block?)
+          _BlockedNotice(controller: controller, block: block),
+        if (controller.snoozedUntil(message) case final until?)
+          _SnoozedNotice(controller: controller, message: message, until: until)
+        else if (message.backFromSnooze)
+          _Notice(
+            icon: AppIcons.snooze,
+            text:
+                'Back from snooze '
+                '(${SnoozeSheet.describe(context, message.listedAt)}).',
+          ),
+        if (controller.followUpFor(message) case final f?)
+          _FollowUpNotice(
+            controller: controller,
+            message: message,
+            followUp: f,
+          ),
+        AiSortNotice(controller: controller, message: message),
+        ...switch (reader) {
+          ReaderLoading() => [
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Opening message',
+                ),
               ),
             ),
-          ),
-        ],
-        ReaderFailed(:final reason) => [
-          _Notice(icon: AppIcons.offline, text: reason),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CitusButton(
-              variant: CitusButtonVariant.link,
-              onPressed: () => controller.open(message),
-              child: const Text('Try again'),
+          ],
+          ReaderFailed(:final reason) => [
+            _Notice(icon: AppIcons.offline, text: reason),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: CitusButton(
+                variant: CitusButtonVariant.link,
+                onPressed: () => controller.open(message),
+                child: const Text('Try again'),
+              ),
             ),
-          ),
-        ],
-        final ReaderReady ready => [
-          TrustBanner(report: ready.trust),
-          // Only its text is here, and it can't be downloaded whole now.
-          if (ready.textOnly && controller.offline.value.offline)
-            const _Notice(
-              icon: AppIcons.availableOffline,
-              text: NeedsConnection.textOnly,
-            ),
-          // Only while summaries are on, and once asked for (or kept).
-          SummaryPanel(controller: controller, message: ready.message),
-          // One tip, now and then, when a feature could help here; never
-          // under a warning, which is what matters then.
-          if (ready.trust.level == TrustLevel.ok)
-            if (Tips.forMessage(
-                  ready.message,
-                  canUnsubscribe:
-                      ready.unsubscribe.available && ready.unsubscribed == null,
-                  // Not on an invitation: its card is what matters there.
-                  firstTimeSender: () =>
-                      ready.view.invite == null &&
-                      Tips(controller.services.store)
-                          .couldTake(Tips.screener, where: ready.message.id) &&
-                      controller.isFirstTimeSender(ready.message),
-                )
-                case final tip?
-                when Tips(controller.services.store)
-                    .take(tip, where: ready.message.id))
-              TipCard(
-                key: ValueKey('tip-${ready.message.id.value}'),
-                tip: tip,
+          ],
+          final ReaderReady ready => [
+            TrustBanner(report: ready.trust),
+            // Only its text is here, and it can't be downloaded whole now.
+            if (ready.textOnly && controller.offline.value.offline)
+              const _Notice(
+                icon: AppIcons.availableOffline,
+                text: NeedsConnection.textOnly,
+              ),
+            // Only while summaries are on, and once asked for (or kept).
+            SummaryPanel(controller: controller, message: ready.message),
+            // One tip, now and then, when a feature could help here; never
+            // under a warning, which is what matters then.
+            if (ready.trust.level == TrustLevel.ok)
+              if (Tips.forMessage(
+                    ready.message,
+                    canUnsubscribe:
+                        ready.unsubscribe.available &&
+                        ready.unsubscribed == null,
+                    // Not on an invitation: its card is what matters there.
+                    firstTimeSender: () =>
+                        ready.view.invite == null &&
+                        Tips(
+                          controller.services.store,
+                        ).couldTake(Tips.screener, where: ready.message.id) &&
+                        controller.isFirstTimeSender(ready.message),
+                  )
+                  case final tip?
+                  when Tips(controller.services.store)
+                      .take(tip, where: ready.message.id))
+                TipCard(
+                  key: ValueKey('tip-${ready.message.id.value}'),
+                  tip: tip,
+                  controller: controller,
+                ),
+            if (ready.view.invite case final invite?)
+              InvitationCard(
                 controller: controller,
+                reader: ready,
+                invite: invite,
               ),
-          if (ready.view.invite case final invite?)
-            InvitationCard(
-              controller: controller,
-              reader: ready,
-              invite: invite,
-            ),
-          if (ready.unsubscribe.available ||
-              ready.unsubscribe.reason != null ||
-              ready.unsubscribed != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: UnsubscribeStatus(controller: controller, reader: ready),
-            ),
-          _PrivacyNotice(controller: controller, reader: ready),
-          TranslateBar(controller: controller, reader: ready),
-          // Asked for a read receipt and none came back yet (those that
-          // did show under the header).
-          if (controller.receiptsFor(ready.message)?.isEmpty ?? false)
-            const _Notice(
-              icon: AppIcons.markUnread,
-              text:
-                  'Read receipt requested. No answer yet: the recipient\'s '
-                  'mail app decides whether to send one.',
-            ),
-          if (ready.view.body.truncated)
-            const _Notice(
-              icon: AppIcons.truncated,
-              text: 'Part of this message was too large or complex to show.',
-            ),
-        ],
-        ReaderEmpty() => const [],
-      },
-    ],
-  );
+            if (ready.unsubscribe.available ||
+                ready.unsubscribe.reason != null ||
+                ready.unsubscribed != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: UnsubscribeStatus(controller: controller, reader: ready),
+              ),
+            _PrivacyNotice(controller: controller, reader: ready),
+            TranslateBar(controller: controller, reader: ready),
+            // Asked for a read receipt and none came back yet (those that
+            // did show under the header).
+            if (controller.receiptsFor(ready.message)?.isEmpty ?? false)
+              const _Notice(
+                icon: AppIcons.markUnread,
+                text:
+                    'Read receipt requested. No answer yet: the recipient\'s '
+                    'mail app decides whether to send one.',
+              ),
+            if (ready.view.body.truncated)
+              const _Notice(
+                icon: AppIcons.truncated,
+                text: 'Part of this message was too large or complex to show.',
+              ),
+          ],
+          ReaderEmpty() => const [],
+        },
+      ],
+    );
+  }
 }
 
 /// The reader's actions. On narrow screens the less frequent ones move into
@@ -1227,68 +1278,16 @@ final class _Notice extends StatelessWidget {
 /// offline"), listed from the server's structure: a tap downloads the
 /// whole email (online; then they show as usual, checked), or says it
 /// needs a connection.
-final class _FilesNotDownloaded extends StatelessWidget {
-  const _FilesNotDownloaded({required this.controller, required this.reader});
-
-  final MailController controller;
-  final ReaderReady reader;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final file in reader.files)
-        if (!file.isLayoutImage)
-          _chip(context, file, reader.trust.attachment(file.name)),
-    ],
-  );
-
-  /// A file, marked as the checks judged its name.
-  Widget _chip(BuildContext context, FilePart file, AttachmentVerdict? risky) {
-    final style = risky == null ? null : TrustStyle.of(context, risky.level);
-    return CitusChip(
-      icon: style?.icon ?? AppIcons.attachment,
-      background: style?.background,
-      foreground: style?.foreground,
-      label: Text('${file.name} · ${MailText.size(file.size)}'),
-      tooltip: controller.offline.value.offline
-          ? NeedsConnection.attachment
-          : risky?.reason ?? 'Download',
-      onPressed: () => _download(context),
-    );
-  }
-
-  Future<void> _download(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    void needsConnection() => messenger.showSnackBar(
-      const SnackBar(content: Text(NeedsConnection.attachment)),
-    );
-    if (controller.offline.value.offline) return needsConnection();
-    try {
-      await controller.readerController.downloadWhole(reader);
-    } on Object {
-      needsConnection();
-    }
-  }
-}
-
 final class _Attachments extends StatelessWidget {
   const _Attachments({
     required this.attachments,
     required this.trust,
-    this.virusTotal,
-    this.offline = false,
+    required this.onSave,
   });
 
   final List<AttachmentView> attachments;
   final TrustReport trust;
-
-  /// No account can connect (VirusTotal needs one).
-  final bool offline;
-
-  /// VirusTotal by file hash, when the user turned it on.
-  final Future<VirusTotalReport> Function(List<int> bytes)? virusTotal;
+  final void Function(AttachmentView attachment) onSave;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -1316,22 +1315,9 @@ final class _Attachments extends StatelessWidget {
         '${attachment.displayName} · ${MailText.size(attachment.approximateSize)}',
       ),
       tooltip: verdict == null ? 'Save to Downloads' : verdict.reason,
-      onPressed: () => _save(context, attachment, verdict),
+      onPressed: () => onSave(attachment),
     );
   }
-
-  Future<void> _save(
-    BuildContext context,
-    AttachmentView attachment,
-    AttachmentVerdict? verdict,
-  ) => AttachmentSaveFlow.save(
-    context,
-    fileName: attachment.fileName,
-    bytes: attachment.bytes,
-    verdict: verdict,
-    virusTotal: virusTotal,
-    offline: offline,
-  );
 }
 
 /// Reply, Reply all and Forward, pinned under the message so they are
