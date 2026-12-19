@@ -199,6 +199,85 @@ void main() {
       expect(utf8.decode(draft.attachments.single.bytes), 'the plan');
     });
 
+    test('forward names who else got the original (Cc)', () {
+      final (message, view) = received();
+      final quote = ReplyBuilder(store).forward(message, view).quote;
+      expect(
+        quote,
+        contains('To: Alice <alice@citusmail.test>, Carol <carol@x.example>\n'),
+      );
+      expect(quote, contains('Cc: dave@x.example, ALICE@citusmail.test\n'));
+    });
+
+    test('forward leaves out Cc when the original had none', () {
+      store.messages.upsertSummaries(inbox.id, [
+        MessageSummary(
+          uid: 10,
+          receivedAt: DateTime.utc(2026, 10, 20, 9, 1),
+          subject: 'Plans',
+          from: a('bob@x.example', 'Bob'),
+          to: [a('alice@citusmail.test')],
+        ),
+      ]);
+      final (_, view) = received();
+      final message = store.messages.byUid(inbox.id, 10)!;
+      final quote = ReplyBuilder(store).forward(message, view).quote;
+      expect(quote, contains('To: alice@citusmail.test\n'));
+      expect(quote, isNot(contains('Cc:')));
+    });
+
+    test('forward subjects get one Fwd:, whatever client wrote them', () {
+      for (final (subject, forwarded) in [
+        ('Budget', 'Fwd: Budget'),
+        ('Fw: Budget', 'Fwd: Budget'),
+        ('FW: Budget', 'Fwd: Budget'),
+        ('Fwd: Budget', 'Fwd: Budget'),
+        ('FWD:Budget', 'Fwd: Budget'),
+        ('Fwd: Fw: FW: Budget', 'Fwd: Budget'),
+        ('WG: Termin', 'Fwd: Termin'),
+        ('TR : Réunion', 'Fwd: Réunion'),
+        ('RV: Reunión', 'Fwd: Reunión'),
+        ('Fwd[2]: Budget', 'Fwd: Budget'),
+        ('Re: Plans', 'Fwd: Re: Plans'),
+        ('Fw: Re: Plans', 'Fwd: Re: Plans'),
+        ('  Fw:   Budget  ', 'Fwd: Budget'),
+        ('Fwdx: Budget', 'Fwd: Fwdx: Budget'),
+        ('Trip: Rome', 'Fwd: Trip: Rome'),
+        ('', 'Fwd: '),
+      ]) {
+        expect(
+          ReplyBuilder.forwardSubject(subject),
+          forwarded,
+          reason: subject,
+        );
+      }
+      expect(ReplyBuilder.forwardSubject(null), 'Fwd: ');
+    });
+
+    test('reply subjects get one Re:, whatever client wrote them', () {
+      for (final (subject, replied) in [
+        ('Plans', 'Re: Plans'),
+        ('Re: Plans', 'Re: Plans'),
+        ('RE: Plans', 'Re: Plans'),
+        ('re:Plans', 'Re: Plans'),
+        ('Re: RE: Re: Plans', 'Re: Plans'),
+        ('AW: Termin', 'Re: Termin'),
+        ('SV: Möte', 'Re: Möte'),
+        ('Antw: Afspraak', 'Re: Afspraak'),
+        ('VS: Kokous', 'Re: Kokous'),
+        ('Re[3]: Plans', 'Re: Plans'),
+        ('Re (2): Plans', 'Re: Plans'),
+        ('Re\uFF1A Plans', 'Re: Plans'),
+        ('AW: Re: Termin', 'Re: Termin'),
+        ('Fwd: Plans', 'Re: Fwd: Plans'),
+        ('Regards: Plans', 'Re: Regards: Plans'),
+        ('Reunion', 'Re: Reunion'),
+      ]) {
+        expect(ReplyBuilder.replySubject(subject), replied, reason: subject);
+      }
+      expect(ReplyBuilder.replySubject(null), 'Re: ');
+    });
+
     test('forward keeps a photo shown in the text, not a logo', () {
       final photo = Uint8List.fromList(List.filled(150 * 1024, 7));
       final logo = Uint8List.fromList(List.filled(3000, 9));

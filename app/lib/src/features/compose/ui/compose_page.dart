@@ -61,6 +61,7 @@ final class _ComposePageState extends State<ComposePage> {
     text: widget.controller.draft.quote,
   );
   final _bodyFocus = FocusNode();
+  final _scroll = ScrollController();
   final _signOffMenu = MenuController();
 
   ComposeController get _c => widget.controller;
@@ -88,15 +89,35 @@ final class _ComposePageState extends State<ComposePage> {
     _body.dispose();
     _quote.dispose();
     _bodyFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   void _close() => Navigator.of(context).pop(_c.close());
 
   Future<void> _send() async {
-    if (!_c.readyToSend() || !await _confirmWarnings() || !mounted) return;
+    if (!_c.readyToSend()) {
+      _showProblems();
+      return;
+    }
+    if (!await _confirmWarnings() || !mounted) return;
     final result = _c.send();
     if (result != null) Navigator.of(context).pop(result);
+  }
+
+  /// What stops the message sits at the top of the header, which may be
+  /// scrolled away: it comes back into view.
+  void _showProblems() {
+    if (!_scroll.hasClients || _scroll.offset == 0) return;
+    if (CitusMotion.reduced(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(
+        0,
+        duration: CitusMotion.medium,
+        curve: CitusMotion.standard,
+      );
+    }
   }
 
   /// Asks once about likely slips; true to send (also when there are none).
@@ -126,7 +147,11 @@ final class _ComposePageState extends State<ComposePage> {
   /// "Send later": choose a time, then it waits in the Outbox. From the
   /// late-hour hint, 8:00 in the morning their time comes first.
   Future<void> _sendLater([LocalTimeHint? hint]) async {
-    if (!_c.readyToSend() || !await _confirmWarnings() || !mounted) return;
+    if (!_c.readyToSend()) {
+      _showProblems();
+      return;
+    }
+    if (!await _confirmWarnings() || !mounted) return;
     final at = await SendLaterSheet.pick(
       context,
       suggested: hint == null
@@ -263,6 +288,7 @@ final class _ComposePageState extends State<ComposePage> {
     }
     if (!mounted) return;
     setState(() => _attachProblem = refused.isEmpty ? null : refused.join(' '));
+    if (refused.isNotEmpty) _showProblems();
     if (added.isNotEmpty) _c.addAttachments(added);
   }
 
@@ -446,9 +472,10 @@ final class _ComposePageState extends State<ComposePage> {
                   ],
                 ),
               );
-              // On a wide window the fields stay a readable column in the
-              // middle; the toolbar keeps the full width.
-              final fields = Column(
+              // The header (From, To, Cc, Bcc, Subject, notices) scrolls
+              // with the text: many recipients, large text or the keyboard
+              // never squeeze the text out of sight.
+              final header = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (accounts.length > 1)
@@ -585,62 +612,67 @@ final class _ComposePageState extends State<ComposePage> {
                         ],
                       ),
                     ),
-                  Expanded(
-                    // What the user writes, then the sign-off, then the
-                    // quote of a reply; the space below focuses the text.
-                    child: CustomScrollView(
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          sliver: SliverList.list(
-                            children: [
-                              TextField(
-                                controller: _body,
-                                focusNode: _bodyFocus,
-                                autofocus: draft.to.isNotEmpty,
-                                onChanged: _c.setBody,
-                                minLines: 4,
-                                maxLines: null,
-                                keyboardType: TextInputType.multiline,
-                                textAlignVertical: TextAlignVertical.top,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  height: 1.45,
-                                ),
-                                decoration: CitusmailTheme.bareField(
-                                  hintText: 'Write your message',
-                                ),
-                              ),
-                              _SignOffBlock(
-                                menu: _signOffMenu,
-                                signOff: draft.signOff,
-                                signOffs: _c.signOffs,
-                                onSelected: _pickSignOff,
-                              ),
-                              if (_quote.text.isNotEmpty)
-                                TextField(
-                                  key: const ValueKey('compose-quote'),
-                                  controller: _quote,
-                                  onChanged: _c.setQuote,
-                                  maxLines: null,
-                                  keyboardType: TextInputType.multiline,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    height: 1.45,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  decoration: CitusmailTheme.bareField(),
-                                ),
-                            ],
+                ],
+              );
+              // On a wide window the fields stay a readable column in the
+              // middle; the toolbar keeps the full width. Below the header:
+              // what the user writes, then the sign-off, then the quote of
+              // a reply; the space below focuses the text.
+              final fields = CustomScrollView(
+                key: const ValueKey('compose-scroll'),
+                controller: _scroll,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.manual,
+                slivers: [
+                  SliverToBoxAdapter(child: header),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverList.list(
+                      children: [
+                        TextField(
+                          controller: _body,
+                          focusNode: _bodyFocus,
+                          autofocus: draft.to.isNotEmpty,
+                          onChanged: _c.setBody,
+                          minLines: 4,
+                          maxLines: null,
+                          keyboardType: TextInputType.multiline,
+                          textAlignVertical: TextAlignVertical.top,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            height: 1.45,
+                          ),
+                          decoration: CitusmailTheme.bareField(
+                            hintText: 'Write your message',
                           ),
                         ),
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _bodyFocus.requestFocus,
-                            child: const SizedBox(height: 48),
-                          ),
+                        _SignOffBlock(
+                          menu: _signOffMenu,
+                          signOff: draft.signOff,
+                          signOffs: _c.signOffs,
+                          onSelected: _pickSignOff,
                         ),
+                        if (_quote.text.isNotEmpty)
+                          TextField(
+                            key: const ValueKey('compose-quote'),
+                            controller: _quote,
+                            onChanged: _c.setQuote,
+                            maxLines: null,
+                            keyboardType: TextInputType.multiline,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              height: 1.45,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            decoration: CitusmailTheme.bareField(),
+                          ),
                       ],
+                    ),
+                  ),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _bodyFocus.requestFocus,
+                      child: const SizedBox(height: 48),
                     ),
                   ),
                 ],
