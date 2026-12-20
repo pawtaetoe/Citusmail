@@ -251,6 +251,7 @@ final class WhatSyncs extends StatelessWidget {
   const WhatSyncs({super.key});
 
   static const synced = [
+    'Accounts (without passwords): sign in once on each device',
     'Blocked and screened senders, unsubscribes, folder rules, image senders',
     'Snoozed emails and sign-offs',
     'The Screener on or off, New since you were away, the summary line',

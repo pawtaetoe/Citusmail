@@ -112,8 +112,10 @@ final class AccountImport {
     syncTurnedOn = await sync.join(code);
   }
 
+  /// One that came by sync and waits for sign-in is signed in instead.
   bool _alreadyHere(TransferredAccount a) => _services.store.accounts.all().any(
     (b) =>
+        !b.needsSignIn &&
         b.email.toLowerCase() == a.email.toLowerCase() &&
         b.imap.host.toLowerCase() == a.imap.host.toLowerCase(),
   );

@@ -124,9 +124,16 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
   Widget build(BuildContext context) {
     if (_guideOnly) return _guideDialog(context);
     final oauth = _account.usesOAuth;
+    // Added on another device: no password here to replace yet.
+    final fromSync = _account.needsSignIn;
     final appPassword = _known?.appPasswordUrl;
     final dialog = CitusDialog(
-      title: Text(oauth ? 'Sign in again' : 'Update password'),
+      title: Text(switch ((oauth, fromSync)) {
+        (true, true) => 'Sign in',
+        (true, false) => 'Sign in again',
+        (false, true) => 'Enter password',
+        (false, false) => 'Update password',
+      }),
       width: 400,
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -134,6 +141,15 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
         children: [
           Text(_account.email, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
+          if (fromSync) ...[
+            const Text(
+              'Added on another device. Passwords never sync, so sign in '
+              'once on this one to get its mail here.',
+            ),
+            const SizedBox(height: 8),
+            _server(context),
+            const SizedBox(height: 8),
+          ],
           if (oauth)
             Text(
               'Your browser opens $_providerName\'s page. Sign in as ${_account.email}; '
@@ -148,9 +164,12 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
               autocorrect: false,
               enableSuggestions: false,
               decoration: InputDecoration(
-                labelText: appPassword == null
-                    ? 'New password'
-                    : 'New app password',
+                labelText: switch ((appPassword == null, fromSync)) {
+                  (true, true) => 'Password',
+                  (true, false) => 'New password',
+                  (false, true) => 'App password',
+                  (false, false) => 'New app password',
+                },
                 suffixIcon: IconButton(
                   tooltip: _showPassword ? 'Hide password' : 'Show password',
                   icon: Icon(
@@ -165,8 +184,10 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
               onSubmitted: (_) => _submitPassword(),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'It is checked with your mail server before it replaces the old one.',
+            Text(
+              fromSync
+                  ? 'It is checked with your mail server before it is saved.'
+                  : 'It is checked with your mail server before it replaces the old one.',
             ),
             if (appPassword != null)
               CitusButton(
@@ -242,6 +263,10 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
       children: [
         Text(_account.email, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
+        if (_account.needsSignIn) ...[
+          _server(context),
+          const SizedBox(height: 8),
+        ],
         const Text(guideNotice),
         const SizedBox(height: 8),
         const Text('Your mail stays as it is.'),
@@ -259,6 +284,22 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
         child: const Text('Reconnect with an app password'),
       ),
     ],
+  );
+
+  /// Where the password or sign-in goes. An account from another device
+  /// brings its servers with it: shown before anything is typed, so one
+  /// that isn't the user's own mail server is seen.
+  Widget _server(BuildContext context) => Text.rich(
+    key: const Key('reconnect-server'),
+    TextSpan(
+      children: [
+        const TextSpan(text: 'Incoming server: '),
+        TextSpan(
+          text: _account.imap.host,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ],
+    ),
   );
 
   void _submitPassword() {

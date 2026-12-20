@@ -40,6 +40,9 @@ abstract final class AppDataKeys {
   static String signOffDefaults(String accountEmail) =>
       'signoffdefaults:${jsonEncode([accountEmail.toLowerCase()])}';
 
+  static String account(String email) =>
+      'account:${jsonEncode([email.toLowerCase()])}';
+
   /// A synced preference by its setting's name; [item]: one entry of a
   /// preference that is a set (Clean up's Keep list).
   static String preference(String name, [String? item]) =>
@@ -58,7 +61,7 @@ final class Tombstone {
   final String key;
 
   /// `block`, `unsubscribe`, `imageSender`, `folderRule`, `screener`,
-  /// `snooze`, `signOff` or `preference`.
+  /// `snooze`, `signOff`, `preference` or `account`.
   final String kind;
   final DateTime deletedAt;
   final String device;

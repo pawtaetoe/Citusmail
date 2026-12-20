@@ -347,7 +347,9 @@ final class Sidebar extends StatelessWidget {
                                   : null,
                               unread: counts.perAccountUnread[account.id] ?? 0,
                               event: controller.lastEvent(account.id),
-                              needsAttention: attention.contains(account.id),
+                              needsAttention:
+                                  account.needsSignIn ||
+                                  attention.contains(account.id),
                               onNewFolder: () => NewFolderDialog.show(
                                 context,
                                 controller,
@@ -1277,7 +1279,8 @@ final class _SyncSummary extends StatelessWidget {
   final SyncEvent? Function(AccountId accountId) eventOf;
 
   /// Accounts that need a new password or sign-in: they count as failed
-  /// while a retry runs.
+  /// while a retry runs. Ones that arrived from another device and wait
+  /// for their first sign-in ([Account.needsSignIn]) always count.
   final Set<AccountId> attention;
 
   /// Notifications and how mail is checked.
@@ -1289,7 +1292,10 @@ final class _SyncSummary extends StatelessWidget {
     if (accounts.isEmpty) return const SizedBox.shrink();
     final failed = [
       for (final a in accounts)
-        if (attention.contains(a.id) || eventOf(a.id) is AccountSyncFailed) a,
+        if (a.needsSignIn ||
+            attention.contains(a.id) ||
+            eventOf(a.id) is AccountSyncFailed)
+          a,
     ];
     final checking = accounts.any((a) => eventOf(a.id) is AccountSyncStarted);
     // A row like the ones around it ("Notification settings", not the

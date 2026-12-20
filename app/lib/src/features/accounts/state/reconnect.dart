@@ -126,6 +126,12 @@ final class Reconnector {
       return 'This copy of $appName can\'t sign in to '
           '${account.oauthProvider ?? 'this provider'} accounts.';
     }
+    // Servers that came by sync, never the provider's: its token would go
+    // to them, so the sign-in doesn't start.
+    if (account.needsSignIn && !_providerServers(account, provider)) {
+      return '${account.imap.host} isn\'t a ${provider.name} mail server. '
+          'Remove this account and add it again.';
+    }
     final OAuthTokens tokens;
     try {
       tokens = (await _browserSignIn.run(
@@ -152,6 +158,10 @@ final class Reconnector {
     await _save(account, tokens.toJson());
     return null;
   }
+
+  static bool _providerServers(Account account, OAuthProvider provider) =>
+      account.imap.host.toLowerCase() == provider.imapHost &&
+      account.smtp.host.toLowerCase() == provider.smtpHost;
 
   /// Stops waiting for the browser sign-in [signInAgain] opened.
   void cancelSignIn() => _browserSignIn.cancel();

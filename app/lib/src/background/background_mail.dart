@@ -310,7 +310,11 @@ abstract final class BackgroundMail {
 
       // Every inbox first, announced at once: the other folders and older
       // mail can take longer than Android lets a check run.
-      final accounts = store.accounts.all();
+      // Not those waiting for sign-in on this device: they have no secret.
+      final accounts = [
+        for (final a in store.accounts.all())
+          if (!a.needsSignIn) a,
+      ];
       for (final account in accounts) {
         if (appStarted) break;
         final inbox = store.mailboxes.inbox(account.id);
@@ -546,11 +550,12 @@ abstract final class BackgroundMail {
         case 'checkNow' when deferral.running:
           final reports = await Future.wait([
             for (final account in store.accounts.all())
-              if (store.mailboxes.inbox(account.id) case final inbox)
-                engine.syncAccount(
-                  account.id,
-                  mailboxIds: inbox == null ? null : {inbox.id},
-                ),
+              if (!account.needsSignIn)
+                if (store.mailboxes.inbox(account.id) case final inbox)
+                  engine.syncAccount(
+                    account.id,
+                    mailboxIds: inbox == null ? null : {inbox.id},
+                  ),
           ]);
           return reports.every((r) => r != null);
         // "Available offline", asked by its WorkManager work: done here
