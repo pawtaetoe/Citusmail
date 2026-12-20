@@ -511,6 +511,18 @@ void main() {
       expect(aliceOn(laptop)?.needsSignIn, isTrue);
     });
 
+    test('a chosen sync account waiting for sign-in pauses the exchange', () {
+      addAlice();
+      _exchange(phone, laptop);
+      final pending = aliceOn(laptop)!;
+      AppDataSync.chooseAccount(laptop.store, pending);
+      // Not the laptop's other account: that would split the data.
+      expect(AppDataSync.accountIn(laptop.store), isNull);
+      expect(AppDataSync.chosenIn(laptop.store)?.id, pending.id);
+      laptop.store.accounts.markSignedIn(pending.id);
+      expect(AppDataSync.accountIn(laptop.store)?.id, pending.id);
+    });
+
     test('a pending account is refused before any connection', () async {
       addAlice();
       _exchange(phone, laptop);

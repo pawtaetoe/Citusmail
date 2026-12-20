@@ -26,8 +26,9 @@ final class DeviceSync {
 
   Future<bool> get enabled async => await code() != null;
 
-  /// The account whose mailbox carries the data.
-  Account? get account => AppDataSync.accountIn(_store);
+  /// The account whose mailbox carries the data, even while it waits
+  /// for sign-in here (exchanges wait for it).
+  Account? get account => AppDataSync.chosenIn(_store);
 
   set account(Account? value) {
     if (value != null) AppDataSync.chooseAccount(_store, value);

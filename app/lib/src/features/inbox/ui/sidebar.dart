@@ -1279,7 +1279,8 @@ final class _SyncSummary extends StatelessWidget {
   final SyncEvent? Function(AccountId accountId) eventOf;
 
   /// Accounts that need a new password or sign-in: they count as failed
-  /// while a retry runs.
+  /// while a retry runs. Ones that arrived from another device and wait
+  /// for their first sign-in ([Account.needsSignIn]) always count.
   final Set<AccountId> attention;
 
   /// Notifications and how mail is checked.
