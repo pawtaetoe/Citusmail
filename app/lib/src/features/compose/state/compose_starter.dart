@@ -91,10 +91,12 @@ final class ComposeStarter {
   /// downloading it first if needed.
   Future<void> editDraft(StoredMessage message) async {
     try {
-      if (_store.messages.body(message.id) == null) {
+      // The whole message: with its text alone, saving or sending the
+      // draft would lose its attachments.
+      if (_store.messages.fullBody(message.id) == null) {
         await _services.worker.loadBody(message.id);
       }
-      final raw = _store.messages.body(message.id);
+      final raw = _store.messages.fullBody(message.id);
       if (raw == null || _disposed) return;
       onCompose?.call(_services.drafts.fromDraftsFolder(message, raw));
     } on SyncWorkerException {
