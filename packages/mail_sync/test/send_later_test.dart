@@ -255,6 +255,53 @@ void main() {
     expect(FailedSends(store).claim(), isEmpty);
   });
 
+  for (final code in ['OVERQUOTA', 'NOPERM']) {
+    test('sent, but not saved to Sent ($code): only the copy is tried '
+        'again, and it is no failed send', () async {
+      servers.refuseAppend = code;
+      final id = schedule();
+      for (var day = 0; day < 8; day++) {
+        final result = await replayAt(
+          DateTime.now().add(Duration(days: day * 2)),
+        );
+        expect(result.failed, 0);
+        expect(result.deferred, 1);
+      }
+      expect(servers.deliveredCount(id), 1);
+      final entry = store.outbox.sends().single;
+      expect(entry.state, OutboxState.pending);
+      expect(entry.lastError, startsWith('It was sent, but not saved'));
+      expect(FailedSends(store).claim(), isEmpty);
+
+      // Once a day by now, not every hour.
+      final tries = servers.appendsRefused;
+      await replayAt(DateTime.now().add(const Duration(hours: 23)));
+      expect(servers.appendsRefused, tries);
+
+      servers.refuseAppend = null;
+      await replayAt(DateTime.now().add(const Duration(hours: 25)));
+      expect(store.outbox.sends(), isEmpty);
+      expect(servers.deliveredCount(id), 1);
+      expect(servers.countIn('Sent', id), 1);
+    });
+  }
+
+  test('marked failed by an earlier version though it was sent: not '
+      'offered again, and its copy is saved', () async {
+    final id = schedule();
+    await sendAndRecordAcceptance(id);
+    store.outbox.markFailed(store.outbox.sends().single.id, 'APPEND failed');
+
+    final failed = FailedSends(store);
+    expect(failed.claim(), isEmpty);
+    expect(failed.edit(store.outbox.sends().single), isNull);
+
+    await replayAt(thursday);
+    expect(store.outbox.sends(), isEmpty);
+    expect(servers.deliveredCount(id), 1);
+    expect(servers.countIn('Sent', id), 1);
+  });
+
   test('refused for now by the server: tried again, then sent', () async {
     servers.refuseForNow.add('bob@x.example');
     final messageId = schedule();

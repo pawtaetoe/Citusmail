@@ -64,7 +64,9 @@ enum _Outcome { completed, failed, deferred, later }
 /// no harm: flags are set again, a message already moved or deleted counts
 /// as done, and appends are skipped when a message with the same
 /// Message-ID is already in the target folder. A message SMTP accepted is
-/// marked so before anything else, and never sent again.
+/// marked so before anything else, and never sent again: if its copy
+/// can't be saved to Sent, only that is tried again, for as long as it
+/// takes ([saveCopyAgainAfter]), and it never counts as a failed send.
 ///
 /// One replay of an account runs at a time: a sync's [replay] does nothing
 /// while the user's [replayForUser] runs, and stops before its next entry
@@ -78,6 +80,10 @@ final class OutboxReplayer {
 
   /// After this many failed tries an entry is given up.
   final int maxAttempts;
+
+  /// How often the copy of a sent message is tried after [maxAttempts]
+  /// (the mailbox is full, say): rarely, for each try uploads it.
+  static const saveCopyAgainAfter = Duration(days: 1);
 
   /// The replay under way, per account.
   final _running = <AccountId, Completer<void>>{};
@@ -101,6 +107,7 @@ final class OutboxReplayer {
     SyncLease? lease,
   }) async {
     if (_running.containsKey(account.id)) return const ReplayResult();
+    _reviveSent(account.id);
     final on = lease ?? SyncLease.fixed(imap);
     return _alone(
       account.id,
@@ -296,7 +303,17 @@ final class OutboxReplayer {
     } on SmtpAuthenticationException {
       rethrow;
     } on ImapCommandException catch (e) {
-      if (_isPermanent(e) || entry.attempts + 1 >= maxAttempts) {
+      final lastTry = entry.attempts + 1 >= maxAttempts;
+      // Read again: it may have been sent in this very try.
+      if (_isSent(_store.outbox.byId(entry.id))) {
+        _retryLater(
+          entry,
+          'It was sent, but not saved to your Sent folder: ${e.message}',
+          after: lastTry ? saveCopyAgainAfter : null,
+        );
+        return _Outcome.deferred;
+      }
+      if (_isPermanent(e) || lastTry) {
         _store.outbox.markFailed(entry.id, e.message);
         return _Outcome.failed;
       }
@@ -337,11 +354,30 @@ final class OutboxReplayer {
   static List<SequenceSet> uidSets(List<int> uids) =>
       SequenceSet.of(uids).split(maxLength: maxUidSetLength);
 
-  void _retryLater(OutboxEntry entry, String error) => _store.outbox.retryLater(
-    entry.id,
-    error,
-    DateTime.now().toUtc().add(_backoff.after(entry.attempts)),
-  );
+  void _retryLater(OutboxEntry entry, String error, {Duration? after}) =>
+      _store.outbox.retryLater(
+        entry.id,
+        error,
+        DateTime.now().toUtc().add(after ?? _backoff.after(entry.attempts)),
+      );
+
+  /// Whether [entry]'s message has been delivered to the SMTP server.
+  static bool _isSent(OutboxEntry? entry) => switch (entry?.action) {
+    SendAction(:final smtpAccepted) => smtpAccepted,
+    _ => false,
+  };
+
+  /// Queues again what versions up to 0.6.14 marked as a failed send
+  /// though it was sent: only its copy in Sent is missing.
+  void _reviveSent(AccountId accountId) {
+    for (final entry in _store.outbox.sends()) {
+      if (entry.accountId == accountId &&
+          entry.state == OutboxState.failed &&
+          _isSent(entry)) {
+        _store.outbox.retryFailed(entry.id);
+      }
+    }
+  }
 
   static bool _isPermanent(ImapCommandException e) => const {
     'NONEXISTENT',

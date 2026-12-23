@@ -66,6 +66,12 @@ final class FakeMailServers {
   /// Recipient addresses the SMTP server refuses for now (450).
   final refuseForNow = <String>{};
 
+  /// The response code APPEND is refused with (`OVERQUOTA`), if it is.
+  String? refuseAppend;
+
+  /// Times APPEND was refused.
+  int appendsRefused = 0;
+
   int get imapPort => _imap.port;
   int get smtpPort => _smtp.port;
 
@@ -177,6 +183,11 @@ final class FakeMailServers {
 
     void append(String line, Uint8List message) {
       final tag = line.split(' ').first;
+      if (refuseAppend case final code?) {
+        appendsRefused++;
+        socket.add(ascii.encode('$tag NO [$code] not saved\r\n'));
+        return;
+      }
       final folder = RegExp(r'"([^"]*)"').firstMatch(line)!.group(1)!;
       final list = folders.putIfAbsent(folder, () => []);
       list.add(message);
