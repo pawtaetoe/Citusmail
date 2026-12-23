@@ -69,7 +69,8 @@ final class AppDataSyncReport {
 ///
 /// When neither this device's data nor the folder (its STATUS counters)
 /// changed since the last exchange, there is nothing to exchange, and
-/// nothing is downloaded.
+/// nothing is downloaded. A new account or folder here counts as a
+/// change: there may be data for it that could not be used before.
 final class AppDataSync {
   AppDataSync(this._store, this._codes, {DateTime Function()? now})
     : _snapshotter = AppDataSnapshotter(_store),
@@ -101,8 +102,8 @@ final class AppDataSync {
     toJson: _statusToJson,
   );
 
-  /// What the last exchange left: the folder's counters and this
-  /// device's data, summed up.
+  /// What the last exchange left: the folder's counters, this device's
+  /// data and its accounts' folders, summed up.
   static const exchangedSetting = StringSetting('sync.exchanged');
 
   static AppDataSyncStatus _statusFromJson(Object? json) {
@@ -177,7 +178,13 @@ final class AppDataSync {
 
     // Nothing changed here or on the server since the last exchange?
     if (_existingFolder(syncAccount) case final existing?) {
-      final state = await _state(imap, existing, syncAccount, keys.syncId);
+      final state = await _state(
+        imap,
+        existing,
+        syncAccount,
+        keys.syncId,
+        places: _places(),
+      );
       if (exchangedSetting.readOrNull(_store.settings) == state) {
         final last = statusIn(_store);
         final devices = last?.devices ?? 1;
@@ -245,6 +252,8 @@ final class AppDataSync {
       ...remote.values,
     ]);
     final changes = _snapshotter.apply(merged);
+    // Now, not after the exchange: a folder found meanwhile is not in it.
+    final places = _places();
 
     // Publish when what this device knows differs from what it last
     // stored, or its message is gone.
@@ -284,7 +293,7 @@ final class AppDataSync {
     _writeStatus(devices: remote.length + 1, unreadable: unreadable);
     exchangedSetting.write(
       _store.settings,
-      await _state(imap, folder, syncAccount, keys.syncId),
+      await _state(imap, folder, syncAccount, keys.syncId, places: places),
     );
     return AppDataSyncReport(
       devices: remote.length + 1,
@@ -324,20 +333,36 @@ final class AppDataSync {
         ),
       );
 
-  /// The folder's counters (STATUS) and a digest of this device's data:
-  /// when both are as the last exchange left them, nothing changed.
+  /// The folder's counters (STATUS), a digest of this device's data and
+  /// [places]: when all are as the last exchange left them, nothing
+  /// changed.
   Future<String> _state(
     ImapClient imap,
     String folder,
     Account account,
-    String syncId,
-  ) async {
+    String syncId, {
+    required String places,
+  }) async {
     final status = await imap.status(folder);
     final records = _snapshotter.localRecords().values.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
     return '${account.id.value}:$syncId:${status.uidValidity}:${status.uidNext}:'
-        '${status.messages}:${_fingerprint(records)}';
+        '${status.messages}:${_fingerprint(records)}:$places';
   }
+
+  /// A digest of the accounts and folders here, which other devices' data
+  /// is for: what can't be used without one is applied once it is there.
+  String _places() => _digest([
+    for (final account in _store.accounts.all())
+      [
+        account.email.toLowerCase(),
+        ..._store.mailboxes
+            .forAccount(account.id)
+            .map((m) => m.encodedName)
+            .toList()
+          ..sort(),
+      ],
+  ]);
 
   String? _existingFolder(Account account) => _store.mailboxes
       .forAccount(account.id)
@@ -421,7 +446,9 @@ final class AppDataSync {
     ]);
   }
 
-  static String _fingerprint(List<SyncRecord> records) => sha256
-      .convert(utf8.encode(jsonEncode([for (final r in records) r.toJson()])))
-      .toString();
+  static String _fingerprint(List<SyncRecord> records) =>
+      _digest([for (final r in records) r.toJson()]);
+
+  static String _digest(Object? json) =>
+      sha256.convert(utf8.encode(jsonEncode(json))).toString();
 }
