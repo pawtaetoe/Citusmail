@@ -1002,6 +1002,35 @@ void main() {
       expect(due.last.data, [3]);
     });
 
+    test('the draft copy an action replaces is kept, and read strictly', () {
+      const copy = DraftCopy(mailboxId: MailboxId(4), uidValidity: 9, uid: 7);
+      final send = SendAction(
+        from: 'alice@citusmail.test',
+        recipients: ['bob@citusmail.test'],
+        replaces: copy,
+      );
+      for (final action in [
+        AppendAction(mailboxId: MailboxId(4), replaces: copy),
+        send,
+        send.markAccepted(),
+      ]) {
+        final read = OutboxAction.decode(action.encode());
+        final replaces = switch (read) {
+          AppendAction(:final replaces) => replaces,
+          SendAction(:final replaces) => replaces,
+          _ => null,
+        };
+        expect(replaces?.toJson(), copy.toJson());
+      }
+      expect(
+        () => OutboxAction.decode(
+          '{"type":"append","mailboxId":4,"flags":[],'
+          '"replaces":{"mailboxId":4,"uidValidity":9,"uid":0}}',
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('the folders queued changes touch, per account', () {
       final boxes = store.mailboxes.replaceAll(account.id, [
         folder('INBOX'),

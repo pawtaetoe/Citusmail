@@ -38,6 +38,7 @@ final class Draft {
     this.references = const [],
     this.answeredMessageId,
     this.savedMessageId,
+    this.savedCopy,
     this.requestReceipt = false,
     this.calendar,
   });
@@ -69,8 +70,12 @@ final class Draft {
 
   /// Message-ID of this draft's copy in the server's Drafts folder, removed
   /// when a newer copy is saved or the message is sent. Empty for a copy
-  /// without one, which can't be removed; null when there is no copy.
+  /// without one ([savedCopy] says where it is); null when there is no
+  /// copy.
   final String? savedMessageId;
+
+  /// Where that copy is, when it has no Message-ID.
+  final DraftCopy? savedCopy;
 
   /// Ask the recipients' mail apps for a read receipt (their choice).
   final bool requestReceipt;
@@ -179,6 +184,7 @@ final class Draft {
     references: references,
     answeredMessageId: answeredMessageId,
     savedMessageId: clearSaved ? null : savedMessageId ?? this.savedMessageId,
+    savedCopy: clearSaved ? null : savedCopy,
     requestReceipt: requestReceipt ?? this.requestReceipt,
     calendar: calendar,
   );
@@ -198,6 +204,7 @@ final class Draft {
     'references': references,
     'answeredMessageId': answeredMessageId?.value,
     if (requestReceipt) 'receipt': true,
+    'savedCopy': ?savedCopy?.toJson(),
   });
 
   /// Reads stored content; unreadable content gives an empty draft rather
@@ -242,6 +249,7 @@ final class Draft {
           : null,
       attachments: attachments,
       savedMessageId: savedMessageId,
+      savedCopy: DraftCopy.fromJson(json['savedCopy']),
       requestReceipt: json['receipt'] == true,
     );
   }

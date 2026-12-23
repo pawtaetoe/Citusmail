@@ -258,17 +258,19 @@ final class ComposeController extends ChangeNotifier {
   /// unless the user chose one for this message.
   void setAccount(AccountId accountId) {
     if (accountId == _draft.accountId) return;
-    var next = _draft.copyWith(accountId: accountId);
-    if (_draft.savedMessageId != null) {
-      // The copy in the first account's Drafts folder goes now: saving
-      // or sending only replaces copies in the account it goes from.
-      services.drafts.discard(_draft.copyWith(clearId: true));
-      services.worker.requestFolderSync(
-        services.drafts.foldersOf(_draft.accountId),
-      );
-      next = next.copyWith(clearSaved: true);
-    }
+    final before = _draft;
+    final next = before.copyWith(accountId: accountId, clearSaved: true);
     _update(signOffChosen ? next : _withDefaultSignOff(next));
+    if (before.savedMessageId != null || before.savedCopy != null) {
+      // The copy in the first account's Drafts folder goes now: saving
+      // or sending only replaces copies in the account it goes from. The
+      // draft is on the device before that.
+      flush();
+      services.drafts.discard(before.copyWith(clearId: true));
+      services.worker.requestFolderSync(
+        services.drafts.foldersOf(before.accountId),
+      );
+    }
   }
 
   // ----------------------------------------------------------- sign-offs

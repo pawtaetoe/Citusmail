@@ -130,7 +130,11 @@ final class DraftStore {
       // leaves two copies, never none.
       _store.outbox.enqueue(
         account.id,
-        AppendAction(mailboxId: folder.id, flags: const [r'\Draft', r'\Seen']),
+        AppendAction(
+          mailboxId: folder.id,
+          flags: const [r'\Draft', r'\Seen'],
+          replaces: copyToReplace(draft),
+        ),
         data: built.bytes,
       );
       _removeServerCopy(account.id, folder, draft.savedMessageId);
@@ -139,7 +143,8 @@ final class DraftStore {
     return DraftOutcome.savedToServer;
   }
 
-  /// Throws the draft away, on the device and in the Drafts folder.
+  /// Throws the draft away, on the device and in the Drafts folder (a
+  /// copy without a Message-ID goes to Trash).
   void discard(Draft draft) => _store.transaction(() {
     if (draft.id case final id?) _store.drafts.delete(id);
     final folder = _store.mailboxes.bySpecialUse(
@@ -149,7 +154,27 @@ final class DraftStore {
     if (folder != null) {
       _removeServerCopy(draft.accountId, folder, draft.savedMessageId);
     }
+    if (copyToReplace(draft) case final copy?) {
+      _store.outbox.enqueue(
+        draft.accountId,
+        DeleteAction(
+          mailboxId: copy.mailboxId,
+          uidValidity: copy.uidValidity,
+          uids: [copy.uid],
+        ),
+      );
+      _store.messages.removeUids(copy.mailboxId, [copy.uid]);
+    }
   });
+
+  /// The copy of [draft] without a Message-ID that a newer one replaces,
+  /// if it is in a folder of the account the draft is from.
+  DraftCopy? copyToReplace(Draft draft) {
+    final copy = draft.savedCopy;
+    if (copy == null) return null;
+    final folder = _store.mailboxes.byId(copy.mailboxId);
+    return folder?.accountId == draft.accountId ? copy : null;
+  }
 
   /// Moves every draft left on the device to the server (after a crash).
   int moveLeftoversToServer() {
@@ -170,6 +195,11 @@ final class DraftStore {
       whole,
       SignOffHeader.decode(parsed.headers.value(SignOffHeader.name)),
     );
+    final messageId = parsed.messageId ?? message.messageId ?? '';
+    final uidValidity = _store.mailboxes
+        .byId(message.mailboxId)
+        ?.syncState
+        .uidValidity;
     return Draft(
       accountId: message.accountId,
       to: parsed.to,
@@ -190,7 +220,14 @@ final class DraftStore {
       inReplyTo: parsed.inReplyTo.firstOrNull,
       references: parsed.references,
       // Empty for one without an id, which still is on the server.
-      savedMessageId: parsed.messageId ?? message.messageId ?? '',
+      savedMessageId: messageId,
+      savedCopy: messageId.isEmpty && uidValidity != null
+          ? DraftCopy(
+              mailboxId: message.mailboxId,
+              uidValidity: uidValidity,
+              uid: message.uid,
+            )
+          : null,
     );
   }
 

@@ -95,7 +95,10 @@ final class MailStore {
         UidAction(:final mailboxId) => [mailboxId, ?trash],
         AppendAction(:final mailboxId) ||
         RemoveDraftAction(:final mailboxId) => [mailboxId],
-        SendAction(:final sentMailboxId) => [?sentMailboxId],
+        SendAction(:final sentMailboxId, :final replaces) => [
+          ?sentMailboxId,
+          ?replaces?.mailboxId,
+        ],
       };
       (folders[entry.accountId] ??= {}).addAll(ids);
     }

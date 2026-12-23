@@ -52,6 +52,7 @@ sealed class OutboxAction {
         'append' => AppendAction(
           mailboxId: _mailbox(json, 'mailboxId'),
           flags: _strings(json, 'flags'),
+          replaces: _replaces(json),
         ),
         'removeDraft' => RemoveDraftAction(
           mailboxId: _mailbox(json, 'mailboxId'),
@@ -68,6 +69,7 @@ sealed class OutboxAction {
               ? null
               : SendSchedule._fromJson(json['schedule']),
           draft: json['draft'] == null ? null : _string(json, 'draft'),
+          replaces: _replaces(json),
           // Older entries kept the flag on the schedule.
           failureNoticed:
               json['failureNoticed'] == true ||
@@ -89,6 +91,13 @@ sealed class OutboxAction {
 
   static MailboxId _mailbox(Map<String, Object?> json, String key) =>
       MailboxId(_int(json, key));
+
+  static DraftCopy? _replaces(Map<String, Object?> json) {
+    final value = json['replaces'];
+    if (value == null) return null;
+    return DraftCopy.fromJson(value) ??
+        (throw const FormatException('replaces must be a draft copy'));
+  }
 
   static String _string(Map<String, Object?> json, String key) {
     final value = json[key];
@@ -202,20 +211,64 @@ final class DeleteAction extends UidAction {
   Map<String, Object?> toJson() => {'type': 'delete', ..._common};
 }
 
+/// Exactly one message in a Drafts folder, for a draft without a
+/// Message-ID to find it by. UIDs are never used again while the folder's
+/// UIDVALIDITY stays the same, so it can't name another message.
+final class DraftCopy {
+  const DraftCopy({
+    required this.mailboxId,
+    required this.uidValidity,
+    required this.uid,
+  });
+
+  /// Reads what [toJson] wrote; null for anything else.
+  static DraftCopy? fromJson(Object? json) => switch (json) {
+    {
+      'mailboxId': final int mailboxId,
+      'uidValidity': final int uidValidity,
+      'uid': final int uid,
+    }
+        when uidValidity >= 1 && uid >= 1 =>
+      DraftCopy(
+        mailboxId: MailboxId(mailboxId),
+        uidValidity: uidValidity,
+        uid: uid,
+      ),
+    _ => null,
+  };
+
+  final MailboxId mailboxId;
+  final int uidValidity;
+  final int uid;
+
+  Map<String, Object?> toJson() => {
+    'mailboxId': mailboxId.value,
+    'uidValidity': uidValidity,
+    'uid': uid,
+  };
+}
+
 /// Store a message (the entry's data) in a folder, e.g. a draft. Replays
 /// skip it if a message with the same Message-ID is already there.
 final class AppendAction extends OutboxAction {
-  AppendAction({required this.mailboxId, List<String> flags = const []})
-    : flags = List.unmodifiable(flags);
+  AppendAction({
+    required this.mailboxId,
+    List<String> flags = const [],
+    this.replaces,
+  }) : flags = List.unmodifiable(flags);
 
   final MailboxId mailboxId;
   final List<String> flags;
+
+  /// The older copy of this draft, removed once this one is stored.
+  final DraftCopy? replaces;
 
   @override
   Map<String, Object?> toJson() => {
     'type': 'append',
     'mailboxId': mailboxId.value,
     'flags': flags,
+    'replaces': ?replaces?.toJson(),
   };
 }
 
@@ -253,6 +306,7 @@ final class SendAction extends OutboxAction {
     this.smtpAccepted = false,
     this.schedule,
     this.draft,
+    this.replaces,
     this.failureNoticed = false,
   }) : recipients = List.unmodifiable(recipients) {
     if (this.recipients.isEmpty) throw ArgumentError('no recipients');
@@ -276,6 +330,9 @@ final class SendAction extends OutboxAction {
   /// failed send back for editing. Scheduled sends keep it in [schedule].
   final String? draft;
 
+  /// The draft's copy in the Drafts folder, removed once this is sent.
+  final DraftCopy? replaces;
+
   /// The user was told that sending failed (so it is told once).
   final bool failureNoticed;
 
@@ -297,6 +354,7 @@ final class SendAction extends OutboxAction {
     smtpAccepted: smtpAccepted ?? this.smtpAccepted,
     schedule: schedule ?? this.schedule,
     draft: draft,
+    replaces: replaces,
     failureNoticed: failureNoticed ?? this.failureNoticed,
   );
 
@@ -309,6 +367,7 @@ final class SendAction extends OutboxAction {
     'smtpAccepted': smtpAccepted,
     if (schedule case final s?) 'schedule': s._toJson(),
     'draft': ?draft,
+    'replaces': ?replaces?.toJson(),
     if (failureNoticed) 'failureNoticed': true,
   };
 }
