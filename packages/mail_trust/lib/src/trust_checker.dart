@@ -79,6 +79,10 @@ final class _Check {
   final _links = <String, LinkVerdict>{};
   final _attachments = <String, AttachmentVerdict>{};
   var _verified = false;
+
+  /// A government wrote it: its domain is the one the user's own server
+  /// confirmed, not just any that passed.
+  var _provenGovernment = false;
   final _dkimPasses = <AuthResult>[];
 
   /// Brands already reported as imitated, so one trick gives one finding.
@@ -156,6 +160,17 @@ final class _Check {
       }
     }
     if (dmarc?.passed ?? false) _verified = true;
+    _provenGovernment =
+        registrable != null &&
+        Domains.isGovernment(registrable) &&
+        !(dmarc?.failed ?? false) &&
+        // With several authors, the server may have checked another one.
+        view.message.from.length == 1 &&
+        view.message.headers.all('from').length == 1 &&
+        [..._dkimPasses, if (dmarc?.passed ?? false) dmarc!].any(
+          (r) =>
+              r.domain != null && Domains.registrable(r.domain!) == registrable,
+        );
 
     final shown = fromDomain ?? 'the address it shows';
     if (dmarc != null && dmarc.failed) {
@@ -338,7 +353,8 @@ final class _Check {
   /// claim to speak for the reader's own organisation or a big company,
   /// go to a hidden list of people, and collect details through a free
   /// form. A claim alone is worth a look (amber); a claim together with a
-  /// hidden list or a form is typical of scams (red).
+  /// hidden list or a form is typical of scams (red). A proven government
+  /// may name anyone: agencies write about companies.
   void content() {
     final message = view.message;
     final sender = fromRegistrable;
@@ -383,6 +399,7 @@ final class _Check {
       recipientHosts,
     );
     if (organisation != null &&
+        !_provenGovernment &&
         sender != Domains.registrable(organisation.host)) {
       _add(
         FindingKind.namesOwnOrganisation,
@@ -392,7 +409,7 @@ final class _Check {
         'it.',
       );
     }
-    if (sender != null) {
+    if (sender != null && !_provenGovernment) {
       final brands = ContentSignals.speaksFor(
         message.subject,
         view.body.plainText,

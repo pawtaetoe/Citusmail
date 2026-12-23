@@ -31,6 +31,37 @@ void main() {
       expect(Domains.normalize('xn--invalid!.com'), isNull);
     });
 
+    test('government: only under a government registry', () {
+      for (final host in [
+        'acra.gov.sg',
+        'Mail.ACRA.gov.sg.',
+        'irs.gov',
+        'tax.service.gov.uk',
+        'impots.gouv.fr',
+        'sat.gob.mx',
+        'ird.govt.nz',
+        'nta.go.jp',
+        'bmf.gv.at',
+      ]) {
+        expect(Domains.isGovernment(host), isTrue, reason: host);
+      }
+      for (final host in [
+        'gov.sg', // the registry itself
+        'acra-gov.sg',
+        'gov.sg.example.com',
+        'x.gov.com',
+        'x.gov.de', // not a registry: anyone's name
+        'x.go.it',
+        'x.gv.vc',
+        'x.gv.uy',
+        'x.gоv.sg', // Cyrillic o
+        'localhost',
+        '192.168.1.1',
+      ]) {
+        expect(Domains.isGovernment(host), isFalse, reason: host);
+      }
+    });
+
     test('registrable domain follows the Public Suffix List', () {
       expect(Domains.registrable('secure.paypal.co.uk'), 'paypal.co.uk');
       expect(Domains.registrable('a.b.example.com'), 'example.com');

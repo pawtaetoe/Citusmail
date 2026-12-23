@@ -508,6 +508,87 @@ void main() {
       expect(r.level, TrustLevel.caution);
     });
 
+    group('a government agency naming your organisation', () {
+      TrustReport from(
+        String address,
+        String results, {
+        String html = '<p>Hello</p>',
+        TrustContext known = context,
+      }) => checker.check(
+        mail(
+          'Authentication-Results: $results\n'
+          'From: $address\n'
+          'To: <ana@foglane.example>\n'
+          'Subject: Annual return due for FOGLANE',
+          html: html,
+        ),
+        known,
+      );
+      const agency = 'Registry <no-reply@agency.gov.sg>';
+      const id = 'mail.citusmail.test';
+      const dmarc = '$id; dmarc=pass header.from=agency.gov.sg';
+
+      test('confirmed by your server: no warning', () {
+        for (final results in [
+          dmarc,
+          '$id; dkim=pass header.d=mail.agency.gov.sg',
+        ]) {
+          expect(from(agency, results).findings, isEmpty, reason: results);
+        }
+      });
+
+      test('not confirmed: still warned', () {
+        for (final results in [
+          '$id; none',
+          '$id; spf=pass smtp.mailfrom=agency.gov.sg',
+          '$id; dkim=pass header.d=mailer.example',
+          '$id; dkim=pass header.d=other.gov.sg',
+          '$id; dmarc=pass header.from=mailer.example',
+          '$id; dmarc=fail; dkim=pass header.d=agency.gov.sg',
+          // Written by the sender, not the user's server.
+          'mx.evil.example; dmarc=pass header.from=agency.gov.sg',
+        ]) {
+          expect(
+            kinds(from(agency, results)),
+            contains(FindingKind.namesOwnOrganisation),
+            reason: results,
+          );
+        }
+        expect(
+          kinds(from(agency, dmarc, known: const TrustContext())),
+          contains(FindingKind.namesOwnOrganisation),
+          reason: 'own server not known yet',
+        );
+      });
+
+      test('a second author: still warned', () {
+        expect(
+          kinds(from('$agency, <x@evil.example>', dmarc)),
+          contains(FindingKind.namesOwnOrganisation),
+        );
+      });
+
+      test('a confirmed lookalike ending: still warned', () {
+        for (final domain in ['gov-sg.example', 'agency.gov.sg.evil.example']) {
+          expect(
+            kinds(from('<a@$domain>', '$id; dmarc=pass header.from=$domain')),
+            contains(FindingKind.namesOwnOrganisation),
+            reason: domain,
+          );
+        }
+      });
+
+      test('a free form in it is still pointed out', () {
+        final r = from(
+          agency,
+          dmarc,
+          html: '<a href="https://forms.gle/AbCdEfGh123">Reply</a>',
+        );
+        expect(kinds(r), {FindingKind.formLink});
+        expect(r.level, TrustLevel.caution);
+      });
+    });
+
     test('a form link alone: amber, not red', () {
       final r = checker.check(
         mail(
