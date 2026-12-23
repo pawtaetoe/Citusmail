@@ -13,8 +13,8 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/theme/motion.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../state/mail_controller.dart';
@@ -53,9 +53,6 @@ final class MessageTile extends StatefulWidget {
 
   /// Selection mode: taps select instead of opening.
   final bool selecting;
-
-  /// The preview line's size (the sender and subject are 14).
-  static const previewSize = 13.0;
 
   /// Rows are laid out with this prototype (the same height for all).
   static StoredMessage prototype = StoredMessage(
@@ -239,7 +236,9 @@ final class _MessageTileState extends State<MessageTile> {
                 },
                 child: Material(
                   color: background,
-                  borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+                  borderRadius: BorderRadius.circular(
+                    CitusTokens.radiusControl,
+                  ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: _tap,
@@ -265,7 +264,7 @@ final class _MessageTileState extends State<MessageTile> {
                               decoration: BoxDecoration(
                                 color: listColors.indicator,
                                 borderRadius: BorderRadius.circular(
-                                  CitusmailTheme.radiusMark,
+                                  CitusTokens.radiusMark,
                                 ),
                               ),
                             ),
@@ -346,6 +345,7 @@ final class _MessageTileState extends State<MessageTile> {
     );
 
     if (!_touch || widget.selecting) return row;
+    final status = StatusColors.of(context);
     return Dismissible(
       key: ValueKey('swipe-${_m.id.value}'),
       background: _SwipeBackground(
@@ -357,8 +357,8 @@ final class _MessageTileState extends State<MessageTile> {
       ),
       secondaryBackground: _SwipeBackground(
         alignment: Alignment.centerRight,
-        color: colors.error,
-        onColor: colors.onError,
+        color: status.danger,
+        onColor: status.onDanger,
         icon: AppIcons.delete,
         label: 'Delete',
       ),
@@ -434,7 +434,11 @@ final class _MessageTileState extends State<MessageTile> {
                   ),
                 if (_c.snoozedUntil(_m) case final until?) ...[
                   // In the Snoozed list: when it comes back.
-                  Icon(AppIcons.snooze, size: 14, color: MailText.snoozeColor),
+                  const Icon(
+                    AppIcons.snooze,
+                    size: 14,
+                    color: MailText.snoozeColor,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     SnoozeSheet.describe(context, until),
@@ -478,10 +482,7 @@ final class _MessageTileState extends State<MessageTile> {
         if (_m.shownCode case final code?)
           _CodeLine(
             code: code,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontSize: MessageTile.previewSize,
-              height: 1.35,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
           )
         else
           Text(
@@ -490,7 +491,6 @@ final class _MessageTileState extends State<MessageTile> {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: muted,
-              fontSize: MessageTile.previewSize,
               height: 1.35,
             ),
           ),
@@ -568,9 +568,7 @@ abstract final class CopyCode {
       label: 'Verification code',
       sensitive: true,
     );
-    messenger
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Copied $code')));
+    messenger?.showNotice('Copied $code');
   }
 }
 
@@ -596,7 +594,7 @@ final class _CodeLine extends StatelessWidget {
           message: 'Copy code',
           child: InkWell(
             key: ValueKey('copy-code-$code'),
-            borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
+            borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
             onTap: () => CopyCode.copy(context, code),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -636,13 +634,11 @@ final class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final archive = controller.archiveFor(message);
     Widget button(String tip, IconData icon, VoidCallback onPressed) =>
-        IconButton(
+        CitusButton.icon(
           tooltip: tip,
-          icon: Icon(icon, size: 18),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          // The sender line's height, so hovering never grows the row.
-          constraints: const BoxConstraints.tightFor(width: 30, height: 22),
+          icon: icon,
+          size: CitusSize.sm,
+          compact: true,
           onPressed: onPressed,
         );
     return Row(
@@ -698,8 +694,6 @@ final class _SwipeBackground extends StatelessWidget {
 
   final Alignment alignment;
   final Color color;
-
-  /// The icon and label on [color] (at least 4.5:1).
   final Color onColor;
   final IconData icon;
   final String label;

@@ -9,10 +9,10 @@ import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/ui/mail_shell.dart';
@@ -132,7 +132,7 @@ final class _PrivacyReportPageState extends State<PrivacyReportPage> {
             if (report.messages > 0) ...[
               _Stats(report: report),
               if (report.topTrackers.isNotEmpty) ...[
-                const _SectionTitle('Senders that track you most'),
+                const SectionTitle('Senders that track you most', top: 24),
                 for (final s in report.topTrackers)
                   _SenderTile(
                     sender: s,
@@ -207,7 +207,7 @@ final class _Headline extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: colors.primaryContainer.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusLarge),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusSheet),
         border: Border.all(color: colors.primary.withValues(alpha: 0.18)),
       ),
       child: Row(
@@ -408,22 +408,6 @@ final class _Stat extends StatelessWidget {
       ),
     );
   }
-}
-
-final class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.titleSmall
-          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-  );
 }
 
 /// A sender that tracks: trackers per email and in all; opens their mail.

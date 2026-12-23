@@ -10,6 +10,7 @@ import 'package:mail_setup/mail_setup.dart';
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../reader/ui/link_opener.dart';
 import '../state/gmail_guide.dart';
@@ -93,9 +94,8 @@ class _GmailGuideViewState extends State<GmailGuideView> {
   Future<void> _pasteFromClipboard() async {
     final pasted = await _guide.paste();
     if (!pasted && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nothing to paste. Copy the code first.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showNotice('Nothing to paste. Copy the code first.');
     }
   }
 
@@ -164,7 +164,7 @@ class _GmailGuideViewState extends State<GmailGuideView> {
           child: const Text('Why?'),
         ),
       ),
-      if (_why) _Note(text: GmailGuideText.why, icon: AppIcons.lock),
+      if (_why) const _Note(text: GmailGuideText.why, icon: AppIcons.lock),
       const SizedBox(height: 16),
       CitusButton(
         key: const Key('gmail-start'),
@@ -563,7 +563,7 @@ class _Progress extends StatelessWidget {
                 color: i <= done
                     ? scheme.primary
                     : CitusTokens.of(context).border,
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
               ),
             ),
           ),
@@ -659,7 +659,7 @@ class _Suggestion extends StatelessWidget {
           children: [
             Text(GmailGuideText.suggestion, style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
-            Text(GmailGuideText.suggestionDetail),
+            const Text(GmailGuideText.suggestionDetail),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -705,7 +705,7 @@ class _Note extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusCard),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

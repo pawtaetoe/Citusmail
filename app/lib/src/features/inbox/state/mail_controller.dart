@@ -21,6 +21,7 @@ import '../../compose/state/compose_fields.dart';
 import '../../compose/state/compose_starter.dart';
 import '../../compose/state/device_drafts_controller.dart';
 import '../../compose/state/outbox_controller.dart';
+import '../../discover/state/whats_new_seen.dart';
 import '../../organise/state/blocking_controller.dart';
 import '../../organise/state/folder_controller.dart';
 import '../../organise/state/follow_up_controller.dart';
@@ -31,9 +32,11 @@ import '../../organise/state/unsubscribe_controller.dart';
 import '../../organise/state/wake_timer.dart';
 import '../../reader/state/invitation_answers.dart';
 import '../../reader/state/invitation_controller.dart';
+import '../../reader/state/read_by.dart';
 import '../../reader/state/reader_controller.dart';
 import '../../reader/state/reader_state.dart';
 import 'away_controller.dart';
+import 'commands.dart';
 import 'foreground_sync.dart';
 import 'inbox_summary.dart';
 import 'location_controller.dart';
@@ -41,8 +44,11 @@ import 'mail_counts.dart';
 import 'mail_location.dart';
 import 'message_actions.dart';
 import 'message_list_model.dart';
+import 'message_reads.dart';
 import 'offline_status.dart';
 import 'selection_controller.dart';
+import 'sidebar_folders.dart';
+import 'sidebar_open_set.dart';
 import 'sync_status.dart';
 
 export '../../organise/state/blocking_controller.dart' show BlockChoice;
@@ -676,6 +682,31 @@ final class MailController {
   List<ReadReceipt>? receiptsFor(StoredMessage message) =>
       readerController.receiptsFor(message);
 
+  /// Whether tip [id] could show at [where] without counting as shown.
+  bool couldTakeTip(String id, {required Object where}) =>
+      readerController.couldTakeTip(id, where: where);
+
+  /// Whether tip [id] may show at [where] now; if so it counts as shown.
+  bool takeTip(String id, {required Object where}) =>
+      readerController.takeTip(id, where: where);
+
+  /// Whether tip [id] was put away in this session.
+  bool tipDismissed(String id) => readerController.tipDismissed(id);
+
+  /// Puts tip [id] away.
+  void dismissTip(String id) => readerController.dismissTip(id);
+
+  /// Turns all tips off.
+  void turnOffTips() => readerController.turnOffTips();
+
+  /// Who read [message], from the receipts that came back.
+  List<ReadBy> readsOf(StoredMessage message) =>
+      readerController.readsOf(message);
+
+  /// Whether only the text of [message] is on the device.
+  bool isTextOnly(StoredMessage message) =>
+      readerController.isTextOnly(message);
+
   // ------------------------------------------------------------ blocking
 
   /// The block that applies to [message]'s sender, if any.
@@ -711,6 +742,9 @@ final class MailController {
   /// the Screener is on (it decides then).
   bool isFirstTimeSender(StoredMessage m) =>
       screenerController.isFirstTimeSender(m);
+
+  /// Where screened-out mail goes.
+  ScreenOutPlace get screenOutPlace => screenerController.outPlace;
 
   /// The domain "everyone at …" choices offer for [address]: a company's
   /// own domain, never a free mail provider's or the user's own.
@@ -769,6 +803,58 @@ final class MailController {
   /// show, or null on success.
   Future<String?> createFolder(AccountId accountId, String name) =>
       folderController.createFolder(accountId, name);
+
+  /// The folder stored under [id], if any.
+  StoredMailbox? mailboxById(MailboxId id) => _store.mailboxes.byId(id);
+
+  /// The newest version whose "What's new" notes were seen.
+  WhatsNewSeen get whatsNewSeen => WhatsNewSeen(_store);
+
+  /// Asks once to let background mail run while the phone sleeps.
+  Future<void> askBackgroundOnce() => BackgroundMail.askOnce(_store);
+
+  /// Whether the text of message [id] is on the device.
+  bool isDownloaded(MessageId id) => MessageReads.downloaded(_store, id);
+
+  /// The plain text of [message], from the device.
+  Future<String> plainTextOf(StoredMessage message) async {
+    final [text] = await plainTextReads.read(_store, [message]);
+    return text;
+  }
+
+  /// The email stored under [id], if any.
+  StoredMessage? messageById(MessageId id) => _store.messages.byId(id);
+
+  /// The folders of account [id], as stored.
+  List<StoredMailbox> mailboxesOfAccount(AccountId id) =>
+      _store.mailboxes.forAccount(id);
+
+  // ------------------------------------------------------------ sidebar
+
+  List<Account> get accounts => _store.accounts.all();
+
+  /// The account's folders under its inbox, in the order the sidebar shows.
+  /// A null folder is the Drafts kept on this device.
+  List<(StoredMailbox?, int)> sidebarFoldersOf(Account account) =>
+      sidebarFolders(
+        _store.mailboxes.forAccount(account.id),
+        deviceDrafts: (counts.value.deviceDrafts[account.id] ?? 0) > 0,
+      );
+
+  /// The account's folders, as stored.
+  List<StoredMailbox> mailboxesOf(Account account) =>
+      _store.mailboxes.forAccount(account.id);
+
+  /// Up to [limit] emails matching [query] (the search field's search).
+  List<StoredMessage> searchMessages(String query, {required int limit}) =>
+      _store.messages.search(query, limit: limit);
+
+  /// The commands used lately, for the command bar.
+  CommandHistory get commandHistory => CommandHistory(_store);
+
+  /// What the sidebar remembers as open, in [setting].
+  SidebarOpenSet sidebarOpenSet(StringListSetting setting) =>
+      SidebarOpenSet(_store.settings, setting);
 
   /// Whether rules can move mail into [mailbox] (not the inbox, Drafts or
   /// Sent).

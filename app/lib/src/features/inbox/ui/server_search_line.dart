@@ -29,7 +29,7 @@ final class ServerSearchLine extends StatelessWidget {
         return const SizedBox.shrink();
       }
       final rows = [
-        for (final account in controller.services.store.accounts.all())
+        for (final account in controller.accounts)
           if (list.serverSearches[account.id] case final state?)
             _state(context, account, state)
           else if (list.offersServerSearch)

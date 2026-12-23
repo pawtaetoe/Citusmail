@@ -110,7 +110,10 @@ void main() {
           uid: 500 + i,
           receivedAt: DateTime.utc(2026, 11, 1, 9, i),
           subject: 'For Bob ${i + 1}',
-          from: MailAddress(localPart: 'school', domain: 'district.example'),
+          from: const MailAddress(
+            localPart: 'school',
+            domain: 'district.example',
+          ),
         ),
     ]);
     return bob;
@@ -294,7 +297,7 @@ void main() {
         uid: 70,
         receivedAt: DateTime.utc(2026, 11, 6, 15, 38),
         subject: 'test from my other address',
-        from: MailAddress(localPart: 'me', domain: 'other.example'),
+        from: const MailAddress(localPart: 'me', domain: 'other.example'),
       ),
     ]);
     await show(tester, const Size(1400, 900));
@@ -670,7 +673,7 @@ void main() {
         uid: 20,
         receivedAt: DateTime.utc(2026, 10, 20, 8),
         subject: 'Your verification code',
-        from: MailAddress(localPart: 'no-reply', domain: 'bank.example'),
+        from: const MailAddress(localPart: 'no-reply', domain: 'bank.example'),
         category: MessageCategory.codes,
         code: '482913',
       ),

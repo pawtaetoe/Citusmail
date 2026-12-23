@@ -8,17 +8,19 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ask_mail_panel.dart';
 import '../../calendar/ui/calendar_view.dart';
 import '../../discover/ui/discover_page.dart';
 import '../../discover/ui/features.dart';
 import '../../reader/ui/reader_pane.dart';
+import '../../reader/ui/reader_toolbar.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import 'message_list_pane.dart';
 import 'offline_line.dart';
+import 'selection_bar.dart';
 
 /// The tabs of the phone layout, in the navigation bar's order.
 enum PhoneTab { inbox, pins, calendar, tools, folders }
@@ -343,8 +345,6 @@ final class _PhoneHomeState extends State<PhoneHome>
       final unread = counts.inboxUnread;
       Widget inbox(IconData icon) => Badge(
         isLabelVisible: unread > 0,
-        backgroundColor: CitusPalette.citrus,
-        textColor: CitusPalette.onCitrus,
         label: Text(
           unread > 999 ? '999+' : '$unread',
           semanticsLabel: '$unread unread',
@@ -354,7 +354,6 @@ final class _PhoneHomeState extends State<PhoneHome>
       return NavigationBar(
         selectedIndex: _tab.index,
         onDestinationSelected: (i) => _select(PhoneTab.values[i]),
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
         destinations: [
           NavigationDestination(
             icon: inbox(AppIcons.inbox),

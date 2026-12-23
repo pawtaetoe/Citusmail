@@ -15,7 +15,7 @@ enum BadgeTone {
   /// Time-sensitive, in citrus: "today", "in 2 days".
   accent,
 
-  /// Something changed: "Moved", "Changed".
+  /// Something changed: "Moved", "Changed", in the app's warning colours.
   warning,
 
   /// Something is off: "Cancelled", "Overdue".
@@ -47,6 +47,7 @@ final class CitusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final status = StatusColors.of(context);
     final (Color background, Color foreground) = switch (tint) {
       final tint? => (tint.withValues(alpha: 0.14), tint),
       null => switch (tone) {
@@ -55,10 +56,7 @@ final class CitusBadge extends StatelessWidget {
           colors.onSurfaceVariant,
         ),
         BadgeTone.accent => (CitusPalette.citrus, CitusPalette.onCitrus),
-        BadgeTone.warning => (
-          CitusPalette.citrus.withValues(alpha: 0.24),
-          colors.onSurface,
-        ),
+        BadgeTone.warning => (status.warning, status.onWarning),
         BadgeTone.danger => (colors.errorContainer, colors.onErrorContainer),
       },
     };

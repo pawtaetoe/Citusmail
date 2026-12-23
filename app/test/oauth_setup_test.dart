@@ -31,7 +31,7 @@ const _microsoft = OAuthProvider(
 );
 
 final _account = Account(
-  id: AccountId(7),
+  id: const AccountId(7),
   email: 'me@outlook.com',
   username: 'me@outlook.com',
   imap: ServerSettings(
@@ -660,7 +660,7 @@ void main() {
           'GOCSPX-x1y2z3',
         );
         final google = Account(
-          id: AccountId(8),
+          id: const AccountId(8),
           email: 'me@gmail.com',
           username: 'me@gmail.com',
           imap: _account.imap,

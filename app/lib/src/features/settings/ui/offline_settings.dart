@@ -10,6 +10,7 @@ import 'package:mail_sync/mail_sync.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/offline_mail.dart';
 
@@ -139,19 +140,13 @@ final class _OfflineMailSettingsState extends State<OfflineMailSettings> {
       final removed = await _offline.freeUpSpace();
       await _readSpace();
       final freed = before - (_space?.bytes ?? before);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            removed == 0
-                ? 'Nothing to free: you opened all of it in the last 30 days'
-                : 'Freed ${MailText.size(freed < 0 ? 0 : freed)}',
-          ),
-        ),
+      messenger.showNotice(
+        removed == 0
+            ? 'Nothing to free: you opened all of it in the last 30 days'
+            : 'Freed ${MailText.size(freed < 0 ? 0 : freed)}',
       );
     } on Object {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t free up space. Try again.')),
-      );
+      messenger.showNotice('Couldn\'t free up space. Try again.');
     } finally {
       if (mounted) setState(() => _freeing = false);
     }

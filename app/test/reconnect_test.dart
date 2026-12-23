@@ -24,7 +24,7 @@ Account _account({
   String imapHost = 'imap.gmail.com',
   String? oauthProvider,
 }) => Account(
-  id: AccountId(3),
+  id: const AccountId(3),
   email: email,
   username: email,
   imap: ServerSettings(

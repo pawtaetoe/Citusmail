@@ -179,8 +179,8 @@ final class _FollowUpPanel extends StatelessWidget {
   Future<void> _pickDate(BuildContext context) async {
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
     final start = current ?? DateTime(now.year, now.month, now.day + 3);
-    final day = await showDatePicker(
-      context: context,
+    final day = await pickDay(
+      context,
       initialDate: start.isBefore(tomorrow) ? tomorrow : start,
       firstDate: tomorrow,
       lastDate: DateTime(now.year + 1, now.month, now.day),

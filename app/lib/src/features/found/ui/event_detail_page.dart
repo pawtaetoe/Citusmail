@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
@@ -11,11 +10,12 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
+import '../../reader/ui/add_to_calendar.dart';
 import '../../reader/ui/calendar_files.dart';
 import '../../reader/ui/email_page.dart';
-import '../../reader/ui/link_opener.dart';
-import 'add_to_calendar.dart';
+import '../../reader/ui/open_mail_link.dart';
 import 'appointment_text.dart';
+import 'detail_actions.dart';
 import 'event_text.dart';
 
 /// What the user chose on an event's page; the list carries it out and
@@ -48,26 +48,6 @@ final class EventDetailPage extends StatelessWidget {
     await EmailPage.open(context, controller, message, title: 'Email');
   }
 
-  Future<void> _copy(BuildContext context, String text, String what) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$what copied'), persist: false));
-  }
-
-  /// A link from the email (the tickets, joining the call), after asking.
-  void _openLink(BuildContext context, Uri url) => LinkOpener.open(
-    context,
-    url,
-    onMailto: controller.composeTo,
-    safety: controller.services.linkSafety.check,
-    offline: controller.offline.value.offline,
-    virusTotal: controller.services.virusTotal.enabled
-        ? controller.services.virusTotal.link
-        : null,
-  );
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -92,24 +72,24 @@ final class EventDetailPage extends StatelessWidget {
         DetailFact.wide(
           label: 'Online',
           value: link.host,
-          trailing: IconButton(
+          trailing: CitusButton.icon(
             tooltip: 'Copy link',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(AppIcons.copy, size: 18),
-            onPressed: () => _copy(context, link.toString(), 'Link'),
+            size: CitusSize.sm,
+            icon: AppIcons.copy,
+            onPressed: () => copyWithNotice(context, link.toString(), 'Link'),
           ),
         ),
       if (reference != null)
         DetailFact.wide(
           label: 'Reference',
           value: reference,
-          trailing: IconButton(
+          trailing: CitusButton.icon(
             tooltip: 'Copy reference',
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(AppIcons.copy, size: 18),
-            onPressed: () => _copy(context, reference, 'Reference'),
+            size: CitusSize.sm,
+            icon: AppIcons.copy,
+            onPressed: () => copyWithNotice(context, reference, 'Reference'),
           ),
-          onTap: () => _copy(context, reference, 'Reference'),
+          onTap: () => copyWithNotice(context, reference, 'Reference'),
         ),
       DetailFact.wide(
         label: 'From',
@@ -152,7 +132,7 @@ final class EventDetailPage extends StatelessWidget {
               if (link != null && !e.cancelled)
                 CitusButton(
                   icon: AppIcons.videoCall,
-                  onPressed: () => _openLink(context, link),
+                  onPressed: () => openMailLink(context, controller, link),
                   child: const Text('Join'),
                 ),
               if (CalendarFiles.canOpen && !e.cancelled)
@@ -173,7 +153,7 @@ final class EventDetailPage extends StatelessWidget {
                   CitusButton(
                     variant: CitusButtonVariant.outline,
                     icon: AppIcons.openExternal,
-                    onPressed: () => _openLink(context, l.url),
+                    onPressed: () => openMailLink(context, controller, l.url),
                     child: Text(l.label),
                   ),
             ],

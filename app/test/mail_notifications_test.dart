@@ -62,7 +62,7 @@ final class _Shown {
 }
 
 final _account = Account(
-  id: AccountId(3),
+  id: const AccountId(3),
   email: 'alice@citusmail.test',
   username: 'alice@citusmail.test',
   imap: ServerSettings(
@@ -92,7 +92,7 @@ StoredMessage _message(
   final at = address.split('@');
   return StoredMessage(
     id: MessageId(id),
-    mailboxId: MailboxId(1),
+    mailboxId: const MailboxId(1),
     accountId: _account.id,
     uid: id,
     receivedAt: DateTime.utc(2026, 11, 4, 9, id % 60),
@@ -427,8 +427,8 @@ void main() {
 
     test('no sender name, no subject, no preview', () {
       final bare = StoredMessage(
-        id: MessageId(7),
-        mailboxId: MailboxId(1),
+        id: const MessageId(7),
+        mailboxId: const MailboxId(1),
         accountId: _account.id,
         uid: 7,
         receivedAt: DateTime.utc(2026, 11, 4),
@@ -451,9 +451,12 @@ void main() {
     });
 
     test('notification ids stay clear of reminders and summaries', () {
-      expect(MailNotices.idFor(MessageId(0x7FFFFFFF)), lessThan(0x20000000));
       expect(
-        MailNotices.summaryId(AccountId(3)),
+        MailNotices.idFor(const MessageId(0x7FFFFFFF)),
+        lessThan(0x20000000),
+      );
+      expect(
+        MailNotices.summaryId(const AccountId(3)),
         greaterThanOrEqualTo(0x40000000),
       );
       expect(MailNotices.messageIdOf('message:42'), 42);
@@ -510,7 +513,7 @@ void main() {
       );
       expect(handled, isTrue);
       expect(copied, ['482913']);
-      expect(dismissed, [MailNotices.idFor(MessageId(4242))]);
+      expect(dismissed, [MailNotices.idFor(const MessageId(4242))]);
     });
 
     test('Windows: the action comes back as the payload', () async {

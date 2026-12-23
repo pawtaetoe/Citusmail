@@ -7,6 +7,7 @@ import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_trust/mail_trust.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import 'trust_banner.dart';
 import 'virus_total_check.dart';
@@ -173,9 +174,7 @@ abstract final class LinkOpener {
       mode: LaunchMode.externalApplication,
     );
     if (!launched) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('No app could open this link.')),
-      );
+      messenger.showNotice('No app could open this link.');
     }
     return launched;
   }

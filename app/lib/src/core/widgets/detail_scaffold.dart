@@ -201,9 +201,15 @@ final class DetailFact extends StatelessWidget {
           Expanded(
             child: onTap == null
                 ? Text(value, style: theme.textTheme.bodyMedium)
-                : GestureDetector(
-                    onTap: onTap,
-                    child: Text(value, style: theme.textTheme.bodyMedium),
+                : Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(
+                        CitusTokens.radiusItem,
+                      ),
+                      onTap: onTap,
+                      child: Text(value, style: theme.textTheme.bodyMedium),
+                    ),
                   ),
           ),
           ?trailing,

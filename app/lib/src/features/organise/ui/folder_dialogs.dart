@@ -42,7 +42,7 @@ final class _NewFolderState extends State<_NewFolder> {
 
   /// The account's folders: the name follows their separator.
   late final _rule = FolderName(
-    widget.controller.services.store.mailboxes.forAccount(widget.accountId),
+    widget.controller.mailboxesOfAccount(widget.accountId),
   );
 
   @override

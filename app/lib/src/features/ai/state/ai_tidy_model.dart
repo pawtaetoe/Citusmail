@@ -66,7 +66,7 @@ final class AiTidy {
         MessageQuery(mailboxIds: [mailboxId], limit: limit),
       ),
       PinsLocation() => _store.messages.list(
-        MessageQuery(flaggedOnly: true, limit: limit),
+        const MessageQuery(flaggedOnly: true, limit: limit),
       ),
       SearchLocation() || SnoozedLocation() => controller.list.messages,
       OutboxLocation() ||

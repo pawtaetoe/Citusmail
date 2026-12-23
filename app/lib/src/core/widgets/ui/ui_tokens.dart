@@ -79,15 +79,21 @@ final class CitusTokens extends ThemeExtension<CitusTokens> {
 
   // Corner radii.
 
-  /// Buttons, inputs, select triggers, segmented controls.
+  /// Marks: thin bars, checkboxes, scrollbars.
+  static const radiusMark = 4.0;
+
+  /// Buttons, inputs, select triggers, segmented controls, list rows.
   static const radiusControl = 8.0;
 
   /// Menu items, chips and badges: a step rounder than square, inside a
   /// control or popover.
   static const radiusItem = 6.0;
 
-  /// Cards and dialogs.
+  /// Cards, inline panels and banners, dialogs.
   static const radiusCard = 12.0;
+
+  /// The top corners of bottom sheets.
+  static const radiusSheet = 20.0;
 
   /// Menus and popovers: a menu item's radius plus the padding around
   /// it, so the corners run parallel.

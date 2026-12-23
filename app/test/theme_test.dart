@@ -4,7 +4,6 @@
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
-import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -137,7 +136,8 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      final colors = CitusmailTheme.light().colorScheme;
+      final theme = CitusmailTheme.light();
+      final colors = theme.colorScheme;
       // "Hello there" is unread, "Keep this" (pinned) has been read.
       final unread = styleOf(tester, 'Hello there');
       expect(unread.fontWeight, FontWeight.w600);
@@ -147,7 +147,7 @@ void main() {
       expect(read.color, colors.onSurfaceVariant);
       expect(
         styleOf(tester, 'Visible body text.').fontSize,
-        MessageTile.previewSize,
+        theme.textTheme.bodySmall!.fontSize,
       );
     });
 
