@@ -78,19 +78,12 @@ final class ShownNotices {
   HandledNotices? settle(AccountId accountId) => _store.transaction(() {
     final shown = _read(accountId);
     if (shown.ids.isEmpty) return null;
-    final inbox = _store.mailboxes.inbox(accountId)?.id;
+    final unread = _unreadIn(accountId);
     final handled = <MessageId>[];
     final remaining = <StoredMessage>[];
     for (final id in shown.ids) {
-      final m = _store.messages.byId(id);
-      if (m == null ||
-          m.flags.seen ||
-          m.mailboxId != inbox ||
-          m.section == SmartSection.snoozed) {
-        handled.add(id);
-      } else {
-        remaining.add(m);
-      }
+      final m = unread(id);
+      m == null ? handled.add(id) : remaining.add(m);
     }
     if (handled.isEmpty) return null;
     if (remaining.isEmpty) {
@@ -104,6 +97,26 @@ final class ShownNotices {
       summary: shown.summary,
     );
   });
+
+  /// Those of [ids] still unread in the inbox of [accountId], as stored now.
+  List<StoredMessage> stillUnread(
+    AccountId accountId,
+    Iterable<MessageId> ids,
+  ) => ids.map(_unreadIn(accountId)).nonNulls.toList();
+
+  /// Finds a message, or null once it was read, moved, deleted or snoozed.
+  StoredMessage? Function(MessageId id) _unreadIn(AccountId accountId) {
+    final inbox = _store.mailboxes.inbox(accountId)?.id;
+    return (id) {
+      final m = _store.messages.byId(id);
+      final handled =
+          m == null ||
+          m.flags.seen ||
+          m.mailboxId != inbox ||
+          m.section == SmartSection.snoozed;
+      return handled ? null : m;
+    };
+  }
 
   /// Lets go of everything noted for [accountId] (the account is being
   /// removed), and says what was up so that it is taken down.

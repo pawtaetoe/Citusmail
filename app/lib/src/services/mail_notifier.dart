@@ -19,6 +19,7 @@ import '../features/security/state/app_lock.dart';
 import 'app_settings.dart';
 import 'mail_notices.dart';
 import 'notice_actions.dart';
+import 'notice_previews.dart';
 import 'reminders.dart';
 import 'shown_notices.dart';
 
@@ -157,14 +158,26 @@ final class MailNotifier {
 
   /// Announces [mail] of [account] as the settings in [store] say: with
   /// previews or not, and only "New mail" while the app lock is on. Notes
-  /// what it posted ([ShownNotices]), to take it down later.
-  Future<void> announce(MailStore store, Account account, NewMail mail) async {
+  /// what it posted ([ShownNotices]), to take it down later. [loadText]
+  /// downloads the text of mail without a preview, only when it is shown.
+  Future<void> announce(
+    MailStore store,
+    Account account,
+    NewMail mail, {
+    NoticeTextLoader? loadText,
+  }) async {
+    if (mail.isEmpty) return;
+    final previews = AppSettings(store).notificationPreviews;
+    final texts = await _textsOf(store, mail.messages, previews, loadText);
+    mail = _stillUnread(store, mail);
+    // Read after the wait: the lock may have been turned on meanwhile.
     final hide = AppLock.isEnabledIn(store);
     final posted = await show(
       account,
       mail,
       hideContent: hide,
-      previews: AppSettings(store).notificationPreviews,
+      previews: previews,
+      texts: texts,
       actions: NoticeAction.availableIn(store, account.id),
     );
     if (posted.isEmpty) return;
@@ -180,6 +193,31 @@ final class MailNotifier {
           : hide
           ? ShownSummary.locked
           : ShownSummary.list,
+    );
+  }
+
+  /// The texts to show for [messages]: none when no text will be shown.
+  static Future<Map<MessageId, String>> _textsOf(
+    MailStore store,
+    List<StoredMessage> messages,
+    bool previews,
+    NoticeTextLoader? loadText,
+  ) async => !previews || AppLock.isEnabledIn(store)
+      ? const {}
+      : NoticePreviews.of(store, [
+          for (final m in messages)
+            if (!MailNotices.quiet(m)) m,
+        ], load: loadText);
+
+  /// [mail] without what was handled while its text was downloaded, and
+  /// with any code found in that text.
+  static NewMail _stillUnread(MailStore store, NewMail mail) {
+    final unread = ShownNotices(store)
+        .stillUnread(mail.accountId, [for (final m in mail.messages) m.id]);
+    return NewMail(
+      mail.accountId,
+      unread,
+      total: mail.total - (mail.messages.length - unread.length),
     );
   }
 
@@ -254,6 +292,7 @@ final class MailNotifier {
     NewMail mail, {
     bool hideContent = false,
     bool previews = true,
+    Map<MessageId, String> texts = const {},
     List<NoticeAction> actions = const [],
   }) async {
     final notices = MailNotices.build(
@@ -262,6 +301,7 @@ final class MailNotifier {
       layout: _layout,
       hideContent: hideContent,
       previews: previews,
+      texts: texts,
     );
     final summarized = notices.any((n) => n.isSummary);
     for (final notice in notices) {
@@ -282,21 +322,32 @@ final class MailNotifier {
   }
 
   /// Announces snoozed mail that came back, one notification each, as
-  /// the settings in [store] say (previews, the app lock).
+  /// the settings in [store] say (previews, the app lock). [loadText] as
+  /// in [announce].
   Future<void> announceBackFromSnooze(
     MailStore store,
-    BackFromSnooze back,
-  ) async {
-    final hide = AppLock.isEnabledIn(store);
+    BackFromSnooze back, {
+    NoticeTextLoader? loadText,
+  }) async {
+    if (back.isEmpty) return;
     final previews = AppSettings(store).notificationPreviews;
+    final texts = await _textsOf(
+      store,
+      [for (final woken in back.messages) woken.message],
+      previews,
+      loadText,
+    );
+    final hide = AppLock.isEnabledIn(store);
     final shown = <AccountId, List<MessageId>>{};
     for (final woken in back.messages) {
       final account = store.accounts.byId(woken.message.accountId);
       if (account == null) continue;
       final notice = MailNotices.backFromSnooze(
         woken.message,
+        layout: _layout,
         hideContent: hide,
         previews: previews,
+        text: texts[woken.message.id],
       );
       await _plugin.show(
         id: notice.id,

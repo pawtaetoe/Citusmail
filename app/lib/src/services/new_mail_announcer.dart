@@ -61,7 +61,14 @@ final class NewMailAnnouncer {
     }
     final account = _services.store.accounts.byId(event.accountId);
     if (account != null) {
-      unawaited(notifier.announce(_services.store, account, mail));
+      unawaited(
+        notifier.announce(
+          _services.store,
+          account,
+          mail,
+          loadText: _services.worker.loadText,
+        ),
+      );
     }
   }
 
@@ -83,7 +90,13 @@ final class NewMailAnnouncer {
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       return;
     }
-    unawaited(notifier.announceBackFromSnooze(_services.store, back));
+    unawaited(
+      notifier.announceBackFromSnooze(
+        _services.store,
+        back,
+        loadText: _services.worker.loadText,
+      ),
+    );
   }
 
   /// Announces sent mail back with "No reply yet" (see

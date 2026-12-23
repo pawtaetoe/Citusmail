@@ -298,6 +298,8 @@ abstract final class BackgroundMail {
           ? await MailNotifier.create()
           : null;
       final tracker = NewMailTracker(store);
+      Future<void> loadText(MessageId id) =>
+          engine.loadBody(id, textOnly: true);
       final latestCode = LatestCode(store);
       var allOk = true;
       var newMail = false;
@@ -329,7 +331,12 @@ abstract final class BackgroundMail {
         noteNew(report);
         // Read or moved elsewhere since: its notification goes.
         await notifier?.withdrawHandled(store, account.id);
-        await notifier?.announce(store, account, tracker.claim(account.id));
+        await notifier?.announce(
+          store,
+          account,
+          tracker.claim(account.id),
+          loadText: loadText,
+        );
       }
       await latestCode.update();
       // Then the rest, while there is time. With Instant mail on, its
@@ -344,7 +351,12 @@ abstract final class BackgroundMail {
         onSynced: (account, report) async {
           noteNew(report);
           await notifier?.withdrawHandled(store, account.id);
-          await notifier?.announce(store, account, tracker.claim(account.id));
+          await notifier?.announce(
+            store,
+            account,
+            tracker.claim(account.id),
+            loadText: loadText,
+          );
         },
       );
       allOk &= full.ok;
@@ -363,7 +375,7 @@ abstract final class BackgroundMail {
       // Snoozed mail whose time came: back (unread, also on the server),
       // announced once.
       final back = SnoozeWaker(store, MailActions(store)).wake();
-      await notifier?.announceBackFromSnooze(store, back);
+      await notifier?.announceBackFromSnooze(store, back, loadText: loadText);
       await syncLater(back.mailboxesByAccount);
       // Old codes leave the inbox (once agreed); the moves go to the
       // server right away.
@@ -506,6 +518,7 @@ abstract final class BackgroundMail {
       serverRules: false,
     );
     final tracker = NewMailTracker(store);
+    Future<void> loadText(MessageId id) => engine.loadBody(id, textOnly: true);
     final cleaner = CodeCleaner(store, MailActions(store));
     final snoozes = SnoozeWaker(store, MailActions(store));
     final notifier = await MailNotifier.create();
@@ -535,8 +548,10 @@ abstract final class BackgroundMail {
       // before the announcement below).
       unawaited(notifier?.withdrawHandled(store, event.accountId));
       if (account != null && settings.notifications) {
-        unawaited(notifier?.announce(store, account, mail));
-        unawaited(notifier?.announceBackFromSnooze(store, back));
+        unawaited(notifier?.announce(store, account, mail, loadText: loadText));
+        unawaited(
+          notifier?.announceBackFromSnooze(store, back, loadText: loadText),
+        );
         unawaited(notifier?.remind(store));
         unawaited(notifier?.announceFailedSends(store));
       }

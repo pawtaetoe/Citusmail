@@ -246,8 +246,10 @@ deletes its copy after 15 minutes.
 ## Notifications
 
 New-mail notifications show the sender, the subject and the first lines
-of the message (turn off "Show message previews" to leave the text out),
-and only for Verification, Important, General and Notifications mail (and
+of the message (turn off "Show message previews" to leave the text out).
+Most mail servers send no preview with a new email, so its text (never an
+attachment) is downloaded from your own server for the notification; not
+with previews off or the app lock on. Notifications come only for Verification, Important, General and Notifications mail (and
 pins; Notifications can be turned off; never newsletters). A
 verification code is shown in the title (not with previews off), with a
 Copy code button that puts it on the clipboard without opening the app
