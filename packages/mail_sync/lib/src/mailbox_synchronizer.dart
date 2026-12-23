@@ -1072,7 +1072,7 @@ final class _FolderMemo {
 
   /// One folder's memo, by its id.
   static JsonSetting<_FolderMemo?> _setting(MailboxId mailboxId) => JsonSetting(
-    'sync.folder.${mailboxId.value}',
+    OwnedSettings.ofMailbox('sync.folder', mailboxId),
     fallback: null,
     fromJson: _fromJson,
     toJson: _toJson,

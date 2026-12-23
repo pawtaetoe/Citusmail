@@ -461,12 +461,8 @@ final class AppServices {
     } else {
       ShownNotices(store).forget(account.id);
     }
-    store.transaction(() {
-      // Other devices learn of it: one waiting for sign-in there goes too.
-      store.accounts.removeAndRecord(account);
-      // Kept in the settings, not with the account's mail.
-      FollowUpReminders(store).forgetAccount(account.id);
-    });
+    // Other devices learn of it: one waiting for sign-in there goes too.
+    store.accounts.removeAndRecord(account);
     await secrets.delete(account.keychainKey);
     attention.clear(account.id);
     await worker.accountsChanged();

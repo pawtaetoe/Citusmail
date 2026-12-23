@@ -47,7 +47,7 @@ final class ReceiptCollector {
 
   /// The [matcherVersion] the account's reports were last read with.
   static IntSetting _readWith(AccountId accountId) =>
-      IntSetting('receipts.matcher.${accountId.value}');
+      IntSetting(OwnedSettings.ofAccount('receipts.matcher', accountId));
 
   /// Reports downloaded per FETCH; between two, a sync's connection may go
   /// to the user's work ([SyncLease]).

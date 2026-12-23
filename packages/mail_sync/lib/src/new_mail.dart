@@ -48,7 +48,7 @@ final class NewMailTracker {
   /// Where the inbox was when new mail was last claimed, per account:
   /// `UIDVALIDITY:UID`.
   static StringSetting _mark(AccountId accountId) =>
-      StringSetting('notify.mark.${accountId.value}');
+      StringSetting(OwnedSettings.ofAccount('notify.mark', accountId));
 
   NewMail claim(AccountId accountId) => _store.transaction(() {
     final inbox = _store.mailboxes.inbox(accountId);
