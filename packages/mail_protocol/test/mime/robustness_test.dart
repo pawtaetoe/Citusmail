@@ -322,6 +322,18 @@ void main() {
   });
 
   group('a mislabelled body is still read', () {
+    test('a transfer encoding followed by something else', () {
+      for (final value in ['base64;', 'Base64 (of UTF-8)', ' base64 x']) {
+        final m = parser.parse(
+          bytesOf('Content-Transfer-Encoding: $value\r\n\r\nSGVsbG8='),
+        );
+        expect(m.root.decodeText().text, 'Hello', reason: value);
+        expect(m.root.transferEncoding, TransferEncoding.base64);
+      }
+      expect(TransferEncoding.parse('base64x'), isNull);
+      expect(TransferEncoding.parse(';'), isNull);
+    });
+
     test('8-bit UTF-8 without a charset', () {
       for (final header in [
         '',
