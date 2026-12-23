@@ -176,7 +176,10 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
           color: status?.problem == null ? null : theme.colorScheme.error,
         ),
         title: const Text('Sync is on'),
-        subtitle: Text(_statusText(context, status)),
+        subtitle: Text(switch (sync.waitingFor) {
+          final address? => 'Starts once you sign in to $address here.',
+          null => _statusText(context, status),
+        }),
         trailing: CitusButton(
           variant: CitusButtonVariant.link,
           onPressed: () {
@@ -186,7 +189,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
           child: const Text('Sync now'),
         ),
       ),
-      if (accounts.length > 1)
+      if (accounts.length > 1 || sync.waitingFor != null)
         ListTile(
           title: const Text('Stored in'),
           subtitle: const Text(

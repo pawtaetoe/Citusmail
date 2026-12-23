@@ -91,6 +91,10 @@ final class AppDataSync {
   /// The account chosen to carry the data (its id).
   static const accountSetting = IntSetting('sync.account');
 
+  /// The address of the account to carry the data, when it wasn't here
+  /// yet as this device joined.
+  static const awaitedSetting = StringSetting('sync.awaitedAccount');
+
   /// What this device last stored in the folder, summed up.
   static const publishedSetting = StringSetting('sync.published');
 
@@ -124,8 +128,8 @@ final class AppDataSync {
   };
 
   /// The account whose mailbox carries the data: the one chosen, else the
-  /// first account. Null while it waits for sign-in here, as it can't
-  /// reach the sync folder yet; another account's mailbox would split the
+  /// first account. Null while it isn't here or waits for sign-in, as it
+  /// can't reach the sync folder yet; another account's mailbox would split the
   /// data.
   Account? get account => accountIn(_store);
 
@@ -137,8 +141,13 @@ final class AppDataSync {
 
   /// The chosen account even while it waits for sign-in (the settings
   /// screen shows it): the one chosen, else the first signed-in account.
+  /// Null while the one it was set up with isn't here ([awaitedIn]).
   static Account? chosenIn(MailStore store) {
     final all = store.accounts.all();
+    if (awaitedSetting.readOrNull(store.settings)?.toLowerCase()
+        case final address?) {
+      return all.where((a) => a.email.toLowerCase() == address).firstOrNull;
+    }
     final chosen = switch (accountSetting.readOrNull(store.settings)) {
       final id? => AccountId(id),
       null => null,
@@ -148,7 +157,23 @@ final class AppDataSync {
   }
 
   static void chooseAccount(MailStore store, Account account) =>
-      accountSetting.write(store.settings, account.id.value);
+      store.transaction(() {
+        accountSetting.write(store.settings, account.id.value);
+        awaitedSetting.clear(store.settings);
+      });
+
+  /// The account of [address] carries the data on the user's other
+  /// devices: exchanges wait until it is signed in to here.
+  static void awaitAccount(MailStore store, String address) =>
+      store.transaction(() {
+        awaitedSetting.write(store.settings, address);
+        accountSetting.clear(store.settings);
+      });
+
+  /// The address given to [awaitAccount] while no account here has it.
+  static String? awaitedIn(MailStore store) => chosenIn(store) == null
+      ? awaitedSetting.readOrNull(store.settings)
+      : null;
 
   /// How the last exchange went, or null if none happened yet.
   static AppDataSyncStatus? statusIn(MailStore store) =>

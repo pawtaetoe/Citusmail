@@ -102,13 +102,8 @@ final class AccountImport {
     final code = transfer.syncCode;
     final sync = _services.deviceSync;
     if (code == null || await sync.enabled) return;
-    final carrier = _services.store.accounts
-        .all()
-        .where(
-          (a) => a.email.toLowerCase() == transfer.syncAccount?.toLowerCase(),
-        )
-        .firstOrNull;
-    if (carrier != null) sync.account = carrier;
+    final carrier = AccountFields.email(transfer.syncAccount ?? '');
+    if (carrier.valueOrNull case final address?) sync.useAddress(address);
     syncTurnedOn = await sync.join(code);
   }
 

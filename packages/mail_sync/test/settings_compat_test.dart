@@ -38,6 +38,7 @@ void main() {
     expect(CodeCleanupSettings.lastRunSetting.key, 'codes.cleanup.lastRun');
     expect(CodeCleanupSettings.undoneSetting.key, 'codes.cleanup.undone');
     expect(AppDataSync.accountSetting.key, 'sync.account');
+    expect(AppDataSync.awaitedSetting.key, 'sync.awaitedAccount');
     expect(AppDataSync.publishedSetting.key, 'sync.published');
     expect(AppDataSync.statusSetting.key, 'sync.status');
     expect(AppDataSync.exchangedSetting.key, 'sync.exchanged');

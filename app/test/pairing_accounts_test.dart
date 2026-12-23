@@ -334,4 +334,58 @@ void main() {
       code.toString(),
     );
   });
+
+  test('sync waits for its account when that is not signed in here', () async {
+    final outlook = phone.store.accounts.all().last;
+    phone.services.deviceSync.account = outlook;
+    await phone.services.deviceSync.start();
+    final transfer = await AccountExport(phone.services).build(
+      phone.store.accounts
+          .all()
+          .where((a) => a.email != 'bob@gmail.example')
+          .toList(),
+      withSync: true,
+    );
+    expect(transfer.syncAccount, outlook.email);
+    final import = AccountImport(
+      computer.services,
+      verify: (settings, password) async => const VerificationResult.success(),
+    );
+    await import.receive(transfer);
+    final sync = computer.services.deviceSync;
+    expect(import.syncTurnedOn, isTrue);
+    expect(sync.account, isNull, reason: 'another mailbox splits the data');
+    expect(sync.waitingFor, outlook.email);
+    // Sent on meanwhile, the account goes along.
+    final onward = await AccountExport(computer.services)
+        .build(const [], withSync: true);
+    expect(onward.syncAccount, outlook.email);
+
+    // Signed in to it on the computer.
+    await computer.services.addOAuthAccount(
+      DiscoveredSettings(
+        email: outlook.email,
+        imap: ServerCandidate(
+          outlook.imap.host,
+          outlook.imap.port,
+          outlook.imap.security,
+        ),
+        smtp: ServerCandidate(
+          outlook.smtp.host,
+          outlook.smtp.port,
+          outlook.smtp.security,
+        ),
+        username: outlook.username,
+        source: DiscoverySource.manual,
+      ),
+      OAuthProvider.microsoft,
+      OAuthTokens(
+        accessToken: 'ms-access',
+        expiresAt: DateTime.utc(2099),
+        refreshToken: 'ms-refresh',
+      ),
+    );
+    expect(sync.account?.email, outlook.email);
+    expect(sync.waitingFor, isNull);
+  });
 }
