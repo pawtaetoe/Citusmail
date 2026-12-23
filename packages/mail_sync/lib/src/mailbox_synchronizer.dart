@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math';
+
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
@@ -264,6 +266,13 @@ final class MailboxSynchronizer {
     final cached = mailbox.syncState;
     final lowest = _store.messages.lowestUid(mailbox.id);
     final highest = _store.messages.highestUid(mailbox.id);
+    final memo = _FolderMemo.read(_store, mailbox.id, cached);
+    final keep = KeepMail.read(_store).storageName;
+    // For [_fillGaps]: read now, along with [pendingUids], so a message
+    // the user moves away during the sync does not count as missing.
+    final hadUids = memo?.gapsChecked == keep
+        ? const <int>{}
+        : {...pendingUids, ..._store.messages.uids(mailbox.id)};
     final canQresync =
         imap.enabled.contains('QRESYNC') &&
         cached.uidValidity != null &&
@@ -304,15 +313,20 @@ final class MailboxSynchronizer {
         mailbox,
         selected,
       );
-      _FolderMemo(
-        uidValidity: selected.uidValidity,
-        uidNext: selected.uidNext,
-        exists: selected.exists,
-        low: low,
-        removalsCheckedAt: DateTime.now(),
-        // All of it fit in the first window: no older mail to look for.
-        backfillDone: everything ? KeepMail.read(_store).storageName : null,
-      ).save(_store, mailbox.id);
+      _saveState(
+        mailbox,
+        selected,
+        _FolderMemo(
+          uidValidity: selected.uidValidity,
+          uidNext: selected.uidNext,
+          exists: selected.exists,
+          low: low,
+          removalsCheckedAt: DateTime.now(),
+          // All of it fit in the first window: no older mail to look for.
+          backfillDone: everything ? keep : null,
+          gapsChecked: keep,
+        ),
+      );
       return MailboxSyncResult(
         method: SyncMethod.full,
         added: added,
@@ -320,7 +334,6 @@ final class MailboxSynchronizer {
       );
     }
 
-    final memo = _FolderMemo.read(_store, mailbox.id, cached);
     final newUids = await _newUids(imap, mailbox, cached, selected);
     var removalsCheckedAt = memo?.removalsCheckedAt;
     // Whether messages may have been removed: the count at the last sync,
@@ -381,30 +394,29 @@ final class MailboxSynchronizer {
       newUids,
       uidValidity: validity,
     );
-    _saveState(mailbox, selected);
-    var backfillDone = memo?.backfillDone;
-    // Where the synced range starts (messages stored outside it, like
-    // mail found by [ArchivedMail], don't count).
-    var low = memo == null ? lowest : memo.low;
-    final keep = KeepMail.read(_store).storageName;
-    var backfilled = 0;
-    if (backfillDone != keep) {
-      (backfilled, low) = await _backfill(
-        lease,
-        mailbox,
-        validity,
-        low,
-        () => backfillDone = keep,
-      );
-    }
-    _FolderMemo(
+    var synced = _FolderMemo(
       uidValidity: selected.uidValidity,
       uidNext: selected.uidNext,
       exists: selected.exists,
-      low: low,
+      // Where the synced range starts (messages stored outside it, like
+      // mail found by [ArchivedMail], don't count).
+      low: memo == null ? lowest : memo.low,
       removalsCheckedAt: removalsCheckedAt,
-      backfillDone: backfillDone,
-    ).save(_store, mailbox.id);
+      backfillDone: memo?.backfillDone,
+      gapsChecked: memo?.gapsChecked,
+    );
+    // Before the older mail, with the range as it is: a connection lost
+    // during that must not make the next sync take the oldest stored
+    // message for the start of the range.
+    _saveState(mailbox, selected, synced);
+    var backfilled = 0;
+    if (synced.gapsChecked != keep) {
+      (backfilled, synced) = await _fillGaps(lease, mailbox, synced, hadUids);
+    }
+    // One batch a sync, whichever of the two needs it.
+    if (backfilled == 0 && synced.backfillDone != keep) {
+      (backfilled, synced) = await _backfill(lease, mailbox, synced);
+    }
     return MailboxSyncResult(
       method: method,
       added: added,
@@ -418,8 +430,8 @@ final class MailboxSynchronizer {
   /// Whether [mailbox] needs no sync, by its [counters] on the server (from
   /// LIST-STATUS, without selecting it): the same UIDVALIDITY, UIDNEXT,
   /// HIGHESTMODSEQ (so no flag changed and nothing was removed) and
-  /// message count as at its last sync, its older mail complete, and its
-  /// removals looked for within [removalCheckInterval]. Never without
+  /// message count as at its last sync, its older mail complete and
+  /// without gaps, and its removals looked for within [removalCheckInterval]. Never without
   /// CONDSTORE, where a flag change shows in no counter.
   bool unchanged(StoredMailbox mailbox, MailboxStatus counters) {
     final cached = mailbox.syncState;
@@ -433,9 +445,11 @@ final class MailboxSynchronizer {
     final memo = _FolderMemo.read(_store, mailbox.id, cached);
     final checkedAt = memo?.removalsCheckedAt;
     final now = DateTime.now();
+    final keep = KeepMail.read(_store).storageName;
     return memo != null &&
         counters.messages == memo.exists &&
-        memo.backfillDone == KeepMail.read(_store).storageName &&
+        memo.backfillDone == keep &&
+        memo.gapsChecked == keep &&
         checkedAt != null &&
         !now.isBefore(checkedAt) &&
         now.difference(checkedAt) <= removalCheckInterval;
@@ -462,55 +476,138 @@ final class MailboxSynchronizer {
     final batch = uids.sublist(uids.length > count ? uids.length - count : 0);
     final stored = await _fetchSummaries(SyncLease.fixed(imap), mailbox, batch);
     if (memo != null && batch.isNotEmpty) {
-      memo.withLow(batch.first).save(_store, mailbox.id);
+      memo.copyWith(low: batch.first).save(_store, mailbox.id);
     }
     return stored;
   }
 
   /// Older messages, newest first, back to [KeepMail]'s date (on the
   /// server's INTERNALDATE): at most [SyncSettings.backfillBatch] a time,
-  /// so a sync stays short; the next one goes on. Calls [done] when the
-  /// folder reaches back far enough, so later syncs stop looking (until
-  /// the user keeps more). Not on a folder's first sync, which shows its
-  /// newest mail first.
+  /// so a sync stays short; the next one goes on. When the folder reaches
+  /// back far enough, later syncs stop looking (until the user keeps
+  /// more). Not on a folder's first sync, which shows its newest mail
+  /// first.
   ///
-  /// [lowest] is the oldest synced UID; returns how many were stored and
-  /// the new oldest one.
-  Future<(int, int?)> _backfill(
+  /// Returns how many were stored and [memo] as it is now, saved after
+  /// each FETCH: a sync stopped half way goes on where it stopped.
+  Future<(int, _FolderMemo)> _backfill(
+    SyncLease lease,
+    StoredMailbox mailbox,
+    _FolderMemo memo,
+  ) async {
+    if (settings.backfillBatch <= 0) return (0, memo);
+    final keep = KeepMail.read(_store);
+    final lowest = memo.low;
+    if (lowest == null || lowest <= 1) {
+      // Nothing older can appear: new mail always gets a higher UID.
+      final done = memo.copyWith(backfillDone: keep.storageName)
+        ..save(_store, mailbox.id);
+      return (0, done);
+    }
+    final older = await _keptUids(
+      lease,
+      mailbox,
+      memo.uidValidity,
+      SequenceSet.range(1, lowest - 1),
+      keep,
+    );
+    var reached = memo;
+    final stored = await _fetchNewest(
+      lease,
+      mailbox,
+      memo.uidValidity,
+      older,
+      (low) => reached = reached.copyWith(low: low)..save(_store, mailbox.id),
+    );
+    if (older.length <= settings.backfillBatch) {
+      reached = reached.copyWith(backfillDone: keep.storageName)
+        ..save(_store, mailbox.id);
+    }
+    return (stored, reached);
+  }
+
+  /// Messages missing inside the synced range, newest first, at most
+  /// [SyncSettings.backfillBatch] a sync. Versions up to 0.6.14 left such
+  /// a gap when the connection was lost during [_backfill], and nothing
+  /// else would notice it.
+  ///
+  /// It costs one search of the range per [KeepMail] choice; only what is
+  /// missing is downloaded, and never one of [hadUids] (on the device, or
+  /// moved away in a queued change, when the sync started). Returns how
+  /// many were stored and [memo] as it is now.
+  Future<(int, _FolderMemo)> _fillGaps(
+    SyncLease lease,
+    StoredMailbox mailbox,
+    _FolderMemo memo,
+    Set<int> hadUids,
+  ) async {
+    if (settings.backfillBatch <= 0) return (0, memo);
+    final keep = KeepMail.read(_store);
+    final known = {...hadUids, ..._store.messages.uids(mailbox.id)};
+    final missing = (await _keptUids(
+      lease,
+      mailbox,
+      memo.uidValidity,
+      SequenceSet.range(memo.low ?? 1),
+      keep,
+    )).where((uid) => !known.contains(uid)).toList();
+    final stored = await _fetchNewest(
+      lease,
+      mailbox,
+      memo.uidValidity,
+      missing,
+    );
+    // Nothing stored of a whole batch: these can't be, so don't ask again.
+    if (stored > 0 && missing.length > settings.backfillBatch) {
+      return (stored, memo);
+    }
+    final done = memo.copyWith(gapsChecked: keep.storageName)
+      ..save(_store, mailbox.id);
+    return (stored, done);
+  }
+
+  /// UIDs in [range] on the server that [keep] keeps, ascending.
+  Future<List<int>> _keptUids(
     SyncLease lease,
     StoredMailbox mailbox,
     int uidValidity,
-    int? lowest,
-    void Function() done,
+    SequenceSet range,
+    KeepMail keep,
   ) async {
-    if (settings.backfillBatch <= 0) return (0, lowest);
-    if (lowest == null || lowest <= 1) {
-      // Nothing older can appear: new mail always gets a higher UID.
-      done();
-      return (0, lowest);
-    }
-    final since = KeepMail.read(_store).since(DateTime.now());
-    final range = SearchCriteria.uids(SequenceSet.range(1, lowest - 1));
+    final since = keep.since(DateTime.now());
+    final uids = SearchCriteria.uids(range);
     final imap = await lease.resume(mailbox.encodedName, uidValidity);
-    final older = (await imap.uidSearch(
+    return (await imap.uidSearch(
       since == null
-          ? range
-          : SearchCriteria.and([range, SearchCriteria.since(since)]),
+          ? uids
+          : SearchCriteria.and([uids, SearchCriteria.since(since)]),
     )).matches.toList();
-    if (older.length <= settings.backfillBatch) done();
-    if (older.isEmpty) return (0, lowest);
-    final batch = older.sublist(
-      older.length > settings.backfillBatch
-          ? older.length - settings.backfillBatch
-          : 0,
-    );
-    final stored = await _fetchSummaries(
-      lease,
-      mailbox,
-      batch,
-      uidValidity: uidValidity,
-    );
-    return (stored, batch.first);
+  }
+
+  /// Stores the newest [SyncSettings.backfillBatch] of [uids] (ascending),
+  /// one FETCH at a time from the newest down, telling [reached] the
+  /// oldest UID after each. Returns how many were stored.
+  Future<int> _fetchNewest(
+    SyncLease lease,
+    StoredMailbox mailbox,
+    int uidValidity,
+    List<int> uids, [
+    void Function(int low)? reached,
+  ]) async {
+    final size = settings.fetchBatch < 1 ? 1 : settings.fetchBatch;
+    final first = max(0, uids.length - settings.backfillBatch);
+    var stored = 0;
+    for (var end = uids.length; end > first; end -= size) {
+      final part = uids.sublist(max(first, end - size), end);
+      stored += await _fetchSummaries(
+        lease,
+        mailbox,
+        part,
+        uidValidity: uidValidity,
+      );
+      reached?.call(part.first);
+    }
+    return stored;
   }
 
   // ---------------------------------------------------------------------
@@ -556,7 +653,6 @@ final class MailboxSynchronizer {
       );
       low = newest.firstOrNull;
     }
-    _saveState(mailbox, selected);
     return (added, low, everything);
   }
 
@@ -882,7 +978,13 @@ final class MailboxSynchronizer {
       if (set.contains(uid)) uid,
   ];
 
-  void _saveState(StoredMailbox mailbox, SelectedMailbox selected) {
+  /// The sync state and [memo] together: a memo that does not match the
+  /// state is not trusted.
+  void _saveState(
+    StoredMailbox mailbox,
+    SelectedMailbox selected,
+    _FolderMemo memo,
+  ) => _store.transaction(() {
     _store.mailboxes.saveSyncState(
       mailbox.id,
       MailboxSyncState(
@@ -892,15 +994,16 @@ final class MailboxSynchronizer {
         lastSyncAt: DateTime.now().toUtc(),
       ),
     );
-  }
+    memo.save(_store, mailbox.id);
+  });
 }
 
 /// What a folder's last sync saw, beyond its sync state, so the next one
 /// can tell what it may skip: the server's message count, where the
 /// synced range starts, when removals were last looked for by comparing
-/// UIDs, and whether older mail is complete for a [KeepMail] choice. Kept in the settings (one small
-/// value per folder) and only trusted while it matches the folder's
-/// stored sync state.
+/// UIDs, and whether older mail is complete and without gaps for a
+/// [KeepMail] choice. Kept in the settings (one small value per folder)
+/// and only trusted while it matches the folder's stored sync state.
 final class _FolderMemo {
   const _FolderMemo({
     required this.uidValidity,
@@ -909,6 +1012,7 @@ final class _FolderMemo {
     required this.low,
     this.removalsCheckedAt,
     this.backfillDone,
+    this.gapsChecked,
   });
 
   final int uidValidity;
@@ -921,6 +1025,10 @@ final class _FolderMemo {
 
   /// The [KeepMail.storageName] older mail was complete for.
   final String? backfillDone;
+
+  /// The [KeepMail.storageName] the synced range was found (or made)
+  /// without gaps for. Null in memos of versions up to 0.6.14.
+  final String? gapsChecked;
 
   /// One folder's memo, by its id.
   static JsonSetting<_FolderMemo?> _setting(MailboxId mailboxId) => JsonSetting(
@@ -942,6 +1050,7 @@ final class _FolderMemo {
         _ => null,
       },
       backfillDone: map['b'] as String?,
+      gapsChecked: map['g'] as String?,
     );
   }
 
@@ -952,6 +1061,7 @@ final class _FolderMemo {
     'l': memo.low,
     if (memo.removalsCheckedAt case final at?) 'r': at.millisecondsSinceEpoch,
     'b': ?memo.backfillDone,
+    'g': ?memo.gapsChecked,
   };
 
   static _FolderMemo? read(
@@ -968,14 +1078,16 @@ final class _FolderMemo {
     return memo;
   }
 
-  _FolderMemo withLow(int low) => _FolderMemo(
-    uidValidity: uidValidity,
-    uidNext: uidNext,
-    exists: exists,
-    low: low,
-    removalsCheckedAt: removalsCheckedAt,
-    backfillDone: backfillDone,
-  );
+  _FolderMemo copyWith({int? low, String? backfillDone, String? gapsChecked}) =>
+      _FolderMemo(
+        uidValidity: uidValidity,
+        uidNext: uidNext,
+        exists: exists,
+        low: low ?? this.low,
+        removalsCheckedAt: removalsCheckedAt,
+        backfillDone: backfillDone ?? this.backfillDone,
+        gapsChecked: gapsChecked ?? this.gapsChecked,
+      );
 
   void save(MailStore store, MailboxId mailboxId) =>
       _setting(mailboxId).write(store.settings, this);
