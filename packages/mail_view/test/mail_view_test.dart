@@ -465,6 +465,48 @@ void main() {
       expect(view.attachments.single.fileName, 'notes.txt');
     });
 
+    const message = 'Content-Disposition: inline; filename="message.html"';
+
+    test('a main text with a file name is shown before the footer', () {
+      final view = multipart('mixed', [
+        '$message\r\n${html('Hello')}',
+        plain('List footer'),
+      ]);
+      expect(view.body.plainText, 'Hello\nList footer\n');
+      expect(view.attachments, isEmpty);
+    });
+
+    test('of alternatives the HTML one, also with a file name', () {
+      final alternative = [
+        'Content-Type: multipart/alternative; boundary="b2"',
+        '',
+        '--b2',
+        plain('Hello, plainly'),
+        '--b2',
+        '$message\r\n${html('Hello')}',
+        '--b2--',
+      ].join('\r\n');
+      for (final before in [
+        <String>[],
+        [plain('Before')],
+      ]) {
+        final view = multipart('mixed', [...before, alternative]);
+        expect(view.isHtml, isTrue);
+        expect(view.body.plainText, endsWith('Hello\n'));
+        expect(view.message.plainText, endsWith('Hello, plainly'));
+        expect(view.attachments, isEmpty);
+      }
+    });
+
+    test('an HTML file after the text stays a file', () {
+      final view = multipart('mixed', [
+        plain('See the report'),
+        '$message\r\n${html('Report')}',
+      ]);
+      expect(view.body.plainText, 'See the report\n');
+      expect(view.attachments.single.fileName, 'message.html');
+    });
+
     test('an image the HTML shows appears once; one it does not use, not', () {
       final view = multipart('related', [
         html('Hi <img src="cid:a">'),

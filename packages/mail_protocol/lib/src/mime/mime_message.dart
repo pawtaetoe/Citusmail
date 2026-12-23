@@ -130,30 +130,37 @@ final class MimeMessage {
   }
 
   /// [bodyParts], with the [preferred] type of alternatives.
-  List<MimePart> _body(String preferred) {
-    final parts = _bodyOf(root, preferred, inRelated: false);
-    // Text with a file name is a file, unless there is no other.
-    final named = parts.any((p) => p.contentType.isText)
-        ? null
-        : htmlBody ?? textBody;
-    return List.unmodifiable([?named, ...parts]);
-  }
+  List<MimePart> _body(String preferred) => List.unmodifiable(
+    _bodyOf(root, preferred, inRelated: false, afterText: false),
+  );
 
   static List<MimePart> _bodyOf(
     MimePart part,
     String preferred, {
     required bool inRelated,
+    required bool afterText,
   }) {
     final type = part.contentType;
     if (part.isMultipart) {
       final related = type.subtype == 'related';
+      if (type.subtype != 'alternative') {
+        final parts = <MimePart>[];
+        for (final child in part.children) {
+          parts.addAll(
+            _bodyOf(
+              child,
+              preferred,
+              inRelated: related,
+              afterText: afterText || parts.any((p) => p.contentType.isText),
+            ),
+          );
+        }
+        return parts;
+      }
       final children = [
         for (final child in part.children)
-          _bodyOf(child, preferred, inRelated: related),
+          _bodyOf(child, preferred, inRelated: false, afterText: false),
       ];
-      if (type.subtype != 'alternative') {
-        return [for (final parts in children) ...parts];
-      }
       bool has(List<MimePart> parts, bool Function(ContentType type) test) =>
           parts.any((p) => test(p.contentType));
       return children
@@ -166,7 +173,8 @@ final class MimeMessage {
     if (part.children.isNotEmpty ||
         part.embeddedMessage != null ||
         part.isAttachment ||
-        part.filename != null) {
+        // Text with a file name is a file only after other text.
+        part.filename != null && (afterText || !type.isText)) {
       return const [];
     }
     final shown = switch (type.mimeType) {
