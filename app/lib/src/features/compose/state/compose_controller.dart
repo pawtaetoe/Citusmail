@@ -245,7 +245,12 @@ final class ComposeController extends ChangeNotifier {
 
   static const autosaveDelay = Duration(seconds: 2);
 
-  List<Account> get accounts => services.store.accounts.all();
+  /// The accounts to send from: those signed in here, and the one the
+  /// draft is from.
+  List<Account> get accounts => [
+    for (final a in services.store.accounts.all())
+      if (!a.needsSignIn || a.id == _draft.accountId) a,
+  ];
 
   Account? get account => services.store.accounts.byId(_draft.accountId);
 

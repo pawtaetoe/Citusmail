@@ -79,6 +79,15 @@ final class OutboxController {
     );
   }
 
+  /// Why [entry] can't go out yet: its account waits for its sign-in on
+  /// this device. Null when it can.
+  String? signInNeeded(OutboxEntry entry) {
+    final account = _store.accounts.byId(entry.accountId);
+    return account == null || !account.needsSignIn
+        ? null
+        : 'Sign in to ${account.email} to send it.';
+  }
+
   /// Whether a failed message can go back to compose (one that was sent
   /// can't: it would arrive twice).
   static bool canEdit(OutboxEntry entry) => switch (entry.action) {
@@ -127,6 +136,10 @@ final class OutboxController {
   /// Sends a scheduled message now (with Undo, which puts it back at its
   /// time).
   void sendScheduledNow(ScheduledSend s) {
+    if (signInNeeded(s.entry) case final reason?) {
+      _notify(reason);
+      return;
+    }
     final now = SendLaterTimes.clock();
     final pending = scheduledSends.sendNow(s, now: now);
     if (pending != null) _followScheduled(s, pending, now);
@@ -199,6 +212,10 @@ final class OutboxController {
 
   /// Sends a scheduled message at [at] instead.
   void rescheduleSend(ScheduledSend s, DateTime at, String done) {
+    if (signInNeeded(s.entry) case final reason?) {
+      _notify(reason);
+      return;
+    }
     final PendingSend? pending;
     final now = SendLaterTimes.clock();
     try {

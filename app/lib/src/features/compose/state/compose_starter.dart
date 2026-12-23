@@ -36,9 +36,16 @@ final class ComposeStarter {
   /// Opens [draft] in the compose window.
   void show(Draft draft) => onCompose?.call(draft);
 
-  /// A new message from the account being viewed (or the first account).
+  /// A new message from the account being viewed (or the first account),
+  /// unless that one waits for its sign-in and another can send.
   void compose() {
-    final accountId = _accountInView() ?? _store.accounts.all().firstOrNull?.id;
+    final accounts = _store.accounts.all();
+    final inView = _accountInView();
+    final waits = accounts.any((a) => a.id == inView && a.needsSignIn);
+    final signedIn = accounts.where((a) => !a.needsSignIn).firstOrNull?.id;
+    final accountId = waits
+        ? signedIn ?? inView
+        : inView ?? signedIn ?? accounts.firstOrNull?.id;
     if (accountId != null) onCompose?.call(Draft(accountId: accountId));
   }
 

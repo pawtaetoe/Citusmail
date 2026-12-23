@@ -14,6 +14,10 @@ enum ComposeProblem {
   invalidRecipient,
   attachmentsTooLarge,
   accountMissing,
+
+  /// The account waits for its first sign-in on this device
+  /// ([Account.needsSignIn]).
+  accountNeedsSignIn,
 }
 
 final class ComposeException implements Exception {
@@ -49,6 +53,7 @@ final class OutgoingMessages {
   /// What stops [draft] from being sent (empty if it can be sent).
   Set<ComposeProblem> problems(Draft draft, Account? account) => {
     if (account == null) ComposeProblem.accountMissing,
+    if (account?.needsSignIn ?? false) ComposeProblem.accountNeedsSignIn,
     if (draft.recipients.isEmpty) ComposeProblem.noRecipients,
     if (draft.recipients.any((a) => !_valid(a)))
       ComposeProblem.invalidRecipient,

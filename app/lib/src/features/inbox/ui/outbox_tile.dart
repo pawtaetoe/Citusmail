@@ -60,10 +60,12 @@ final class _OutboxTileState extends State<OutboxTile> {
     final scheduled = ScheduledSend.of(entry);
     final now = SendLaterTimes.clock();
     final waiting = scheduled != null && scheduled.waitingAt(now);
+    final signIn = sent ? null : controller.signInNeeded(entry);
     final status = switch (entry) {
       _ when sent => _sentStatus(entry, now),
       _ when failed =>
         'Not sent: ${entry.lastError ?? 'the server refused it'}',
+      _ when signIn != null => signIn,
       _ when entry.lastError != null => 'Will try again: ${entry.lastError}',
       _ when waiting => SendLaterSheet.sendsAt(context, scheduled.at),
       _ when scheduled != null =>
