@@ -285,4 +285,53 @@ void main() {
       '123-abc.apps.googleusercontent.com',
     );
   });
+
+  test('an address already here with another server stops nothing', () async {
+    final code = await phone.services.deviceSync.start();
+    computer.store.accounts.add(
+      NewAccount(
+        email: 'Bob@posteo.example',
+        username: 'bob@posteo.example',
+        imap: _server(
+          'imap.posteo.example',
+          993,
+          ConnectionSecurity.implicitTls,
+        ),
+        smtp: _server('posteo.example', 587, ConnectionSecurity.startTls),
+      ),
+    );
+    final carol = phone.store.accounts.add(
+      NewAccount(
+        email: 'carol@posteo.example',
+        username: 'carol@posteo.example',
+        imap: _server('posteo.example', 993, ConnectionSecurity.implicitTls),
+        smtp: _server('posteo.example', 587, ConnectionSecurity.startTls),
+      ),
+    );
+    await phone.services.secrets.write(carol.keychainKey, 'carol-pw');
+    final transfer = await AccountExport(phone.services).build(
+      phone.store.accounts
+          .all()
+          .where((a) => a.email.endsWith('@posteo.example'))
+          .toList(),
+      withSync: true,
+    );
+    final import = AccountImport(
+      computer.services,
+      verify: (settings, password) async => const VerificationResult.success(),
+    );
+    final results = await import.receive(transfer);
+    expect(
+      {for (final r in results) r.email: r.outcome},
+      {
+        'bob@posteo.example': TransferOutcome.alreadyThere,
+        'carol@posteo.example': TransferOutcome.added,
+      },
+    );
+    expect(import.syncTurnedOn, isTrue);
+    expect(
+      (await computer.services.deviceSync.code()).toString(),
+      code.toString(),
+    );
+  });
 }
