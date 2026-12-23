@@ -6,10 +6,11 @@ import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:mail_ai/mail_ai.dart';
 import 'package:mail_compose/mail_compose.dart';
-import 'package:mail_store/mail_store.dart' show AccountId, SignOff;
+import 'package:mail_store/mail_store.dart' show Account, AccountId, SignOff;
 
 import '../../../core/state/validation.dart';
 import '../../../core/text/mail_text.dart';
@@ -40,10 +41,15 @@ final class ComposePage extends StatefulWidget {
   const ComposePage({
     super.key,
     required this.controller,
+    this.onSignIn,
     this.pickFiles = _openFiles,
   });
 
   final ComposeController controller;
+
+  /// Asks for the sign-in of an account that waits for it, over this
+  /// window; without it, the problem has no button.
+  final Future<void> Function(Account account)? onSignIn;
 
   /// Asks the user for files to attach (tests replace it).
   final Future<List<XFile>> Function() pickFiles;
@@ -140,20 +146,37 @@ final class _ComposePageState extends State<ComposePage> {
     if (result != null) Navigator.of(context).pop(result);
   }
 
-  /// What stops the message sits at the top of the header, which may be
-  /// scrolled away: it comes back into view.
-  void _showProblems() {
-    if (!_scroll.hasClients || _scroll.offset == 0) return;
+  /// "Sign in" beside the problem that the account isn't signed in here.
+  Future<void> _signIn() async {
+    final account = _c.account;
+    if (account == null) return;
+    await widget.onSignIn?.call(account);
+    if (mounted) _c.recheckSignIn();
+  }
+
+  final _problemBox = GlobalKey();
+
+  /// What stops the message is in the header, which may be scrolled away:
+  /// it comes back into view, from the top as far as it fits (with large
+  /// text on a small phone, what is above it fills the screen).
+  void _showProblems() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final box = _problemBox.currentContext?.findRenderObject();
+    if (!mounted || !_scroll.hasClients || box == null) return;
+    final to = RenderAbstractViewport.of(box)
+        .getOffsetToReveal(box, 1)
+        .offset
+        .clamp(0.0, _scroll.position.maxScrollExtent);
+    if (_scroll.offset == to) return;
     if (CitusMotion.reduced(context)) {
-      _scroll.jumpTo(0);
+      _scroll.jumpTo(to);
     } else {
       _scroll.animateTo(
-        0,
+        to,
         duration: CitusMotion.medium,
         curve: CitusMotion.standard,
       );
     }
-  }
+  });
 
   /// Asks once about likely slips; true to send (also when there are none).
   Future<bool> _confirmWarnings() async {
@@ -605,19 +628,39 @@ final class _ComposePageState extends State<ComposePage> {
                   const Divider(),
                   if (_c.problems.isNotEmpty || _attachProblem != null)
                     Container(
+                      key: _problemBox,
                       color: theme.colorScheme.errorContainer,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 10,
                       ),
-                      child: Text(
-                        [
-                          ..._c.problems.map(_problem),
-                          ?_attachProblem,
-                        ].join(' '),
-                        style: TextStyle(
-                          color: theme.colorScheme.onErrorContainer,
-                        ),
+                      // The button goes below the text when it doesn't
+                      // fit beside it.
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            [
+                              ..._c.problems.map(_problem),
+                              ?_attachProblem,
+                            ].join(' '),
+                            style: TextStyle(
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                          ),
+                          if (widget.onSignIn != null &&
+                              _c.problems.contains(
+                                ComposeProblem.accountNeedsSignIn,
+                              ))
+                            CitusButton(
+                              key: const ValueKey('compose-sign-in'),
+                              size: CitusSize.sm,
+                              onPressed: _signIn,
+                              child: const Text('Sign in'),
+                            ),
+                        ],
                       ),
                     ),
                   if (_c.canUndoWriting)

@@ -657,6 +657,14 @@ final class ComposeController extends ChangeNotifier {
     return problems.isEmpty;
   }
 
+  /// The account was signed in here meanwhile: what stopped Send because
+  /// of it goes. Nothing is sent.
+  void recheckSignIn() {
+    if (_finished || (account?.needsSignIn ?? true)) return;
+    problems = problems.difference(const {ComposeProblem.accountNeedsSignIn});
+    notifyListeners();
+  }
+
   /// A time only seconds away (picked for the current minute) is just a
   /// send.
   PendingSend _sendOrSchedule(DateTime? at) {

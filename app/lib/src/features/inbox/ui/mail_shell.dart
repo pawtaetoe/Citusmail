@@ -104,6 +104,7 @@ final class _MailShellState extends State<MailShell> {
         context,
         widget.services,
         draft,
+        onSignIn: _reconnect,
       ).then((_) => _controller.refresh()),
     );
     _controller.onNotice = _notice;
