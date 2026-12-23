@@ -194,6 +194,11 @@ final class AppDataSync {
   /// Returns null when sync is off or this isn't the sync account.
   Future<AppDataSyncReport?> run(ImapClient imap, Account syncAccount) async {
     if (syncAccount.id != account?.id) return null;
+    // Here and signed in: from now on chosen like any other, so removing
+    // it later doesn't wait for it again.
+    if (awaitedSetting.readOrNull(_store.settings) != null) {
+      chooseAccount(_store, syncAccount);
+    }
     final text = await _codes.syncCode();
     final code = text == null ? null : SyncCode.parse(text);
     if (code == null) return null;

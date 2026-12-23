@@ -71,6 +71,17 @@ void main() {
     }
   }
 
+  test('an awaited account that is removed later is not waited for', () async {
+    AppDataSync.awaitAccount(phone, 'work@citusmail.test');
+    final work = server.addAccount(phone, email: 'work@citusmail.test');
+    final other = server.addAccount(phone);
+    await phoneEngine.syncAccount(work.id);
+    await exchange(phone, work);
+    phone.accounts.remove(work.id);
+    expect(AppDataSync.awaitedIn(phone), isNull);
+    expect(AppDataSync.accountIn(phone)?.id, other.id);
+  });
+
   test('its unsubscribes, sign-off defaults and folder rules', () async {
     final account = server.addAccount(phone);
     final work = server.addAccount(phone, email: 'work@citusmail.test');
