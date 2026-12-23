@@ -189,7 +189,8 @@ final class DraftStore {
       ],
       inReplyTo: parsed.inReplyTo.firstOrNull,
       references: parsed.references,
-      savedMessageId: parsed.messageId ?? message.messageId,
+      // Empty for one without an id, which still is on the server.
+      savedMessageId: parsed.messageId ?? message.messageId ?? '',
     );
   }
 

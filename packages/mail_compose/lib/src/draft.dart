@@ -68,7 +68,8 @@ final class Draft {
   final MessageId? answeredMessageId;
 
   /// Message-ID of this draft's copy in the server's Drafts folder, removed
-  /// when a newer copy is saved or the message is sent.
+  /// when a newer copy is saved or the message is sent. Empty for a copy
+  /// without one, which can't be removed; null when there is no copy.
   final String? savedMessageId;
 
   /// Ask the recipients' mail apps for a read receipt (their choice).

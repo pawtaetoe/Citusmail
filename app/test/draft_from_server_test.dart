@@ -27,14 +27,19 @@ void main() {
     return app.dispose();
   });
 
-  StoredMessage draft(String type, String body, {bool textOnly = false}) {
+  StoredMessage draft(
+    String type,
+    String body, {
+    bool textOnly = false,
+    String? messageId = 'lease@x.example',
+  }) {
     final box = c.box('Drafts');
     app.store.messages.upsertSummaries(box.id, [
       MessageSummary(
         uid: 9,
         receivedAt: DateTime.utc(2026, 11),
         subject: 'Lease',
-        messageId: 'lease@x.example',
+        messageId: messageId,
         flags: MessageFlags.fromImap([r'\Draft', r'\Seen']),
       ),
     ]);
@@ -46,7 +51,7 @@ void main() {
           'From: alice@citusmail.test',
           'To: carol@x.example',
           'Subject: Lease',
-          'Message-ID: <lease@x.example>',
+          if (messageId != null) 'Message-ID: <$messageId>',
           'Content-Type: $type',
           '',
           body,
@@ -68,6 +73,18 @@ void main() {
       expect(c.lastNotice, 'Can\'t open the draft while offline.');
     },
   );
+
+  test('a draft without a Message-ID, closed as it was opened, is not saved '
+      'again', () async {
+    await c.compose.editDraft(
+      draft('text/plain', 'Some text', messageId: null),
+    );
+    final compose = ComposeController(app.services, c.drafts.single);
+    addTearDown(compose.dispose);
+    final result = compose.close() as ComposeClosed;
+    expect(result.outcome, DraftOutcome.unchanged);
+    expect(app.store.outbox.all(c.accountId), isEmpty);
+  });
 
   group('a formatted draft', () {
     late ComposeController compose;
