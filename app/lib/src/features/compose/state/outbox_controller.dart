@@ -68,8 +68,10 @@ final class OutboxController {
     );
   }
 
-  /// Whether a failed message can go back to compose.
+  /// Whether a failed message can go back to compose (one that was sent
+  /// can't: it would arrive twice).
   static bool canEdit(OutboxEntry entry) => switch (entry.action) {
+    SendAction(smtpAccepted: true) => false,
     SendAction(:final draft, :final schedule) =>
       (schedule?.draft ?? draft) != null,
     _ => false,
