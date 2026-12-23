@@ -453,10 +453,14 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
             ),
         if (_import.syncTurnedOn) ...[
           const SizedBox(height: 8),
-          const Text(
-            'Sync between devices is on here too. Your blocked senders and '
-            'other choices arrive with the next check for mail.',
-          ),
+          Text(switch (widget.services.deviceSync.waitingFor) {
+            final address? =>
+              'Sync between devices is on here too. It starts once you sign '
+                  'in to $address here.',
+            null =>
+              'Sync between devices is on here too. Your blocked senders and '
+                  'other choices arrive with the next check for mail.',
+          }),
         ],
         const SizedBox(height: 20),
         Align(

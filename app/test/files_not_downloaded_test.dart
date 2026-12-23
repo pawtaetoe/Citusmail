@@ -39,7 +39,39 @@ final _whole = MessageView.parse(
   ),
 );
 
+/// An invented email with two different files of one name.
+final _sameNames = MessageView.parse(
+  Uint8List.fromList(
+    utf8.encode(
+      'From: ana@example.test\r\n'
+      'To: ben@example.test\r\n'
+      'Subject: Scans\r\n'
+      'MIME-Version: 1.0\r\n'
+      'Content-Type: multipart/mixed; boundary="b"\r\n'
+      '\r\n'
+      '--b\r\n'
+      'Content-Type: text/plain\r\n'
+      '\r\n'
+      'Two scans.\r\n'
+      '--b\r\n'
+      'Content-Type: application/pdf; name="scan.pdf"\r\n'
+      'Content-Disposition: attachment; filename="scan.pdf"\r\n'
+      '\r\n'
+      'first\r\n'
+      '--b\r\n'
+      'Content-Type: application/pdf; name="scan.pdf"\r\n'
+      'Content-Disposition: attachment; filename="scan.pdf"\r\n'
+      '\r\n'
+      'second\r\n'
+      '--b--\r\n',
+    ),
+  ),
+);
+
 final class _Harness {
+  _Harness([MessageView? email]) : email = email ?? _whole;
+
+  final MessageView email;
   final calls = <Completer<List<AttachmentView>?>>[];
   final saved = <AttachmentView>[];
   var offline = false;
@@ -49,7 +81,7 @@ final class _Harness {
       theme: CitusmailTheme.light(),
       home: Scaffold(
         body: FilesNotDownloaded(
-          files: [for (final a in _whole.attachments) FilePart.fromView(a)],
+          files: [for (final a in email.attachments) FilePart.fromView(a)],
           trust: TrustReport.empty,
           offline: () => offline,
           download: () {
@@ -91,6 +123,26 @@ void main() {
     await tester.pump();
     expect(harness.saved.single.fileName, 'notes.txt');
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('of two files with one name, the tapped one is handed over', (
+    tester,
+  ) async {
+    final harness = _Harness(_sameNames);
+    await harness.show(tester);
+    await tester.tap(find.textContaining('scan.pdf').last);
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    harness.calls.single.complete(_sameNames.attachments);
+    await tester.pump();
+    expect(utf8.decode(harness.saved.single.bytes()).trim(), 'second');
+
+    await tester.tap(find.textContaining('scan.pdf').first);
+    await tester.pump();
+    harness.calls.last.complete(_sameNames.attachments);
+    await tester.pump();
+    expect(utf8.decode(harness.saved.last.bytes()).trim(), 'first');
   });
 
   testWidgets('a lost connection says so and Retry tries again', (

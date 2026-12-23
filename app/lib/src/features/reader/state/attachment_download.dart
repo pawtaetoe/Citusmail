@@ -68,28 +68,32 @@ final class AttachmentDownload extends ChangeNotifier {
   final bool Function() _offline;
   final bool Function() _usesOAuth;
 
-  /// The file being downloaded, for its progress; null when idle.
-  String? get pending => _pending;
-  String? _pending;
+  (String, int)? _pending;
 
   bool _disposed = false;
 
-  /// Downloads for the tapped [fileName]. Null while another tap is still
+  /// Whether the [index]th file called [fileName] is being downloaded,
+  /// for its progress.
+  bool downloading(String fileName, int index) => _pending == (fileName, index);
+
+  /// Downloads for the tapped file: the [index]th called [fileName], as
+  /// [FilePart.numbered] counts them. Null while another tap is still
   /// downloading (taps are not queued).
-  Future<AttachmentFetch?> fetch(String fileName) async {
+  Future<AttachmentFetch?> fetch(String fileName, int index) async {
     if (_pending != null) return null;
     if (_offline()) {
       return const AttachmentFetchFailed(AttachmentProblem.offline);
     }
-    _set(fileName);
+    _set((fileName, index));
     try {
       final attachments = await _download();
-      final found = attachments
-          ?.where((a) => a.fileName == fileName)
-          .firstOrNull;
-      return found == null
+      final found = [
+        for (final a in attachments ?? const <AttachmentView>[])
+          if (a.fileName == fileName) a,
+      ];
+      return found.isEmpty
           ? const AttachmentFetchFailed(AttachmentProblem.missing)
-          : AttachmentFetched(found);
+          : AttachmentFetched(found[index.clamp(0, found.length - 1)]);
     } on BodyUnavailableException catch (e) {
       return AttachmentFetchFailed(switch (e.problem) {
         BodyProblem.tooLarge => AttachmentProblem.tooLarge,
@@ -121,9 +125,9 @@ final class AttachmentDownload extends ChangeNotifier {
     }
   }
 
-  void _set(String? fileName) {
+  void _set((String, int)? file) {
     if (_disposed) return;
-    _pending = fileName;
+    _pending = file;
     notifyListeners();
   }
 
