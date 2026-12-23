@@ -378,6 +378,104 @@ void main() {
     }
   });
 
+  group('text in several parts', () {
+    /// A message whose multipart/[kind] has [parts] (headers, an empty
+    /// line, content).
+    MessageView multipart(String kind, List<String> parts) => MessageView.parse(
+      utf8.encode(
+        [
+          'From: Ana <ana@x.example>',
+          'Subject: Our new kitchen',
+          'Content-Type: multipart/$kind; boundary="b1"',
+          '',
+          for (final part in parts) ...['--b1', part],
+          '--b1--',
+          '',
+        ].join('\r\n'),
+      ),
+    );
+    String plain(String text) => 'Content-Type: text/plain\r\n\r\n$text';
+    String html(String text) => 'Content-Type: text/html\r\n\r\n<p>$text</p>';
+    String photo([String headers = 'Content-Disposition: inline']) =>
+        'Content-Type: image/png\r\n$headers\r\n'
+        'Content-Transfer-Encoding: base64\r\n\r\n${base64.encode(_png)}';
+    const named = 'Content-Disposition: inline; filename=IMG_0001.png';
+
+    for (final (name, text) in [('plain', plain), ('HTML', html)]) {
+      test('$name text after a photo is shown, the photo listed', () {
+        final view = multipart('mixed', [
+          text('Before'),
+          photo(named),
+          text('After'),
+        ]);
+        expect(view.body.plainText, 'Before\nAfter\n');
+        expect(view.searchableText, contains('After'));
+        expect(view.isHtml, name == 'HTML');
+        expect(view.attachments.single.fileName, 'IMG_0001.png');
+      });
+    }
+
+    test('a photo without a name is shown between the texts', () {
+      final view = multipart('mixed', [
+        plain('Before'),
+        photo(),
+        plain('After'),
+      ]);
+      expect(view.body.blocks, hasLength(3));
+      final image =
+          (view.body.blocks[1] as ParagraphBlock).inlines.single as ImageInline;
+      expect(image.bytes, _png);
+      expect(view.attachments, isEmpty);
+      expect(view.shownImages, hasLength(1));
+    });
+
+    test('one that can\'t be shown is listed', () {
+      final view = multipart('mixed', [
+        plain('Before'),
+        'Content-Type: image/heic\r\n\r\nnot shown',
+      ]);
+      expect(view.attachments.single.mimeType, 'image/heic');
+    });
+
+    test('of alternatives only one, with the footer after them', () {
+      final alternative = [
+        'Content-Type: multipart/alternative; boundary="b2"',
+        '',
+        '--b2',
+        plain('Hello, plainly'),
+        '--b2',
+        html('Hello'),
+        '--b2--',
+      ].join('\r\n');
+      final view = multipart('mixed', [alternative, plain('List footer')]);
+      expect(view.body.plainText, 'Hello\nList footer\n');
+      expect(view.attachments, isEmpty);
+      expect(view.message.plainText, 'Hello, plainly\nList footer');
+
+      final mixed = multipart('mixed', [html('Hello'), plain('List footer')]);
+      expect(mixed.message.plainText, isNull, reason: 'some is only HTML');
+    });
+
+    test('a text file shown inline stays a file', () {
+      final view = multipart('mixed', [
+        plain('See the notes'),
+        'Content-Disposition: inline; filename=notes.txt\r\n\r\nNotes',
+      ]);
+      expect(view.body.plainText, 'See the notes\n');
+      expect(view.attachments.single.fileName, 'notes.txt');
+    });
+
+    test('an image the HTML shows appears once; one it does not use, not', () {
+      final view = multipart('related', [
+        html('Hi <img src="cid:a">'),
+        photo('Content-ID: <a>'),
+        photo('Content-ID: <unused>'),
+      ]);
+      expect(inlines(view.body.blocks).whereType<ImageInline>(), hasLength(1));
+      expect(view.attachments, isEmpty);
+    });
+  });
+
   group('attachments', () {
     test('names are decoded and made safe', () {
       expect(

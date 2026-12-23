@@ -161,9 +161,7 @@ final class DraftStore {
   Draft fromDraftsFolder(StoredMessage message, Uint8List raw) {
     final view = MessageView.parse(raw);
     final parsed = view.message;
-    final whole = view.isHtml
-        ? view.body.plainText
-        : (parsed.textBody?.decodeText().text ?? '');
+    final whole = view.isHtml ? view.body.plainText : (parsed.plainText ?? '');
     final text = _splitAtSignOff(
       whole,
       SignOffHeader.decode(parsed.headers.value(SignOffHeader.name)),
