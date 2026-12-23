@@ -578,7 +578,10 @@ final class SyncEngine {
   /// back, stops before the next email once anything else waits for one
   /// of the account's connections (the user's work and syncs go first),
   /// and pauses [policy]'s pace (or [pause]) between rounds. An account
-  /// whose server can't be reached is left for the next run. Resumable:
+  /// whose server can't be reached is left for the next run, and so is
+  /// one with more than [MailboxSynchronizer.maxUnreadable] emails in a
+  /// run whose answer can't be read (each is left out from then on).
+  /// Resumable:
   /// what is stored stays, and the next run starts with the newest email
   /// still without its text.
   Future<PrefetchResult> prefetchText({
@@ -593,6 +596,9 @@ final class SyncEngine {
     var fetched = 0;
     var early = false;
     final unreachable = <AccountId>{};
+    final unreadable = <AccountId, int>{};
+    // Emails to ask for one at a time, after a batch with an odd one.
+    final alone = <AccountId, int>{};
     final accounts = _store.accounts.all();
     outer:
     while (true) {
@@ -618,29 +624,50 @@ final class SyncEngine {
         if (unreachable.contains(account.id)) continue;
         final room = max == null ? batch : (max - fetched).clamp(0, batch);
         if (room == 0) break outer;
+        final single = alone[account.id] ?? 0;
+        if (single > 0) alone[account.id] = single - 1;
         final next = _prefetch.next(
           account.id,
           since: since,
-          limit: room,
+          limit: single > 0 ? 1 : room,
           skip: _prefetchSkipped,
         );
         if (next.isEmpty) continue;
+        final stored = <MessageId>{};
         try {
-          final stored = await _background.run(
+          await _background.run(
             account,
             (imap) => _prefetch.fetch(
               imap,
               next,
               stop: () => halt() || connections.contended(account.id),
+              stored: stored,
               skipped: _prefetchSkipped,
             ),
           );
-          fetched += stored.length;
+          progressed = true;
+        } on MailProtocolException {
+          if (next.any((m) => _prefetchSkipped.contains(m.id))) {
+            final odd = unreadable.update(
+              account.id,
+              (n) => n + 1,
+              ifAbsent: () => 1,
+            );
+            if (odd > MailboxSynchronizer.maxUnreadable) {
+              unreachable.add(account.id);
+            }
+          } else if (next.length > 1) {
+            alone[account.id] = next.length;
+          } else {
+            // Not about an email: the server can't be talked to.
+            unreachable.add(account.id);
+          }
           progressed = true;
         } on Object {
           // Offline, signed out or refused: the next run tries again.
           unreachable.add(account.id);
         }
+        fetched += stored.length;
         if (wait > Duration.zero) await Future<void>.delayed(wait);
       }
       if (!progressed) break;

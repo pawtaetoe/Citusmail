@@ -196,6 +196,7 @@ void main() {
           ..write('ui.openAccounts', '$a,$b')
           ..write('commandBar.recent', 'go.inbox,go.account.$b,go.account.$a')
           ..write('autoRead.failed', '$aMail:2,$bMail:3')
+          ..write('offline.unreadable', '$aMail:2,$bMail:3')
           ..write(
             'followUps.list',
             jsonEncode([
@@ -222,6 +223,7 @@ void main() {
           'go.inbox,go.account.$a',
         );
         expect(store.settings.read('autoRead.failed'), '$aMail:2');
+        expect(store.settings.read('offline.unreadable'), '$aMail:2');
         expect(jsonDecode(store.settings.read('followUps.list')!), [
           {'id': 'a@x.example', 'account': a},
         ]);
