@@ -43,41 +43,52 @@ abstract final class TextParts {
   static const maxHeaderBytes = 256 * 1024;
 
   /// The parts of [root] to download, in order: text/plain and text/html
-  /// leaves that are not attachments (no attachment disposition and no
-  /// file name), at most [maxBytes] each; text/calendar parts
-  /// ([isCalendar]) and report status parts ([isReport]), within their
-  /// own bounds; all outside any forwarded message, [maxParts] in all.
+  /// leaves that are not files ([_isText]), at most [maxBytes] each;
+  /// text/calendar parts ([isCalendar]) and report status parts
+  /// ([isReport]), within their own bounds; all outside any forwarded
+  /// message, [maxParts] in all.
   static List<ImapBodyPart> wanted(
     ImapBodyPart root, {
     int maxBytes = maxPartBytes,
   }) {
     final parts = <ImapBodyPart>[];
-    void visit(ImapBodyPart part) {
-      if (parts.length >= maxParts) return;
+    // Whether [part] has text to read, also when too large to download.
+    bool visit(ImapBodyPart part, {required bool afterText}) {
       if (part.isMultipart) {
         // A forwarded message's own parts are never visited: only the
         // children of multiparts, not the bodies of message/* parts.
-        part.children.forEach(visit);
-        return;
+        final versions = part.contentType.subtype == 'alternative';
+        var found = false;
+        for (final child in part.children) {
+          final after = !versions && (afterText || found);
+          if (visit(child, afterText: after)) found = true;
+        }
+        return found;
       }
-      if (isText(part) && part.size <= maxBytes ||
+      final text = _isText(part, afterText: afterText);
+      if (parts.length >= maxParts) return text;
+      if (text && part.size <= maxBytes ||
           isCalendar(part) && part.size <= maxCalendarBytes ||
           isReport(part) && part.size <= maxReportBytes) {
         parts.add(part);
       }
+      return text;
     }
 
-    visit(root);
+    visit(root, afterText: false);
     return parts;
   }
 
   /// Whether [part] is text to read (text/plain or text/html, not a file).
-  static bool isText(ImapBodyPart part) {
+  /// As in [MimeMessage.bodyParts], one with a file name is only when sent
+  /// inline and not [afterText].
+  static bool _isText(ImapBodyPart part, {required bool afterText}) {
     final type = part.contentType;
     if (type.type != 'text') return false;
     if (type.subtype != 'plain' && type.subtype != 'html') return false;
     if (part.disposition?.isAttachment ?? false) return false;
-    return part.filename == null;
+    if (part.filename?.trim().isEmpty ?? true) return true;
+    return (part.disposition?.isInline ?? false) && !afterText;
   }
 
   /// Whether [part] is an invitation's (or an answer's) calendar: a

@@ -86,7 +86,7 @@ final class CodeReader {
         i,
         i + perFetch > uids.length ? uids.length : i + perFetch,
       );
-      final structures = await _structures(
+      final structures = await MessageLoader.readableStructures(
         on,
         inbox.encodedName,
         selected.uidValidity,
@@ -125,26 +125,5 @@ final class CodeReader {
       if (!seen.contains(message.id)) _store.messages.setCode(message.id, '');
     }
     return found;
-  }
-
-  /// [MessageLoader.structures] of [uids], without those the server gives
-  /// in a way that can't be read (it breaks the connection).
-  static Future<Map<int, ImapBodyPart>> _structures(
-    SyncLease lease,
-    String encodedName,
-    int uidValidity,
-    List<int> uids,
-  ) async {
-    try {
-      final imap = await lease.resume(encodedName, uidValidity);
-      return await MessageLoader.structures(imap, uids);
-    } on MailProtocolException {
-      if (!await lease.renew()) rethrow;
-    }
-    if (uids.length == 1) return const {};
-    return {
-      for (final uid in uids)
-        ...await _structures(lease, encodedName, uidValidity, [uid]),
-    };
   }
 }

@@ -418,37 +418,32 @@ void main() {
       expect(store_.load(id)!.isEmpty, isTrue);
     });
 
-    test('closing moves the draft to the Drafts folder, new copy first', () {
-      final first = store_.save(
-        Draft(accountId: alice.id, subject: 'v1', body: 'one'),
-      );
-      expect(
-        store_.close(first.copyWith(savedMessageId: 'old-copy@citusmail.test')),
-        DraftOutcome.savedToServer,
-      );
-      final queued = store.outbox.all(alice.id).map((e) => e.action).toList();
-      expect(
-        queued[0],
-        isA<AppendAction>().having(
-          (x) => x.flags,
-          'flags',
-          contains(r'\Draft'),
-        ),
-      );
-      expect(
-        queued[1],
-        isA<RemoveDraftAction>().having(
-          (x) => x.messageId,
-          'id',
-          'old-copy@citusmail.test',
-        ),
-      );
-      expect(
-        store.drafts.all(),
-        isEmpty,
-        reason: 'no longer only on the device',
-      );
-    });
+    test(
+      'closing moves the draft to the Drafts folder, in place of the old copy',
+      () {
+        final first = store_.save(
+          Draft(accountId: alice.id, subject: 'v1', body: 'one'),
+        );
+        expect(
+          store_.close(
+            first.copyWith(savedMessageId: 'old-copy@citusmail.test'),
+          ),
+          DraftOutcome.savedToServer,
+        );
+        final queued = store.outbox.all(alice.id).map((e) => e.action).toList();
+        expect(
+          queued.single,
+          isA<AppendAction>()
+              .having((x) => x.flags, 'flags', contains(r'\Draft'))
+              .having((x) => x.replacesId, 'old', 'old-copy@citusmail.test'),
+        );
+        expect(
+          store.drafts.all(),
+          isEmpty,
+          reason: 'no longer only on the device',
+        );
+      },
+    );
 
     test('an empty draft is dropped, with its old server copy', () {
       final draft = store_.save(

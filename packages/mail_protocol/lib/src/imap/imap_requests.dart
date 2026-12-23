@@ -144,6 +144,10 @@ final class SearchCriteria {
   /// Messages with the `\Draft` flag.
   static SearchCriteria draft() => SearchCriteria._((c) => c.atom('DRAFT'));
 
+  /// Messages without the `\Deleted` flag.
+  static SearchCriteria undeleted() =>
+      SearchCriteria._((c) => c.atom('UNDELETED'));
+
   static SearchCriteria header(String field, String value) {
     if (!RegExp(r'^[!-9;-~]+$').hasMatch(field)) {
       throw ArgumentError.value(field, 'field');

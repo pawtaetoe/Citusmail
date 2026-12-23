@@ -79,10 +79,12 @@ final class OwnedSettings {
     _filterJson('unsubscribe.queued', 'account', accounts.contains);
 
     // Message ids are used again too.
-    _filterTexts('autoRead.failed', (entry) {
-      final id = int.tryParse(entry.split(':').first);
-      return id != null && _hasMessage(id);
-    });
+    for (final key in const ['autoRead.failed', 'offline.unreadable']) {
+      _filterTexts(key, (entry) {
+        final id = int.tryParse(entry.split(':').first);
+        return id != null && _hasMessage(id);
+      });
+    }
     _filterJson('ai.sorting.log', 'id', _hasMessage);
   });
 

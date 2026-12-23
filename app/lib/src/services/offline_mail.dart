@@ -79,7 +79,7 @@ enum OfflineActivity {
   /// Waiting for the device's power or network ([OfflineMail.paused]).
   paused,
 
-  /// All the mail in the range has its text.
+  /// All the mail in the range that can be downloaded has its text.
   done,
 
   /// No server could be reached, or the worker failed; tried again after
@@ -292,7 +292,10 @@ final class OfflineMail extends ChangeNotifier {
         } else if (result.fetched == 0) {
           activity = result.stoppedEarly
               ? OfflineActivity.idle
-              : OfflineActivity.failed;
+              : result.unreachable > 0
+              ? OfflineActivity.failed
+              // What is left can't be downloaded.
+              : OfflineActivity.done;
         }
         if (result.fetched > 0) notifyListeners();
         if (activity != OfflineActivity.downloading) break;

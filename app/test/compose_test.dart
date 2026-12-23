@@ -425,7 +425,7 @@ void main() {
     });
 
     /// A draft opened from Alice's Drafts folder, then sent from work.
-    ComposeController fromAliceToWork() {
+    ComposeController fromAliceToWork({DraftCopy? copy}) {
       final c = ComposeController(
         app.services,
         Draft(
@@ -433,7 +433,8 @@ void main() {
           to: const [MailAddress(localPart: 'bob', domain: 'x.example')],
           subject: 'Plans',
           body: 'See you there.',
-          savedMessageId: 'older-copy@citusmail.test',
+          savedMessageId: copy == null ? 'older-copy@citusmail.test' : '',
+          savedCopy: copy,
         ),
       );
       addTearDown(c.dispose);
@@ -455,6 +456,24 @@ void main() {
       expect(fromAliceToWork().send(), isA<ComposeSent>());
       expect(removedFrom(), [aliceDrafts.id]);
       expect(removedFrom(), isNot(contains(workDrafts.id)));
+    });
+
+    test('a copy without a Message-ID leaves too, once the draft is on the '
+        'device', () {
+      app.store.mailboxes.saveSyncState(
+        aliceDrafts.id,
+        const MailboxSyncState(uidValidity: 7),
+      );
+      final c = fromAliceToWork(
+        copy: DraftCopy(mailboxId: aliceDrafts.id, uidValidity: 7, uid: 9),
+      );
+      expect(app.store.drafts.all().single.accountId, work.id);
+      final removed = app.store.outbox.all(alice.id).single.action;
+      expect((removed as DeleteAction).mailboxId, aliceDrafts.id);
+      expect(removed.uids, [9]);
+      c.close();
+      final kept = app.store.outbox.all(work.id).single.action;
+      expect((kept as AppendAction).replaces, isNull);
     });
 
     test('kept: the older copy leaves the first account\'s Drafts', () {

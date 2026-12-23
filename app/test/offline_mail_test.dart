@@ -374,6 +374,20 @@ void main() {
       },
     );
 
+    test('only an email that can\'t be read left: done, not failed', () async {
+      final offline = OfflineMail(
+        app.store,
+        android: true,
+        power: () async => _plugged,
+        prefetch: ({since, max}) async =>
+            const PrefetchResult(fetched: 0, left: 1, stoppedEarly: false),
+        free: (_) async => 0,
+      );
+      addTearDown(offline.dispose);
+      await offline.run();
+      expect(offline.activity, OfflineActivity.done);
+    });
+
     test('"Free up space" keeps the emails opened in the last 30 days, and '
         'whole messages', () async {
       final inbox = app.store.mailboxes.inbox(

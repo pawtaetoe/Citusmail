@@ -196,6 +196,7 @@ void main() {
           ..write('ui.openAccounts', '$a,$b')
           ..write('commandBar.recent', 'go.inbox,go.account.$b,go.account.$a')
           ..write('autoRead.failed', '$aMail:2,$bMail:3')
+          ..write('offline.unreadable', '$aMail:2,$bMail:3')
           ..write(
             'followUps.list',
             jsonEncode([
@@ -222,6 +223,7 @@ void main() {
           'go.inbox,go.account.$a',
         );
         expect(store.settings.read('autoRead.failed'), '$aMail:2');
+        expect(store.settings.read('offline.unreadable'), '$aMail:2');
         expect(jsonDecode(store.settings.read('followUps.list')!), [
           {'id': 'a@x.example', 'account': a},
         ]);
@@ -1000,6 +1002,44 @@ void main() {
         ).encode(),
       ]);
       expect(due.last.data, [3]);
+    });
+
+    test('the draft copy an action replaces is kept, and read strictly', () {
+      const copy = DraftCopy(mailboxId: MailboxId(4), uidValidity: 9, uid: 7);
+      final send = SendAction(
+        from: 'alice@citusmail.test',
+        recipients: ['bob@citusmail.test'],
+        replaces: copy,
+      );
+      for (final action in [
+        AppendAction(mailboxId: MailboxId(4), replaces: copy),
+        send,
+        send.markAccepted(),
+      ]) {
+        final read = OutboxAction.decode(action.encode());
+        final replaces = switch (read) {
+          AppendAction(:final replaces) => replaces,
+          SendAction(:final replaces) => replaces,
+          _ => null,
+        };
+        expect(replaces?.toJson(), copy.toJson());
+      }
+      expect(
+        () => OutboxAction.decode(
+          '{"type":"append","mailboxId":4,"flags":[],'
+          '"replaces":{"mailboxId":4,"uidValidity":9,"uid":0}}',
+        ),
+        throwsFormatException,
+      );
+
+      AppendAction read(String action) =>
+          OutboxAction.decode(action) as AppendAction;
+      final named = AppendAction(mailboxId: MailboxId(4), replacesId: 'a@x');
+      expect(read(named.encode()).replacesId, 'a@x');
+      // As versions before it wrote them.
+      const older = '{"type":"append","mailboxId":4,"flags":[]}';
+      expect(read(older).replacesId, isNull);
+      expect(read(older).replaces, isNull);
     });
 
     test('the folders queued changes touch, per account', () {
