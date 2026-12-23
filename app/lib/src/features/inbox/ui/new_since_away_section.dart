@@ -136,10 +136,9 @@ final class NewSinceAwayHeader extends SliverPersistentHeaderDelegate {
                 ),
               ),
               if (mail.unread > 0)
-                IconButton(
+                CitusButton.icon(
                   tooltip: 'Mark all as read',
-                  icon: const Icon(AppIcons.markAllRead, size: 20),
-                  color: colors.onSurfaceVariant,
+                  icon: AppIcons.markAllRead,
                   onPressed: controller.markAwayRead,
                 ),
               Tooltip(

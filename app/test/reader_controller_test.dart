@@ -171,7 +171,7 @@ void main() {
     test('a new message from the viewed account, else the first', () {
       compose.compose();
       expect(drafts.single.accountId, accountId());
-      viewed = AccountId(4242);
+      viewed = const AccountId(4242);
       compose.compose();
       expect(drafts.last.accountId, 4242);
     });

@@ -9,21 +9,22 @@ import 'package:mail_sort/mail_sort.dart';
 import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/load_failed_view.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
-import '../../settings/ui/feature_settings.dart';
 import '../../settings/ui/read_ahead.dart';
 import '../state/events_model.dart';
 import 'appointment_text.dart';
 import 'event_detail_page.dart';
 import 'event_text.dart';
 import 'found_parts.dart';
+import 'how_found_dialog.dart';
 
 /// Events found in ticket and booking mail and in invitations: a tour, a
 /// concert, a show, a film, a match, an exhibition, a workshop, a
@@ -89,14 +90,10 @@ final class _EventsPageState extends State<EventsPage> with ReadsAhead {
     switch (action) {
       case EventAction.notAnEvent:
         _model.hide(e.key);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            undoSnackBar(
-              content: Text('${e.title} won\'t be listed as an event'),
-              onUndo: () => _model.unhide(e.key),
-            ),
-          );
+        ScaffoldMessenger.of(context).showUndo(
+          content: Text('${e.title} won\'t be listed as an event'),
+          onUndo: () => _model.unhide(e.key),
+        );
     }
   }
 
@@ -105,9 +102,12 @@ final class _EventsPageState extends State<EventsPage> with ReadsAhead {
     title: 'Events',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context, services).then((_) {
-        if (mounted) setState(() {});
-      }),
+      onPressed: () =>
+          HowFoundDialog.show(context, services: services, text: _howText).then(
+            (_) {
+              if (mounted) setState(() {});
+            },
+          ),
     ),
     body: SafeArea(
       top: false,
@@ -142,7 +142,14 @@ final class _EventsPageState extends State<EventsPage> with ReadsAhead {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (upcoming.isEmpty && past.isEmpty)
-              const _Empty()
+              const EmptyState(
+                icon: AppIcons.events,
+                text: 'No events found',
+                hint:
+                    'Events show here once their tickets or invitations are in your '
+                    'mail: a tour, a concert, a show, a film, a match, an '
+                    'exhibition, a workshop, a meeting.',
+              )
             else
               _Overview(comingUp: _model.comingUp, now: now),
             if (_model.reading case final r?)
@@ -169,7 +176,7 @@ final class _EventsPageState extends State<EventsPage> with ReadsAhead {
                 '${_model.toRead.length == 1 ? '' : 's'}…',
               ),
             if (upcoming.isNotEmpty) ...[
-              const FoundSectionTitle('Upcoming'),
+              const SectionTitle('Upcoming'),
               for (final e in upcoming) tile(e),
             ],
             if (past.isNotEmpty) ...[
@@ -188,7 +195,7 @@ final class _EventsPageState extends State<EventsPage> with ReadsAhead {
                 ),
               ),
               if (_showPast) ...[
-                const FoundSectionTitle('Past'),
+                const SectionTitle('Past'),
                 for (final e in past) tile(e, over: true),
               ],
             ],
@@ -384,7 +391,7 @@ final class DayLeaf extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -410,78 +417,17 @@ final class DayLeaf extends StatelessWidget {
   }
 }
 
-final class _Empty extends StatelessWidget {
-  const _Empty();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            AppIcons.events,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text('No events found', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Events show here once their tickets or invitations are in your '
-            'mail: a tour, a concert, a show, a film, a match, an '
-            'exhibition, a workshop, a meeting.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog(this.services);
-
-  final AppServices services;
-
-  static Future<void> show(BuildContext context, AppServices services) =>
-      showDialog<void>(context: context, builder: (_) => _HowDialog(services));
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '$appName looks at ticket, booking and invitation emails from the '
-          'last year, on this device. Some ticket sites add the details to '
-          'their emails for mail apps to read, and invitations carry a '
-          'calendar event; for the others, an email that confirms a booking '
-          'or a ticket and gives a date is read. Sales, announcements and '
-          'newsletters are left out. When unsure, it leaves the email out.\n\n'
-          'A change, a cancellation or a reminder from the same sender '
-          'updates the event, and the newest time counts. Appointments '
-          '(a dentist, a salon) are under Appointments, and flights, hotels '
-          'and tables under Trips.\n\n'
-          'Nothing is sent anywhere. Links from the email open only after '
-          'asking. If something listed is not an event, open it and choose '
-          '"Not an event".',
-        ),
-        const SizedBox(height: 12),
-        AutoReadSwitch(services: services),
-      ],
-    ),
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    '$appName looks at ticket, booking and invitation emails from the '
+    'last year, on this device. Some ticket sites add the details to '
+    'their emails for mail apps to read, and invitations carry a '
+    'calendar event; for the others, an email that confirms a booking '
+    'or a ticket and gives a date is read. Sales, announcements and '
+    'newsletters are left out. When unsure, it leaves the email out.\n\n'
+    'A change, a cancellation or a reminder from the same sender '
+    'updates the event, and the newest time counts. Appointments '
+    '(a dentist, a salon) are under Appointments, and flights, hotels '
+    'and tables under Trips.\n\n'
+    'Nothing is sent anywhere. Links from the email open only after '
+    'asking. If something listed is not an event, open it and choose '
+    '"Not an event".';

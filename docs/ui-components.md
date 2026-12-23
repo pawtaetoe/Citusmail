@@ -59,6 +59,11 @@ with `CitusTokens.of(context)`.
 | `popover` | white (light), `surfaceContainer` (dark) |
 | `shadow` | a soft 16dp blur plus a 1dp contact shadow |
 
+| Token | Where | Value |
+| --- | --- | --- |
+| `CitusSpace` (`xs`, `s`, `m`, …) | `core/theme/spacing.dart` | The gaps and paddings between things; use these, not literal numbers. |
+| `StatusColors` | `core/theme/theme_extensions.dart`, `StatusColors.of(context)` | `success`, `warning`, `danger` with their `on…` colours, light and dark. `warning` is a tinted background with its text colour. The warning badge uses it. |
+
 `CitusmailTheme` sets Material's own defaults (filled, outlined, text and
 icon buttons, inputs, menus, popup menus, dropdown menus, chips,
 dialogs, segmented buttons, switches) from the same tokens, so a Material
@@ -81,6 +86,12 @@ widget left anywhere still matches its shared counterpart.
 | `CitusSegmented<T>` | Two to four views of one list | A muted track with the chosen segment raised; `expand` to share the width. |
 | `CitusSeparator` | A hairline | Across or down, with an optional label ("or"). |
 | `CitusFocusRing` | A control of your own | The keyboard focus ring the components use. |
+| `showNotice`, `showUndo`, `undoSnackBar` | Every snack bar (`core/widgets/motion/undo_snack_bar.dart`) | `messenger.showNotice(text)` for a plain notice, `messenger.showUndo(content:, onUndo:)` for one with Undo and its countdown ring. Both hide the one on screen and go away by themselves. Do not build a `SnackBar` in a feature (the exceptions are `mail_shell.dart` and `sender_cleanup_page.dart`). |
+| `BusyIndicator` | A small spinner with a line of text | `core/widgets/busy_indicator.dart`; for in-page work such as signing in. Page and section loading use `SkeletonRows`. |
+| `SectionTitle` | The title above a group of rows | `core/widgets/section_title.dart`; one style for the found pages and the privacy report. |
+| `SkeletonRows` | A page or section while it loads | `core/widgets/skeleton_rows.dart`; in place of a spinner. |
+| `EmptyState` | A page or list with nothing in it | `core/widgets/empty_state.dart`: icon, title and a line of help. |
+| `CompactNotices` | Snack bars capped at 440dp and centred on windows 840dp or wider | `core/widgets/compact_notices.dart`; wraps the app in `app.dart`'s builder. |
 
 Switches stay Material's `Switch` / `SwitchListTile` (all 25 are list
 tiles in Settings); the theme gives them a lagoon track when on, a quiet

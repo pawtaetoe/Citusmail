@@ -132,9 +132,9 @@ END:VCALENDAR''')!;
           ParagraphBlock([
             TextRun('Manage ', link: _manage),
             TextRun('booking', link: _manage),
-            TextRun(' or '),
-            TextRun('call us', link: null),
-            LineBreak(),
+            const TextRun(' or '),
+            const TextRun('call us', link: null),
+            const LineBreak(),
             TextRun('Old link', link: _http),
           ]),
         ]),
@@ -331,7 +331,7 @@ END:VCALENDAR''')!;
     final now = DateTime.utc(2026, 11, 4, 12);
     final appointment = AppointmentFinder.find([
       AppointmentEmail(
-        messageId: MessageId(1),
+        messageId: const MessageId(1),
         sender: 'brightsmiledental.co.uk',
         senderName: 'Bright Smile Dental',
         subject: 'Appointment confirmation',

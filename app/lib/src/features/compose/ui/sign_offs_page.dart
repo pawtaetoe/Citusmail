@@ -12,6 +12,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
+import '../state/sign_off_book.dart';
 
 /// What the sign-off editor returns.
 typedef WrittenSignOff = ({
@@ -208,21 +209,14 @@ final class SignOffsPage extends StatefulWidget {
 }
 
 final class _SignOffsPageState extends State<SignOffsPage> {
-  SignOffRepository get _signOffs => widget.services.store.signOffs;
-
-  /// "Best regards," and the user's name, to start from.
-  String get _example {
-    final name = widget.services.store.accounts
-        .all()
-        .map((a) => a.displayName?.trim() ?? '')
-        .where((n) => n.isNotEmpty)
-        .firstOrNull;
-    return name == null ? 'Best regards,\n' : 'Best regards,\n$name';
-  }
+  late final _signOffs = SignOffBook(widget.services);
 
   Future<void> _add() async {
     final first = _signOffs.all().isEmpty;
-    final written = await SignOffEditor.show(context, example: _example);
+    final written = await SignOffEditor.show(
+      context,
+      example: _signOffs.example,
+    );
     if (written == null || !mounted) return;
     final added = _signOffs.add(
       name: written.name.isEmpty ? 'Sign-off' : written.name,
@@ -231,8 +225,8 @@ final class _SignOffsPageState extends State<SignOffsPage> {
     );
     // The first one becomes every account's default.
     if (first) {
-      for (final account in widget.services.store.accounts.all()) {
-        if (_signOffs.defaultsFor(account.email).newMail == null) {
+      for (final account in _signOffs.accounts) {
+        if (_signOffs.defaultsFor(account).newMail == null) {
           _setDefaults(
             account,
             (d) => SignOffDefaults(
@@ -262,7 +256,7 @@ final class _SignOffsPageState extends State<SignOffsPage> {
   }
 
   void _delete(SignOff signOff) {
-    _signOffs.remove(signOff.id);
+    _signOffs.remove(signOff);
     setState(() {});
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -295,10 +289,7 @@ final class _SignOffsPageState extends State<SignOffsPage> {
     Account account,
     SignOffDefaults Function(SignOffDefaults) change,
   ) {
-    _signOffs.setDefaults(
-      account.email,
-      change(_signOffs.defaultsFor(account.email)),
-    );
+    _signOffs.setDefaults(account, change(_signOffs.defaultsFor(account)));
     setState(() {});
   }
 
@@ -322,7 +313,7 @@ final class _SignOffsPageState extends State<SignOffsPage> {
         ),
       );
     }
-    final accounts = widget.services.store.accounts.all();
+    final accounts = _signOffs.accounts;
     return PageScaffold(
       title: 'Sign-offs',
       boundBody: true,
@@ -405,7 +396,7 @@ final class _SignOffsPageState extends State<SignOffsPage> {
                 _AccountDefaults(
                   account: account,
                   signOffs: list,
-                  defaults: _signOffs.defaultsFor(account.email),
+                  defaults: _signOffs.defaultsFor(account),
                   onChanged: (d) => _setDefaults(account, (_) => d),
                 ),
             ],

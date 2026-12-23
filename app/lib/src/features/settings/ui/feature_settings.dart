@@ -10,11 +10,14 @@ import 'package:mail_store/mail_store.dart';
 import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/screener_page.dart';
 import '../state/setting_id.dart';
+import '../state/settings_data.dart';
+import 'setting_group.dart';
 import 'settings_page.dart';
 
 // A feature's options, where the feature is: the same switches as in
@@ -44,11 +47,8 @@ abstract final class InstantMail {
     } on Object {
       services.settings.instantMail = !on;
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Android didn\'t allow instant mail right now.'),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showNotice('Android didn\'t allow instant mail right now.');
       }
       return !on;
     }
@@ -76,8 +76,8 @@ final class ScreenerSettings extends StatefulWidget {
 final class _ScreenerSettingsState extends State<ScreenerSettings> {
   @override
   Widget build(BuildContext context) {
-    final screener = widget.services.store.screener;
-    final decided = screener.all().length;
+    final data = SettingsData(widget.services);
+    final decided = data.screenedCount;
     final wrap = widget.wrap;
     void changed() {
       setState(() {});
@@ -100,14 +100,14 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
                   'already have mail from is let in. Codes and replies to you '
                   'always come straight in.',
             ),
-            value: screener.enabled,
+            value: data.screenerOn,
             onChanged: (on) {
-              on ? screener.enable() : screener.disable();
+              data.screenerOn = on;
               changed();
             },
           ),
         ),
-        if (screener.enabled)
+        if (data.screenerOn)
           wrap(
             SettingId.screenOutPlace,
             ListTile(
@@ -115,7 +115,7 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
               title: const Text('Screened-out mail goes to'),
               subtitle: const Text('Never deleted, never Junk'),
               trailing: CitusSelect<ScreenOutPlace>(
-                value: screener.outPlace,
+                value: data.screenOutPlace,
                 options: const [
                   CitusSelectOption(ScreenOutPlace.newsletters, 'Newsletters'),
                   CitusSelectOption(
@@ -125,7 +125,7 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
                   CitusSelectOption(ScreenOutPlace.archive, 'Archive'),
                 ],
                 onChanged: (place) {
-                  screener.outPlace = place;
+                  data.screenOutPlace = place;
                   changed();
                 },
               ),

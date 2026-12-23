@@ -8,8 +8,10 @@ import 'package:mail_view/mail_view.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
+import 'add_to_calendar.dart';
 import 'calendar_files.dart';
 import 'link_opener.dart';
 
@@ -82,7 +84,7 @@ final class InvitationCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surfaceContainerLow,
           border: Border.all(color: colors.outlineVariant),
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,7 +184,7 @@ final class InvitationCard extends StatelessWidget {
                   CitusButton(
                     variant: CitusButtonVariant.link,
                     icon: AppIcons.openInCalendar,
-                    onPressed: () => _openInCalendar(context),
+                    onPressed: () => addToCalendar(context, invite),
                     child: Text(
                       cancelled
                           ? 'Remove in calendar app'
@@ -250,8 +252,7 @@ final class InvitationCard extends StatelessWidget {
   void _answer(BuildContext context, CalendarAnswer answer, {String? note}) {
     final problem = controller.answerInvitation(reader, answer, note: note);
     if (problem != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(problem)));
+      ScaffoldMessenger.of(context).showNotice(problem);
     }
   }
 
@@ -265,35 +266,13 @@ final class InvitationCard extends StatelessWidget {
     _answer(context, result.$1, note: result.$2);
   }
 
-  Future<void> _openInCalendar(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (await CalendarFiles.open(invite)) return;
-    // No calendar app took it: keep the file where the user can find it.
-    try {
-      final file = await CalendarFiles.save(invite);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'No calendar app opened it, so it was saved to ${file.path}',
-          ),
-        ),
-      );
-    } on Object {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t open or save the event.')),
-      );
-    }
-  }
-
   Future<void> _save(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final file = await CalendarFiles.save(invite);
-      messenger.showSnackBar(SnackBar(content: Text('Saved to ${file.path}')));
+      messenger.showNotice('Saved to ${file.path}');
     } on Object {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t save the event.')),
-      );
+      messenger.showNotice('Couldn\'t save the event.');
     }
   }
 }

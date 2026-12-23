@@ -285,7 +285,7 @@ final class CitusSelectTrigger extends StatelessWidget {
     final field = variant == CitusSelectVariant.field;
     final enabled = onPressed != null;
     final text = size == CitusSize.sm
-        ? theme.textTheme.bodyMedium?.copyWith(fontSize: 13.5)
+        ? theme.textTheme.bodyMedium
         : theme.textTheme.bodyMedium;
     final faded = enabled ? 1.0 : 0.5;
     final iconSize = tokens.iconSize(size);

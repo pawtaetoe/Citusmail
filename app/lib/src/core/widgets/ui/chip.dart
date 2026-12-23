@@ -109,7 +109,6 @@ final class CitusChip extends StatelessWidget {
                   child: DefaultTextStyle.merge(
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w500,
-                      fontSize: 13.5,
                       color: foreground,
                     ),
                     maxLines: 1,
@@ -149,12 +148,12 @@ final class _Remove extends StatelessWidget {
       child: Tooltip(
         message: tooltip ?? 'Remove',
         child: CitusFocusRing(
-          radius: 4,
+          radius: CitusTokens.radiusMark,
           child: InkResponse(
             onTap: onPressed,
             radius: size / 2,
             highlightShape: BoxShape.rectangle,
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
             hoverColor: tokens.hover,
             child: SizedBox.square(
               dimension: size,

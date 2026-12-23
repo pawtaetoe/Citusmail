@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_ai/mail_ai.dart';
 
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../state/ai_reader_mail.dart';
@@ -126,9 +126,10 @@ final class TranslateBar extends StatelessWidget {
                 onPressed: translate,
                 child: Text('Translate to $into'),
               ),
-              IconButton(
+              CitusButton.icon(
                 tooltip: 'Not now',
-                icon: const Icon(AppIcons.close, size: 18),
+                icon: AppIcons.close,
+                size: CitusSize.sm,
                 onPressed: () => translations.dismiss(id),
               ),
             ],
@@ -171,9 +172,10 @@ final class TranslateBar extends StatelessWidget {
                 onPressed: translate,
                 child: const Text('Try again'),
               ),
-              IconButton(
+              CitusButton.icon(
                 tooltip: 'Close',
-                icon: const Icon(AppIcons.close, size: 18),
+                icon: AppIcons.close,
+                size: CitusSize.sm,
                 onPressed: () => translations.showOriginal(id),
               ),
             ],
@@ -206,7 +208,7 @@ final class _Bar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,9 +297,14 @@ final class TranslatedBody extends StatelessWidget {
           padding: padding,
           sliver: SliverToBoxAdapter(
             child: text.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
+                ? const SizedBox(
+                    height: 120,
+                    child: SkeletonRows(
+                      count: 2,
+                      avatar: false,
+                      label: 'Translating…',
+                      padding: EdgeInsets.zero,
+                    ),
                   )
                 : Text(
                     text,

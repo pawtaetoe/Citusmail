@@ -5,7 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_icons.dart';
-import '../theme/citusmail_theme.dart';
+import 'ui/ui.dart';
 
 /// A quiet note above a list: what its rows need or where they are kept.
 final class ListNote extends StatelessWidget {
@@ -21,7 +21,7 @@ final class ListNote extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/app.dart' show appName;
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 import 'qr_code.dart';
 
 /// Builds the scanner: calls [onCode] with the text of each QR code it
@@ -130,7 +130,7 @@ final class _CameraQrScannerState extends State<CameraQrScanner> {
       return const Center(child: CircularProgressIndicator());
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(CitusmailTheme.radiusLarge),
+      borderRadius: BorderRadius.circular(CitusTokens.radiusSheet),
       child: CameraPreview(camera),
     );
   }

@@ -244,7 +244,7 @@ final class FollowUpTile extends StatelessWidget {
         child: Material(
           key: ValueKey('follow-up-${_f.messageId}'),
           color: open ? ListColors.of(context).selected : Colors.transparent,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: message == null ? null : () => controller.open(message),
@@ -320,10 +320,9 @@ final class FollowUpTile extends StatelessWidget {
                       child: const Text('Done'),
                     )
                   else
-                    IconButton(
+                    CitusButton.icon(
                       tooltip: 'Cancel reminder',
-                      icon: const Icon(AppIcons.close),
-                      color: muted,
+                      icon: AppIcons.close,
                       onPressed: () => controller.endFollowUp(_f),
                     ),
                   CitusMenuButton(
@@ -378,12 +377,13 @@ final class NoReplyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final colors = FollowUpColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
         color: colors.badge,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusMark),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -392,8 +392,10 @@ final class NoReplyBadge extends StatelessWidget {
           const SizedBox(width: 3),
           Text(
             'No reply yet',
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: colors.onBadge, fontWeight: FontWeight.w600),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.onBadge,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

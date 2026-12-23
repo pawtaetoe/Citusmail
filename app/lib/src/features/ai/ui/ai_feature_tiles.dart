@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_ai/mail_ai.dart';
 
 import '../../../services/ai_assistant.dart';
-import '../../settings/ui/settings_page.dart' show SettingExplained;
+import '../../settings/ui/setting_group.dart' show SettingExplained;
 import 'ai_sorting_tile.dart';
 
 /// Builds a feature's tile for Settings.

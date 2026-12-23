@@ -6,7 +6,9 @@ import 'package:citusmail/src/core/theme/appearance.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/discover/ui/discover_page.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
+import 'package:citusmail/src/features/settings/ui/advanced_settings_page.dart';
 import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
+import 'package:citusmail/src/features/settings/ui/settings_nav.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +31,7 @@ void main() {
     expect(SettingId.parse('aiSorting'), isNull);
     expect(SettingId.parse('@discover'), isNull);
     expect(SettingId.aiFeature('sorting'), SettingId.aiSorting);
-    expect(SettingId.account(AccountId(7)).id, 'account-7');
+    expect(SettingId.account(const AccountId(7)).id, 'account-7');
   });
 
   group('the search', () {

@@ -8,8 +8,8 @@ import 'package:mail_store/mail_store.dart';
 import '../../../app/app.dart' show appName;
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/motion.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -113,11 +113,10 @@ abstract final class AiTidySheet {
           ? 'The first ${TidyCandidates.cap} of the emails you selected'
           : (n == 1 ? 'The email you selected' : 'The $n emails you selected');
     }
-    final store = controller.services.store;
     final where = switch (controller.location.value) {
       InboxLocation() => 'Inbox',
       SectionLocation(:final section) => MailText.section(section),
-      FolderLocation(:final mailboxId) => switch (store.mailboxes.byId(
+      FolderLocation(:final mailboxId) => switch (controller.mailboxById(
         mailboxId,
       )) {
         final box? => MailText.folder(box),
