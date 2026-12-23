@@ -66,7 +66,9 @@ enum _Outcome { completed, failed, deferred, later }
 /// Message-ID is already in the target folder. A message SMTP accepted is
 /// marked so before anything else, and never sent again: if its copy
 /// can't be saved to Sent, only that is tried again, for as long as it
-/// takes ([saveCopyAgainAfter]), and it never counts as a failed send.
+/// takes ([saveCopyAgainAfter]), and it never counts as a failed send. A
+/// draft the server refuses is tried on in the same way: its text is only
+/// in the queue.
 ///
 /// One replay of an account runs at a time: a sync's [replay] does nothing
 /// while the user's [replayForUser] runs, and stops before its next entry
@@ -81,8 +83,9 @@ final class OutboxReplayer {
   /// After this many failed tries an entry is given up.
   final int maxAttempts;
 
-  /// How often the copy of a sent message is tried after [maxAttempts]
-  /// (the mailbox is full, say): rarely, for each try uploads it.
+  /// How often the copy of a sent message, or a draft, is tried after
+  /// [maxAttempts] (the mailbox is full, say): rarely, for each try uploads
+  /// it.
   static const saveCopyAgainAfter = Duration(days: 1);
 
   /// The replay under way, per account.
@@ -313,7 +316,12 @@ final class OutboxReplayer {
         );
         return _Outcome.deferred;
       }
-      if (_isPermanent(e) || lastTry) {
+      final giveUp = _isPermanent(e) || lastTry;
+      if (giveUp && _isDraft(entry.action)) {
+        _retryLater(entry, e.message, after: saveCopyAgainAfter);
+        return _Outcome.deferred;
+      }
+      if (giveUp) {
         _store.outbox.markFailed(entry.id, e.message);
         return _Outcome.failed;
       }
@@ -364,6 +372,11 @@ final class OutboxReplayer {
   /// Whether [entry]'s message has been delivered to the SMTP server.
   static bool _isSent(OutboxEntry? entry) => switch (entry?.action) {
     SendAction(:final smtpAccepted) => smtpAccepted,
+    _ => false,
+  };
+
+  static bool _isDraft(OutboxAction action) => switch (action) {
+    AppendAction(:final flags) => flags.contains(r'\Draft'),
     _ => false,
   };
 

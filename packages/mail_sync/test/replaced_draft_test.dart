@@ -133,15 +133,25 @@ void main() {
     expect(cached(), [1, 3]);
   });
 
-  test('not saved (mailbox full): the old copy stays', () async {
+  test('not saved (mailbox full): the old copy stays, and the new one is '
+      'tried until it is saved, rarely', () async {
     servers.refuseAppend = 'OVERQUOTA';
     DraftStore(store).close(opened().copyWith(body: 'Saturday?'));
     for (var day = 0; day < 6; day++) {
       await replay(after: Duration(days: day));
     }
-    expect(store.outbox.all(account.id).single.state, OutboxState.failed);
+    expect(store.outbox.all(account.id).single.state, OutboxState.pending);
     expect(deletions(), isEmpty);
     expect(cached(), [1, 2, 3]);
+
+    final refused = servers.appendsRefused;
+    await replay(after: const Duration(hours: 23));
+    expect(servers.appendsRefused, refused, reason: 'once a day');
+
+    servers.refuseAppend = null;
+    expect((await replay(after: const Duration(days: 2))).completed, 1);
+    expect(servers.folders['Drafts'], hasLength(4));
+    expect(deletions(), removesOnlyTheSecond);
   });
 
   group('with a Message-ID', () {
