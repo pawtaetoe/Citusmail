@@ -30,6 +30,7 @@ import '../../reader/ui/reader_pane.dart';
 import '../state/foreground_sync.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
+import '../state/unsent_mail.dart';
 import 'message_list_pane.dart';
 import 'phone_home.dart';
 import 'sidebar.dart';
@@ -327,12 +328,14 @@ final class _MailShellState extends State<MailShell> {
   }
 
   Future<void> _removeAccount(Account account) async {
+    final lost = UnsentMail.of(widget.services.store, account.id).description;
     final confirmed = await confirmDialog(
       context,
       title: 'Remove ${account.email}?',
       message:
           'Its mail is removed from this device and its password from the keychain. '
-          'Nothing is deleted on the server.',
+          'Nothing is deleted on the server.'
+          '${lost == null ? '' : '\n\nOnly on this device, and will be lost: $lost.'}',
       confirm: 'Remove',
     );
     if (confirmed != true) return;

@@ -6,6 +6,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../database/mail_database.dart';
+import 'owned_settings.dart';
 import 'setting.dart';
 import 'settings_repository.dart';
 
@@ -160,7 +161,7 @@ final class ReceiptRepository {
   /// One account's links, as a JSON object: [_linkKey] to report id.
   static JsonSetting<Map<String, int>> _linksFor(AccountId accountId) =>
       JsonSetting(
-        'receipts.reports.${accountId.value}',
+        OwnedSettings.ofAccount('receipts.reports', accountId),
         fallback: const {},
         fromJson: _linksFromJson,
         toJson: _linksToJson,

@@ -123,4 +123,34 @@ void main() {
     expect(claimed.messages, hasLength(NewMailTracker.maxMessages));
     expect(claimed.messages.last.subject, 'm30', reason: 'the newest are kept');
   });
+
+  test('an account added after another was removed announces no old mail', () {
+    final tracker = NewMailTracker(store);
+    arrive(1);
+    tracker.claim(account.id);
+    store.accounts.remove(account.id);
+
+    account = store.accounts.add(
+      NewAccount(
+        email: 'bob@citusmail.test',
+        username: 'bob',
+        imap: account.imap,
+        smtp: account.smtp,
+      ),
+    );
+    inbox = store.mailboxes.replaceAll(account.id, [
+      ImapMailboxInfo(
+        encodedName: 'INBOX',
+        delimiter: '/',
+        attributes: const {},
+      ),
+    ]).single;
+    store.mailboxes.saveSyncState(
+      inbox.id,
+      const MailboxSyncState(uidValidity: 7),
+    );
+    arrive(2);
+    arrive(3);
+    expect(tracker.claim(account.id).isEmpty, isTrue);
+  });
 }

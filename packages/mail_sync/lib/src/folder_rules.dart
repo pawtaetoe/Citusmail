@@ -154,7 +154,9 @@ final class InboxPass {
     String fingerprint, {
     bool everything = false,
   }) {
-    final setting = StringSetting('scan.$kind.${inbox.id.value}');
+    final setting = StringSetting(
+      OwnedSettings.ofMailbox('scan.$kind', inbox.id),
+    );
     final prefix = '${inbox.syncState.uidValidity}:$fingerprint:';
     final mark = setting.readOrNull(store.settings);
     final seen = mark != null && mark.startsWith(prefix)
