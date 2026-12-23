@@ -84,6 +84,7 @@ final class Account {
     required this.createdAt,
     this.displayName,
     this.oauthProvider,
+    this.needsSignIn = false,
   });
 
   final AccountId id;
@@ -100,6 +101,10 @@ final class Account {
   final String? oauthProvider;
 
   bool get usesOAuth => oauthProvider != null;
+
+  /// Came from another device by sync, so this device has no password or
+  /// token for it yet: it must not sync until the user signs in here.
+  final bool needsSignIn;
 
   /// Name of this account's keychain entry: its password, or its OAuth
   /// tokens.

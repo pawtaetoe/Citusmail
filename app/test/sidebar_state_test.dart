@@ -35,7 +35,7 @@ void main() {
       final a = _box('A');
       final child = _box('A/child');
       final result = sidebarFolders([b, trash, child, a, sent]);
-      expect(result.map((e) => e.$1.name), [
+      expect(result.map((e) => e.$1?.name), [
         'Sent Items',
         'Trash',
         'A',
@@ -59,7 +59,7 @@ void main() {
         _box('Parent', selectable: false),
         _box('Parent/Kid'),
       ]);
-      expect(result.map((e) => e.$1.name), ['Parent', 'Parent/Kid']);
+      expect(result.map((e) => e.$1?.name), ['Parent', 'Parent/Kid']);
     });
   });
 

@@ -2,7 +2,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/accounts/state/cancellable_sign_in.dart';
 import 'package:citusmail/src/features/accounts/state/gmail_guide.dart';
 import 'package:citusmail/src/features/accounts/state/reconnect.dart';
 import 'package:citusmail/src/features/accounts/ui/reconnect_dialog.dart';
@@ -60,6 +63,10 @@ final class _Fake {
   final signedInWith = <OAuthProvider>[];
   final saved = <(AccountId, String)>[];
 
+  /// When set, the browser answers only when the test completes it.
+  Completer<OAuthTokens>? browser;
+  var browserStopped = 0;
+
   late final reconnector = Reconnector(
     googleSignIn: googleSignIn,
     verify: (settings, password) async {
@@ -73,12 +80,14 @@ final class _Fake {
     oauthSignIn: (provider, email) async {
       signedInWith.add(provider);
       if (signInError case final e?) throw e;
+      if (browser case final b?) return b.future;
       return OAuthTokens(
         accessToken: 'AT-new',
         refreshToken: 'RT-new',
         expiresAt: DateTime.utc(2030),
       );
     },
+    cancelOAuthSignIn: () => browserStopped++,
     readSecret: (key) async => secrets[key],
     save: (account, secret) async => saved.add((account.id, secret)),
     ownClient: (id) async => own,
@@ -175,6 +184,79 @@ void main() {
       );
       expect(other.saved, isEmpty);
     });
+
+    test('stopped while the browser is open: the browser\'s late answer '
+        'is ignored, nothing saved', () async {
+      final f = _Fake(own: own)..browser = Completer();
+      final signingIn = f.reconnector.signInAgain(
+        _account(oauthProvider: 'google'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      f.reconnector.cancelSignIn();
+      expect(f.browserStopped, 1);
+      f.browser!.complete(
+        OAuthTokens(accessToken: 'AT-late', expiresAt: DateTime.utc(2030)),
+      );
+      await expectLater(signingIn, throwsA(isA<SignInCancelled>()));
+      expect(f.verified, isEmpty);
+      expect(f.saved, isEmpty);
+    });
+
+    for (final (how, stop) in [
+      ('Cancel', (WidgetTester tester) => tester.tap(find.text('Cancel'))),
+      ('Back', (WidgetTester tester) => tester.binding.handlePopRoute()),
+    ]) {
+      testWidgets('$how while the browser is open stops the sign-in and '
+          'stays in the dialog', (tester) async {
+        final f = _Fake(own: own)..browser = Completer();
+        bool? fixed;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: _OpenButton(
+                  onPressed: () async => fixed = await ReconnectDialog.show(
+                    context,
+                    _account(oauthProvider: 'google'),
+                    f.reconnector,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continue with Google'));
+        await tester.pump();
+        expect(
+          find.text('Waiting for the sign-in in your browser…'),
+          findsOneWidget,
+        );
+
+        await stop(tester);
+        await tester.pump();
+        expect(f.browserStopped, 1);
+        expect(find.text('Sign in again'), findsOneWidget);
+        expect(
+          find.text('Waiting for the sign-in in your browser…'),
+          findsNothing,
+        );
+        f.browser!.complete(
+          OAuthTokens(accessToken: 'AT-late', expiresAt: DateTime.utc(2030)),
+        );
+        await tester.pumpAndSettle();
+        expect(f.saved, isEmpty);
+        expect(fixed, isNull, reason: 'still open');
+
+        // Signing in again works, and closes it.
+        f.browser = null;
+        await tester.tap(find.text('Continue with Google'));
+        await tester.pumpAndSettle();
+        expect(f.saved, hasLength(1));
+        expect(fixed, isTrue);
+      });
+    }
 
     test('the account\'s own settings are what gets checked', () {
       final settings = Reconnector.settingsOf(

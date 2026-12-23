@@ -120,7 +120,7 @@ abstract final class BookingText {
     // Arriving the next day: "+1", as timetables write it.
     final days = info.end == null || info.start == null
         ? 0
-        : info.end!.day.difference(b.start.day).inDays;
+        : DueDates.daysBetween(b.start.day, info.end!.day);
     final nextDay = days > 0 ? ' +$days' : '';
     return switch (info) {
       FlightReservationInfo(:final flightNumber) => [
@@ -152,12 +152,12 @@ abstract final class BookingText {
   }
 
   static String _nights(DateTime from, DateTime to) {
-    final n = to.difference(from).inDays;
+    final n = DueDates.daysBetween(from, to);
     return n == 1 ? '1 night' : '$n nights';
   }
 
   static String _days(DateTime from, DateTime to) {
-    final n = to.difference(from).inDays;
+    final n = DueDates.daysBetween(from, to);
     return n <= 1 ? '1 day' : '$n days';
   }
 }

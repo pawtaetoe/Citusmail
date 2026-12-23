@@ -13,17 +13,23 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import '../app/app.dart' show appName;
+import '../background/background_notice_actions.dart';
 import '../features/organise/state/follow_up_times.dart';
 import '../features/security/state/app_lock.dart';
 import 'app_settings.dart';
 import 'mail_notices.dart';
+import 'notice_actions.dart';
 import 'reminders.dart';
+import 'shown_notices.dart';
 
 /// Shows new-mail notifications through the system: one per message with
-/// the sender, the subject and a short preview, and a Copy code button for
-/// verification codes. On Android they are bundled per account under a
+/// the sender, the subject and a short preview, a Copy code button for
+/// verification codes, and Archive, Mark as read and Delete buttons
+/// ([NoticeAction]). On Android they are bundled per account under a
 /// summary, and the lock screen shows only that there is new mail; with
 /// the app lock on, nothing but that there is new mail is shown anywhere.
+/// A notification goes once its mail is read, moved or deleted
+/// ([withdrawHandled]).
 final class MailNotifier {
   MailNotifier._(this._plugin, this._layout);
 
@@ -42,9 +48,13 @@ final class MailNotifier {
   static const _windowsGuid = 'f3792bc8-af63-47a7-914b-a8425569fc47';
 
   /// Starts the notification system. [onOpen] gets the stored message id
-  /// when a notification is tapped while the app runs.
+  /// when a notification is tapped while the app runs; [onAction] gets a
+  /// mail button pressed on Linux and Windows, and on Android while the
+  /// app's engine syncs (Android runs buttons in the background,
+  /// [notificationActionInBackground], which hands them over).
   static Future<MailNotifier?> create({
     void Function(MessageId messageId)? onOpen,
+    Future<void> Function(NoticeAction action, MessageId messageId)? onAction,
   }) async {
     if (!(Platform.isAndroid || Platform.isLinux || Platform.isWindows)) {
       return null;
@@ -75,18 +85,32 @@ final class MailNotifier {
             debugPrint('copy code: ${e.runtimeType}');
             return;
           }
+          final button = NoticeAction.parse(response.actionId);
+          if (button != null) {
+            try {
+              await onAction?.call(button.action, button.messageId);
+              await plugin.cancel(id: MailNotices.idFor(button.messageId));
+            } on Object catch (e) {
+              debugPrint('notification action: ${e.runtimeType}');
+            }
+            return;
+          }
           final id = MailNotices.messageIdOf(response.payload);
           if (id != null) onOpen?.call(id);
         },
-        // Android: Copy code runs in a background engine, without opening
+        // Android: buttons run in a background engine, without opening
         // the app.
-        onDidReceiveBackgroundNotificationResponse: copyCodeInBackground,
+        onDidReceiveBackgroundNotificationResponse:
+            notificationActionInBackground,
       );
     } on Object catch (e) {
       // No notification service (e.g. a minimal Linux desktop): mail still
       // works, just without notifications.
       debugPrint('notifications unavailable: ${e.runtimeType}');
       return null;
+    }
+    if (Platform.isAndroid && onAction != null) {
+      AppNoticeActions.handleWith(onAction);
     }
     await openLaunchedFrom(plugin, onOpen);
     return MailNotifier._(
@@ -113,8 +137,11 @@ final class MailNotifier {
     }
     final response = details?.notificationResponse;
     if (details == null || !details.didNotificationLaunchApp) return;
-    // Copy code never opens the app.
-    if (CopyCodeAction.parse(response?.actionId) != null) return;
+    // Buttons never open the app.
+    if (CopyCodeAction.parse(response?.actionId) != null ||
+        NoticeAction.parse(response?.actionId) != null) {
+      return;
+    }
     final id = MailNotices.messageIdOf(response?.payload);
     if (id != null) onOpen(id);
   }
@@ -129,21 +156,105 @@ final class MailNotifier {
       true;
 
   /// Announces [mail] of [account] as the settings in [store] say: with
-  /// previews or not, and only "New mail" while the app lock is on.
-  Future<void> announce(MailStore store, Account account, NewMail mail) => show(
-    account,
-    mail,
-    hideContent: AppLock.isEnabledIn(store),
-    previews: AppSettings(store).notificationPreviews,
-  );
+  /// previews or not, and only "New mail" while the app lock is on. Notes
+  /// what it posted ([ShownNotices]), to take it down later.
+  Future<void> announce(MailStore store, Account account, NewMail mail) async {
+    final hide = AppLock.isEnabledIn(store);
+    final posted = await show(
+      account,
+      mail,
+      hideContent: hide,
+      previews: AppSettings(store).notificationPreviews,
+      actions: NoticeAction.availableIn(store, account.id),
+    );
+    if (posted.isEmpty) return;
+    ShownNotices(store).add(
+      account.id,
+      // With "And N more", also the mail it counts.
+      [
+        for (final m in mail.messages)
+          if (!MailNotices.quiet(m)) m.id,
+      ],
+      summary: !posted.any((n) => n.isSummary)
+          ? ShownSummary.none
+          : hide
+          ? ShownSummary.locked
+          : ShownSummary.list,
+    );
+  }
+
+  /// Takes down every notification of [accountId] and lets go of what was
+  /// noted about them: the account is being removed, so it never syncs
+  /// again to take them down itself.
+  Future<void> forgetAccount(MailStore store, AccountId accountId) async {
+    try {
+      for (final id in ShownNotices(store).forget(accountId)) {
+        await _plugin.cancel(id: MailNotices.idFor(id));
+      }
+      await _plugin.cancel(id: MailNotices.summaryId(accountId));
+    } on Object catch (e) {
+      debugPrint('forget notifications: ${e.runtimeType}');
+    }
+  }
+
+  /// Takes down the notifications of [accountId]'s mail handled since it
+  /// was announced: read, archived, deleted, moved or snoozed, here or on
+  /// another device. The summary goes with the last of them; on Android,
+  /// until then it is updated quietly. Cheap when nothing is up (one
+  /// small read), so it runs on every sync.
+  Future<void> withdrawHandled(MailStore store, AccountId accountId) async {
+    final HandledNotices? done;
+    try {
+      done = ShownNotices(store).settle(accountId);
+    } on Object catch (e) {
+      debugPrint('withdraw notifications: ${e.runtimeType}');
+      return;
+    }
+    if (done == null) return;
+    for (final id in done.handled) {
+      await _plugin.cancel(id: MailNotices.idFor(id));
+    }
+    if (done.summary == ShownSummary.none) return;
+    final summaryId = MailNotices.summaryId(accountId);
+    if (done.remaining.isEmpty) {
+      await _plugin.cancel(id: summaryId);
+      return;
+    }
+    // Desktop: "And N more" stays until none is left. Android: cancelling
+    // a summary would also take down the mail still in its group.
+    final account = store.accounts.byId(accountId);
+    if (_layout != NoticeLayout.grouped || account == null) return;
+    final remaining = NewMail(
+      accountId,
+      done.remaining,
+      total: done.remaining.length,
+    );
+    final notice =
+        done.summary == ShownSummary.locked || AppLock.isEnabledIn(store)
+        ? MailNotices.locked(accountId, remaining.total)
+        : MailNotices.summary(
+            account,
+            remaining,
+            previews: AppSettings(store).notificationPreviews,
+          );
+    await _plugin.show(
+      id: notice.id,
+      title: notice.title,
+      body: notice.body,
+      notificationDetails: detailsFor(account, notice, silent: true),
+      payload: notice.payload,
+    );
+  }
 
   /// Announces [mail] of [account] (see [MailNotices.build]). With
   /// [hideContent] (the app lock is on), only that there is new mail.
-  Future<void> show(
+  /// Each message gets the buttons of [actions]. Returns what it posted.
+  Future<List<MailNotice>> show(
     Account account,
     NewMail mail, {
     bool hideContent = false,
     bool previews = true,
+    List<NoticeAction> actions = const [],
   }) async {
     final notices = MailNotices.build(
       account,
@@ -162,10 +273,12 @@ final class MailNotifier {
           account,
           notice,
           bundled: summarized && !notice.isSummary,
+          actions: actions,
         ),
         payload: notice.payload,
       );
     }
+    return notices;
   }
 
   /// Announces snoozed mail that came back, one notification each, as
@@ -176,6 +289,7 @@ final class MailNotifier {
   ) async {
     final hide = AppLock.isEnabledIn(store);
     final previews = AppSettings(store).notificationPreviews;
+    final shown = <AccountId, List<MessageId>>{};
     for (final woken in back.messages) {
       final account = store.accounts.byId(woken.message.accountId);
       if (account == null) continue;
@@ -188,9 +302,17 @@ final class MailNotifier {
         id: notice.id,
         title: notice.title,
         body: _layout == NoticeLayout.grouped ? notice.body : notice.text,
-        notificationDetails: detailsFor(account, notice),
+        notificationDetails: detailsFor(
+          account,
+          notice,
+          actions: NoticeAction.availableIn(store, account.id),
+        ),
         payload: notice.payload,
       );
+      (shown[account.id] ??= []).add(woken.message.id);
+    }
+    for (final MapEntry(key: accountId, value: ids) in shown.entries) {
+      ShownNotices(store).add(accountId, ids);
     }
   }
 
@@ -227,44 +349,51 @@ final class MailNotifier {
 
   static const _reminderSummaryId = 0x2FFFFFFF;
 
-  /// Tells the user, quietly and once, about each message scheduled with
-  /// "Send later" that could not be sent (it waits in the Outbox, with
-  /// Try again). With the app lock on, only that one was not sent.
+  /// Tells the user, quietly and once, about each message that could not
+  /// be sent (it waits in the Outbox, with Try again and Edit). With the
+  /// app lock on, only that one was not sent.
   Future<void> announceFailedSends(MailStore store) async {
-    final List<ScheduledSend> failed;
+    final List<OutboxEntry> failed;
     try {
-      failed = ScheduledSends(store, Sender(store)).claimFailures();
+      failed = FailedSends(store).claim();
     } on Object catch (e) {
-      debugPrint('send later: ${e.runtimeType}');
+      debugPrint('failed sends: ${e.runtimeType}');
       return;
     }
     final hide = AppLock.isEnabledIn(store);
-    for (final s in failed) {
-      final data = s.entry.data;
-      final subject = data == null
-          ? null
-          : const MimeParser().parse(data).subject?.trim();
+    for (final entry in failed) {
+      final scheduled = ScheduledSend.of(entry) != null;
       await _plugin.show(
-        id: _failedSendBase | (s.entry.id & 0x0FFFFFFF),
-        title: 'A scheduled email wasn\'t sent',
+        id: _failedSendBase | (entry.id & 0x0FFFFFFF),
+        title: scheduled
+            ? 'A scheduled email wasn\'t sent'
+            : 'An email wasn\'t sent',
         body: hide
             ? 'Unlock $_appName to see it in the Outbox.'
-            : '“${subject == null || subject.isEmpty ? '(no subject)' : subject}” '
-                  'is in your Outbox. Open it to try again.',
+            : '“${failedSubject(entry)}” is in your Outbox. '
+                  'Open it to try again or edit it.',
         notificationDetails: _failedSendDetails,
       );
     }
   }
 
-  /// Notification ids of failed scheduled sends, apart from mail's.
+  /// The subject of a message that was not sent, for telling the user.
+  static String failedSubject(OutboxEntry entry) {
+    final data = entry.data;
+    final subject = data == null
+        ? null
+        : const MimeParser().parse(data).subject?.trim();
+    return subject == null || subject.isEmpty ? '(no subject)' : subject;
+  }
+
+  /// Notification ids of failed sends, apart from mail's.
   static const _failedSendBase = 0x30000000;
 
   static const _failedSendDetails = NotificationDetails(
     android: AndroidNotificationDetails(
       'send_failures',
-      'Scheduled emails not sent',
-      channelDescription:
-          'A message scheduled with Send later could not be sent',
+      'Emails not sent',
+      channelDescription: 'A message could not be sent',
       // Quiet: no sound, no pop-up.
       importance: Importance.low,
       priority: Priority.low,
@@ -300,6 +429,23 @@ final class MailNotifier {
         notificationDetails: _followUpDetails,
         payload: n.payload,
       );
+    }
+  }
+
+  /// After a background sync: sent mail that got no reply in time comes
+  /// back in the inbox, announced by [notifier]. Without one
+  /// (notifications off) it is claimed all the same, so turning
+  /// notifications on later does not post every one at once.
+  static Future<void> followUpsDue(
+    MailStore store,
+    MailNotifier? notifier, {
+    DateTime? now,
+  }) async {
+    FollowUpReminders(store).check(now: now);
+    if (notifier != null) {
+      await notifier.announceFollowUps(store, now: now);
+    } else {
+      FollowUpReminders(store).claimUnnotified();
     }
   }
 
@@ -394,14 +540,24 @@ final class MailNotifier {
   );
 
   /// How [notice] looks on each system. When [bundled], its summary makes
-  /// the sound (Android), not each message.
+  /// the sound (Android), not each message. A message's notice gets Copy
+  /// code (with a code), then the buttons of [actions], at most three.
+  /// [silent] for an update (Android): no sound, no pop-up.
   @visibleForTesting
   static NotificationDetails detailsFor(
     Account account,
     MailNotice notice, {
     bool bundled = false,
+    List<NoticeAction> actions = const [],
+    bool silent = false,
   }) {
+    final messageId = notice.messageId;
     final copyAction = notice.copyActionId;
+    final buttons = [
+      if (copyAction != null) (id: copyAction, label: CopyCodeAction.label),
+      if (messageId != null && !notice.isSummary)
+        for (final a in actions) (id: a.idFor(messageId), label: a.label),
+    ].take(_maxButtons);
     return NotificationDetails(
       android: AndroidNotificationDetails(
         _channelId,
@@ -418,6 +574,7 @@ final class MailNotifier {
         groupAlertBehavior: bundled
             ? GroupAlertBehavior.summary
             : GroupAlertBehavior.all,
+        silent: silent,
         subText: account.email,
         when: notice.receivedAt?.millisecondsSinceEpoch,
         showWhen: notice.receivedAt != null,
@@ -431,11 +588,11 @@ final class MailNotifier {
             ? BigTextStyleInformation(notice.text, contentTitle: notice.title)
             : null,
         actions: [
-          if (copyAction != null)
+          for (final b in buttons)
             AndroidNotificationAction(
-              copyAction,
-              CopyCodeAction.label,
-              // Copies in the background: the app does not open.
+              b.id,
+              b.label,
+              // Runs in the background: the app does not open.
               showsUserInterface: false,
               cancelNotification: true,
             ),
@@ -444,22 +601,22 @@ final class MailNotifier {
       linux: LinuxNotificationDetails(
         category: LinuxNotificationCategory.emailArrived,
         actions: [
-          if (copyAction != null)
-            LinuxNotificationAction(
-              key: copyAction,
-              label: CopyCodeAction.label,
-            ),
+          for (final b in buttons)
+            LinuxNotificationAction(key: b.id, label: b.label),
         ],
       ),
       windows: WindowsNotificationDetails(
         timestamp: notice.receivedAt,
         actions: [
-          if (copyAction != null)
-            WindowsAction(content: CopyCodeAction.label, arguments: copyAction),
+          for (final b in buttons)
+            WindowsAction(content: b.label, arguments: b.id),
         ],
       ),
     );
   }
+
+  /// Android shows at most three buttons.
+  static const _maxButtons = 3;
 
   static Future<void> _copy(String code) => BackgroundClipboard.copy(
     code,
@@ -469,18 +626,31 @@ final class MailNotifier {
   );
 }
 
-/// Android: a Copy code button pressed (in a background engine Android
-/// starts for it, also while the app is closed). Copies the code; the
-/// plugin has already removed the notification. Nothing else changes.
+/// Android: a button pressed (in a background engine Android starts for
+/// it, also while the app is closed); the plugin has already removed the
+/// notification. Copy code copies the code; Archive, Mark as read and
+/// Delete act on the message ([BackgroundNoticeActions]).
 @pragma('vm:entry-point')
-Future<void> copyCodeInBackground(NotificationResponse response) async {
+Future<void> notificationActionInBackground(
+  NotificationResponse response,
+) async {
   try {
-    await CopyCodeAction.handle(
+    final copied = await CopyCodeAction.handle(
       response.actionId,
       response.payload,
       copy: MailNotifier._copy,
     );
+    if (copied) return;
+    final button = NoticeAction.parse(response.actionId);
+    if (button == null) return;
+    await BackgroundNoticeActions.run(
+      button.action,
+      button.messageId,
+      // The summary goes with the last message, or shows one fewer.
+      done: (store, accountId) async =>
+          (await MailNotifier.create())?.withdrawHandled(store, accountId),
+    );
   } on Object catch (e) {
-    debugPrint('copy code: ${e.runtimeType}');
+    debugPrint('notification action: ${e.runtimeType}');
   }
 }

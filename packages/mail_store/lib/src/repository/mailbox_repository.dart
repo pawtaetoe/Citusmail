@@ -43,7 +43,8 @@ final class MailboxRepository {
   }
 
   /// The folder with a special use (Sent, Trash, Junk...). Chosen by the
-  /// server's flag, never by name.
+  /// server's flag, or by name when no folder has the flag (see
+  /// [resolveSpecialUses], applied in [replaceAll]).
   StoredMailbox? bySpecialUse(AccountId accountId, SpecialUse use) {
     final rows = _db.select(
       'SELECT $_columns FROM mailboxes WHERE account_id = ? AND special_use = ? ORDER BY id LIMIT 1',
@@ -67,6 +68,7 @@ final class MailboxRepository {
         .map((r) => '${r['encoded_name']}=${r['special_use']}')
         .join(';');
     final before = uses();
+    final roles = resolveSpecialUses(serverFolders);
     final seen = <String>{};
     for (final folder in serverFolders) {
       if (!seen.add(folder.encodedName)) continue; // ignore duplicates
@@ -81,7 +83,7 @@ final class MailboxRepository {
           folder.encodedName,
           folder.name,
           folder.delimiter,
-          folder.specialUse?.name,
+          roles[folder.encodedName]?.name,
           folder.isSelectable ? 1 : 0,
         ],
       );

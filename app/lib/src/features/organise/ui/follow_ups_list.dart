@@ -144,7 +144,11 @@ final class _Heading extends StatelessWidget {
           children: [
             SizedBox(
               width: 36,
-              child: Icon(icon, size: 18, color: colors.primary),
+              child: Icon(
+                icon,
+                size: 18,
+                color: FollowUpColors.of(context).accent,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -217,6 +221,7 @@ final class FollowUpTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
+    final accent = FollowUpColors.of(context).accent;
     final now = FollowUpTimes.clock();
     final returned = _f.returned;
     final who = FollowUpWords.recipients(_f);
@@ -290,7 +295,7 @@ final class FollowUpTile extends StatelessWidget {
                             Icon(
                               returned ? AppIcons.sent : AppIcons.reminder,
                               size: 13,
-                              color: returned ? muted : colors.primary,
+                              color: returned ? muted : accent,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -299,7 +304,7 @@ final class FollowUpTile extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: returned ? muted : colors.primary,
+                                  color: returned ? muted : accent,
                                 ),
                               ),
                             ),
@@ -373,22 +378,22 @@ final class NoReplyBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
+    final colors = FollowUpColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        color: primary.withValues(alpha: 0.14),
+        color: colors.badge,
         borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(AppIcons.noReply, size: 12, color: primary),
+          Icon(AppIcons.noReply, size: 12, color: colors.onBadge),
           const SizedBox(width: 3),
           Text(
             'No reply yet',
             style: theme.textTheme.labelSmall?.copyWith(
-              color: primary,
+              color: colors.onBadge,
               fontWeight: FontWeight.w600,
             ),
           ),

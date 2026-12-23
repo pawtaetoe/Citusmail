@@ -141,7 +141,9 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                                 IconButton(
                                   tooltip: 'Clear search',
                                   icon: const Icon(AppIcons.close, size: 18),
-                                  onPressed: () => widget.controller.search(''),
+                                  onPressed: () => widget.controller.goTo(
+                                    const InboxLocation(),
+                                  ),
                                 )
                               else
                                 const SizedBox(width: 6),
@@ -185,7 +187,7 @@ final class _FilesButton extends StatelessWidget {
     tooltip: 'Attachments from all your mail',
     variant: CitusButtonVariant.link,
     size: CitusSize.sm,
-    compact: true,
+    // Not compact: a near miss on a phone would open the keyboard.
     icon: AppIcons.attachment,
     onPressed: onPressed,
     child: const Text('Files'),
@@ -244,9 +246,11 @@ final class ViewHeader extends StatelessWidget {
       },
       PinsLocation() => 'Pins',
       OutboxLocation() => 'Outbox',
+      DeviceDraftsLocation() => 'Drafts',
       SnoozedLocation() => 'Snoozed',
       FollowUpsLocation() => 'Waiting for a reply',
-      SearchLocation(:final text) => 'Results for "$text"',
+      SearchLocation(:final text) =>
+        text.isEmpty ? 'Filtered mail' : 'Results for "$text"',
       InboxLocation() => 'Inbox',
     };
     final folder = location is FolderLocation

@@ -8,6 +8,7 @@ import 'package:mail_ai/mail_ai.dart';
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../reader/state/summaries.dart';
 import 'ai_default_model_dialog.dart';
@@ -27,6 +28,25 @@ final class AiSettingsPage extends StatelessWidget {
 
   /// For "Forget saved summaries".
   final MessageSummaries? summaries;
+
+  /// "Forget saved summaries", once the user says so: each one costs AI
+  /// use to make again.
+  Future<void> _forgetSummaries(BuildContext context, int kept) async {
+    final sure = await confirmDialog(
+      context,
+      title: kept == 1
+          ? 'Forget 1 saved summary?'
+          : 'Forget $kept saved summaries?',
+      message:
+          'Making them again sends those emails to your AI provider again, '
+          'which uses your AI credit.',
+      confirm: 'Forget',
+      destructive: true,
+    );
+    if (!sure) return;
+    summaries!.forgetAll();
+    ai.changes.value++;
+  }
 
   @override
   Widget build(BuildContext context) => PageScaffold(
@@ -78,10 +98,7 @@ final class AiSettingsPage extends StatelessWidget {
                 subtitle: Text(
                   '$kept kept on this device, so they aren\'t sent again',
                 ),
-                onTap: () {
-                  summaries!.forgetAll();
-                  ai.changes.value++;
-                },
+                onTap: () => _forgetSummaries(context, kept),
               ),
             const _Heading('Use and cost'),
             AiUsageSummary(ai: ai),

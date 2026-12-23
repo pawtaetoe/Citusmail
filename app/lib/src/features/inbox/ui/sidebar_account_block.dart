@@ -31,6 +31,11 @@ import 'sidebar_fold.dart';
   null => ('', false),
 };
 
+/// The status line of an account whose server refused its password or
+/// sign-in: it stays until a new one works, even while a retry runs.
+String _attentionOf(Account account) =>
+    account.usesOAuth ? 'Sign in needed' : 'Password needed';
+
 Color _dotOf(SidebarColors colors, SyncEvent? event) => switch (event) {
   AccountSyncFailed() => colors.problem,
   AccountSyncStarted() => colors.badge,
@@ -49,6 +54,7 @@ final class SidebarAccountBlock extends StatelessWidget {
     required this.memory,
     required this.unread,
     required this.event,
+    required this.needsAttention,
     required this.folders,
     required this.onNewFolder,
     required this.onRemove,
@@ -62,6 +68,9 @@ final class SidebarAccountBlock extends StatelessWidget {
   final SidebarOpenSet? memory;
   final int unread;
   final SyncEvent? event;
+
+  /// Its server refused the password or sign-in.
+  final bool needsAttention;
   final List<Widget> folders;
   final VoidCallback onNewFolder;
   final VoidCallback onRemove;
@@ -70,7 +79,9 @@ final class SidebarAccountBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = SidebarColors.of(context);
-    final (status, problem) = _statusOf(account, event);
+    final (status, problem) = needsAttention
+        ? (_attentionOf(account), true)
+        : _statusOf(account, event);
     final name = account.displayName ?? account.email;
     return SidebarFold(
       memory: memory,
@@ -84,11 +95,12 @@ final class SidebarAccountBlock extends StatelessWidget {
         // While folded; open, its Inbox shows it.
         badge: toggle != null && !open ? unread : 0,
         problem: problem ? status : null,
+        onProblem: needsAttention ? onReconnect : null,
         leading: Container(
           width: 8,
           height: 8,
           decoration: BoxDecoration(
-            color: _dotOf(colors, event),
+            color: needsAttention ? colors.problem : _dotOf(colors, event),
             shape: BoxShape.circle,
           ),
         ),
@@ -144,11 +156,17 @@ final class SidebarSyncSummary extends StatelessWidget {
     super.key,
     required this.accounts,
     required this.eventOf,
+    required this.attention,
     required this.onTap,
   });
 
   final List<Account> accounts;
   final SyncEvent? Function(AccountId accountId) eventOf;
+
+  /// Accounts that need a new password or sign-in: they count as failed
+  /// while a retry runs. Ones that arrived from another device and wait
+  /// for their first sign-in ([Account.needsSignIn]) always count.
+  final Set<AccountId> attention;
 
   /// Notifications and how mail is checked.
   final VoidCallback onTap;
@@ -159,7 +177,10 @@ final class SidebarSyncSummary extends StatelessWidget {
     if (accounts.isEmpty) return const SizedBox.shrink();
     final failed = [
       for (final a in accounts)
-        if (eventOf(a.id) is AccountSyncFailed) a,
+        if (a.needsSignIn ||
+            attention.contains(a.id) ||
+            eventOf(a.id) is AccountSyncFailed)
+          a,
     ];
     final checking = accounts.any((a) => eventOf(a.id) is AccountSyncStarted);
     // A row like the ones around it ("Notification settings", not the

@@ -31,8 +31,12 @@ final class MonthGrid extends StatelessWidget {
     this.itemsOn,
   });
 
-  /// A day's height on a phone.
-  static const phoneCellHeight = 40.0;
+  /// A day's height on a phone: a full 48dp touch target, as the seven
+  /// columns are narrow.
+  static const phoneCellHeight = 48.0;
+
+  /// The weekday letters' row (not something to tap).
+  static const _weekdayHeight = 40.0;
 
   final DateTime month;
 
@@ -135,7 +139,7 @@ final class MonthGrid extends StatelessWidget {
                   for (final w in _weekdays)
                     SizedBox(
                       width: width,
-                      height: phoneCellHeight,
+                      height: _weekdayHeight,
                       // Over the day numbers: centred, or at the
                       // start of each wide day.
                       child: Align(
@@ -225,6 +229,8 @@ final class DayCell extends StatelessWidget {
     );
     final label =
         '${material.formatFullDate(day)}'
+        // Today is marked only by a border: say it.
+        '${isToday ? ', today' : ''}'
         '${switch (items?.length) {
           null => busy ? ', something on' : '',
           0 => '',

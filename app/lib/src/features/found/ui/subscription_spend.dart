@@ -107,10 +107,8 @@ final class SubscriptionSpend extends StatelessWidget {
 
   /// Charges within the coming week are time-sensitive: citrus.
   bool _thisWeek(Subscription s) {
-    final next = s.nextCharge;
-    if (next == null) return false;
-    final days = next.difference(today).inDays;
-    return days >= 0 && days < 7;
+    final days = s.daysToNextCharge(today);
+    return days != null && days >= 0 && days < 7;
   }
 
   @override

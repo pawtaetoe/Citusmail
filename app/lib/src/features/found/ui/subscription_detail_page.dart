@@ -40,6 +40,9 @@ final class SubscriptionDetailPage extends StatelessWidget {
     final s = subscription;
     final material = MaterialLocalizations.of(context);
     String date(DateTime d) => material.formatMediumDate(d.toLocal());
+    // A calendar day (UTC midnight): its own date in every zone.
+    String day(DateTime d) =>
+        material.formatMediumDate(DateTime(d.year, d.month, d.day));
 
     final charges = [
       for (final r in s.records)
@@ -59,11 +62,11 @@ final class SubscriptionDetailPage extends StatelessWidget {
 
     final status = switch (s.status) {
       SubscriptionStatus.cancelled when s.endsOn != null =>
-        'Cancelled, access until ${date(s.endsOn!)}',
+        'Cancelled, access until ${day(s.endsOn!)}',
       SubscriptionStatus.cancelled => 'Cancelled',
       SubscriptionStatus.lapsed => 'Probably ended',
       SubscriptionStatus.active when s.nextCharge != null =>
-        'Next charge about ${date(s.nextCharge!)}',
+        'Next charge about ${day(s.nextCharge!)}',
       SubscriptionStatus.active => 'Active',
     };
 
@@ -136,7 +139,7 @@ final class SubscriptionDetailPage extends StatelessWidget {
                     ? AppIcons.priceDown
                     : AppIcons.priceUp,
               ),
-              title: Text(_priceChangeText(p, date, DateTime.now())),
+              title: Text(_priceChangeText(p, day, DateTime.now())),
             ),
           ),
         for (final change in changes.take(3))
@@ -192,7 +195,7 @@ final class SubscriptionDetailPage extends StatelessWidget {
     DateTime now,
   ) {
     final on = p.on;
-    final today = DateTime.utc(now.year, now.month, now.day);
+    final today = DueDates.dayOf(now);
     final past = on != null && on.isBefore(today);
     return 'Price ${past ? 'changed' : 'changes'} to ${Prices.format(p.to)}'
         '${on == null ? '' : ' on ${date(on)}'}';

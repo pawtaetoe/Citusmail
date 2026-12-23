@@ -5,9 +5,11 @@
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/section_title.dart';
@@ -55,8 +57,11 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
   @override
   void initState() {
     super.initState();
-    _model.load().then((_) => loadedWith(_model.toRead));
+    _load();
   }
+
+  /// Loads the page, then reads ahead what it found.
+  Future<void> _load() => _model.load().then((_) => loadedWith(_model.toRead));
 
   @override
   void dispose() {
@@ -110,10 +115,13 @@ final class _TripsPageState extends State<TripsPage> with ReadsAhead {
       child: ListenableBuilder(
         listenable: _model,
         builder: (context, _) => switch (_model.state) {
-          // As before, a first load that failed leaves the page looking.
-          Loading() || LoadFailed() => const SkeletonRows(
+          Loading() => const SkeletonRows(
             label: 'Finding trips…',
             maxWidth: PageScaffold.width,
+          ),
+          LoadFailed(:final reason) => LoadFailedView(
+            reason: reason,
+            onRetry: _load,
           ),
           Loaded() => _list(context),
         },
@@ -236,8 +244,7 @@ final class _Overview extends StatelessWidget {
         live.firstOrNull;
     String? when;
     if (next != null) {
-      final today = DateTime(now.year, now.month, now.day);
-      final days = next.start.day.difference(today).inDays;
+      final days = DueDates.daysBetween(now, next.start.day);
       when = switch (days) {
         <= 0 => 'now',
         1 => 'tomorrow',
@@ -499,7 +506,7 @@ final class _TimelineRow extends StatelessWidget {
 }
 
 const _howText =
-    'Citusmail looks at booking emails from the last year, on this '
+    '$appName looks at booking emails from the last year, on this '
     'device. Many airlines, hotels and booking sites add the booking '
     'details to their emails for mail apps to read; for some others, '
     'the booking reference, flight numbers, airports, dates and '

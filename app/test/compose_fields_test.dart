@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:citusmail/src/core/state/validation.dart';
@@ -34,6 +35,15 @@ final class _File extends XFile {
     if (!read) fail('$name was read');
     return super.readAsBytes();
   }
+}
+
+/// A picked file that was removed before it could be read.
+final class _GoneFile extends XFile {
+  _GoneFile(super.path) : super(name: path);
+
+  @override
+  Future<int> length() async =>
+      throw FileSystemException('Cannot retrieve length of file', path);
 }
 
 void main() {
@@ -161,6 +171,28 @@ void main() {
       await tester.pump();
       expect([for (final a in c.draft.attachments) a.fileName], ['notes.txt']);
       expect(find.textContaining('holiday.mp4 is too large'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    });
+
+    testWidgets('a file that can\'t be read is skipped, and says why', (
+      tester,
+    ) async {
+      final c = await show(
+        tester,
+        () async => [_File('notes.txt', 12), _GoneFile('moved.pdf')],
+      );
+      await tester.tap(find.byTooltip('Attach files'));
+      await tester.pump();
+      await tester.pump();
+      expect([for (final a in c.draft.attachments) a.fileName], ['notes.txt']);
+      expect(
+        find.text(
+          'Couldn\'t read moved.pdf. It may have moved, or access was denied.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('FileSystemException'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       c.dispose();
     });

@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/foundation.dart';
+import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
@@ -19,6 +20,7 @@ final class MailCounts {
     this.snoozed = 0,
     this.followUps = 0,
     this.pins = 0,
+    this.deviceDrafts = const {},
   });
 
   static const empty = MailCounts(
@@ -37,6 +39,9 @@ final class MailCounts {
 
   /// Pinned mail in every folder (the Pins list), not only the Inbox's.
   final int pins;
+
+  /// Drafts kept on this device, per account without a Drafts folder.
+  final Map<AccountId, int> deviceDrafts;
 
   final Map<SmartSection, SectionCount> sections;
   final Map<AccountId, int> perAccountUnread;
@@ -57,6 +62,7 @@ final class MailCounts {
           outbox == other.outbox &&
           mapEquals(perAccountUnread, other.perAccountUnread) &&
           mapEquals(folderUnread, other.folderUnread) &&
+          mapEquals(deviceDrafts, other.deviceDrafts) &&
           sections.length == other.sections.length &&
           sections.entries.every(
             (e) =>
@@ -75,12 +81,14 @@ final class MailCounts {
 /// in the store changed since the last look.
 final class CountsController {
   CountsController(this._store, this._list, this._followUps)
-    : _changes = StoreChanges(_store);
+    : _changes = StoreChanges(_store),
+      _drafts = DraftStore(_store);
 
   final MailStore _store;
   final MessageListModel _list;
   final FollowUpReminders _followUps;
   final StoreChanges _changes;
+  final DraftStore _drafts;
   (int, int)? _stamp;
 
   final counts = ValueNotifier<MailCounts>(MailCounts.empty);
@@ -107,6 +115,7 @@ final class CountsController {
       snoozed: _store.snoozes.count(),
       followUps: _followUps.all().length,
       pins: _store.messages.pinnedCount(),
+      deviceDrafts: _drafts.keptOnDeviceCounts(),
     );
     // The sync worker writes after every check, mostly without changing
     // any count: the sidebar is built again only when one changed.

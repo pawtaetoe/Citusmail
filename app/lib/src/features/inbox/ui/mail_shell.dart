@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
+import 'package:mail_sync/mail_sync.dart';
 import 'package:mail_web/mail_web.dart';
 
 import '../../../background/background_mail.dart';
@@ -18,6 +19,7 @@ import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../../services/mail_notifier.dart';
 import '../../../services/new_mail_announcer.dart';
+import '../../../services/notice_actions.dart';
 import '../../../services/secret_store.dart';
 import '../../accounts/state/oauth_browser.dart';
 import '../../accounts/state/reconnect.dart';
@@ -25,6 +27,7 @@ import '../../accounts/ui/reconnect_dialog.dart';
 import '../../compose/ui/compose_launcher.dart';
 import '../../discover/ui/keyboard_shortcuts.dart';
 import '../../reader/ui/reader_pane.dart';
+import '../state/foreground_sync.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import 'message_list_pane.dart';
@@ -69,11 +72,23 @@ final class MailShell extends StatefulWidget {
 }
 
 final class _MailShellState extends State<MailShell> {
-  late final MailController _controller = MailController(widget.services);
+  late final MailController _controller = MailController(
+    widget.services,
+    foreground: _foreground,
+  );
+
+  /// The sync engine: paused while the app stays hidden on a phone.
+  late final ForegroundSync _foreground = ForegroundSync(
+    start: _startSync,
+    stop: _stopSync,
+  );
   final _scaffold = GlobalKey<ScaffoldState>();
   final _searchFocus = FocusNode(debugLabel: 'search');
   final _shellFocus = FocusNode(debugLabel: 'mail shell');
   NewMailAnnouncer? _announcer;
+
+  /// Null where the system shows no notifications, and until started.
+  MailNotifier? _notifier;
 
   /// Coming back to the app brings back snoozed mail that is due.
   late final AppLifecycleListener _lifecycle;
@@ -91,6 +106,7 @@ final class _MailShellState extends State<MailShell> {
       ).then((_) => _controller.refresh()),
     );
     _controller.onNotice = _notice;
+    _controller.onSendFailed = _sendFailed;
     _controller.working.addListener(_working);
     _controller.onReconnect = (account) => unawaited(_reconnect(account));
     _controller.onBackFromSnooze = (back) => _announcer?.backFromSnooze(back);
@@ -105,18 +121,7 @@ final class _MailShellState extends State<MailShell> {
         return AppExitResponse.exit;
       },
     );
-    // Android: while this engine syncs, the background check and Instant
-    // mail leave the mail to it (one set of connections per account).
-    unawaited(
-      widget.services.worker.start().then(
-        (_) => BackgroundMail.setAppSyncing(
-          true,
-          check: _checkForBackground,
-          prefetch: widget.services.offlineMail.request,
-        ),
-        onError: (Object _) {},
-      ),
-    );
+    unawaited(_foreground.begin());
     widget.services.linkSafety.start();
     widget.services.autoRead.start(widget.services.worker.events);
     widget.services.offlineMail.start(widget.services.worker.events);
@@ -125,6 +130,23 @@ final class _MailShellState extends State<MailShell> {
       unawaited(_startNotifications());
       unawaited(_startBackground());
     }
+  }
+
+  /// Android: while this engine syncs, the background check and Instant
+  /// mail leave the mail to it (one set of connections per account).
+  Future<void> _startSync() async {
+    await widget.services.worker.start();
+    await BackgroundMail.setAppSyncing(
+      true,
+      check: _checkForBackground,
+      prefetch: widget.services.offlineMail.request,
+    );
+  }
+
+  /// Paused: connections closed first, then the background path takes over.
+  Future<void> _stopSync() async {
+    await widget.services.worker.stop();
+    await BackgroundMail.setAppSyncing(false);
   }
 
   /// The periodic background check, done by this engine while the app
@@ -140,6 +162,7 @@ final class _MailShellState extends State<MailShell> {
 
   @override
   void dispose() {
+    _foreground.dispose();
     unawaited(BackgroundMail.setAppSyncing(false));
     unawaited(_announcer?.dispose());
     _controller.working.removeListener(_working);
@@ -184,22 +207,53 @@ final class _MailShellState extends State<MailShell> {
     );
   }
 
-  /// A short notice at the bottom; with [undo], an Undo button.
+  /// A short notice at the bottom; with [undo], an Undo button (also on
+  /// Z and Ctrl+Z while it shows).
   void _notice(String text, {VoidCallback? undo}) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (undo == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+      );
+      return;
+    }
+    final shown = messenger.showSnackBar(
+      undoSnackBar(
+        content: Text(text),
+        onUndo: undo,
+        duration: const Duration(seconds: 5),
+      ),
+    );
+    void byKey() {
+      _controller.undoNotice = null;
+      shown.close();
+      undo();
+    }
+
+    _controller.undoNotice = byKey;
+    unawaited(
+      shown.closed.then((_) {
+        if (_controller.undoNotice == byKey) _controller.undoNotice = null;
+      }),
+    );
+  }
+
+  /// A message that could not be sent; [open] takes it back to compose.
+  void _sendFailed(String text, VoidCallback? open) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        undo == null
-            ? SnackBar(
-                content: Text(text),
-                duration: const Duration(seconds: 3),
-              )
-            : undoSnackBar(
-                content: Text(text),
-                onUndo: undo,
-                duration: const Duration(seconds: 5),
-              ),
+        SnackBar(
+          content: Text(text),
+          // Longer than a notice: it asks the user to do something.
+          duration: const Duration(seconds: 8),
+          persist: false,
+          action: open == null
+              ? null
+              : SnackBarAction(label: 'Open', onPressed: open),
+        ),
       );
   }
 
@@ -223,8 +277,18 @@ final class _MailShellState extends State<MailShell> {
         final message = _controller.messageById(id);
         if (message != null && mounted) unawaited(_controller.open(message));
       },
+      onAction: (action, id) async {
+        final services = widget.services;
+        // No undo: the notification is gone.
+        final accountId = NoticeActions(
+          services.store,
+          MailActions(services.store),
+        ).perform(action, id);
+        if (accountId != null) services.worker.requestSync(accountId);
+      },
     );
     if (!mounted) return;
+    _notifier = notifier;
     _announcer = NewMailAnnouncer(widget.services, notifier);
     if (widget.services.settings.notifications) {
       await notifier?.requestPermission();
@@ -236,11 +300,13 @@ final class _MailShellState extends State<MailShell> {
 
   static Reconnector _defaultReconnector(AppServices services) {
     const verifier = AccountVerifier();
+    final browser = OAuthBrowser(TokenClient(WebClient()));
     return Reconnector(
       verify: verifier.verify,
       verifyOAuth: (settings, token) =>
           verifier.verify(settings, token, oauth: true),
-      oauthSignIn: OAuthBrowser(TokenClient(WebClient())).signIn,
+      oauthSignIn: browser.signIn,
+      cancelOAuthSignIn: browser.cancel,
       readSecret: services.secrets.read,
       save: services.replaceSecret,
       ownClient: OwnOAuthClients(services.secrets).read,
@@ -270,7 +336,7 @@ final class _MailShellState extends State<MailShell> {
       confirm: 'Remove',
     );
     if (confirmed != true) return;
-    await widget.services.removeAccount(account);
+    await widget.services.removeAccount(account, notifier: _notifier);
     _controller.goTo(const InboxLocation());
     widget.onAccountsChanged();
   }

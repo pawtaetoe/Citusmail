@@ -4,6 +4,8 @@
 
 import 'dart:typed_data';
 
+import 'writing_direction.dart';
+
 /// A message body reduced to what is safe to show: text with simple
 /// structure, links, and images that are already inside the message.
 ///
@@ -85,36 +87,62 @@ final class RichDocument {
 /// A block-level piece of the document.
 sealed class Block {
   const Block();
+
+  /// Which way it runs: from the sender's `dir`, else from its first
+  /// letter. Null: the app's direction.
+  WritingDirection? get direction => null;
+
+  /// The direction of the first of [blocks] that has one.
+  static WritingDirection? firstDirection(List<Block> blocks) {
+    for (final block in blocks) {
+      if (block.direction case final direction?) return direction;
+    }
+    return null;
+  }
 }
 
 final class ParagraphBlock extends Block {
-  const ParagraphBlock(this.inlines);
+  const ParagraphBlock(this.inlines, {this.direction});
 
   final List<Inline> inlines;
+
+  @override
+  final WritingDirection? direction;
 }
 
 final class HeadingBlock extends Block {
-  const HeadingBlock(this.level, this.inlines);
+  const HeadingBlock(this.level, this.inlines, {this.direction});
 
   /// 1 to 6.
   final int level;
   final List<Inline> inlines;
+
+  @override
+  final WritingDirection? direction;
 }
 
 /// Quoted text (`<blockquote>`, or `>` lines in plain text).
 final class QuoteBlock extends Block {
-  const QuoteBlock(this.children);
+  const QuoteBlock(this.children, {this.direction});
 
   final List<Block> children;
+
+  /// Which side its bar is on.
+  @override
+  final WritingDirection? direction;
 }
 
 final class ListBlock extends Block {
-  const ListBlock({required this.ordered, required this.items});
+  const ListBlock({required this.ordered, required this.items, this.direction});
 
   final bool ordered;
 
   /// Each item is a list of blocks.
   final List<List<Block>> items;
+
+  /// Which side its markers are on.
+  @override
+  final WritingDirection? direction;
 }
 
 /// Text shown exactly as written, in a fixed-width font.
@@ -147,6 +175,18 @@ final class TableCell {
 /// Inline content of a paragraph or heading.
 sealed class Inline {
   const Inline();
+
+  /// The direction of [inlines] by their first letter.
+  static WritingDirection? directionOf(List<Inline> inlines) {
+    for (final inline in inlines) {
+      if (inline is TextRun) {
+        if (WritingDirection.firstStrong(inline.text) case final found?) {
+          return found;
+        }
+      }
+    }
+    return null;
+  }
 }
 
 /// Text with a style and, optionally, a link.

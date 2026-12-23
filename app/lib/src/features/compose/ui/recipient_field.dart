@@ -2,7 +2,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 
 import '../../../core/theme/citusmail_theme.dart';
@@ -11,7 +14,8 @@ import '../state/compose_controller.dart';
 
 /// "To", "Cc" or "Bcc": addresses as chips, typed text turned into
 /// addresses on comma, Enter or leaving the field, with suggestions from
-/// people the user has written to.
+/// people the user has written to. While suggestions show, the arrow keys
+/// move through them, Enter picks the highlighted one and Esc hides them.
 final class RecipientField extends StatefulWidget {
   const RecipientField({
     super.key,
@@ -39,13 +43,25 @@ final class _RecipientFieldState extends State<RecipientField> {
   final _text = TextEditingController();
   final _focus = FocusNode();
 
+  /// Set when the last Enter picked a suggestion.
+  bool _picked = false;
+
+  ModalRoute<Object?>? _route;
+
   @override
   void initState() {
     super.initState();
     _text.text = widget.list.pending;
     _focus.addListener(() {
-      if (!_focus.hasFocus) _commit();
+      // A window closing takes focus after its recipients are gone.
+      if (!_focus.hasFocus && (_route?.isActive ?? true)) _commit();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
   }
 
   @override
@@ -61,13 +77,34 @@ final class _RecipientFieldState extends State<RecipientField> {
   }
 
   /// Suggestions once typing pauses: nothing is looked up for the
-  /// letters typed in between.
+  /// letters typed in between. Addresses already added are left out.
   Future<Iterable<MailAddress>> _options(TextEditingValue value) async {
     final text = value.text;
     if (text.trim().length < 2) return const [];
     await Future<void>.delayed(RecipientField.pause);
     if (!mounted || _text.text != text) return const [];
-    return widget.suggest(text);
+    final added = {
+      for (final a in widget.list.addresses) a.address.toLowerCase(),
+    };
+    return widget
+        .suggest(text)
+        .where((a) => !added.contains(a.address.toLowerCase()));
+  }
+
+  void _pick(MailAddress address) {
+    _picked = true;
+    widget.list
+      ..pending = ''
+      ..add(address);
+    _text.clear();
+  }
+
+  /// Enter: the highlighted suggestion while the list shows, otherwise
+  /// what is typed.
+  void _submit(VoidCallback pickHighlighted) {
+    _picked = false;
+    pickHighlighted();
+    if (!_picked) _commit();
   }
 
   void _onChanged(String value) {
@@ -117,12 +154,7 @@ final class _RecipientFieldState extends State<RecipientField> {
                 focusNode: _focus,
                 optionsBuilder: _options,
                 displayStringForOption: (a) => a.address,
-                onSelected: (address) {
-                  widget.list
-                    ..pending = ''
-                    ..add(address);
-                  _text.clear();
-                },
+                onSelected: _pick,
                 // As wide as what is typed (at least 160): it stays on the
                 // chips' line while there is room.
                 fieldViewBuilder: (context, controller, focus, onSubmit) =>
@@ -135,7 +167,7 @@ final class _RecipientFieldState extends State<RecipientField> {
                         autocorrect: false,
                         enableSuggestions: false,
                         onChanged: _onChanged,
-                        onSubmitted: (_) => _commit(),
+                        onSubmitted: (_) => _submit(onSubmit),
                         style: ComposeFieldRow.textStyle(theme),
                         decoration: ComposeFieldRow.fieldDecoration(
                           tokens,
@@ -153,29 +185,16 @@ final class _RecipientFieldState extends State<RecipientField> {
                         maxWidth: 420,
                         maxHeight: 260,
                       ),
-                      child: ListView(
+                      child: ListView.builder(
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
-                        children: [
-                          for (final option in options)
-                            ListTile(
-                              dense: true,
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(CitusTokens.radiusItem),
-                                ),
-                              ),
-                              hoverColor: tokens.hover,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              title: Text(option.displayName ?? option.address),
-                              subtitle: option.displayName == null
-                                  ? null
-                                  : Text(option.address),
-                              onTap: () => onSelected(option),
-                            ),
-                        ],
+                        itemCount: options.length,
+                        itemBuilder: (context, i) => _Suggestion(
+                          address: options.elementAt(i),
+                          highlighted:
+                              AutocompleteHighlightedOption.of(context) == i,
+                          onTap: onSelected,
+                        ),
                       ),
                     ),
                   ),
@@ -185,6 +204,46 @@ final class _RecipientFieldState extends State<RecipientField> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A suggested address; the one the arrow keys highlight is filled and
+/// scrolled into view.
+final class _Suggestion extends StatelessWidget {
+  const _Suggestion({
+    required this.address,
+    required this.highlighted,
+    required this.onTap,
+  });
+
+  final MailAddress address;
+  final bool highlighted;
+  final ValueChanged<MailAddress> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    if (highlighted) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          unawaited(Scrollable.ensureVisible(context, alignment: 0.5));
+        }
+      });
+    }
+    return ListTile(
+      dense: true,
+      selected: highlighted,
+      selectedTileColor: colors.primaryContainer,
+      selectedColor: colors.onPrimaryContainer,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(CitusTokens.radiusItem)),
+      ),
+      hoverColor: CitusTokens.of(context).hover,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      title: Text(address.displayName ?? address.address),
+      subtitle: address.displayName == null ? null : Text(address.address),
+      onTap: () => onTap(address),
     );
   }
 }

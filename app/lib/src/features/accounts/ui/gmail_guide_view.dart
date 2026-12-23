@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mail_setup/mail_setup.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
@@ -131,7 +132,8 @@ class _GmailGuideViewState extends State<GmailGuideView> {
     GmailStep.twoStep => GmailGuideText.twoStepTitle,
     GmailStep.create => GmailGuideText.createTitle,
     GmailStep.paste => GmailGuideText.pasteTitle,
-    GmailStep.connect when _guide.failure != null => GmailGuideText.failedTitle,
+    GmailStep.connect when _guide.failure != null || _guide.error != null =>
+      GmailGuideText.failedTitle,
     GmailStep.connect => GmailGuideText.connectTitle,
   };
 
@@ -364,8 +366,8 @@ class _GmailGuideViewState extends State<GmailGuideView> {
 
   List<Widget> _connect(BuildContext context) {
     final failure = _guide.failure;
-    final problem = _guide.problem;
-    if (failure == null || problem == null) {
+    final error = _guide.error;
+    if (error == null && failure == null) {
       return [
         const SizedBox(height: 24),
         Center(
@@ -390,7 +392,12 @@ class _GmailGuideViewState extends State<GmailGuideView> {
         ),
       ];
     }
-    final message = GmailGuideText.problem(problem, failure, _guide.settings);
+    // A thrown error has no Gmail-specific advice: try again or go back.
+    final problem = error == null
+        ? GmailProblem.of(failure!)
+        : GmailProblem.other;
+    final message =
+        error ?? GmailGuideText.problem(problem, failure!, _guide.settings);
     Widget main(
       String label,
       VoidCallback onPressed, {
@@ -574,7 +581,7 @@ class _Numbered extends StatelessWidget {
   final String text;
 
   /// The names on Google's page, in bold.
-  static final _bold = RegExp(r'Citusmail|Create');
+  static final _bold = RegExp('${RegExp.escape(appName)}|Create');
 
   @override
   Widget build(BuildContext context) {

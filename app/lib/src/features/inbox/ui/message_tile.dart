@@ -94,7 +94,12 @@ final class _MessageTileState extends State<MessageTile> {
   StoredMessage get _m => widget.message;
   MailController get _c => widget.controller;
 
+  // The swipes and hover buttons, for screen readers.
   static const _peekAction = CustomSemanticsAction(label: 'Peek');
+  static const _archiveAction = CustomSemanticsAction(label: 'Archive');
+  static const _readAction = CustomSemanticsAction(label: 'Mark as read');
+  static const _unreadAction = CustomSemanticsAction(label: 'Mark as unread');
+  static const _trashAction = CustomSemanticsAction(label: 'Move to Trash');
 
   /// A look without opening it, beside the row on wider screens.
   void _peek() {
@@ -106,6 +111,17 @@ final class _MessageTileState extends State<MessageTile> {
   }
 
   void _select() => _toggleSelected();
+
+  bool get _canArchive {
+    final archive = _c.archiveFor(_m);
+    return archive != null && archive.id != _m.mailboxId;
+  }
+
+  /// A swipe to delete where it would be forever: that needs the reader's
+  /// confirmation, so the row stays and says how.
+  void _explainDeleteForever() => _c.onNotice?.call(
+    'To delete it forever, open it and choose Delete forever.',
+  );
 
   bool get _touch => switch (Theme.of(context).platform) {
     TargetPlatform.android || TargetPlatform.iOS => true,
@@ -151,6 +167,7 @@ final class _MessageTileState extends State<MessageTile> {
         ? theme.hoverColor
         : Colors.transparent;
 
+    final canArchive = _canArchive;
     final dot = Center(
       child: Container(
         width: 7,
@@ -164,7 +181,15 @@ final class _MessageTileState extends State<MessageTile> {
 
     final row = Semantics(
       selected: widget.open || widget.checked,
-      customSemanticsActions: {_peekAction: _peek},
+      customSemanticsActions: {
+        _peekAction: _peek,
+        if (canArchive) _archiveAction: () => _c.archive([_m]),
+        if (unread)
+          _readAction: () => _c.toggleRead([_m])
+        else
+          _unreadAction: () => _c.toggleRead([_m]),
+        if (!_c.deletesForever(_m)) _trashAction: () => _c.delete([_m]),
+      },
       label: [
         if (unread) 'Unread',
         if (_m.flags.flagged) 'Pinned',
@@ -191,10 +216,14 @@ final class _MessageTileState extends State<MessageTile> {
           onExit: (_) => setState(() => _hovered = false),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            // Space peeks; Enter opens, as a tap does.
+            // Space peeks; Enter opens this row, as a tap does (not the
+            // first row, as the mail shortcuts' Enter would).
             child: Shortcuts(
               shortcuts: const {
                 SingleActivator(LogicalKeyboardKey.space): _PeekIntent(),
+                SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                SingleActivator(LogicalKeyboardKey.numpadEnter):
+                    ActivateIntent(),
               },
               child: Actions(
                 actions: {
@@ -317,14 +346,12 @@ final class _MessageTileState extends State<MessageTile> {
 
     if (!_touch || widget.selecting) return row;
     final status = StatusColors.of(context);
-    final canArchive =
-        _c.archiveFor(_m)?.id != null && _c.archiveFor(_m)!.id != _m.mailboxId;
     return Dismissible(
       key: ValueKey('swipe-${_m.id.value}'),
       background: _SwipeBackground(
         alignment: Alignment.centerLeft,
-        color: canArchive ? status.success : colors.primary,
-        onColor: canArchive ? status.onSuccess : colors.onPrimary,
+        color: canArchive ? listColors.archive : colors.primary,
+        onColor: canArchive ? listColors.onArchive : colors.onPrimary,
         icon: canArchive ? AppIcons.archive : AppIcons.markRead,
         label: canArchive ? 'Archive' : (_m.flags.seen ? 'Unread' : 'Read'),
       ),
@@ -344,7 +371,10 @@ final class _MessageTileState extends State<MessageTile> {
       },
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.endToStart) {
-          if (_c.deletesForever(_m)) return false; // forever needs the reader
+          if (_c.deletesForever(_m)) {
+            _explainDeleteForever();
+            return false;
+          }
           _c.delete([_m]);
           return true;
         }
@@ -375,8 +405,9 @@ final class _MessageTileState extends State<MessageTile> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 22,
+        // At least the hover buttons' height; taller with larger text.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 22),
           child: Row(
             children: [
               if (_m.flags.flagged) ...[
@@ -482,7 +513,6 @@ final class _MessageTileState extends State<MessageTile> {
   }
 
   List<Widget> _menuItems() {
-    final archive = _c.archiveFor(_m);
     CitusMenuItem item(String label, VoidCallback action, [IconData? icon]) =>
         CitusMenuItem(icon: icon, onSelected: action, child: Text(label));
     return [
@@ -499,7 +529,7 @@ final class _MessageTileState extends State<MessageTile> {
         _m.flags.seen ? AppIcons.markUnread : AppIcons.markRead,
       ),
       const CitusMenuSeparator(),
-      if (archive != null && archive.id != _m.mailboxId)
+      if (_canArchive)
         item('Archive', () => _c.archive([_m]), AppIcons.archive),
       if (_c.snoozedUntil(_m) != null) ...[
         item(
@@ -555,8 +585,9 @@ final class _CodeLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final size = style?.fontSize ?? 12;
-    return SizedBox(
-      height: size * (style?.height ?? 1.35),
+    // At least one preview line; taller with larger text.
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: size * (style?.height ?? 1.35)),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Tooltip(

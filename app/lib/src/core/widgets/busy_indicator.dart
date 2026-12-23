@@ -4,14 +4,19 @@
 
 import 'package:flutter/material.dart';
 
+import 'ui/ui.dart';
+
 /// A spinner with one line under it saying what is going on, centred.
 final class BusyIndicator extends StatelessWidget {
-  const BusyIndicator(this.text, {super.key, this.top = 0});
+  const BusyIndicator(this.text, {super.key, this.top = 0, this.onCancel});
 
   final String text;
 
   /// Space above the spinner, for a page that is otherwise empty.
   final double top;
+
+  /// Shown as a Cancel button when the wait can be stopped.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -23,6 +28,14 @@ final class BusyIndicator extends StatelessWidget {
           const CircularProgressIndicator(),
           const SizedBox(height: 16),
           Text(text, textAlign: TextAlign.center),
+          if (onCancel case final cancel?) ...[
+            const SizedBox(height: 24),
+            CitusButton(
+              variant: CitusButtonVariant.outline,
+              onPressed: cancel,
+              child: const Text('Cancel'),
+            ),
+          ],
         ],
       ),
     ),

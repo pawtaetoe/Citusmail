@@ -14,10 +14,12 @@ import 'package:mail_view/mail_view.dart';
 import '../../../background/background_mail.dart';
 import '../../../core/state/validation.dart';
 import '../../../services/app_services.dart';
+import '../../../services/new_mail_announcer.dart';
 import '../../accounts/state/account_order.dart';
 import '../../accounts/state/own_addresses.dart';
 import '../../compose/state/compose_fields.dart';
 import '../../compose/state/compose_starter.dart';
+import '../../compose/state/device_drafts_controller.dart';
 import '../../compose/state/outbox_controller.dart';
 import '../../discover/state/whats_new_seen.dart';
 import '../../organise/state/blocking_controller.dart';
@@ -35,6 +37,7 @@ import '../../reader/state/reader_controller.dart';
 import '../../reader/state/reader_state.dart';
 import 'away_controller.dart';
 import 'commands.dart';
+import 'foreground_sync.dart';
 import 'inbox_summary.dart';
 import 'location_controller.dart';
 import 'mail_counts.dart';
@@ -73,8 +76,9 @@ export 'sync_status.dart' show SyncIdle, SyncProblem, SyncRunning, SyncStatus;
 /// docs/architecture.md); what goes back up is a callback: [refresh] to
 /// re-read the screen, [onNotice] to tell the user something.
 final class MailController {
-  MailController(this.services)
-    : list = MessageListModel(services.store),
+  /// [foreground] pauses the sync engine while the app stays hidden.
+  MailController(this.services, {ForegroundSync? foreground})
+    : list = MessageListModel(services.store, reads: services.reads),
       followUps = FollowUpReminders(services.store),
       syncStatusController = SyncStatusController(
         services.store,
@@ -148,6 +152,7 @@ final class MailController {
       followUpController,
       refresh: refresh,
       notify: _notify,
+      foreground: foreground,
     );
     oldCodesController = OldCodesController(
       CodeCleaner(_store, services.actions),
@@ -190,6 +195,12 @@ final class MailController {
     outboxController = OutboxController(
       services,
       followUps,
+      composeStarter,
+      refresh: refresh,
+      notify: _notify,
+    );
+    deviceDrafts = DeviceDraftsController(
+      services.drafts,
       composeStarter,
       refresh: refresh,
       notify: _notify,
@@ -279,6 +290,9 @@ final class MailController {
   /// Failed and scheduled sends.
   late final OutboxController outboxController;
 
+  /// Drafts kept on this device (accounts with no Drafts folder).
+  late final DeviceDraftsController deviceDrafts;
+
   /// The accounts' order.
   late final AccountOrder accountOrder;
 
@@ -306,6 +320,9 @@ final class MailController {
   InboxSummary? _summary;
 
   Timer? _refreshSoon;
+
+  /// Whether a sync event since the last refresh concerns the list.
+  bool _listStale = false;
   bool _disposed = false;
 
   /// How many times the screen was read again ([refresh]), for tests that
@@ -328,6 +345,10 @@ final class MailController {
 
   /// Tells the user something; with [undo], offers to take it back.
   void Function(String message, {VoidCallback? undo})? onNotice;
+
+  /// The Undo of the notice on screen, while it offers one (set by the
+  /// screen that shows notices): Z and Ctrl+Z press it.
+  VoidCallback? undoNotice;
 
   /// What the focused controllers call to tell the user something.
   void _notify(String message, {VoidCallback? undo}) =>
@@ -366,6 +387,10 @@ final class MailController {
   /// Searches for exactly what was typed, without correcting typos.
   void searchExactly(String text) => locationController.searchExactly(text);
 
+  /// Narrows the search on screen to [choices] (filters alone search too).
+  void filterSearch(SearchChoices choices) =>
+      locationController.filter(choices);
+
   /// Searches all of [accountId]'s mail on its server, for the search on
   /// screen.
   Future<void> searchOnServer(AccountId accountId) =>
@@ -382,8 +407,22 @@ final class MailController {
   /// show changed; the open message too when [quiet] (after a sync).
   void refresh({bool quiet = false}) {
     if (_disposed) return;
-    refreshes++;
     list.refresh();
+    _refreshAroundList(quiet: quiet);
+  }
+
+  /// [refresh] after sync events: the list is read again only when one
+  /// of them concerns it, and only if the store changed.
+  void _refreshAfterSync() {
+    if (_disposed) return;
+    if (_listStale) unawaited(list.refreshAfterSync());
+    _listStale = false;
+    _refreshAroundList(quiet: true);
+  }
+
+  /// What [refresh] reads besides the list.
+  void _refreshAroundList({required bool quiet}) {
+    refreshes++;
     // A setting the line follows may have changed without the list.
     _summary?.update();
     countsController.refresh();
@@ -544,7 +583,22 @@ final class MailController {
   /// is often why someone switches back), then snoozed mail and
   /// follow-ups that are due. After a minute away the mail connections
   /// may have died quietly, so they are opened afresh.
-  void onResume() => awayController.onResume();
+  void onResume() {
+    awayController.onResume();
+    announceFailedSends();
+  }
+
+  /// Shows a message that could not be sent, with a way to open it
+  /// ([open] is null when it can't go back to compose).
+  void Function(String message, VoidCallback? open)? onSendFailed;
+
+  /// Tells the user about each send that failed since the last look,
+  /// while the app is in front (away, a notification does instead).
+  void announceFailedSends() {
+    final show = onSendFailed;
+    if (show == null || _disposed || !NewMailAnnouncer.inFront) return;
+    outboxController.announceFailures(show);
+  }
 
   /// Snoozed mail and follow-ups whose time came.
   void _wakeDue() {
@@ -780,8 +834,12 @@ final class MailController {
   List<Account> get accounts => _store.accounts.all();
 
   /// The account's folders under its inbox, in the order the sidebar shows.
-  List<(StoredMailbox, int)> sidebarFoldersOf(Account account) =>
-      sidebarFolders(_store.mailboxes.forAccount(account.id));
+  /// A null folder is the Drafts kept on this device.
+  List<(StoredMailbox?, int)> sidebarFoldersOf(Account account) =>
+      sidebarFolders(
+        _store.mailboxes.forAccount(account.id),
+        deviceDrafts: (counts.value.deviceDrafts[account.id] ?? 0) > 0,
+      );
 
   /// The account's folders, as stored.
   List<StoredMailbox> mailboxesOf(Account account) =>
@@ -835,6 +893,8 @@ final class MailController {
 
   void discardSend(OutboxEntry entry) => outboxController.discardSend(entry);
 
+  void editFailed(OutboxEntry entry) => outboxController.editFailed(entry);
+
   // ---------------------------------------------------------- send later
 
   /// Messages scheduled with "Send later".
@@ -870,15 +930,22 @@ final class MailController {
       tidyCodes();
       wakeSnoozes();
       checkFollowUps();
+      // An account added or removed on another device.
+      if (event.report.appData?.changes.accounts ?? false) {
+        accountOrder.changed.value++;
+      }
     }
     // A sync starting changes nothing stored yet.
     if (event is AccountSyncStarted) return;
+    // Sends are tried during a sync: tell the user about any that failed.
+    announceFailedSends();
+    _listStale = _listStale || list.concerns(event.accountId);
     // Several events arrive close together: refresh once, a little after
     // the first (later ones don't push it back, so a busy sync still
     // shows new mail).
     _refreshSoon ??= Timer(refreshDelay, () {
       _refreshSoon = null;
-      refresh(quiet: true);
+      _refreshAfterSync();
     });
   }
 

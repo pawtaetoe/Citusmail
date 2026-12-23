@@ -5,10 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/section_title.dart';
@@ -58,8 +60,11 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
   @override
   void initState() {
     super.initState();
-    _model.load().then((_) => loadedWith(_model.toRead));
+    _load();
   }
+
+  /// Loads the page, then reads ahead what it found.
+  Future<void> _load() => _model.load().then((_) => loadedWith(_model.toRead));
 
   @override
   void dispose() {
@@ -137,10 +142,13 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
       child: ListenableBuilder(
         listenable: _model,
         builder: (context, _) => switch (_model.state) {
-          // As before, a first load that failed leaves the page looking.
-          Loading() || LoadFailed() => const SkeletonRows(
+          Loading() => const SkeletonRows(
             label: 'Finding subscriptions…',
             maxWidth: PageScaffold.width,
+          ),
+          LoadFailed(:final reason) => LoadFailedView(
+            reason: reason,
+            onRetry: _load,
           ),
           Loaded() => _list(context),
         },
@@ -265,7 +273,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
 }
 
 const _howText =
-    'Citusmail looks at receipts, invoices, bills and renewal emails from '
+    '$appName looks at receipts, invoices, bills and renewal emails from '
     'the last two years, on this device. A company is listed once it has '
     'charged you, and when its mail speaks of a subscription, membership, '
     'renewal or billing period, or it charged you at a regular interval at '

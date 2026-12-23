@@ -5,10 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/state/load_state.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
@@ -58,9 +60,12 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
   @override
   void initState() {
     super.initState();
-    _model.load().then((_) => loadedWith(_model.toRead));
+    _load();
     _search.addListener(() => setState(() {}));
   }
+
+  /// Loads the page, then reads ahead what it found.
+  Future<void> _load() => _model.load().then((_) => loadedWith(_model.toRead));
 
   @override
   void dispose() {
@@ -130,10 +135,13 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
       child: ListenableBuilder(
         listenable: _model,
         builder: (context, _) => switch (_model.state) {
-          // As before, a first load that failed leaves the page looking.
-          Loading() || LoadFailed() => const SkeletonRows(
+          Loading() => const SkeletonRows(
             label: 'Finding online accounts…',
             maxWidth: PageScaffold.width,
+          ),
+          LoadFailed(:final reason) => LoadFailedView(
+            reason: reason,
+            onRetry: _load,
           ),
           Loaded() => _list(context),
         },
@@ -401,7 +409,7 @@ final class _AccountTile extends StatelessWidget {
 }
 
 const _howText =
-    'Citusmail looks at the mail on this device for welcome and "confirm '
+    '$appName looks at the mail on this device for welcome and "confirm '
     'your email" messages, sign-in codes, password resets, new sign-in '
     'alerts, account changes, bank and broker statements and receipts. '
     'Each company is listed once, with the address its mail was sent '

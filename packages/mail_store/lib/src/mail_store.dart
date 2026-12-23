@@ -2,8 +2,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:mail_protocol/mail_protocol.dart';
+
 import 'database/database_key.dart';
 import 'database/mail_database.dart';
+import 'model/outbox.dart';
 import 'repository/account_repository.dart';
 import 'repository/app_data_sync_repository.dart';
 import 'repository/block_repository.dart';
@@ -72,6 +75,32 @@ final class MailStore {
   /// What each email is about, as on-device embedding vectors, and those
   /// the user's corrections keep.
   final VectorRepository vectors;
+
+  /// The folders the queued changes [entryIds] touch on the server, per
+  /// account: all a sync after them needs to look at. A delete also
+  /// touches the account's Trash, where the message goes. Every queued
+  /// change's account is named, if only with no folders (a send with no
+  /// Sent folder), so a sync after it still sends the queue.
+  Map<AccountId, Set<MailboxId>> foldersOfQueued(Iterable<int> entryIds) {
+    final folders = <AccountId, Set<MailboxId>>{};
+    for (final entry in outbox.byIds(entryIds)) {
+      final trash = entry.action is DeleteAction
+          ? mailboxes.bySpecialUse(entry.accountId, SpecialUse.trash)?.id
+          : null;
+      final ids = switch (entry.action) {
+        MoveAction(:final mailboxId, :final targetMailboxId) => [
+          mailboxId,
+          targetMailboxId,
+        ],
+        UidAction(:final mailboxId) => [mailboxId, ?trash],
+        AppendAction(:final mailboxId) ||
+        RemoveDraftAction(:final mailboxId) => [mailboxId],
+        SendAction(:final sentMailboxId) => [?sentMailboxId],
+      };
+      (folders[entry.accountId] ??= {}).addAll(ids);
+    }
+    return folders;
+  }
 
   /// Runs [action] atomically across repositories.
   T transaction<T>(T Function() action) => database.transaction(action);

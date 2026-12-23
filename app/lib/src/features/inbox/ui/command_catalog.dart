@@ -11,6 +11,7 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/state/validation.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../services/store_reader.dart';
 import '../../ai/ui/ai_translate.dart';
 import '../../discover/state/feature_id.dart';
 import '../../discover/ui/discover_page.dart';
@@ -505,13 +506,30 @@ final class CommandCatalog {
   /// How many emails the search shows.
   static const emailCount = 5;
 
+  /// Shorter text matches most of the mailbox (or, under three
+  /// letters, can't use the index), so it searches no emails.
+  static const emailMinLength = 3;
+
+  /// Email searches started so far (for tests).
+  @visibleForTesting
+  static int emailSearches = 0;
+
   /// The emails matching [text] (the same search as the search field),
-  /// and a search of all mail as the last row.
-  List<Command> emails(String text) {
-    final query = const SearchText()(text).valueOrNull ?? '';
+  /// read off the UI isolate. None for text under [emailMinLength].
+  Future<List<StoredMessage>> findEmails(String text) async {
+    final query = _searchText(text);
+    if (query.length < emailMinLength) return const [];
+    emailSearches++;
+    return controller.services.reads.run(_emailsTask(query));
+  }
+
+  /// The emails [found] for [text], and a search of all mail as the last
+  /// row.
+  List<Command> emails(String text, List<StoredMessage> found) {
+    final query = _searchText(text);
     if (query.isEmpty) return const [];
     return [
-      for (final m in controller.searchMessages(query, limit: emailCount))
+      for (final m in found)
         Command(
           id: EmailCommand(m.id),
           group: CommandGroup.emails,
@@ -533,7 +551,14 @@ final class CommandCatalog {
       ),
     ];
   }
+
+  static String _searchText(String text) =>
+      const SearchText()(text).valueOrNull ?? '';
 }
+
+/// Sent to the store reader: captures only the query.
+StoreTask<List<StoredMessage>> _emailsTask(String query) =>
+    (store) => store.messages.search(query, limit: CommandCatalog.emailCount);
 
 /// The results for what was typed, in groups.
 final class CommandResults {
@@ -548,11 +573,12 @@ final class CommandResults {
 
   /// With nothing typed: recent commands, then what applies here, the
   /// main places, and new things. Otherwise the best matches, the group
-  /// with the best match first, and emails last.
+  /// with the best match first, and [emails] last.
   static CommandResults of(
     CommandCatalog catalog,
     String query, {
     List<CommandId> recent = const [],
+    List<StoredMessage> emails = const [],
   }) {
     if (query.trim().isEmpty) {
       final used = [for (final id in recent) ?catalog.byId(id)]
@@ -602,7 +628,7 @@ final class CommandResults {
       );
     return CommandResults([
       for (final ((group, list, _), _) in order) (group, list),
-      (CommandGroup.emails, catalog.emails(query)),
+      (CommandGroup.emails, catalog.emails(query, emails)),
     ]);
   }
 }

@@ -23,6 +23,7 @@ import '../background/background_mail.dart';
 import '../features/reader/state/summaries.dart';
 import '../features/security/state/app_lock.dart';
 import '../features/security/state/pin_hasher.dart';
+import 'account_attention.dart';
 import 'ai_assistant.dart';
 import 'ai_sorter.dart';
 import 'app_settings.dart';
@@ -30,9 +31,12 @@ import 'auto_reader.dart';
 import 'device_sync.dart';
 import 'embedding_model.dart';
 import 'link_safety.dart';
+import 'mail_notifier.dart';
 import 'offline_mail.dart';
+import 'power_changes.dart';
 import 'remote_images.dart';
 import 'secret_store.dart';
+import 'shown_notices.dart';
 import 'store_reader.dart';
 import 'virus_total_checks.dart';
 
@@ -53,6 +57,7 @@ final class AppServices {
     int pinRounds = PinHasher.iterations,
     AiProviderFactory? aiProviders,
     EmbeddingBytes? embeddingModel,
+    VacationResponder? vacation,
   }) => AppServices._(
     store,
     secrets,
@@ -69,6 +74,8 @@ final class AppServices {
             embeddingModel: embeddingModel,
           )
         : StoreReader.inline(store),
+    // In the worker: a save takes turns with the server rules' changes.
+    vacation ?? worker.vacation,
   );
 
   AppServices._(
@@ -80,7 +87,9 @@ final class AppServices {
     this._databasePath,
     this.ai,
     this.reads,
+    this.vacation,
   ) : deviceSync = DeviceSync(store, secrets, worker),
+      attention = AccountAttention(worker.events),
       virusTotal = VirusTotalChecks(store, secrets, web),
       linkSafety = LinkSafety(
         store,
@@ -104,7 +113,10 @@ final class AppServices {
         store,
         prefetch: worker.prefetchText,
         free: worker.freeTextOnly,
+        prune: (before, keep) =>
+            worker.freeTextOnly(keep, receivedBefore: before),
         power: devicePower,
+        powerChanges: Platform.isAndroid ? PowerChanges.android : null,
         reads: reads,
       ),
       aiSort = AiSorter(store, ai, worker.loadBodyInBackground) {
@@ -138,6 +150,9 @@ final class AppServices {
 
   /// App data sync between the user's devices.
   final DeviceSync deviceSync;
+
+  /// Accounts whose server refused the password or sign-in.
+  final AccountAttention attention;
 
   /// Optional Google Safe Browsing link checks (off by default).
   final LinkSafety linkSafety;
@@ -182,6 +197,9 @@ final class AppServices {
   /// "Available offline": the text of recent mail, never its attachments,
   /// downloaded ahead of time (started by the mail screen).
   final OfflineMail offlineMail;
+
+  /// The out-of-office reply on each account's mail server.
+  final VacationResponder vacation;
 
   /// The device's power and network, for the work done only while it
   /// can spare them: Android's from the platform, a desktop's from the
@@ -293,7 +311,7 @@ final class AppServices {
     String password, {
     String? displayName,
   }) async {
-    final account = store.accounts.add(
+    return _add(
       NewAccount(
         email: settings.email,
         displayName: displayName,
@@ -309,15 +327,8 @@ final class AppServices {
           security: settings.smtp.security,
         ),
       ),
+      password,
     );
-    try {
-      await secrets.write(account.keychainKey, password);
-    } on Object {
-      store.accounts.remove(account.id);
-      rethrow;
-    }
-    await worker.accountsChanged();
-    return account;
   }
 
   /// Saves an account that signs in with [provider]: settings in the
@@ -329,7 +340,7 @@ final class AppServices {
     OAuthTokens tokens, {
     String? displayName,
   }) async {
-    final account = store.accounts.add(
+    return _add(
       NewAccount(
         email: settings.email,
         displayName: displayName,
@@ -346,21 +357,68 @@ final class AppServices {
         ),
         oauthProvider: provider.id,
       ),
+      tokens.toJson(),
     );
-    try {
-      await secrets.write(account.keychainKey, tokens.toJson());
-    } on Object {
-      store.accounts.remove(account.id);
-      rethrow;
+  }
+
+  /// Adds [account] with its [secret]. One of the same address that came
+  /// from another device and waits for sign-in here is signed in instead,
+  /// with these settings.
+  Future<Account> _add(NewAccount account, String secret) async {
+    final waiting = store.accounts
+        .all()
+        .where(
+          (a) =>
+              a.needsSignIn &&
+              a.email.toLowerCase() == account.email.toLowerCase(),
+        )
+        .firstOrNull;
+    if (waiting == null) {
+      final added = store.accounts.add(account);
+      try {
+        await secrets.write(added.keychainKey, secret);
+      } on Object {
+        store.accounts.remove(added.id);
+        rethrow;
+      }
+      await worker.accountsChanged();
+      return added;
     }
+    await secrets.write(waiting.keychainKey, secret);
+    store.transaction(() {
+      store.accounts.update(
+        Account(
+          id: waiting.id,
+          email: waiting.email,
+          displayName: account.displayName ?? waiting.displayName,
+          username: account.username,
+          imap: account.imap,
+          smtp: account.smtp,
+          sortOrder: waiting.sortOrder,
+          createdAt: waiting.createdAt,
+        ),
+      );
+      store.accounts.setSignIn(
+        waiting.id,
+        oauthProvider: account.oauthProvider,
+      );
+      store.accounts.markSignedIn(waiting.id);
+    });
+    attention.clear(waiting.id);
     await worker.accountsChanged();
-    return account;
+    return store.accounts.byId(waiting.id)!;
   }
 
   /// Replaces an account's password or OAuth tokens (already checked with
-  /// a real login) and checks for mail with them right away.
+  /// a real login) and checks for mail with them right away. The sync
+  /// engine logs in in the background again (it stopped after a refused
+  /// login).
   Future<void> replaceSecret(Account account, String secret) async {
     await secrets.write(account.keychainKey, secret);
+    // One that came from another device works here from now on.
+    store.accounts.markSignedIn(account.id);
+    attention.clear(account.id);
+    await worker.accountsChanged();
     try {
       await worker.syncNow(account.id);
     } on SyncWorkerException {
@@ -383,6 +441,8 @@ final class AppServices {
       store.accounts.setSignIn(account.id, oauthProvider: previous);
       rethrow;
     }
+    store.accounts.markSignedIn(account.id);
+    attention.clear(account.id);
     await worker.accountsChanged();
     try {
       await worker.syncNow(account.id);
@@ -391,14 +451,24 @@ final class AppServices {
     }
   }
 
-  /// Removes an account, everything stored for it, and its password.
-  Future<void> removeAccount(Account account) async {
+  /// Removes an account, everything stored for it, and its password. Its
+  /// notifications are taken down through [notifier] (none: only what was
+  /// noted about them goes).
+  Future<void> removeAccount(Account account, {MailNotifier? notifier}) async {
+    // Before its mail goes: the notes name its messages.
+    if (notifier != null) {
+      await notifier.forgetAccount(store, account.id);
+    } else {
+      ShownNotices(store).forget(account.id);
+    }
     store.transaction(() {
-      store.accounts.remove(account.id);
+      // Other devices learn of it: one waiting for sign-in there goes too.
+      store.accounts.removeAndRecord(account);
       // Kept in the settings, not with the account's mail.
       FollowUpReminders(store).forgetAccount(account.id);
     });
     await secrets.delete(account.keychainKey);
+    attention.clear(account.id);
     await worker.accountsChanged();
   }
 
@@ -410,6 +480,7 @@ final class AppServices {
 
   Future<void> _close() async {
     await _syncEvents.cancel();
+    await attention.dispose();
     autoRead.stop();
     offlineMail.stop();
     aiSort.stop();

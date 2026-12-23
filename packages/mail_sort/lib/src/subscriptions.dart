@@ -386,8 +386,13 @@ final class Subscription {
   final Money? amount;
   final SubscriptionStatus status;
 
-  /// Estimated from the last charge and the cadence, for active ones.
+  /// Estimated from the last charge and the cadence, for active ones: a
+  /// calendar day, at UTC midnight.
   final DateTime? nextCharge;
+
+  /// Whole days from [now]'s local day to [nextCharge], or null.
+  int? daysToNextCharge(DateTime now) =>
+      nextCharge?.difference(DueDates.dayOf(now)).inDays;
 
   /// The amount changes from charge to charge (a utility or phone bill):
   /// [amount] is then the average of the recent charges, and a change is
@@ -837,7 +842,7 @@ abstract final class SubscriptionFinder {
   /// one after [sent].
   static DateTime? renewalDateIn(String text, DateTime sent) {
     final sample = text.length > 20000 ? text.substring(0, 20000) : text;
-    final sentDay = DateTime.utc(sent.year, sent.month, sent.day);
+    final sentDay = DueDates.dayOf(sent);
     final labels = [
       ..._renewsOnWords.allMatches(sample),
       // "Your plan ends 2027/03/14; it renews then": a paid
@@ -1451,7 +1456,7 @@ abstract final class SubscriptionFinder {
           .firstOrNull;
       final cancelledAt = cancellation?.email.at;
       final length = (period ?? BillingPeriod.monthly).length;
-      final today = DateTime.utc(now.year, now.month, now.day);
+      final today = DueDates.dayOf(now);
       bool due(DateTime d) =>
           !DateTime.utc(d.year, d.month, d.day).isBefore(today);
       final SubscriptionStatus status;
@@ -1487,14 +1492,14 @@ abstract final class SubscriptionFinder {
                           c.email.at.difference(r.email.at).inDays >=
                           renewedSince,
                     ) &&
-                due(period.after(r.email.at)))
-              period.after(r.email.at),
+                due(period.after(DueDates.dayOf(r.email.at))))
+              period.after(DueDates.dayOf(r.email.at)),
         ]..sort();
         next = again.firstOrNull;
         if (next == null) {
           var n = 1;
           do {
-            next = period.after(lastCharge, n++);
+            next = period.after(DueDates.dayOf(lastCharge), n++);
           } while (!due(next));
         }
       }
@@ -1972,7 +1977,7 @@ abstract final class SubscriptionFinder {
   /// none.
   static DateTime? endDateIn(String text, DateTime sent) {
     final sample = text.length > 20000 ? text.substring(0, 20000) : text;
-    final sentDay = DateTime.utc(sent.year, sent.month, sent.day);
+    final sentDay = DueDates.dayOf(sent);
     for (final d in DueDates.datesIn(sample, reference: sent)) {
       final days = d.date.difference(sentDay).inDays;
       if (days < 0 || days > 400) continue;
@@ -2015,7 +2020,7 @@ abstract final class SubscriptionFinder {
   /// The first day [text] (sent at [sent]) names after it was sent, up to
   /// 400 days on.
   static DateTime? _dayAfter(String text, DateTime sent) {
-    final sentDay = DateTime.utc(sent.year, sent.month, sent.day);
+    final sentDay = DueDates.dayOf(sent);
     for (final d in DueDates.datesIn(text, reference: sent)) {
       final days = d.date.difference(sentDay).inDays;
       if (days >= 1 && days <= 400) return d.date;
@@ -2168,7 +2173,7 @@ abstract final class SubscriptionFinder {
     final period =
         change.period ??
         records.map((r) => statedPeriodIn(r.email.text)).nonNulls.firstOrNull;
-    final today = DateTime.utc(now.year, now.month, now.day);
+    final today = DueDates.dayOf(now);
     final length = (period ?? BillingPeriod.monthly).length;
     final status =
         now.difference(change.on) > length * 0.5 + const Duration(days: 7)

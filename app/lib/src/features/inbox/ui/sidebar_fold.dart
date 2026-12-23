@@ -111,6 +111,7 @@ final class SidebarFoldHeader extends StatelessWidget {
     this.tooltip,
     this.leading,
     this.problem,
+    this.onProblem,
     this.badge = 0,
     this.trailing,
     this.heading = false,
@@ -131,6 +132,9 @@ final class SidebarFoldHeader extends StatelessWidget {
   final String? tooltip;
   final Widget? leading;
   final String? problem;
+
+  /// A tap on [problem] (an account's: sign in again).
+  final VoidCallback? onProblem;
   final int badge;
 
   /// Beside the header, outside the folding part (an account's menu).
@@ -188,13 +192,7 @@ final class SidebarFoldHeader extends StatelessWidget {
                     ),
                   ),
                   if (problem != null)
-                    Text(
-                      problem,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: colors.problem),
-                    ),
+                    _ProblemLine(text: problem, onTap: onProblem),
                 ],
               ),
             ),
@@ -235,6 +233,37 @@ final class SidebarFoldHeader extends StatelessWidget {
           ),
           ?trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// A problem under a [SidebarFoldHeader]'s title; with [onTap], a tap
+/// fixes it (the account menu offers the same, for screen readers and
+/// keyboards).
+final class _ProblemLine extends StatelessWidget {
+  const _ProblemLine({required this.text, this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Text(
+      text,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: SidebarColors.of(context).problem),
+    );
+    final onTap = this.onTap;
+    if (onTap == null) return line;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: line,
       ),
     );
   }

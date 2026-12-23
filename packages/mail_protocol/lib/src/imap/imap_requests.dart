@@ -132,6 +132,13 @@ final class SearchCriteria {
       ..atom(_searchDate(date)),
   );
 
+  /// Internal date before [date] (date only, as IMAP compares days).
+  static SearchCriteria before(DateTime date) => SearchCriteria._(
+    (c) => c
+      ..atom('BEFORE')
+      ..atom(_searchDate(date)),
+  );
+
   static SearchCriteria unseen() => SearchCriteria._((c) => c.atom('UNSEEN'));
 
   /// Messages with the `\Draft` flag.

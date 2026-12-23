@@ -7,6 +7,7 @@
 // batches, the Android work's gating, "Free up space", the reader on an
 // email stored as text alone, and the "Offline" line.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -23,6 +24,7 @@ import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/reader/state/reader_controller.dart';
 import 'package:citusmail/src/features/reader/state/reader_state.dart';
 import 'package:citusmail/src/features/settings/state/setting_id.dart';
+import 'package:citusmail/src/features/settings/ui/offline_settings.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:citusmail/src/services/embedding_model.dart';
 import 'package:citusmail/src/services/offline_mail.dart';
@@ -210,6 +212,167 @@ void main() {
       expect(await offline.run(), 0);
       expect(calls, 0, reason: 'off');
     });
+
+    /// [OfflineMail] on [app] with [power], its changes from [changes]
+    /// and syncs from [events]; [prefetch] counts the batches.
+    ({OfflineMail offline, List<int> batches}) withPower(
+      PowerState Function() power, {
+      required StreamController<void> changes,
+      required StreamController<SyncEvent> events,
+      int left = 50,
+      void Function(int batch)? during,
+    }) {
+      final batches = <int>[];
+      final offline = OfflineMail(
+        app.store,
+        android: true,
+        power: () async => power(),
+        powerChanges: () => changes.stream,
+        prefetch: ({since, max}) async {
+          batches.add(batches.length + 1);
+          during?.call(batches.length);
+          final fetched = left < max! ? left : max;
+          left -= fetched;
+          return PrefetchResult(
+            fetched: fetched,
+            left: left,
+            stoppedEarly: false,
+          );
+        },
+        free: (_) async => 0,
+        batch: 10,
+        delay: const Duration(milliseconds: 1),
+        firstDelay: const Duration(milliseconds: 1),
+      );
+      addTearDown(offline.dispose);
+      offline.start(events.stream);
+      return (offline: offline, batches: batches);
+    }
+
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 500 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(done(), isTrue);
+    }
+
+    test('paused off the charger, it starts again when the phone is '
+        'plugged in, and listens for that only while paused', () async {
+      final changes = StreamController<void>.broadcast();
+      addTearDown(changes.close);
+      final events = StreamController<SyncEvent>.broadcast();
+      addTearDown(events.close);
+      var power = const PowerState(charging: false, unmetered: true);
+      final (:offline, :batches) = withPower(
+        () => power,
+        changes: changes,
+        events: events,
+      );
+
+      await until(() => offline.activity == OfflineActivity.paused);
+      expect(offline.paused, OfflinePause.charging);
+      expect(batches, isEmpty);
+      expect(changes.hasListener, isTrue);
+
+      // Plugged in: Android says so, and the rest is downloaded.
+      power = _plugged;
+      changes.add(null);
+      await until(() => offline.activity == OfflineActivity.done);
+      expect(batches, hasLength(5));
+      expect(offline.fetched, 50);
+      expect(offline.paused, isNull);
+      expect(changes.hasListener, isFalse, reason: 'not paused any more');
+    });
+
+    test('paused on a computer on battery, the next sync (even without new '
+        'mail) tries again', () async {
+      final changes = StreamController<void>.broadcast();
+      addTearDown(changes.close);
+      final events = StreamController<SyncEvent>.broadcast();
+      addTearDown(events.close);
+      var power = const PowerState(charging: true, unmetered: false);
+      final (:offline, :batches) = withPower(
+        () => power,
+        changes: changes,
+        events: events,
+      );
+      await until(() => offline.activity == OfflineActivity.paused);
+      expect(offline.paused, OfflinePause.wifi);
+
+      power = _plugged;
+      final inbox = app.store.mailboxes.inbox(
+        app.store.accounts.all().single.id,
+      )!;
+      events.add(
+        AccountSynced(
+          app.store.accounts.all().single.id,
+          AccountSyncReport(
+            replay: const ReplayResult(),
+            mailboxes: {
+              inbox.id: const MailboxSyncResult(method: SyncMethod.qresync),
+            },
+          ),
+        ),
+      );
+      await until(() => offline.activity == OfflineActivity.done);
+      expect(batches, hasLength(5));
+    });
+
+    test(
+      'turned off during a run, it stops after the batch under way',
+      () async {
+        final changes = StreamController<void>.broadcast();
+        addTearDown(changes.close);
+        final events = StreamController<SyncEvent>.broadcast();
+        addTearDown(events.close);
+        late final OfflineMail offline;
+        final run = withPower(
+          () => _plugged,
+          changes: changes,
+          events: events,
+          during: (batch) {
+            if (batch == 2) offline.range = OfflineRange.off;
+          },
+        );
+        offline = run.offline;
+        await until(() => run.batches.length >= 2 && !offline.running);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(run.batches, [1, 2], reason: 'none after Off');
+        expect(offline.activity, OfflineActivity.idle);
+
+        // On again: it goes on with the rest.
+        offline.range = OfflineRange.quarter;
+        await until(() => offline.activity == OfflineActivity.done);
+        expect(run.batches, hasLength(5));
+      },
+    );
+
+    test(
+      'no server reached: failed, and tried again after the next sync',
+      () async {
+        var reachable = false;
+        final offline = OfflineMail(
+          app.store,
+          android: true,
+          power: () async => _plugged,
+          prefetch: ({since, max}) async => reachable
+              ? PrefetchResult.none
+              : const PrefetchResult(
+                  fetched: 0,
+                  left: 10,
+                  stoppedEarly: false,
+                  unreachable: 1,
+                ),
+          free: (_) async => 0,
+        );
+        addTearDown(offline.dispose);
+        await offline.run();
+        expect(offline.activity, OfflineActivity.failed);
+        reachable = true;
+        await offline.run();
+        expect(offline.activity, OfflineActivity.done);
+      },
+    );
 
     test('"Free up space" keeps the emails opened in the last 30 days, and '
         'whole messages', () async {
@@ -457,6 +620,132 @@ void main() {
     setUp(() async => app = await TestApp.create());
     tearDown(() => app.dispose());
 
+    test('the subtitle says what it is doing', () {
+      String state(
+        OfflineActivity activity, {
+        OfflineRange range = OfflineRange.quarter,
+        OfflinePause? paused,
+        bool android = true,
+        bool kept = false,
+      }) => OfflineMailSettings.state(
+        range,
+        activity,
+        paused: paused,
+        android: android,
+        kept: kept,
+      );
+      expect(
+        state(OfflineActivity.done, range: OfflineRange.off),
+        'Off. Emails you haven\'t opened show only their preview without a '
+        'connection.',
+      );
+      expect(
+        state(OfflineActivity.idle, range: OfflineRange.off, kept: true),
+        'Off. The text already downloaded stays until you free up space.',
+      );
+      expect(
+        state(OfflineActivity.idle),
+        'Read recent mail in full without a connection. Never attachments.',
+      );
+      expect(
+        state(OfflineActivity.downloading),
+        'Downloading the text of your mail. Never attachments.',
+      );
+      expect(
+        state(OfflineActivity.done),
+        'Ready: mail from the last 90 days opens in full without a '
+        'connection.',
+      );
+      expect(
+        state(OfflineActivity.done, range: OfflineRange.all),
+        'Ready: all your mail opens in full without a connection.',
+      );
+      expect(
+        state(OfflineActivity.failed),
+        'Couldn\'t reach your mail server. Tries again after the next sync.',
+      );
+      final paused = {
+        OfflinePause.chargingOnWifi:
+            'Paused until the phone is charging on Wi-Fi.',
+        OfflinePause.charging: 'Paused until the phone is charging.',
+        OfflinePause.wifi: 'Paused on mobile data. Waits for Wi-Fi.',
+        OfflinePause.batterySaver: 'Paused while battery saver is on.',
+        OfflinePause.batteryLow: 'Paused while the battery is low.',
+      };
+      for (final MapEntry(:key, :value) in paused.entries) {
+        expect(state(OfflineActivity.paused, paused: key), value);
+      }
+      expect(
+        state(
+          OfflineActivity.paused,
+          paused: OfflinePause.charging,
+          android: false,
+        ),
+        'Paused while on battery. Starts again when plugged in.',
+      );
+    });
+
+    test('why it waits', () {
+      OfflinePause? pause(PowerState power, {bool android = true}) =>
+          offlinePause(power, android: android);
+      expect(pause(_plugged), isNull);
+      expect(
+        pause(const PowerState(charging: false, unmetered: false)),
+        OfflinePause.chargingOnWifi,
+      );
+      expect(
+        pause(const PowerState(charging: false, unmetered: true)),
+        OfflinePause.charging,
+      );
+      expect(
+        pause(const PowerState(charging: true, unmetered: false)),
+        OfflinePause.wifi,
+      );
+      expect(
+        pause(
+          const PowerState(charging: true, unmetered: true, powerSave: true),
+        ),
+        OfflinePause.batterySaver,
+      );
+      expect(
+        pause(
+          const PowerState(charging: true, unmetered: true, batteryLow: true),
+        ),
+        OfflinePause.batteryLow,
+      );
+      expect(pause(PowerState.unknown, android: false), isNull);
+      expect(
+        pause(const PowerState(charging: false), android: false),
+        OfflinePause.charging,
+      );
+    });
+
+    testWidgets('the tile shows it paused as soon as Settings opens', (
+      tester,
+    ) async {
+      final offline = OfflineMail(
+        app.store,
+        android: true,
+        power: () async => const PowerState(charging: false, unmetered: true),
+        prefetch: ({since, max}) async => PrefetchResult.none,
+        free: (_) async => 0,
+      );
+      addTearDown(offline.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CitusmailTheme.light(),
+          home: Scaffold(
+            body: OfflineMailSettings(
+              offline: offline,
+              explained: (summary, _) => Text(summary),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Paused until the phone is charging.'), findsOneWidget);
+    });
+
     testWidgets('"Available offline": how far back, the space it takes and '
         '"Free up space"', (tester) async {
       final inbox = app.store.mailboxes.inbox(
@@ -489,14 +778,16 @@ void main() {
       expect(find.text('Last 90 days'), findsOneWidget, reason: 'the default');
       expect(find.text('Offline mail: 600 KB'), findsOneWidget);
 
-      // A shorter range.
+      // A longer range (a shorter one removes the older text itself,
+      // offline_prune_test).
       await tester.ensureVisible(find.text('Last 90 days'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Last 90 days'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Last 30 days').last);
+      await tester.tap(find.text('Last year').last);
       await tester.pumpAndSettle();
-      expect(OfflineRange.read(app.store), OfflineRange.month);
+      expect(OfflineRange.read(app.store), OfflineRange.year);
+      expect(find.text('Offline mail: 600 KB'), findsOneWidget);
 
       // Free up space: done in the worker.
       await tester.ensureVisible(find.byKey(const ValueKey('offline-free')));

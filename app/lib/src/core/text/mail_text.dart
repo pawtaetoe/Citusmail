@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:mail_protocol/mail_protocol.dart';
+import 'package:mail_sort/mail_sort.dart' show DueDates;
 import 'package:mail_store/mail_store.dart';
 
 import '../theme/app_icons.dart';
@@ -120,7 +121,7 @@ abstract final class MailText {
         alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
       );
     }
-    if (today.difference(day).inDays == 1) return 'Yesterday';
+    if (DueDates.daysBetween(day, today) == 1) return 'Yesterday';
     if (local.year == now.year) return localizations.formatShortMonthDay(local);
     return localizations.formatShortDate(local);
   }

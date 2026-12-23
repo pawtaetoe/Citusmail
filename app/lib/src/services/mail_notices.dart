@@ -97,11 +97,6 @@ abstract final class MailNotices {
     bool hideContent = false,
     bool previews = true,
   }) {
-    // Mail waiting in the Screener, and snoozed mail, never notifies
-    // (NewMailTracker already leaves it out; this keeps it so for any
-    // other caller).
-    bool quiet(StoredMessage m) =>
-        m.section == SmartSection.screener || m.section == SmartSection.snoozed;
     final screened = mail.messages.where(quiet).length;
     if (screened > 0) {
       mail = NewMail(mail.accountId, [
@@ -110,23 +105,14 @@ abstract final class MailNotices {
       ], total: mail.total - screened);
     }
     if (mail.isEmpty) return const [];
-    if (hideContent) {
-      return [
-        MailNotice(
-          id: summaryId(account.id),
-          title: mail.total == 1 ? 'New mail' : '${mail.total} new emails',
-          body: 'Unlock $appName to read ${mail.total == 1 ? 'it' : 'them'}.',
-          isSummary: true,
-        ),
-      ];
-    }
+    if (hideContent) return [locked(account.id, mail.total)];
     final messages = mail.messages;
     switch (layout) {
       case NoticeLayout.grouped:
         return [
           for (final m in messages) _notice(m, previews: previews),
           if (messages.length > 1 || mail.total > messages.length)
-            _summary(account, mail, previews: previews),
+            summary(account, mail, previews: previews),
         ];
       case NoticeLayout.separate:
         final shown = messages.length > separateLimit
@@ -150,6 +136,20 @@ abstract final class MailNotices {
         ];
     }
   }
+
+  /// Mail waiting in the Screener, and snoozed mail, never notifies
+  /// (NewMailTracker already leaves it out; [build] keeps it so for any
+  /// other caller).
+  static bool quiet(StoredMessage m) =>
+      m.section == SmartSection.screener || m.section == SmartSection.snoozed;
+
+  /// With the app lock on: only that [total] new emails came.
+  static MailNotice locked(AccountId accountId, int total) => MailNotice(
+    id: summaryId(accountId),
+    title: total == 1 ? 'New mail' : '$total new emails',
+    body: 'Unlock $appName to read ${total == 1 ? 'it' : 'them'}.',
+    isSummary: true,
+  );
 
   /// The notification for [m], back from snooze: "Back from snooze:
   /// sender" over its subject (and a preview, when previews are on). With
@@ -199,7 +199,9 @@ abstract final class MailNotices {
     );
   }
 
-  static MailNotice _summary(
+  /// An account's summary ([NoticeLayout.grouped]): the newest senders
+  /// and subjects of [mail].
+  static MailNotice summary(
     Account account,
     NewMail mail, {
     required bool previews,
@@ -212,7 +214,7 @@ abstract final class MailNotices {
     final more = mail.total - lines.length;
     return MailNotice(
       id: summaryId(account.id),
-      title: '${mail.total} new emails',
+      title: mail.total == 1 ? '1 new email' : '${mail.total} new emails',
       body: _joinSenders(_senders(newest)),
       lines: lines,
       more: more > 0 ? 'and $more more' : null,

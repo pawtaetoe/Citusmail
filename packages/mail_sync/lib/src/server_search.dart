@@ -16,10 +16,10 @@ import 'mailbox_synchronizer.dart';
 /// On Gmail (`X-GM-EXT-1`) it asks Gmail's own search (`X-GM-RAW`) in All
 /// Mail, which has everything but spam and trash; elsewhere every word in
 /// the text (`TEXT`, headers and body) in the inbox and the Archive
-/// folder. The server searches: nothing but the summaries of what it
-/// finds is downloaded, and those are stored like synced mail (in All
-/// Mail on Gmail, as [ArchivedMail] does), so they open, pin and show in
-/// Found like any other.
+/// folder; filters too, where the server has them. The server searches:
+/// nothing but the summaries of what it finds is downloaded, and those
+/// are stored like synced mail (in All Mail on Gmail, as [ArchivedMail]
+/// does), so they open, pin and show in Found like any other.
 final class ServerSearch {
   ServerSearch(this._store, this._mailboxSync);
 
@@ -29,16 +29,19 @@ final class ServerSearch {
   /// Most messages a search returns per account, newest first.
   static const maxResults = 50;
 
-  /// Searches [account] for [text] over [imap]. Returns the stored
-  /// messages it found (those already on the device too), newest first.
+  /// Searches [account] for [text] (read as [SearchQuery] reads it),
+  /// narrowed by [filters], over [imap]. Returns the stored messages it
+  /// found (those already on the device too), newest first. The server
+  /// may find more than [filters] allow (IMAP dates are whole days, and
+  /// it has no "has attachment"): what it found is filtered once stored.
   Future<List<MessageId>> search(
     ImapClient imap,
     Account account,
-    String text,
-  ) async {
-    final words = text.trim().split(RegExp(r'\s+'))
-      ..removeWhere((w) => w.isEmpty);
-    if (words.isEmpty) return const [];
+    String text, {
+    SearchFilters filters = const SearchFilters.none(),
+  }) async {
+    final terms = SearchQuery.parse(text)?.terms ?? const <String>[];
+    if (terms.isEmpty && filters.isEmpty) return const [];
     final allMail = _store.mailboxes.bySpecialUse(account.id, SpecialUse.all);
     final gmail =
         imap.capabilities.has('X-GM-EXT-1') &&
@@ -54,8 +57,8 @@ final class ServerSearch {
               if (m != null && m.selectable) m,
           ];
     final criteria = gmail
-        ? SearchCriteria.gmailRaw(words.join(' '))
-        : SearchCriteria.and([for (final w in words) SearchCriteria.text(w)]);
+        ? SearchCriteria.gmailRaw(_gmailQuery(terms, filters))
+        : _imapCriteria(terms, filters);
     final ordinary = [
       for (final m in _store.mailboxes.forAccount(account.id))
         if (!m.isView || m.id == allMail?.id) m,
@@ -130,7 +133,43 @@ final class ServerSearch {
       final id = f.messageId ?? _store.messages.byUid(f.folder!.id, f.uid!)?.id;
       if (id != null) ids.add(id);
     }
-    return ids.toList();
+    return _store.messages.matching(ids.toList(), filters);
+  }
+
+  /// Gmail's search box syntax: phrases quoted; dates in epoch seconds.
+  static String _gmailQuery(List<String> terms, SearchFilters filters) {
+    String word(String t) =>
+        t.contains(RegExp(r'[\s"]')) ? '"${t.replaceAll('"', '')}"' : t;
+    return [
+      ...terms.map(word),
+      if (filters.from case final f?) 'from:${word(f)}',
+      if (filters.unread) 'is:unread',
+      if (filters.hasAttachment) 'has:attachment',
+      if (filters.after case final a?) 'after:${_seconds(a)}',
+      if (filters.before case final b?) 'before:${_seconds(b)}',
+    ].join(' ');
+  }
+
+  static int _seconds(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+
+  /// Every term in the text (`TEXT`), and the filters IMAP has. Dates are
+  /// widened a day each way, as the server compares days in its own time
+  /// zone.
+  static SearchCriteria _imapCriteria(
+    List<String> terms,
+    SearchFilters filters,
+  ) {
+    const day = Duration(days: 1);
+    final criteria = [
+      for (final t in terms) SearchCriteria.text(t),
+      if (filters.from case final f?) SearchCriteria.from(f),
+      if (filters.unread) SearchCriteria.unseen(),
+      if (filters.after case final a?) SearchCriteria.since(a.subtract(day)),
+      if (filters.before case final b?) SearchCriteria.before(b.add(day)),
+    ];
+    return criteria.isEmpty
+        ? SearchCriteria.all()
+        : SearchCriteria.and(criteria);
   }
 
   static String? _messageId(Uint8List? raw) {

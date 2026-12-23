@@ -118,8 +118,11 @@ class _SetupPageState extends State<SetupPage> {
   Future<void> _back(SetupState state) async {
     switch (state) {
       // A check is running: wait for its answer.
-      case Discovering() || Verifying() || SigningIn() || SetupDone():
+      case Discovering() || Verifying() || SetupDone():
         return;
+      // Waiting for the browser: stop and step back.
+      case SigningIn():
+        widget.controller.cancelSignIn();
       // A step back inside the guide; out of it from its intro.
       case SettingUpGmail(:final guide):
         if (guide.connecting) return;
@@ -218,6 +221,7 @@ class _SetupPageState extends State<SetupPage> {
           'here.',
           key: const ValueKey('signing-in'),
           top: 48,
+          onCancel: controller.cancelSignIn,
         ),
         Discovering(:final step) => BusyIndicator(
           SetupText.step(step),

@@ -9,16 +9,22 @@ import 'package:mail_store/mail_store.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/list_note.dart';
+import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ask_mail_panel.dart';
+import '../../compose/ui/send_later_sheet.dart';
 import '../../discover/ui/whats_new.dart';
 import '../../organise/ui/code_cleanup_banner.dart';
 import '../../organise/ui/follow_ups_list.dart';
 import '../../organise/ui/screener_page.dart';
+import '../state/location_controller.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
+import '../state/message_list_model.dart';
+import 'device_drafts_view.dart';
 import 'inbox_summary_line.dart';
 import 'list_section_header.dart';
 import 'list_top_bar.dart';
@@ -26,6 +32,7 @@ import 'message_tile.dart';
 import 'new_since_away_section.dart';
 import 'outbox_tile.dart';
 import 'search_correction_line.dart';
+import 'search_filter_bar.dart';
 import 'selection_bar.dart';
 import 'server_search_line.dart';
 
@@ -75,8 +82,9 @@ final class MessageListPane extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (controlsAtBottom)
-          SizedBox(
-            height: 48,
+          // At least 48 px, taller with large text.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: ViewHeader(controller: controller, tabRoot: tabRoot),
           )
         else ...[
@@ -86,8 +94,8 @@ final class MessageListPane extends StatelessWidget {
             searchFocus: searchFocus,
             leading: leading,
           ),
-          SizedBox(
-            height: 48,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: ValueListenableBuilder(
               valueListenable: controller.selection,
               builder: (context, selected, _) => selected.isEmpty
@@ -100,6 +108,7 @@ final class MessageListPane extends StatelessWidget {
             ),
           ),
         ],
+        SearchFilterBar(controller: controller, searchFocus: searchFocus),
         // After an update: what is new, once.
         WhatsNewCard(controller: controller),
         // Searching with the "Ask your mail" assistant on: its answer.
@@ -159,7 +168,10 @@ final class _MessagesState extends State<_Messages> {
     super.initState();
     _scroll.addListener(() {
       final p = _scroll.position;
-      if (!_c.list.showsSections && p.pixels > p.maxScrollExtent - 600) {
+      // After a failure, only the footer's button tries again.
+      if (!_c.list.showsSections &&
+          !_c.list.olderFailed &&
+          p.pixels > p.maxScrollExtent - 600) {
         _c.loadMore();
       }
     });
@@ -228,6 +240,7 @@ final class _MessagesState extends State<_Messages> {
       _openId,
       _c.codesOffer,
       _arriving,
+      _c.locationController.viewLoad,
     ]),
     builder: (context, _) {
       final list = _c.list;
@@ -239,6 +252,9 @@ final class _MessagesState extends State<_Messages> {
           ? SliverToBoxAdapter(child: CodeCleanupBanner(controller: _c))
           : null;
       if (list.location is OutboxLocation) return _outbox();
+      if (list.location case DeviceDraftsLocation(:final accountId)) {
+        return DeviceDraftsView(controller: _c, accountId: accountId);
+      }
       if (list.location is FollowUpsLocation) {
         return FollowUpsView(controller: _c);
       }
@@ -412,6 +428,21 @@ final class _MessagesState extends State<_Messages> {
                 'hand.',
           ),
           _ when firstCheck => arriving,
+          // A view folder (Gmail's Starred) syncs when opened: empty
+          // only once that worked.
+          FolderLocation() => switch (_c.locationController.viewLoad.value) {
+            ViewLoad.loading => const SkeletonRows(label: 'Loading messages…'),
+            ViewLoad.failed => LoadFailedView(
+              reason:
+                  "Couldn't load this folder. Check your connection, then "
+                  'try again.',
+              onRetry: _c.locationController.retryView,
+            ),
+            ViewLoad.idle => const EmptyState(
+              icon: AppIcons.mail,
+              text: 'No messages here.',
+            ),
+          },
           _ => const EmptyState(icon: AppIcons.mail, text: 'No messages here.'),
         };
       }
@@ -444,6 +475,20 @@ final class _MessagesState extends State<_Messages> {
                                 .onSurfaceVariant,
                           ),
                         )
+                      // Search on the device stops here; the server
+                      // search above may find the rest.
+                      : list.searchCapped
+                      ? Text(
+                          'Showing the first ${MessageListModel.searchLimit} '
+                          'matches on this device. Narrow the search, or '
+                          'search the server, to find the rest.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        )
                       : list.reachedEnd
                       ? Text(
                           'No older messages',
@@ -452,6 +497,26 @@ final class _MessagesState extends State<_Messages> {
                                 .colorScheme
                                 .onSurfaceVariant,
                           ),
+                        )
+                      : list.olderFailed
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              "Couldn't load older messages.",
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            ),
+                            CitusButton(
+                              variant: CitusButtonVariant.link,
+                              onPressed: _c.loadMore,
+                              child: const Text('Try again'),
+                            ),
+                          ],
                         )
                       : CitusButton(
                           variant: CitusButtonVariant.link,
@@ -484,7 +549,8 @@ final class _MessagesState extends State<_Messages> {
       separatorBuilder: (_, i) =>
           note && i == 0 ? const SizedBox.shrink() : const Divider(indent: 16),
       itemBuilder: (context, i) {
-        if (note && i == 0) return const SendLaterNote();
+        // Scheduled messages: what it takes for them to go out.
+        if (note && i == 0) return ListNote(SendLaterSheet.outboxNote);
         return OutboxTile(entry: entries[i - (note ? 1 : 0)], controller: _c);
       },
     );

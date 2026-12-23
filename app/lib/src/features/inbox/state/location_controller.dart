@@ -12,6 +12,19 @@ import 'mail_location.dart';
 import 'message_list_model.dart';
 import 'selection_controller.dart';
 
+/// How the sync of a view folder (Gmail's Starred, Important), started
+/// when it was opened, stands.
+enum ViewLoad {
+  /// Not a view folder, or its sync finished.
+  idle,
+
+  /// Syncing: an empty list may just be mail on its way.
+  loading,
+
+  /// The sync failed: an empty list is not known to be empty.
+  failed,
+}
+
 /// Where the user is (the inbox, a section, a folder, a search), and
 /// showing more of that list: stored mail first, then older mail from the
 /// server.
@@ -35,36 +48,76 @@ final class LocationController {
 
   final location = ValueNotifier<MailLocation>(const InboxLocation());
 
+  /// The sync of the view folder on screen.
+  final viewLoad = ValueNotifier<ViewLoad>(ViewLoad.idle);
+
+  /// Counts view syncs started: only the latest one's outcome shows.
+  int _viewSyncs = 0;
+
   void goTo(MailLocation target) {
     _selection.clear();
     location.value = target;
     _list.show(target);
-    // Views like Gmail's Starred are not synced in the background.
-    if (target case FolderLocation(:final mailboxId)
-        when _store.mailboxes.byId(mailboxId)?.isView ?? false) {
-      unawaited(
-        _worker
-            .syncFolder(mailboxId)
-            .then((_) {
-              if (!_disposed) _refresh();
-            })
-            .catchError((Object _) {}),
-      );
-    }
+    _viewSyncs++;
+    viewLoad.value = ViewLoad.idle;
+    _syncView();
   }
 
-  void search(String text) {
-    final trimmed = text.trim();
-    goTo(trimmed.isEmpty ? const InboxLocation() : SearchLocation(trimmed));
+  /// Syncs the view folder on screen again, after its sync failed.
+  void retryView() => _syncView();
+
+  /// Views like Gmail's Starred are not synced in the background, only
+  /// when opened.
+  void _syncView() {
+    final at = location.value;
+    if (at is! FolderLocation) return;
+    final mailbox = _store.mailboxes.byId(at.mailboxId);
+    if (mailbox == null || !mailbox.isView) return;
+    // The engine reports a failed sync as an event, not by throwing: a
+    // sync that worked saved the folder's sync time.
+    final before = mailbox.syncState.lastSyncAt;
+    final started = ++_viewSyncs;
+    viewLoad.value = ViewLoad.loading;
+    unawaited(() async {
+      var synced = false;
+      try {
+        await _worker.syncFolder(at.mailboxId);
+        final after = _store.mailboxes.byId(at.mailboxId)?.syncState;
+        synced = after?.lastSyncAt != null && after?.lastSyncAt != before;
+      } on Object {
+        // Offline or the worker is gone: the folder says so.
+      }
+      if (_disposed || started != _viewSyncs) return;
+      viewLoad.value = synced ? ViewLoad.idle : ViewLoad.failed;
+      if (synced) _refresh();
+    }());
   }
+
+  /// Searches for [text], keeping the filters chosen beside the search.
+  void search(String text) => _search(text.trim(), exact: false);
 
   /// Searches for exactly what was typed, without correcting typos.
-  void searchExactly(String text) {
-    final trimmed = text.trim();
+  void searchExactly(String text) => _search(text.trim(), exact: true);
+
+  /// Narrows the search on screen to [choices]; filters alone (nothing
+  /// typed) search too.
+  void filter(SearchChoices choices) {
+    final at = location.value;
+    final text = at is SearchLocation ? at.text : '';
     goTo(
-      trimmed.isEmpty
+      text.isEmpty && choices.isEmpty
           ? const InboxLocation()
-          : SearchLocation(trimmed, exact: true),
+          : SearchLocation(text, choices: choices),
+    );
+  }
+
+  void _search(String text, {required bool exact}) {
+    final at = location.value;
+    final choices = at is SearchLocation ? at.choices : const SearchChoices();
+    goTo(
+      text.isEmpty && choices.isEmpty
+          ? const InboxLocation()
+          : SearchLocation(text, exact: exact, choices: choices),
     );
   }
 
@@ -81,7 +134,11 @@ final class LocationController {
     }
     _list.serverSearchStarted(accountId);
     try {
-      final found = await _worker.searchServer(accountId, at.text);
+      final found = await _worker.searchServer(
+        accountId,
+        at.text,
+        filters: at.choices.filtersAt(DateTime.now()),
+      );
       if (_disposed || location.value != at) return;
       _list.serverSearchFinished(accountId, found);
     } on SyncWorkerException catch (e) {
@@ -112,13 +169,28 @@ final class LocationController {
       for (final mailboxId in folders) {
         added += await _worker.fetchOlder(mailboxId);
       }
-    } on SyncWorkerException {
-      // Offline: not the end, so the next scroll tries again.
+    } on Object catch (error, stack) {
+      // Not the end: the footer offers to try again.
       failed = true;
+      // Offline is expected; anything else is a bug worth reporting.
+      if (error is! SyncWorkerException) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'citusmail',
+            context: ErrorDescription('while loading older mail'),
+          ),
+        );
+      }
     }
     // Moved on meanwhile: the list shows another place, with its own end.
     if (_disposed || location.value != at) return;
-    _list.setLoadingOlder(false, reachedEnd: !failed && added == 0);
+    _list.setLoadingOlder(
+      false,
+      reachedEnd: !failed && added == 0,
+      failed: failed,
+    );
     _list.loadMoreStored();
   }
 
@@ -134,5 +206,6 @@ final class LocationController {
   void dispose() {
     _disposed = true;
     location.dispose();
+    viewLoad.dispose();
   }
 }

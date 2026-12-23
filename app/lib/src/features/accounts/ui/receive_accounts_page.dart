@@ -12,6 +12,7 @@ import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_pairing/mail_pairing.dart';
 
 import '../../../app/app.dart' show appName;
+import '../../../core/text/problem_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
@@ -119,9 +120,31 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
       _changes = host.changes.listen((state) {
         if (mounted) setState(() => _state = state);
       });
-    } on SocketException catch (e) {
+    } on SocketException catch (error) {
       if (mounted) {
-        setState(() => _startProblem = 'Couldn\'t start: ${e.message}');
+        setState(
+          () => _startProblem = problemText(
+            'Couldn\'t open a connection on this network.',
+            error,
+          ),
+        );
+      }
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'citusmail',
+          context: ErrorDescription('while starting to receive accounts'),
+        ),
+      );
+      if (mounted) {
+        setState(
+          () => _startProblem = problemText(
+            'Couldn\'t start receiving accounts.',
+            error,
+          ),
+        );
       }
     }
   }

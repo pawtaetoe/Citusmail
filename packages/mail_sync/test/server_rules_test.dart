@@ -2,17 +2,15 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 import 'package:test/test.dart';
 
-final _certs = Directory('../../test-server/.generated/certs');
-final _haveCerts = File('${_certs.path}/mail.crt').existsSync();
+import 'support/fake_imap.dart';
+import 'support/fake_sieve.dart';
 
 ImapMailboxInfo _folder(String name, {String? use}) => ImapMailboxInfo(
   encodedName: name,
@@ -41,96 +39,6 @@ FolderRule _rule(int id, MailboxId mailboxId, RuleField field, String value) =>
       appliesFrom: DateTime.utc(2026),
       createdAt: DateTime.utc(2026),
     );
-
-/// A ManageSieve server over implicit TLS that keeps scripts in memory.
-final class _SieveServer {
-  _SieveServer._(this._server);
-
-  static Future<_SieveServer> start({String sieve = 'fileinto'}) async {
-    final context = SecurityContext()
-      ..useCertificateChain('${_certs.path}/mail.crt')
-      ..usePrivateKey('${_certs.path}/mail.key');
-    final server = _SieveServer._(
-      await SecureServerSocket.bind(InternetAddress.loopbackIPv4, 0, context),
-    );
-    server._sieve = sieve;
-    server._listen();
-    return server;
-  }
-
-  final SecureServerSocket _server;
-  late String _sieve;
-  final scripts = <String, String>{};
-  String? active;
-  int sessions = 0;
-
-  int get port => _server.port;
-
-  void _listen() => _server.listen((socket) {
-    sessions++;
-    socket.add(
-      utf8.encode(
-        '"IMPLEMENTATION" "Fake"\r\n"SIEVE" "$_sieve"\r\n'
-        '"SASL" "PLAIN"\r\n"VERSION" "1.0"\r\nOK\r\n',
-      ),
-    );
-    var buffer = Uint8List(0);
-    String? pending;
-    socket.listen(
-      (data) {
-        buffer = Uint8List.fromList([...buffer, ...data]);
-        while (true) {
-          if (pending != null) {
-            final n = int.parse(
-              RegExp(r'\{(\d+)\+\}$').firstMatch(pending!)!.group(1)!,
-            );
-            if (buffer.length < n + 2) return;
-            final script = utf8.decode(buffer.sublist(0, n));
-            buffer = buffer.sublist(n + 2);
-            final name = RegExp(r'"([^"]*)"').firstMatch(pending!)!.group(1)!;
-            scripts[name] = script;
-            pending = null;
-            socket.add(utf8.encode('OK\r\n'));
-            continue;
-          }
-          final end = buffer.indexOf(0x0A);
-          if (end < 0) return;
-          final line = utf8.decode(buffer.sublist(0, end)).trimRight();
-          buffer = buffer.sublist(end + 1);
-          if (RegExp(r'\{\d+\+\}$').hasMatch(line)) {
-            pending = line;
-            continue;
-          }
-          final arg = RegExp(r'"([^"]*)"').firstMatch(line)?.group(1);
-          final reply = switch (line.split(' ').first) {
-            'AUTHENTICATE' => 'OK\r\n',
-            'LISTSCRIPTS' => [
-              for (final name in scripts.keys)
-                '"$name"${name == active ? ' ACTIVE' : ''}\r\n',
-              'OK\r\n',
-            ].join(),
-            'SETACTIVE' => () {
-              active = arg!.isEmpty ? null : arg;
-              return 'OK\r\n';
-            }(),
-            'DELETESCRIPT' => () {
-              if (arg == active) return 'NO (ACTIVE) "active"\r\n';
-              scripts.remove(arg);
-              return 'OK\r\n';
-            }(),
-            'LOGOUT' => 'OK\r\n',
-            _ => 'NO "unknown"\r\n',
-          };
-          socket.add(utf8.encode(reply));
-        }
-      },
-      onError: (_) {},
-      onDone: socket.destroy,
-    );
-  }, onError: (Object _) {});
-
-  Future<void> close() => _server.close();
-}
 
 void main() {
   group('SieveRules.script', () {
@@ -233,25 +141,15 @@ void main() {
     late Directory directory;
     late MailStore store;
     late Account account;
-    late _SieveServer server;
+    late FakeSieveServer server;
     late DateTime now;
     late Map<String, StoredMailbox> boxes;
 
-    ServerRules rules() => ServerRules(store, (account) async {
-      final client = await ManageSieveClient.connect(
-        ServerEndpoint(
-          'mail.citusmail.test',
-          server.port,
-          ConnectionSecurity.implicitTls,
-          connectAddress: '127.0.0.1',
-        ),
-        tls: TlsSettings.trustOnly(
-          File('${_certs.path}/ca.crt').readAsBytesSync(),
-        ),
-      );
-      await client.authenticate(account.username, 'pw');
-      return client;
-    }, now: () => now);
+    ServerRules rules() => ServerRules(
+      store,
+      (account) => openFakeSieve(server, account),
+      now: () => now,
+    );
 
     setUp(() async {
       directory = Directory.systemTemp.createTempSync('server_rules_test');
@@ -280,7 +178,7 @@ void main() {
         ]))
           b.name: b,
       };
-      server = await _SieveServer.start();
+      server = await FakeSieveServer.start();
       now = DateTime.utc(2026, 10, 25, 12);
     });
 
@@ -361,6 +259,42 @@ void main() {
       expect(rules().status(account.id), isNull);
     });
 
+    test('an out-of-office reply in our script is kept', () async {
+      store.settings.write(ServerRules.setting.key, 'on');
+      final block = store.blocks.block(BlockKind.address, 'pest@x.example');
+      await rules().run(account);
+      final reply = VacationReply(on: true, subject: 'Away', message: 'Hi');
+      server.scripts[ServerRules.scriptName] = SieveVacation.apply(
+        server.scripts[ServerRules.scriptName]!,
+        reply,
+      );
+
+      store.blocks.block(BlockKind.domain, 'spam.example');
+      await rules().run(account);
+      var script = server.scripts[ServerRules.scriptName]!;
+      expect(script, contains('spam.example'));
+      expect(SieveVacation.parse(script), reply);
+
+      // Nothing left to run: the reply alone stays, still active.
+      store.blocks
+        ..unblock(block.id)
+        ..unblock(store.blocks.all().single.id);
+      await rules().run(account);
+      script = server.scripts[ServerRules.scriptName]!;
+      expect(script, SieveVacation.apply('', reply));
+      expect(server.active, ServerRules.scriptName);
+
+      store.blocks.block(BlockKind.address, 'pest@x.example');
+      await rules().run(account);
+      store.settings.write(ServerRules.setting.key, 'off');
+      await rules().run(account);
+      expect(
+        server.scripts[ServerRules.scriptName],
+        SieveVacation.apply('', reply),
+      );
+      expect(server.active, ServerRules.scriptName);
+    });
+
     test('a server without ManageSieve is asked again after a day', () async {
       store.settings.write(ServerRules.setting.key, 'on');
       store.blocks.block(BlockKind.address, 'pest@x.example');
@@ -379,5 +313,74 @@ void main() {
       await unsupported.run(account);
       expect(attempts, 2);
     });
-  }, skip: _haveCerts ? null : 'needs test-server certificates');
+  }, skip: haveSieveCerts ? null : 'needs test-server certificates');
+
+  group('SyncEngine and the server rules', () {
+    late FakeImap server;
+    late Directory directory;
+    late MailStore store;
+    late Account account;
+
+    setUp(() async {
+      server = await FakeImap.start();
+      directory = Directory.systemTemp.createTempSync('engine_rules_test');
+      store = MailStore.open('${directory.path}/m.db', DatabaseKey.generate());
+      account = server.addAccount(store);
+      store.settings.write(ServerRules.setting.key, 'on');
+      store.blocks.block(BlockKind.address, 'pest@x.example');
+    });
+
+    tearDown(() async {
+      store.close();
+      await server.close();
+      directory.deleteSync(recursive: true);
+    });
+
+    Future<(AccountSyncReport?, int)> fullSync({bool? serverRules}) async {
+      final connector = _CountingSieve(server.connector());
+      final engine = serverRules == null
+          ? SyncEngine(store, connector)
+          : SyncEngine(store, connector, serverRules: serverRules);
+      try {
+        return (await engine.syncAccount(account.id), connector.sieves);
+      } finally {
+        await engine.dispose();
+      }
+    }
+
+    test('by default a full sync brings the server in line', () async {
+      final (report, sieves) = await fullSync();
+      expect(report, isNotNull);
+      expect(sieves, 1);
+      expect(report!.serverRules, isNotNull);
+    });
+
+    test('left out: a full sync never touches the script', () async {
+      final (report, sieves) = await fullSync(serverRules: false);
+      expect(report, isNotNull);
+      expect(sieves, 0);
+      expect(report!.serverRules, isNull);
+      expect(ServerRules.statusOf(store, account.id), isNull);
+    });
+  });
+}
+
+/// [inner], counting the ManageSieve sessions asked for (none is served).
+final class _CountingSieve implements MailConnector {
+  _CountingSieve(this._inner);
+
+  final MailConnector _inner;
+  int sieves = 0;
+
+  @override
+  Future<ImapClient> imap(Account account) => _inner.imap(account);
+
+  @override
+  Future<SmtpClient> smtp(Account account) => _inner.smtp(account);
+
+  @override
+  Future<ManageSieveClient> sieve(Account account) async {
+    sieves++;
+    throw const MailConnectionException('no ManageSieve (test)');
+  }
 }

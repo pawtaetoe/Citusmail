@@ -69,6 +69,7 @@ final class Sidebar extends StatelessWidget {
       controller.location,
       controller.status,
       controller.accountsChanged,
+      controller.services.attention.accounts,
     ]),
     builder: (context, _) => asTab
         ? SidebarTall(
@@ -120,9 +121,10 @@ final class Sidebar extends StatelessWidget {
     final accounts = controller.accounts;
     final counts = controller.counts.value;
     final here = controller.location.value;
+    final attention = controller.services.attention.accounts.value;
 
     // Under the list (on a phone's Folders tab, at its end).
-    final footer = _footer(context, colors, accounts);
+    final footer = _footer(context, colors, accounts, attention);
 
     return Material(
       color: colors.background,
@@ -154,7 +156,13 @@ final class Sidebar extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 2, bottom: 8),
                         children: [
                           ..._places(context, counts, here),
-                          ..._accountBlocks(context, accounts, counts, here),
+                          ..._accountBlocks(
+                            context,
+                            accounts,
+                            counts,
+                            here,
+                            attention,
+                          ),
                           // Pages about your mail, apart from the places to
                           // read it.
                           SidebarFeaturePanel(
@@ -326,6 +334,7 @@ final class Sidebar extends StatelessWidget {
     List<Account> accounts,
     MailCounts counts,
     MailLocation here,
+    Set<AccountId> attention,
   ) {
     final several = accounts.length > 1;
     return [
@@ -342,6 +351,7 @@ final class Sidebar extends StatelessWidget {
               : null,
           unread: counts.perAccountUnread[account.id] ?? 0,
           event: controller.lastEvent(account.id),
+          needsAttention: account.needsSignIn || attention.contains(account.id),
           onNewFolder: () =>
               NewFolderDialog.show(context, controller, account.id),
           onRemove: () => onRemoveAccount(account),
@@ -358,16 +368,25 @@ final class Sidebar extends StatelessWidget {
                 onTap: () => _go(InboxLocation(accountId: account.id)),
               ),
             for (final (mailbox, depth) in controller.sidebarFoldersOf(account))
-              SidebarEntry(
-                icon: MailText.folderIcon(mailbox),
-                indent: depth + (several ? 1 : 0),
-                label: MailText.folder(mailbox),
-                badge: mailbox.specialUse == null
-                    ? counts.folderUnread[mailbox.id] ?? 0
-                    : 0,
-                selected: here == FolderLocation(mailbox.id, account.id),
-                onTap: () => _go(FolderLocation(mailbox.id, account.id)),
-              ),
+              if (mailbox == null)
+                SidebarEntry(
+                  icon: AppIcons.drafts,
+                  indent: several ? 1 : 0,
+                  label: 'Drafts',
+                  selected: here == DeviceDraftsLocation(account.id),
+                  onTap: () => _go(DeviceDraftsLocation(account.id)),
+                )
+              else
+                SidebarEntry(
+                  icon: MailText.folderIcon(mailbox),
+                  indent: depth + (several ? 1 : 0),
+                  label: MailText.folder(mailbox),
+                  badge: mailbox.specialUse == null
+                      ? counts.folderUnread[mailbox.id] ?? 0
+                      : 0,
+                  selected: here == FolderLocation(mailbox.id, account.id),
+                  onTap: () => _go(FolderLocation(mailbox.id, account.id)),
+                ),
           ],
         ),
     ];
@@ -377,6 +396,7 @@ final class Sidebar extends StatelessWidget {
     BuildContext context,
     SidebarColors colors,
     List<Account> accounts,
+    Set<AccountId> attention,
   ) => [
     Divider(color: colors.selected, height: 1),
     const SizedBox(height: 2),
@@ -385,6 +405,7 @@ final class Sidebar extends StatelessWidget {
     SidebarSyncSummary(
       accounts: accounts,
       eventOf: controller.lastEvent,
+      attention: attention,
       onTap: () {
         onNavigated?.call();
         CheckingMailSheet.show(context, controller);

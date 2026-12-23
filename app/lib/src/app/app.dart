@@ -5,7 +5,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../core/text/problem_text.dart';
 import '../core/theme/app_icons.dart';
 import '../core/theme/appearance.dart';
 import '../core/theme/citusmail_theme.dart';
@@ -26,10 +28,17 @@ const String appName = 'Citusmail';
 
 /// The app: opens the encrypted store, then shows setup or the home page.
 class CitusmailApp extends StatefulWidget {
-  const CitusmailApp({super.key, this.startup = AppStartup.open});
+  const CitusmailApp({
+    super.key,
+    this.startup = AppStartup.open,
+    this.resetLocalData = AppStartup.resetLocalData,
+  });
 
   /// Replaced in tests.
   final Future<StartupResult> Function() startup;
+
+  /// "Start fresh" on unreadable local data. Replaced in tests.
+  final Future<void> Function(String databasePath) resetLocalData;
 
   @override
   State<CitusmailApp> createState() => _CitusmailAppState();
@@ -62,15 +71,24 @@ class _CitusmailAppState extends State<CitusmailApp> {
           child: child ?? const SizedBox.shrink(),
         ),
       ),
-      home: _StartupGate(startup: widget.startup, lockHost: _lockHost),
+      home: _StartupGate(
+        startup: widget.startup,
+        resetLocalData: widget.resetLocalData,
+        lockHost: _lockHost,
+      ),
     ),
   );
 }
 
 class _StartupGate extends StatefulWidget {
-  const _StartupGate({required this.startup, required this.lockHost});
+  const _StartupGate({
+    required this.startup,
+    required this.resetLocalData,
+    required this.lockHost,
+  });
 
   final Future<StartupResult> Function() startup;
+  final Future<void> Function(String databasePath) resetLocalData;
   final LockHost lockHost;
 
   @override
@@ -127,14 +145,55 @@ class _StartupGateState extends State<_StartupGate> {
     });
   }
 
+  /// "Start fresh" is wiping the local data.
+  bool _resetting = false;
+
+  /// Why the last "Start fresh" failed.
+  String? _resetProblem;
+
+  Future<void> _startFresh(String databasePath) async {
+    setState(() {
+      _resetting = true;
+      _resetProblem = null;
+    });
+    try {
+      await widget.resetLocalData(databasePath);
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'citusmail',
+          context: ErrorDescription('while deleting the local data'),
+        ),
+      );
+      if (mounted) {
+        setState(() {
+          _resetting = false;
+          _resetProblem = problemText(
+            'The local data couldn\'t be deleted.',
+            error,
+          );
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _resetting = false);
+    _retry();
+  }
+
   @override
   Widget build(BuildContext context) => FutureBuilder<StartupResult>(
     future: _result,
     builder: (context, snapshot) => switch (snapshot.data) {
       null when snapshot.hasError => _Problem(
         title: '$appName couldn\'t start',
-        message:
-            'Something unexpected went wrong. (${snapshot.error.runtimeType}: ${snapshot.error})',
+        message: problemText(
+          'Something unexpected went wrong.',
+          snapshot.error!,
+        ),
+        details: '${snapshot.error.runtimeType}: ${snapshot.error}',
         actionLabel: 'Try again',
         onAction: _retry,
       ),
@@ -154,11 +213,10 @@ class _StartupGateState extends State<_StartupGate> {
             '$appName\'s local data is encrypted, and its key is missing or doesn\'t match. Your mail is '
             'safe on the server. Starting fresh deletes the local copy (and any changes not yet sent); you '
             'will add your accounts again.',
+        problem: _resetProblem,
         actionLabel: 'Start fresh',
-        onAction: () async {
-          await AppStartup.resetLocalData(databasePath);
-          _retry();
-        },
+        busy: _resetting,
+        onAction: () => _startFresh(databasePath),
       ),
       StartupEncryptionUnavailable(:final detail) => _Problem(
         title: 'Encryption unavailable',
@@ -236,14 +294,38 @@ class _Problem extends StatelessWidget {
   const _Problem({
     required this.title,
     required this.message,
+    this.problem,
+    this.details,
     this.actionLabel,
+    this.busy = false,
     this.onAction,
   });
 
   final String title;
   final String message;
+
+  /// Why the last [onAction] failed, shown in the error colour.
+  final String? problem;
+
+  /// Technical text for a bug report, behind "Copy details".
+  final String? details;
+
   final String? actionLabel;
+
+  /// [onAction] is under way: the button shows a spinner and is disabled.
+  final bool busy;
+
   final VoidCallback? onAction;
+
+  Future<void> _copyDetails(BuildContext context, String details) async {
+    await Clipboard.setData(ClipboardData(text: details));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Details copied'), persist: false),
+      );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -270,9 +352,31 @@ class _Problem extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(message, textAlign: TextAlign.center),
+                if (problem case final problem?) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    problem,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
                 if (actionLabel != null) ...[
                   const SizedBox(height: 24),
-                  CitusButton(onPressed: onAction, child: Text(actionLabel!)),
+                  CitusButton(
+                    onPressed: onAction,
+                    loading: busy,
+                    child: Text(actionLabel!),
+                  ),
+                ],
+                if (details case final details?) ...[
+                  const SizedBox(height: 8),
+                  CitusButton(
+                    variant: CitusButtonVariant.ghost,
+                    onPressed: () => _copyDetails(context, details),
+                    child: const Text('Copy details'),
+                  ),
                 ],
               ],
             ),

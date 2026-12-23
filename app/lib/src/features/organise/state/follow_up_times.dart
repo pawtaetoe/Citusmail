@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 /// One ready-made "Remind me if no reply" time.
@@ -62,19 +63,9 @@ abstract final class FollowUpTimes {
   static DateTime onDay(DateTime day) =>
       DateTime(day.year, day.month, day.day, pickedHour);
 
-  /// Whole calendar days from [from] to [to] (local).
-  static int daysBetween(DateTime from, DateTime to) {
-    final a = from.toLocal(), b = to.toLocal();
-    return DateTime.utc(
-      b.year,
-      b.month,
-      b.day,
-    ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
-  }
-
   /// "today", "yesterday", "3 days ago", "2 weeks ago".
   static String ago(DateTime sent, DateTime now) {
-    final days = daysBetween(sent, now);
+    final days = DueDates.daysBetween(sent, now);
     return switch (days) {
       <= 0 => 'today',
       1 => 'yesterday',

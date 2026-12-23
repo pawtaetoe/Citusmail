@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../database/mail_database.dart';
 import '../database/store_exception.dart';
 import '../model/account.dart';
+import 'app_data_sync_repository.dart';
 
 /// Accounts. Removing an account removes all of its folders, messages and
 /// queued actions (foreign keys cascade, and secure_delete overwrites them).
@@ -18,9 +19,27 @@ final class AccountRepository {
 
   static const _columns =
       'id, email, display_name, username, imap_host, imap_port, imap_security, '
-      'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in';
+      'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in, needs_sign_in';
 
-  Account add(NewAccount account) => _db.transaction(() {
+  Account add(NewAccount account) => _insert(account);
+
+  /// Adds [account] as it came from another device by sync: it needs
+  /// sign-in here ([Account.needsSignIn]) and keeps the time it was added
+  /// there.
+  Account addFromSync(NewAccount account, {required DateTime createdAt}) =>
+      _insert(account, createdAt: createdAt, needsSignIn: true);
+
+  /// The user signed in to an account that came by sync.
+  void markSignedIn(AccountId id) => _db.execute(
+    'UPDATE accounts SET needs_sign_in = 0 WHERE id = ?',
+    [id.value],
+  );
+
+  Account _insert(
+    NewAccount account, {
+    DateTime? createdAt,
+    bool needsSignIn = false,
+  }) => _db.transaction(() {
     final next =
         _db
                 .select(
@@ -32,8 +51,8 @@ final class AccountRepository {
     try {
       _db.execute(
         'INSERT INTO accounts (email, display_name, username, imap_host, imap_port, imap_security, '
-        'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in, needs_sign_in) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           account.email,
           account.displayName,
@@ -45,11 +64,12 @@ final class AccountRepository {
           account.smtp.port,
           account.smtp.security.name,
           next,
-          DateTime.now().toUtc().millisecondsSinceEpoch,
+          (createdAt ?? DateTime.now()).toUtc().millisecondsSinceEpoch,
           switch (account.oauthProvider) {
             final provider? => 'oauth:$provider',
             null => 'password',
           },
+          needsSignIn ? 1 : 0,
         ],
       );
     } on SqliteException catch (e) {
@@ -129,6 +149,20 @@ final class AccountRepository {
   void remove(AccountId id) =>
       _db.execute('DELETE FROM accounts WHERE id = ?', [id.value]);
 
+  /// The user removed [account]: as [remove], and remembered for the
+  /// user's other devices (at [at] by [device]: when that removal came
+  /// from one of them).
+  void removeAndRecord(Account account, {DateTime? at, String? device}) =>
+      _db.transaction(() {
+        remove(account.id);
+        AppDataSyncRepository(_db).recordRemoval(
+          AppDataKeys.account(account.email),
+          'account',
+          at: at,
+          device: device,
+        );
+      });
+
   static Account _fromRow(Row row) => Account(
     id: AccountId(row['id'] as int),
     email: row['email'] as String,
@@ -157,5 +191,6 @@ final class AccountRepository {
       final s when s.startsWith('oauth:') => s.substring('oauth:'.length),
       _ => null,
     },
+    needsSignIn: row['needs_sign_in'] == 1,
   );
 }

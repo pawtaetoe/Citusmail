@@ -123,17 +123,27 @@ final class AppDataSync {
   };
 
   /// The account whose mailbox carries the data: the one chosen, else the
-  /// first account.
+  /// first account. Null while it waits for sign-in here, as it can't
+  /// reach the sync folder yet; another account's mailbox would split the
+  /// data.
   Account? get account => accountIn(_store);
 
-  /// [account], for code without an [AppDataSync] (the settings screen).
-  static Account? accountIn(MailStore store) {
+  /// [account], for code without an [AppDataSync].
+  static Account? accountIn(MailStore store) => switch (chosenIn(store)) {
+    final a? when !a.needsSignIn => a,
+    _ => null,
+  };
+
+  /// The chosen account even while it waits for sign-in (the settings
+  /// screen shows it): the one chosen, else the first signed-in account.
+  static Account? chosenIn(MailStore store) {
     final all = store.accounts.all();
     final chosen = switch (accountSetting.readOrNull(store.settings)) {
       final id? => AccountId(id),
       null => null,
     };
-    return all.where((a) => a.id == chosen).firstOrNull ?? all.firstOrNull;
+    return all.where((a) => a.id == chosen).firstOrNull ??
+        all.where((a) => !a.needsSignIn).firstOrNull;
   }
 
   static void chooseAccount(MailStore store, Account account) =>

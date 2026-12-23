@@ -143,13 +143,22 @@ void main() {
   }) async {
     // SCREEN_PHONE=play: phones at 16:9 instead, for the Google Play
     // listing (Play takes at most 2:1; 390 x 844 is 2.16).
+    // SCREEN_DESKTOP=store: computers at 1280 x 720 drawn at 1.5x, so
+    // 1920 x 1080 files for the Microsoft Store listing, sized like a
+    // laptop at 150% scaling.
+    final store =
+        Platform.environment['SCREEN_DESKTOP'] == 'store' &&
+        size == const Size(1440, 900);
     final shown =
         Platform.environment['SCREEN_PHONE'] == 'play' &&
             size == const Size(390, 844)
         ? const Size(412, 732)
+        : store
+        ? const Size(1280, 720)
         : size;
-    tester.view.physicalSize = shown * 2;
-    tester.view.devicePixelRatio = 2;
+    final ratio = store ? 1.5 : 2.0;
+    tester.view.physicalSize = shown * ratio;
+    tester.view.devicePixelRatio = ratio;
     addTearDown(tester.view.reset);
     final platform = size.width >= 900 ? TargetPlatform.linux : null;
     await tester.pumpWidget(
@@ -179,7 +188,9 @@ void main() {
     _repaint(object);
     await tester.pump();
     final png = await tester.runAsync(() async {
-      final image = await object.toImage(pixelRatio: 2);
+      final image = await object.toImage(
+        pixelRatio: tester.view.devicePixelRatio,
+      );
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       return data!.buffer.asUint8List();
     });
@@ -365,6 +376,19 @@ void main() {
       await shoot(tester, 'readme_desktop$suffix');
     });
 
+    // The Microsoft Store's first screenshot (SCREEN_DESKTOP=store): the
+    // mail screen with an email open (one whose body is stored), and synced
+    // again after opening it (reading it is a change to sync).
+    readme('store mail$suffix', (tester) async {
+      _seedReadmeInbox(app.store);
+      await show(tester, shell(), size: const Size(1440, 900), dark: dark);
+      await online(tester);
+      await tester.tap(find.text('Design review moved to Thursday'));
+      await settle(tester);
+      await online(tester);
+      await shoot(tester, 'store_mail$suffix');
+    });
+
     // The phone's inbox, with its tabs at the bottom.
     readme('phone$suffix', (tester) async {
       _seedReadmeInbox(app.store);
@@ -434,6 +458,22 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -1000));
     await shoot(tester, 'readme_subscriptions_list');
   });
+
+  // Subscriptions on a computer, for the Microsoft Store listing.
+  for (final dark in [false, true]) {
+    readme('store subscriptions${dark ? '_dark' : ''}', (tester) async {
+      _seedSubscriptions(app.store);
+      _seedPeriods(app.store);
+      _seedReminders(app.store);
+      await show(
+        tester,
+        SubscriptionsPage(controller: MailController(app.services)),
+        size: const Size(1440, 900),
+        dark: dark,
+      );
+      await shoot(tester, 'store_subscriptions${dark ? '_dark' : ''}');
+    });
+  }
 
   readme('deliveries', (tester) async {
     seedDeliveries(app.store, now: DateTime.now().toUtc());

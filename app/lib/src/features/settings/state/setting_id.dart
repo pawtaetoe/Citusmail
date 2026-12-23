@@ -46,6 +46,7 @@ extension type const SettingId._(String id) {
   // Accounts.
   static const accounts = SettingId._('accounts');
   static const addAccount = SettingId._('addAccount');
+  static const outOfOffice = SettingId._('outOfOffice');
   static const keepMail = SettingId._('keepMail');
   static const offlineMail = SettingId._('offlineMail');
 
@@ -115,6 +116,7 @@ extension type const SettingId._(String id) {
     writingHints,
     accounts,
     addAccount,
+    outOfOffice,
     keepMail,
     offlineMail,
     appLock,

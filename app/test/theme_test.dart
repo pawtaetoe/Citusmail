@@ -65,6 +65,13 @@ void main() {
         expect(list.indicator, colors.primary);
       });
 
+      test('$name: swipe labels meet AA on their backgrounds', () {
+        final list = theme.extension<ListColors>()!;
+        expect(contrast(list.onArchive, list.archive), greaterThan(4.5));
+        expect(contrast(colors.onPrimary, colors.primary), greaterThan(4.5));
+        expect(contrast(colors.onError, colors.error), greaterThan(4.5));
+      });
+
       test('$name: hover is visible', () {
         expect(theme.hoverColor.a, closeTo(0.06, 0.001));
       });

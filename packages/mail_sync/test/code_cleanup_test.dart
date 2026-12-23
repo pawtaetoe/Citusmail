@@ -191,7 +191,9 @@ void main() {
       final done = cleaner.run(now)!;
       expect(done.count, 2);
       expect(done.action, CodeCleanupAction.archive);
-      expect(done.accountIds, {account.id});
+      expect(done.mailboxesByAccount, {
+        account.id: {boxes['INBOX']!.id, boxes['Archive']!.id},
+      });
       expect(inFolder('INBOX'), isNot(contains('Reset your password')));
       expect(inFolder('INBOX'), contains('Your login code (pinned)'));
       final moves = store.outbox.all(account.id).map((e) => e.action).toList();

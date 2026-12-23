@@ -24,8 +24,8 @@ final class MessageSelectionControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: controller.selection,
-    builder: (context, selected, _) => SizedBox(
-      height: 60,
+    builder: (context, selected, _) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
       child: SelectionBar(
         controller: controller,
         count: selected.length,

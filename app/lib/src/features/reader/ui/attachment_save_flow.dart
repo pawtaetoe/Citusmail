@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_trust/mail_trust.dart';
 
+import '../../../core/text/problem_text.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import 'attachment_saver.dart';
@@ -37,8 +38,8 @@ abstract final class AttachmentSaveFlow {
     try {
       final file = await AttachmentSaver.saveBytes(fileName, bytes());
       messenger.showNotice('Saved to ${file.path}');
-    } on Object {
-      messenger.showNotice('Couldn\'t save $fileName.');
+    } on Object catch (error) {
+      messenger.showNotice(problemText('Couldn\'t save $fileName.', error));
     }
   }
 

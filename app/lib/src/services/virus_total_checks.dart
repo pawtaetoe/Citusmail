@@ -54,7 +54,8 @@ final class VirusTotalChecks {
         VirusTotalProblem.quota =>
           'This key\'s quota is used up for now. Try again later.',
         VirusTotalProblem.unavailable =>
-          'Couldn\'t reach VirusTotal: ${e.message}',
+          'Couldn\'t reach VirusTotal. Check your network connection and '
+              'try again.',
       };
     }
     await _secrets.write(keychainKey, trimmed);

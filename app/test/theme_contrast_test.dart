@@ -46,7 +46,59 @@ void main() {
         }
       }
     });
+
+    test('$name: follow-up text and badge are AA', () {
+      final f = theme.extension<FollowUpColors>()!;
+      final list = theme.extension<ListColors>()!;
+      // The waiting time sits on the list, the reader and the open row.
+      for (final MapEntry(key: bg, value: color) in {
+        ...backgrounds,
+        'open row': list.selected,
+      }.entries) {
+        expect(
+          contrast(f.accent, color),
+          greaterThanOrEqualTo(4.5),
+          reason: 'accent on $bg',
+        );
+      }
+      expect(contrast(f.onBadge, f.badge), greaterThanOrEqualTo(4.5));
+      expect(f.badge.a, 1, reason: 'opaque, so the ratio holds anywhere');
+    });
   }
+
+  for (final (brightness, expected) in [
+    (Brightness.light, FollowUpColors.light),
+    (Brightness.dark, FollowUpColors.dark),
+  ]) {
+    testWidgets('follow-up colours without the extension: ${brightness.name}', (
+      tester,
+    ) async {
+      late FollowUpColors found;
+      await tester.pumpWidget(
+        Theme(
+          data: ThemeData(brightness: brightness),
+          child: Builder(
+            builder: (context) {
+              found = FollowUpColors.of(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(found, same(expected));
+    });
+  }
+
+  test('the app themes carry the follow-up colours', () {
+    expect(
+      CitusmailTheme.light().extension<FollowUpColors>(),
+      same(FollowUpColors.light),
+    );
+    expect(
+      CitusmailTheme.dark().extension<FollowUpColors>(),
+      same(FollowUpColors.dark),
+    );
+  });
 
   test('light secondary text has headroom for thin strokes', () {
     final c = CitusmailTheme.light().colorScheme;

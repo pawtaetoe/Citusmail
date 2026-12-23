@@ -15,11 +15,16 @@ import '../state/whats_new_seen.dart';
 import 'features.dart';
 
 /// The app's version, as in app/pubspec.yaml (a test checks they agree).
-const appVersion = '0.6.12';
+const appVersion = '0.6.14';
 
 /// What a version brought that people can see, newest first: feature ids
 /// from [Features]. Only features that shipped.
 const releaseNotes = <({String version, List<FeatureId> features})>[
+  (version: '0.6.14', features: [FeatureId.deviceSync]),
+  (
+    version: '0.6.13',
+    features: [FeatureId.availableOffline, FeatureId.notifications],
+  ),
   (version: '0.6.10', features: [FeatureId.availableOffline]),
   (
     version: '0.6.6',

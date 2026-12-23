@@ -503,7 +503,12 @@ abstract final class CitusmailTheme {
           indicator: colors.primary,
           checked: colors.primaryContainer,
           unreadDot: colors.primary,
+          // A green apart from the primary (Read swipes use that); about
+          // 5.4:1 with white, 9.9:1 with the dark ink.
+          archive: light ? const Color(0xFF1E7A45) : const Color(0xFF8BD5A5),
+          onArchive: light ? Colors.white : const Color(0xFF00210F),
         ),
+        light ? FollowUpColors.light : FollowUpColors.dark,
       ],
     );
   }

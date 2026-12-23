@@ -46,6 +46,7 @@ import 'offline_settings.dart';
 import 'setting_group.dart';
 import 'settings_catalog.dart';
 import 'settings_nav.dart';
+import 'vacation_page.dart';
 
 /// App settings, grouped by what people want to do ([SettingsCatalog]),
 /// with a search that knows other words for them ("dark mode", "PIN").
@@ -592,8 +593,15 @@ final class _SettingsPageState extends State<SettingsPage> {
           subtitle: const Text(
             'Subscriptions you pay every month, not just yearly ones.',
           ),
-          value: settings.monthlyRenewals,
-          onChanged: (on) => setState(() => settings.monthlyRenewals = on),
+          // Shown off, and greyed, while reminders are off; the stored
+          // choice comes back when they are turned on again.
+          value:
+              settings.notifications &&
+              settings.reminders &&
+              settings.monthlyRenewals,
+          onChanged: settings.notifications && settings.reminders
+              ? (on) => setState(() => settings.monthlyRenewals = on)
+              : null,
         ),
       ),
       _find(
@@ -912,6 +920,21 @@ final class _SettingsPageState extends State<SettingsPage> {
               Navigator.of(context).popUntil((route) => route.isFirst);
               add();
             },
+          ),
+        ),
+      if (accounts.isNotEmpty)
+        _find(
+          SettingId.outOfOffice,
+          ListTile(
+            leading: const Icon(AppIcons.outOfOffice),
+            title: const Text('Out-of-office reply'),
+            subtitle: const Text('Answer new mail for you while you are away'),
+            trailing: const Icon(AppIcons.chevron),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => VacationPage(services: widget.services),
+              ),
+            ),
           ),
         ),
       _find(

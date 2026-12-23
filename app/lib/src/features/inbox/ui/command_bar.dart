@@ -96,6 +96,9 @@ final class CommandBarDialog extends StatefulWidget {
 
   static const width = 640.0;
 
+  /// The pause in typing before emails are searched.
+  static const debounce = Duration(milliseconds: 150);
+
   @override
   State<CommandBarDialog> createState() => _CommandBarDialogState();
 }
@@ -108,6 +111,13 @@ final class _CommandBarDialogState extends State<CommandBarDialog> {
   late List<CommandId> _recent;
   int _index = 0;
   final _rowKeys = <CommandId, GlobalKey>{};
+  Timer? _debounce;
+
+  /// An email search is running; one at a time.
+  bool _searching = false;
+
+  /// Text typed while one ran: searched next, the newest only.
+  String? _queued;
 
   @override
   void initState() {
@@ -118,6 +128,7 @@ final class _CommandBarDialogState extends State<CommandBarDialog> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _text.dispose();
     _field.dispose();
     _scroll.dispose();
@@ -126,12 +137,49 @@ final class _CommandBarDialogState extends State<CommandBarDialog> {
 
   List<Command> get _rows => _results.rows;
 
+  /// Commands and folders at once; emails once typing pauses, so they
+  /// are never for older text.
   void _changed(String text) {
+    _debounce?.cancel();
     setState(() {
       _results = CommandResults.of(widget.catalog, text, recent: _recent);
       _index = 0;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
+    _debounce = Timer(CommandBarDialog.debounce, () => _searchEmails(text));
+  }
+
+  Future<void> _searchEmails(String text) async {
+    if (_searching) {
+      _queued = text;
+      return;
+    }
+    _searching = true;
+    try {
+      var next = text;
+      var found = await widget.catalog.findEmails(next);
+      for (var newer = _queued; newer != null; newer = _queued) {
+        _queued = null;
+        next = newer;
+        found = await widget.catalog.findEmails(next);
+      }
+      // Typed on since: the newer text's own search comes.
+      if (!mounted || next != _text.text) return;
+      setState(() {
+        _results = CommandResults.of(
+          widget.catalog,
+          next,
+          recent: _recent,
+          emails: found,
+        );
+        _index = _index.clamp(0, _rows.isEmpty ? 0 : _rows.length - 1);
+      });
+    } on Object catch (e) {
+      // The other results stay; the search row still searches all mail.
+      debugPrint('command bar email search: ${e.runtimeType}');
+    } finally {
+      _searching = false;
+    }
   }
 
   void _run([Command? command]) {

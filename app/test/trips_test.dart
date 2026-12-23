@@ -268,4 +268,60 @@ void main() {
     expect(invite.start, isNotNull);
     expect(invite.end, isNotNull);
   });
+
+  testWidgets('nights and next-day arrivals across a change of clocks', (
+    tester,
+  ) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    // US clocks go forward on 8 Mar 2026, UK clocks on 29 Mar.
+    Booking booking(String json) => TripFinder.bookings([
+      TripEmail(
+        messageId: MessageId(1),
+        sender: 'stays.example',
+        senderName: 'Stays',
+        subject: 'Booking confirmation',
+        text: '',
+        at: DateTime.utc(2026, 2, 1),
+        reservations: ReservationInfo.allIn(
+          StructuredData.extract(
+            '<script type="application/ld+json">$json</script>',
+          ),
+        ),
+      ),
+    ]).single;
+    String stay(String from, String to) => BookingText.detail(
+      context,
+      booking('''
+{"@type": "LodgingReservation", "reservationNumber": "HX4821",
+ "reservationFor": {"@type": "LodgingBusiness", "name": "Harbour Inn",
+   "address": {"@type": "PostalAddress", "addressLocality": "Boston"}},
+ "checkinTime": "$from", "checkoutTime": "$to"}'''),
+    );
+    expect(stay('2026-03-07T15:00', '2026-03-08T11:00'), 'Boston · 1 night');
+    expect(stay('2026-03-07T15:00', '2026-03-09T11:00'), 'Boston · 2 nights');
+    expect(stay('2026-03-28T15:00', '2026-03-29T11:00'), 'Boston · 1 night');
+
+    final flight = BookingText.detail(
+      context,
+      booking('''
+{"@type": "FlightReservation", "reservationNumber": "QZ7310",
+ "reservationFor": {"@type": "Flight", "flightNumber": "212",
+   "airline": {"@type": "Airline", "name": "Example Air", "iataCode": "EX"},
+   "departureAirport": {"@type": "Airport", "iataCode": "JFK"},
+   "departureTime": "2026-03-07T22:30:00",
+   "arrivalAirport": {"@type": "Airport", "iataCode": "LHR"},
+   "arrivalTime": "2026-03-08T10:15:00"}}'''),
+    );
+    expect(flight, endsWith('+1'));
+  });
 }

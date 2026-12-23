@@ -550,7 +550,7 @@ void main() {
         return true;
       });
       try {
-        await copyCodeInBackground(
+        await notificationActionInBackground(
           const NotificationResponse(
             notificationResponseType:
                 NotificationResponseType.selectedNotificationAction,
@@ -638,7 +638,11 @@ void main() {
       expect(quiet.title, 'Code from Northwind Bank');
       expect(quiet.body, 'Your one-time passcode');
       expect(quiet.android.styleInformation, isNull);
-      expect(quiet.android.actions, hasLength(1));
+      // No Archive or Trash in this account: Mark as read only.
+      expect(
+        [for (final a in quiet.android.actions!) a.title],
+        ['Copy code', 'Mark as read'],
+      );
 
       plugin.shown.clear();
       app.store.settings.write('lock.enabled', 'on');

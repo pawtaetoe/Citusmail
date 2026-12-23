@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
+import 'package:mail_view/mail_view.dart';
 
 import '../../../core/text/mail_text.dart';
+import '../../../core/text/text_direction.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
@@ -22,7 +24,9 @@ import '../../discover/ui/tips.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../../organise/ui/unsubscribe_dialog.dart';
+import 'attachment_save_flow.dart';
 import 'attachments_strip.dart';
+import 'files_not_downloaded.dart';
 import 'invitation_card.dart';
 import 'open_mail_link.dart';
 import 'read_receipt_line.dart';
@@ -77,6 +81,53 @@ final class ReaderPane extends StatelessWidget {
     builder: (context, reader, _) =>
         ReaderFadeIn(id: reader.message?.id, child: _content(context, reader)),
   );
+
+  /// Saves [attachment] of the open email to Downloads, asking first if
+  /// the checks found its name risky. [context] is the pane's, which
+  /// outlives the attachment chips.
+  Future<void> _save(BuildContext context, AttachmentView attachment) {
+    final reader = controller.reader.value;
+    final trust = reader is ReaderReady ? reader.trust : TrustReport.empty;
+    return AttachmentSaveFlow.save(
+      context,
+      fileName: attachment.fileName,
+      bytes: attachment.bytes,
+      verdict: trust.attachment(attachment.fileName),
+      virusTotal: controller.services.virusTotal.enabled
+          ? controller.services.virusTotal.file
+          : null,
+      offline: controller.offline.value.offline,
+    );
+  }
+
+  /// The files of an email whose text alone is here: a tap downloads the
+  /// email and saves that file, all from the one tap.
+  Widget _filesNotDownloaded(BuildContext context, ReaderReady reader) {
+    final id = reader.message.id;
+    return FilesNotDownloaded(
+      key: ValueKey('files-${id.value}'),
+      files: reader.files,
+      trust: reader.trust,
+      offline: () => controller.offline.value.offline,
+      usesOAuth: () =>
+          controller.services.store.accounts
+              .byId(reader.message.accountId)
+              ?.usesOAuth ??
+          false,
+      download: () async {
+        await controller.readerController.downloadWhole(reader);
+        return switch (controller.reader.value) {
+          ReaderReady(:final message, :final view, textOnly: false)
+              when message.id == id =>
+            view.attachments,
+          _ => null,
+        };
+      },
+      onDownloaded: (attachment) {
+        if (context.mounted) _save(context, attachment);
+      },
+    );
+  }
 
   Widget _content(BuildContext context, ReaderState reader) {
     final message = reader.message;
@@ -155,20 +206,13 @@ final class ReaderPane extends StatelessWidget {
                               AttachmentsStrip(
                                 attachments: view.attachments,
                                 trust: trust ?? TrustReport.empty,
-                                virusTotal:
-                                    controller.services.virusTotal.enabled
-                                    ? controller.services.virusTotal.file
-                                    : null,
-                                offline: controller.offline.value.offline,
+                                onSave: (a) => _save(context, a),
                               ),
                             ] else if (reader is ReaderReady &&
                                 reader.textOnly &&
                                 reader.files.isNotEmpty) ...[
                               const SizedBox(height: 16),
-                              FilesNotDownloaded(
-                                controller: controller,
-                                reader: reader,
-                              ),
+                              _filesNotDownloaded(context, reader),
                             ],
                             if (reader is ReaderReady)
                               QuickReplySection(
@@ -239,6 +283,7 @@ final class _Header extends StatelessWidget {
       Text(
         MailText.subject(message),
         style: Theme.of(context).textTheme.headlineSmall,
+        textDirection: textDirectionOf(MailText.subject(message)),
       ),
       const SizedBox(height: 18),
       _Sender(message: message, reader: reader),

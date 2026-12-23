@@ -58,7 +58,11 @@ final class ReaderController {
     if (_compose.isDraft(message)) return _compose.editDraft(message);
     if (!message.flags.seen) {
       _services.actions.markRead([message]);
-      _services.worker.requestSync(message.accountId);
+      // Only this folder, not every folder of the account.
+      _services.worker.requestSync(
+        message.accountId,
+        mailboxIds: {message.mailboxId},
+      );
       message = _store.messages.byId(message.id) ?? message;
       _list.refresh();
       _counts.refresh();
@@ -90,9 +94,21 @@ final class ReaderController {
               : 'The server didn\'t accept your password.',
         SyncFailureKind.security =>
           'The connection was refused for security reasons.',
-        SyncFailureKind.server =>
-          'The server had a problem: ${e.failure.message}',
+        SyncFailureKind.server => 'The server had a problem. Try again later.',
       });
+    } on Object catch (error, stack) {
+      // A bug (parsing, the store): reported, and the pane offers a retry
+      // instead of spinning.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'citusmail',
+          context: ErrorDescription('while opening a message'),
+        ),
+      );
+      if (_disposed || selected?.id != message.id) return;
+      reader.value = ReaderFailed(message, 'This message couldn\'t be shown.');
     }
   }
 

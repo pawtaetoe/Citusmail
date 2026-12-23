@@ -246,6 +246,19 @@ void main() {
       expect((await run()).error, contains('no text'));
     });
 
+    test('an unexpected error is said plainly, without its own text', () async {
+      final run = await done(
+        WritingAssistant().run(
+          const RewriteTask(body: 'Hi', style: RewriteStyle.shorter),
+          model: 'm',
+          recipient: 'Anthropic',
+          stream: (request, {cancel}) =>
+              Stream.error(const FormatException('Unexpected character')),
+        ),
+      );
+      expect(run.error, 'Anthropic couldn\'t help just now. Try again.');
+    });
+
     test('Stop keeps what was written so far', () async {
       final fake = FakeAiProvider(
         replies: const [

@@ -171,8 +171,16 @@ final class CodeCleanup {
 
   int get count => messages.length;
 
-  /// Accounts with queued moves (to sync them).
-  Set<AccountId> get accountIds => {for (final r in receipts) ...r.accountIds};
+  /// The folders with queued moves, per account (to sync only those).
+  Map<AccountId, Set<MailboxId>> get mailboxesByAccount {
+    final byAccount = <AccountId, Set<MailboxId>>{};
+    for (final receipt in receipts) {
+      receipt.mailboxesByAccount.forEach(
+        (id, mailboxIds) => (byAccount[id] ??= {}).addAll(mailboxIds),
+      );
+    }
+    return byAccount;
+  }
 }
 
 /// Moves old verification codes, sign-in links and password-reset emails

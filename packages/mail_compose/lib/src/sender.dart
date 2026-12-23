@@ -18,6 +18,7 @@ final class PendingSend {
     required this.draft,
     required this.answered,
     required this.messageId,
+    required this.mailboxesByAccount,
     this.scheduledFor,
   });
 
@@ -33,6 +34,10 @@ final class PendingSend {
   /// The queued send and its follow-ups (answered flag, old draft copy).
   final List<int> entryIds;
   final DateTime undoUntil;
+
+  /// The folders those changes touch, per account: all a sync after
+  /// them needs to look at ([MailStore.foldersOfQueued]).
+  final Map<AccountId, Set<MailboxId>> mailboxesByAccount;
 
   /// What was sent, to bring back on undo.
   final Draft draft;
@@ -96,6 +101,8 @@ final class Sender {
         schedule: at == null
             ? null
             : SendSchedule(at: at, draft: draft.encodeContent()),
+        // Brought back for editing if it fails.
+        draft: at == null ? draft.encodeContent() : null,
       );
       final sendId = _store.outbox
           .enqueue(account.id, send, data: built.bytes, notBefore: sendAt)
@@ -143,6 +150,7 @@ final class Sender {
         draft: draft.copyWith(clearId: true),
         answered: answered,
         messageId: built.messageId,
+        mailboxesByAccount: _store.foldersOfQueued(ids),
         scheduledFor: at,
       );
     });

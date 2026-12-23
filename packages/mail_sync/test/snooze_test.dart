@@ -136,7 +136,9 @@ void main() {
       expect(back.messages.single.message.subject, 'Proposal draft');
       expect(back.messages.single.message.flags.seen, isFalse);
       expect(back.messages.single.message.backFromSnooze, isTrue);
-      expect(back.accountIds, {phone.account.id});
+      expect(back.mailboxesByAccount, {
+        phone.account.id: {m.mailboxId},
+      });
       final queued = phone.store.outbox.all(phone.account.id).single.action;
       expect(queued, isA<SetFlagsAction>());
       expect((queued as SetFlagsAction).remove, [r'\Seen']);
@@ -244,8 +246,9 @@ void main() {
 
     test('a record survives sealing and opening', () {
       phone.store.snoozes.snooze('<odd id>@x', now.add(Duration(hours: 9)));
-      final record = phone.snapshotter.localRecords().values.single;
-      expect(record.kind, RecordKind.snooze);
+      final record = phone.snapshotter.localRecords().values.singleWhere(
+        (r) => r.kind == RecordKind.snooze,
+      );
       final copy = SyncRecord.fromJson(record.toJson());
       expect(copy.key, AppDataKeys.snooze('<odd id>@x'));
       expect(

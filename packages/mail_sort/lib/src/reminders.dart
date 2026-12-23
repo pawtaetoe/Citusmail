@@ -197,8 +197,7 @@ abstract final class Reminders {
           (cadence == Cadence.monthly || cadence == Cadence.weekly)) {
         continue;
       }
-      final day = DueDates.dayOf(next);
-      final days = day.difference(today).inDays;
+      final days = next.difference(today).inDays;
       if (days < 0 || days > renewalDays) continue;
       final receipt = s.records
           .where((r) => r.event == SubscriptionEvent.charge)
@@ -208,7 +207,7 @@ abstract final class Reminders {
           kind: ReminderKind.renewal,
           company: s.company,
           name: s.name,
-          date: day,
+          date: next,
           messageId: (receipt ?? s.records.first).email.messageId,
           amount: s.amount,
           cadence: cadence,

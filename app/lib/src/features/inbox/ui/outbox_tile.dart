@@ -8,6 +8,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../../compose/state/outbox_controller.dart';
 import '../../compose/state/send_later_times.dart';
 import '../../compose/ui/send_later_sheet.dart';
 import '../state/mail_controller.dart';
@@ -85,6 +86,12 @@ final class _OutboxTileState extends State<OutboxTile> {
                   icon: AppIcons.retry,
                   onPressed: () => controller.retrySend(entry),
                 ),
+                if (OutboxController.canEdit(entry))
+                  CitusButton.icon(
+                    tooltip: 'Edit',
+                    icon: AppIcons.compose,
+                    onPressed: () => controller.editFailed(entry),
+                  ),
                 CitusButton.icon(
                   tooltip: 'Delete',
                   icon: AppIcons.delete,
@@ -155,42 +162,4 @@ final class _ScheduledMenu extends StatelessWidget {
         ),
     ],
   );
-}
-
-/// Above the Outbox list while it holds scheduled messages: what it takes
-/// for them to go out, and that they stay on this device.
-final class SendLaterNote extends StatelessWidget {
-  const SendLaterNote({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            AppIcons.info,
-            size: 20,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              SendLaterSheet.outboxNote,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

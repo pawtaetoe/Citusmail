@@ -11,6 +11,8 @@ import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
+import '../../../core/text/problem_text.dart';
+import 'cancellable_sign_in.dart';
 import 'gmail_guide.dart';
 import 'google_sign_in.dart';
 
@@ -127,12 +129,6 @@ typedef FindHostingServerFn = Future<String?> Function(
   VerificationResult failure,
 );
 
-/// Signs in on a provider's page and returns the tokens.
-typedef OAuthSignInFn = Future<OAuthTokens> Function(
-  OAuthProvider provider,
-  String email,
-);
-
 /// Checks settings with an access token (XOAUTH2).
 typedef VerifyOAuthFn = Future<VerificationResult> Function(
   DiscoveredSettings settings,
@@ -165,6 +161,7 @@ final class SetupController extends ChangeNotifier {
     required this._verify,
     required this._save,
     this._oauthSignIn,
+    this._cancelOAuthSignIn,
     this._verifyOAuth,
     this._saveOAuth,
     this._ownClient,
@@ -189,6 +186,13 @@ final class SetupController extends ChangeNotifier {
   final VerifyFn _verify;
   final SaveFn _save;
   final OAuthSignInFn? _oauthSignIn;
+
+  /// Stops a running [_oauthSignIn] (closes its browser wait).
+  final void Function()? _cancelOAuthSignIn;
+  late final _browserSignIn = CancellableSignIn(
+    _oauthSignIn!,
+    _cancelOAuthSignIn,
+  );
   final VerifyOAuthFn? _verifyOAuth;
   final SaveOAuthFn? _saveOAuth;
   final OwnClientFn? _ownClient;
@@ -328,14 +332,21 @@ final class SetupController extends ChangeNotifier {
         ),
       );
     }
+    _beforeSignIn = switch (_state) {
+      EnteringOwnClient(:final provider) => EnteringOwnClient(provider),
+      _ => const EnteringCredentials(),
+    };
     _set(SigningIn(provider));
     final OAuthTokens tokens;
     try {
       // Renewals must later use the same registration.
-      tokens = (await _oauthSignIn!(
+      tokens = (await _browserSignIn.run(
         provider,
         _email,
       )).issuedTo(provider.ownRegistration);
+    } on SignInCancelled {
+      // Cancelled while the browser was open: the late answer is dropped.
+      return;
     } on OAuthException catch (e) {
       return _set(
         EnteringCredentials(
@@ -377,14 +388,29 @@ final class SetupController extends ChangeNotifier {
         EnteringCredentials(error: SetupText.problem(result, settings)),
       );
     }
-    final account = await _saveOAuth!(
-      settings,
-      provider,
-      tokens,
-      displayName: _displayName,
-    );
+    final Account account;
+    try {
+      account = await _saveOAuth!(
+        settings,
+        provider,
+        tokens,
+        displayName: _displayName,
+      );
+    } on Exception catch (e) {
+      return _saveFailed(e);
+    }
     _set(SetupDone(account));
   }
+
+  /// Stops waiting for the browser sign-in and goes back to the step
+  /// before it. A late answer is ignored and no account is added.
+  void cancelSignIn() {
+    if (_state is! SigningIn) return;
+    _browserSignIn.cancel();
+    _set(_beforeSignIn);
+  }
+
+  SetupState _beforeSignIn = const EnteringCredentials();
 
   SetupState _state = const EnteringCredentials();
   String _email = '';
@@ -479,8 +505,14 @@ final class SetupController extends ChangeNotifier {
         ),
       );
     }
-    final account = await _save(settings, _password, displayName: _displayName);
-    _password = '';
+    final Account account;
+    try {
+      account = await _save(settings, _password, displayName: _displayName);
+    } on Exception catch (e) {
+      return _saveFailed(e);
+    } finally {
+      _password = '';
+    }
     _set(SetupDone(account));
   }
 
@@ -561,11 +593,15 @@ final class SetupController extends ChangeNotifier {
     final guide = (_state as SettingUpGmail).guide;
     final result = await _verify(guide.settings, code);
     if (!result.succeeded) return result;
-    final account = await _save(
-      guide.settings,
-      code,
-      displayName: _displayName,
-    );
+    final Account account;
+    try {
+      account = await _save(guide.settings, code, displayName: _displayName);
+    } on Exception catch (e) {
+      _saveFailed(e);
+      scheduleMicrotask(guide.dispose);
+      // The guide stops waiting; the form shows why.
+      rethrow;
+    }
     _set(SetupDone(account));
     // Gone from the screen with the step after this one.
     scheduleMicrotask(guide.dispose);
@@ -588,6 +624,15 @@ final class SetupController extends ChangeNotifier {
     if (_state case SettingUpGmail(:final guide)) guide.dispose();
     _set(const EnteringCredentials());
   }
+
+  /// Back to the form with why the checked account couldn't be saved.
+  void _saveFailed(Exception error) => _set(
+    EnteringCredentials(
+      error: error is DuplicateAccountException
+          ? 'This account is already added.'
+          : problemText('Couldn\'t save the account.', error),
+    ),
+  );
 
   void _set(SetupState state) {
     _state = state;

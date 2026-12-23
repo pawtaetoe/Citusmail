@@ -7,7 +7,12 @@ import 'package:mail_store/mail_store.dart';
 
 /// An account's folders other than the inbox: standard folders first,
 /// then the rest as a tree (depth from the folder separator).
-List<(StoredMailbox, int)> sidebarFolders(List<StoredMailbox> mailboxes) {
+/// [deviceDrafts] adds Drafts kept on this device (no mailbox) after Sent,
+/// for an account whose server has no Drafts folder.
+List<(StoredMailbox?, int)> sidebarFolders(
+  List<StoredMailbox> mailboxes, {
+  bool deviceDrafts = false,
+}) {
   const order = [
     SpecialUse.sent,
     SpecialUse.drafts,
@@ -33,8 +38,11 @@ List<(StoredMailbox, int)> sidebarFolders(List<StoredMailbox> mailboxes) {
     return relative.clamp(0, 4);
   }
 
+  final sent = special.where((m) => m.specialUse == SpecialUse.sent).length;
   return [
-    for (final m in special) (m, 0),
+    for (final m in special.take(sent)) (m, 0),
+    if (deviceDrafts) (null, 0),
+    for (final m in special.skip(sent)) (m, 0),
     for (final m in others)
       if (m.selectable ||
           others.any((o) => o != m && o.name.startsWith(m.name)))

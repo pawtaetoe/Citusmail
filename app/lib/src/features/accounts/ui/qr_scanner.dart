@@ -72,11 +72,15 @@ final class _CameraQrScannerState extends State<CameraQrScanner> {
       setState(() => _camera = camera);
       await camera.startImageStream(_onFrame);
     } on CameraException catch (e) {
+      final denied = e.code.contains('Denied') || e.code.contains('denied');
+      // The platform's own code and text, for the log only.
+      if (!denied) debugPrint('Camera failed: ${e.code} ${e.description}');
       _fail(
-        e.code.contains('Denied') || e.code.contains('denied')
+        denied
             ? '$appName needs the camera to scan the code. Allow it in '
                   'Android\'s settings for $appName, then try again.'
-            : 'The camera couldn\'t start. (${e.description ?? e.code})',
+            : 'The camera couldn\'t start. Close other apps using it, then '
+                  'try again.',
       );
     }
   }

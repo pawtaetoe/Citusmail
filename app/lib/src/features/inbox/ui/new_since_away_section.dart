@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
+import 'package:mail_sort/mail_sort.dart' show DueDates;
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
@@ -36,7 +37,7 @@ abstract final class NewSinceAwayText {
       );
       return 'since $time';
     }
-    if (today.difference(day).inDays == 1) return 'since yesterday';
+    if (DueDates.daysBetween(day, today) == 1) return 'since yesterday';
     return 'since ${localizations.formatShortMonthDay(local)}';
   }
 
