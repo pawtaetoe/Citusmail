@@ -333,7 +333,11 @@ void main() {
       final m = woken();
       AppSettings(store()).notificationPreviews = false;
       expect(
-        MailNotices.backFromSnooze(m, previews: false).text,
+        MailNotices.backFromSnooze(
+          m,
+          layout: NoticeLayout.grouped,
+          previews: false,
+        ).text,
         'Draft contract for review',
       );
       store().settings.write('lock.enabled', 'on');

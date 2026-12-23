@@ -163,6 +163,22 @@ List<StoredMessage> _more() => [
   _message('Jo', 'jo@example.com', 'Lunch?', 'Thai place at 1?'),
 ];
 
+/// [message] as synced into the inbox of [app].
+StoredMessage _store(TestApp app, StoredMessage message) {
+  final inbox = app.store.mailboxes.inbox(app.store.accounts.all().single.id)!;
+  app.store.messages.upsertSummaries(inbox.id, [
+    MessageSummary(
+      uid: message.uid,
+      receivedAt: message.receivedAt,
+      subject: message.subject,
+      from: message.from,
+      snippet: message.snippet,
+      code: message.code,
+    ),
+  ]);
+  return app.store.messages.byUid(inbox.id, message.uid)!;
+}
+
 NewMail _mail(List<StoredMessage> messages, {int? total}) =>
     NewMail(_account.id, messages, total: total ?? messages.length);
 
@@ -363,7 +379,11 @@ void main() {
         'Northwind Bank — Your one-time passcode',
         'Lumen Shop — Your code is ••••',
       ]);
-      final back = MailNotices.backFromSnooze(shop, previews: false);
+      final back = MailNotices.backFromSnooze(
+        shop,
+        layout: NoticeLayout.grouped,
+        previews: false,
+      );
       expect(back.body, 'Your code is ••••');
     });
 
@@ -631,22 +651,32 @@ void main() {
       addTearDown(app.dispose);
       final plugin = _FakePlugin();
       final notifier = MailNotifier.forTesting(plugin, NoticeLayout.grouped);
+      final account = app.store.accounts.all().single;
+      final bank = _store(app, _bank());
 
       AppSettings(app.store).notificationPreviews = false;
-      await notifier.announce(app.store, _account, _mail([_bank()]));
+      await notifier.announce(
+        app.store,
+        account,
+        NewMail(account.id, [bank], total: 1),
+      );
       final quiet = plugin.shown.single;
       expect(quiet.title, 'Code from Northwind Bank');
       expect(quiet.body, 'Your one-time passcode');
       expect(quiet.android.styleInformation, isNull);
-      // No Archive or Trash in this account: Mark as read only.
+      // No Trash in this account.
       expect(
         [for (final a in quiet.android.actions!) a.title],
-        ['Copy code', 'Mark as read'],
+        ['Copy code', 'Archive', 'Mark as read'],
       );
 
       plugin.shown.clear();
       app.store.settings.write('lock.enabled', 'on');
-      await notifier.announce(app.store, _account, _mail([_bank(), _mum()]));
+      await notifier.announce(
+        app.store,
+        account,
+        NewMail(account.id, [bank, _store(app, _mum())], total: 2),
+      );
       final locked = plugin.shown.single;
       expect(locked.title, '2 new emails');
       expect(locked.body, 'Unlock Citusmail to read them.');
