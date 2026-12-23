@@ -68,11 +68,48 @@ final _sameNames = MessageView.parse(
   ),
 );
 
+/// An invented email that shows an image of the same name as its files.
+final _shownImage = MessageView.parse(
+  Uint8List.fromList(
+    utf8.encode(
+      [
+        'From: ana@example.test',
+        'Subject: Drawings',
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/mixed; boundary="b"',
+        '',
+        '--b',
+        'Content-Type: text/html',
+        '',
+        '<p>Two drawings.</p><img src="cid:logo">',
+        '--b',
+        'Content-Type: image/png; name="image.png"',
+        'Content-ID: <logo>',
+        '',
+        'logo',
+        for (final content in ['first', 'second']) ...[
+          '--b',
+          'Content-Type: image/png; name="image.png"',
+          'Content-Disposition: attachment; filename="image.png"',
+          '',
+          content,
+        ],
+        '--b--',
+        '',
+      ].join('\r\n'),
+    ),
+  ),
+);
+
 final class _Harness {
-  _Harness([MessageView? email]) : email = email ?? _whole;
+  _Harness([MessageView? email, List<FilePart>? files])
+    : email = email ?? _whole,
+      files = files ?? FilePart.listFromView(email ?? _whole);
+
+  final List<FilePart> files;
 
   final MessageView email;
-  final calls = <Completer<List<AttachmentView>?>>[];
+  final calls = <Completer<MessageView?>>[];
   final saved = <AttachmentView>[];
   var offline = false;
 
@@ -81,11 +118,11 @@ final class _Harness {
       theme: CitusmailTheme.light(),
       home: Scaffold(
         body: FilesNotDownloaded(
-          files: [for (final a in email.attachments) FilePart.fromView(a)],
+          files: files,
           trust: TrustReport.empty,
           offline: () => offline,
           download: () {
-            final call = Completer<List<AttachmentView>?>();
+            final call = Completer<MessageView?>();
             calls.add(call);
             return call.future;
           },
@@ -119,7 +156,7 @@ void main() {
     await tester.pump();
     expect(harness.calls, hasLength(1));
 
-    harness.calls.single.complete(_whole.attachments);
+    harness.calls.single.complete(_whole);
     await tester.pump();
     expect(harness.saved.single.fileName, 'notes.txt');
     expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -134,15 +171,47 @@ void main() {
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    harness.calls.single.complete(_sameNames.attachments);
+    harness.calls.single.complete(_sameNames);
     await tester.pump();
     expect(utf8.decode(harness.saved.single.bytes()).trim(), 'second');
 
     await tester.tap(find.textContaining('scan.pdf').first);
     await tester.pump();
-    harness.calls.last.complete(_sameNames.attachments);
+    harness.calls.last.complete(_sameNames);
     await tester.pump();
     expect(utf8.decode(harness.saved.last.bytes()).trim(), 'first');
+  });
+
+  testWidgets('an image the text shows does not shift files of its name', (
+    tester,
+  ) async {
+    FilePart image(int size, {bool cid = false}) => FilePart(
+      name: 'image.png',
+      mimeType: 'image/png',
+      size: size,
+      hasContentId: cid,
+    );
+    // Listed by the server with the image, or from the downloaded email.
+    for (final files in [
+      [image(100, cid: true), image(200000), image(300000)],
+      [image(200000), image(300000)],
+    ]) {
+      final harness = _Harness(_shownImage, files);
+      await harness.show(tester);
+      final chips = find.textContaining('image.png');
+      expect(chips, findsNWidgets(2));
+      for (final chip in [chips.first, chips.last]) {
+        await tester.tap(chip);
+        await tester.pump();
+        harness.calls.last.complete(_shownImage);
+        await tester.pump();
+      }
+      expect(
+        [for (final a in harness.saved) utf8.decode(a.bytes()).trim()],
+        ['first', 'second'],
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('a lost connection says so and Retry tries again', (
@@ -163,7 +232,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pump();
     expect(harness.calls, hasLength(2));
-    harness.calls.last.complete(_whole.attachments);
+    harness.calls.last.complete(_whole);
     await tester.pumpAndSettle();
     expect(harness.saved, hasLength(1));
   });

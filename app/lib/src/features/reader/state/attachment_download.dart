@@ -62,38 +62,36 @@ final class AttachmentDownload extends ChangeNotifier {
     required this._usesOAuth,
   });
 
-  /// Downloads the whole email; its attachments, or null if it still
-  /// isn't whole afterwards.
-  final Future<List<AttachmentView>?> Function() _download;
+  /// Downloads the whole email, or null if it still isn't whole
+  /// afterwards.
+  final Future<MessageView?> Function() _download;
   final bool Function() _offline;
   final bool Function() _usesOAuth;
 
-  (String, int)? _pending;
+  (String, FileNumber)? _pending;
 
   bool _disposed = false;
 
-  /// Whether the [index]th file called [fileName] is being downloaded,
-  /// for its progress.
-  bool downloading(String fileName, int index) => _pending == (fileName, index);
+  /// Whether the file called [fileName] with [number] is being
+  /// downloaded, for its progress.
+  bool downloading(String fileName, FileNumber number) =>
+      _pending == (fileName, number);
 
-  /// Downloads for the tapped file: the [index]th called [fileName], as
-  /// [FilePart.numbered] counts them. Null while another tap is still
+  /// Downloads for the tapped file: the one called [fileName] with
+  /// [number], from [FilePart.numbered]. Null while another tap is still
   /// downloading (taps are not queued).
-  Future<AttachmentFetch?> fetch(String fileName, int index) async {
+  Future<AttachmentFetch?> fetch(String fileName, FileNumber number) async {
     if (_pending != null) return null;
     if (_offline()) {
       return const AttachmentFetchFailed(AttachmentProblem.offline);
     }
-    _set((fileName, index));
+    _set((fileName, number));
     try {
-      final attachments = await _download();
-      final found = [
-        for (final a in attachments ?? const <AttachmentView>[])
-          if (a.fileName == fileName) a,
-      ];
-      return found.isEmpty
+      final view = await _download();
+      final found = view == null ? null : FilePart.find(view, fileName, number);
+      return found == null
           ? const AttachmentFetchFailed(AttachmentProblem.missing)
-          : AttachmentFetched(found[index.clamp(0, found.length - 1)]);
+          : AttachmentFetched(found);
     } on BodyUnavailableException catch (e) {
       return AttachmentFetchFailed(switch (e.problem) {
         BodyProblem.tooLarge => AttachmentProblem.tooLarge,
@@ -125,7 +123,7 @@ final class AttachmentDownload extends ChangeNotifier {
     }
   }
 
-  void _set((String, int)? file) {
+  void _set((String, FileNumber)? file) {
     if (_disposed) return;
     _pending = file;
     notifyListeners();

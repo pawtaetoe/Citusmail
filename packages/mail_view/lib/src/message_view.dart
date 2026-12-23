@@ -23,6 +23,7 @@ final class MessageView {
     this.attachments,
     this.invite,
     this.shownImages,
+    this.structureFiles,
   );
 
   /// Parses [raw] (the full message). Never throws on malformed mail.
@@ -93,6 +94,7 @@ final class MessageView {
           if (images.used.contains(part) || between.containsKey(part))
             AttachmentView._(part),
       ]),
+      List.unmodifiable(message.attachments.map(AttachmentView._)),
     );
   }
 
@@ -150,6 +152,10 @@ final class MessageView {
   /// The images the text shows (by `cid:` links, or between two texts),
   /// which [attachments] leaves out.
   final List<AttachmentView> shownImages;
+
+  /// The files as the server's BODYSTRUCTURE lists them, in order: also
+  /// images the text shows, but none sent inline.
+  final List<AttachmentView> structureFiles;
 
   /// The calendar event in the message, if it has one.
   final CalendarInvite? invite;

@@ -16,7 +16,7 @@ final class LibraryFile {
   const LibraryFile({
     required this.message,
     required this.file,
-    required this.index,
+    required this.number,
     required this.downloaded,
   });
 
@@ -24,7 +24,7 @@ final class LibraryFile {
   final FilePart file;
 
   /// Which of the message's files with this name it is (usually 0).
-  final int index;
+  final FileNumber number;
 
   /// Whether the message is on the device, so the file can be saved (and
   /// an image shown) without asking the server.
@@ -33,7 +33,7 @@ final class LibraryFile {
   FileKind get kind => file.kind;
 
   /// Stays the same while the message does.
-  String get key => '${message.id.value}/$index/${file.name}';
+  String get key => '${message.id.value}/${number.index}/${file.name}';
 
   /// For "don't list this file": survives the message moving folders.
   String get hideKey =>
@@ -189,11 +189,11 @@ final class AttachmentsModel extends ChangeNotifier {
         final parts = r.files.isNotEmpty
             ? r.files.map(FilePart.decode).nonNulls.toList()
             : parsed[r.message.id] ?? const <FilePart>[];
-        for (final (part, index) in FilePart.numbered(parts)) {
+        for (final (part, number) in FilePart.numbered(parts)) {
           final file = LibraryFile(
             message: r.message,
             file: part,
-            index: index,
+            number: number,
             downloaded: r.downloaded,
           );
           if (_lists(file, words)) found.add(file);
@@ -278,7 +278,7 @@ final class AttachmentsModel extends ChangeNotifier {
     }
     final raw = _store.messages.fullBody(f.message.id);
     if (raw == null) return null;
-    final bytes = await compute(_bytesOf, (raw, f.file.name, f.index));
+    final bytes = await compute(_bytesOf, (raw, f.file.name, f.number));
     _previews[f.key] = bytes;
     while (_previews.length > _maxPreviews) {
       _previews.remove(_previews.keys.first);
@@ -297,7 +297,7 @@ final class AttachmentsModel extends ChangeNotifier {
     }
     final raw = _store.messages.fullBody(f.message.id);
     if (raw == null) return null;
-    return compute(_bytesOf, (raw, f.file.name, f.index));
+    return compute(_bytesOf, (raw, f.file.name, f.number));
   }
 
   /// "Don't list this file" (undoable).
@@ -339,15 +339,10 @@ List<List<String>> _filesOf(List<Uint8List?> bodies) => [
       ],
 ];
 
-/// The content of the [index]th file called [name] in a message.
-Uint8List? _bytesOf((Uint8List, String, int) request) {
-  final (raw, name, index) = request;
-  final matching = [
-    for (final a in MessageView.parse(raw).attachments)
-      if (a.fileName == name) a,
-  ];
-  if (matching.isEmpty) return null;
-  return matching[index.clamp(0, matching.length - 1)].bytes();
+/// The content of the file called [name] with [number] in a message.
+Uint8List? _bytesOf((Uint8List, String, FileNumber) request) {
+  final (raw, name, number) = request;
+  return FilePart.find(MessageView.parse(raw), name, number)?.bytes();
 }
 
 /// The emails whose files are not known on the device, as a

@@ -98,6 +98,10 @@ enum FileKind {
   };
 }
 
+/// A file's place among a message's files of the same name (usually the
+/// first of one).
+typedef FileNumber = ({int index, int count});
+
 /// One file attached to a message, as far as it is known without its
 /// content: from the server's BODYSTRUCTURE at sync time, or from the
 /// downloaded message. The name is already made safe by [SafeFileName].
@@ -142,14 +146,46 @@ final class FilePart {
     for (final a in view.attachments) FilePart.fromView(a),
   ];
 
-  /// Each of a message's [files] with its index among those of the same
-  /// name (usually 0), which tells them apart in the downloaded message.
-  static List<(FilePart, int)> numbered(List<FilePart> files) {
+  /// Each of a message's [files] with its [FileNumber], which tells it
+  /// apart in the downloaded message ([find]).
+  static List<(FilePart, FileNumber)> numbered(List<FilePart> files) {
+    final counts = <String, int>{};
+    for (final file in files) {
+      counts.update(file.name, (n) => n + 1, ifAbsent: () => 1);
+    }
     final seen = <String, int>{};
     return [
       for (final file in files)
-        (file, seen[file.name] = (seen[file.name] ?? -1) + 1),
+        (
+          file,
+          (
+            index: seen[file.name] = (seen[file.name] ?? -1) + 1,
+            count: counts[file.name]!,
+          ),
+        ),
     ];
+  }
+
+  /// The file called [name] with [number] in the downloaded message, or
+  /// null when it has none of that name.
+  static AttachmentView? find(
+    MessageView view,
+    String name,
+    FileNumber number,
+  ) {
+    List<AttachmentView> named(List<AttachmentView> files) => [
+      for (final a in files)
+        if (a.fileName == name) a,
+    ];
+    // Numbered from the BODYSTRUCTURE, or from the downloaded message
+    // (without images its text shows): the count tells which.
+    final listed = named(view.structureFiles);
+    final files = listed.length == number.count
+        ? listed
+        : named(view.attachments);
+    return files.isEmpty
+        ? null
+        : files[number.index.clamp(0, files.length - 1)];
   }
 
   /// The stored header (in the message's kept headers) that holds the
