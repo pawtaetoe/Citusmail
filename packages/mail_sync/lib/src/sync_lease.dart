@@ -43,6 +43,12 @@ abstract class SyncLease {
   /// (maybe another connection). Returns whether it did.
   Future<bool> handOverIfWanted();
 
+  /// Replaces the connection after it broke on an answer that can't be
+  /// read, with no folder selected on the new one. Returns whether it
+  /// could; it throws like any new connection when the server can't be
+  /// reached.
+  Future<bool> renew();
+
   /// Before the next batch in the folder [encodedName], expected at
   /// [uidValidity]: hands over if wanted ([handOverIfWanted]), then
   /// selects the folder again (EXAMINE, with [readOnly]) after a
@@ -79,4 +85,7 @@ final class _FixedLease extends SyncLease {
 
   @override
   Future<bool> handOverIfWanted() async => false;
+
+  @override
+  Future<bool> renew() async => false;
 }

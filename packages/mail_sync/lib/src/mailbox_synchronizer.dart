@@ -207,6 +207,10 @@ final class MailboxSynchronizer {
   /// Most Message-IDs of removed messages a sync reports.
   static const maxNotedRemovals = 500;
 
+  /// Most messages of one FETCH stored without their structure, because
+  /// the server's answer about them can't be read. Each costs a login.
+  static const maxUnreadable = 3;
+
   /// How often removals are looked for by comparing every UID, even when
   /// the folder's counts say nothing was removed: a safety net.
   static const removalCheckInterval = Duration(hours: 1);
@@ -916,22 +920,15 @@ final class MailboxSynchronizer {
         (first.selected?.name == mailbox.encodedName
             ? first.selected!.uidValidity
             : null);
-    final items = SummaryMapper.fetchItems(
-      first.capabilities,
-      modSeq: first.capabilities.has('CONDSTORE'),
-    );
     final size = settings.fetchBatch < 1 ? 1 : settings.fetchBatch;
     for (var i = 0; i < uids.length; i += size) {
       final batch = uids.sublist(
         i,
         i + size > uids.length ? uids.length : i + size,
       );
-      final imap = validity == null
-          ? lease.client
-          : await lease.resume(mailbox.encodedName, validity);
-      final fetched = await imap.uidFetch(SequenceSet.of(batch), items);
+      final fetched = await _fetchBatch(lease, mailbox, batch, validity);
       final summaries = [
-        for (final m in fetched.messages)
+        for (final m in fetched)
           ?_mapper.map(m, mailboxUse: mailbox.specialUse),
       ];
       // Each email's vector is made in the step that stores it, and the
@@ -951,6 +948,49 @@ final class MailboxSynchronizer {
       lease.advanced();
     }
     return stored;
+  }
+
+  /// What summaries of [uids] are made from. When the server's answer
+  /// can't be read, each message is asked for alone, and the one at fault
+  /// without its structure: one odd email never holds up its folder. More
+  /// than [maxUnreadable] of them, and it is the connection that is wrong.
+  Future<List<FetchedMessage>> _fetchBatch(
+    SyncLease lease,
+    StoredMailbox mailbox,
+    List<int> uids,
+    int? uidValidity,
+  ) async {
+    Future<List<FetchedMessage>> fetch(
+      List<int> uids, {
+      bool structure = true,
+    }) async {
+      final imap = uidValidity == null
+          ? lease.client
+          : await lease.resume(mailbox.encodedName, uidValidity);
+      final items = SummaryMapper.fetchItems(
+        imap.capabilities,
+        modSeq: imap.capabilities.has('CONDSTORE'),
+        structure: structure,
+      );
+      return (await imap.uidFetch(SequenceSet.of(uids), items)).messages;
+    }
+
+    try {
+      return await fetch(uids);
+    } on MailProtocolException {
+      if (uidValidity == null || !await lease.renew()) rethrow;
+    }
+    final messages = <FetchedMessage>[];
+    var unreadable = 0;
+    for (final uid in uids) {
+      try {
+        messages.addAll(await fetch([uid]));
+      } on MailProtocolException {
+        if (++unreadable > maxUnreadable || !await lease.renew()) rethrow;
+        messages.addAll(await fetch([uid], structure: false));
+      }
+    }
+    return messages;
   }
 
   List<({int uid, MessageFlags flags, int? modSeq})> _flagChanges(

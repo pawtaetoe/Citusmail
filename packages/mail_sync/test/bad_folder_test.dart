@@ -107,4 +107,45 @@ void main() {
       expect(failures.single.kind, SyncFailureKind.network);
     });
   });
+
+  group('an email whose structure', () {
+    const part = '("TEXT" "PLAIN" NIL NIL NIL "7BIT" 2 1)';
+
+    test('nests too deeply is stored with the others', () async {
+      server.structures['deep'] = '${'(' * 70}$part${' "MIXED")' * 70}';
+      server.folders['INBOX']!
+        ..add(subject: 'before')
+        ..add(subject: 'deep')
+        ..add(subject: 'after');
+      expect(await engine.syncAccount(account.id), isNotNull);
+      expect(count('INBOX'), 3);
+      expect(server.logins, 1);
+    });
+
+    test('can\'t be read at all is stored without it', () async {
+      server.structures['odd'] = '($part \x01)';
+      server.folders['INBOX']!
+        ..add(subject: 'before')
+        ..add(subject: 'odd')
+        ..add(subject: 'after');
+      server.folders['Other'] = FakeFolder()..add();
+      expect(await engine.syncAccount(account.id), isNotNull);
+      expect(count('INBOX'), 3);
+      expect(count('Other'), 1);
+
+      final mark = server.commands.length;
+      expect(await engine.syncAccount(account.id), isNotNull);
+      expect(server.since(mark, 'UID FETCH'), isEmpty, reason: 'once');
+    });
+
+    test('is unreadable for every email: the sync fails', () async {
+      server.structures['odd'] = '($part \x01)';
+      for (var i = 0; i < 20; i++) {
+        server.folders['INBOX']!.add(subject: 'odd');
+      }
+      expect(await engine.syncAccount(account.id), isNull);
+      expect(failures.single.kind, SyncFailureKind.server);
+      expect(server.logins, 5);
+    });
+  });
 }

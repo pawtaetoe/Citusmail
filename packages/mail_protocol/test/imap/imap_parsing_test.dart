@@ -152,12 +152,33 @@ void main() {
         },
       );
 
-      test('deep nesting is refused', () async {
-        expect(
-          parse('* X ${'(' * 100}${')' * 100}\r\n'),
-          throwsA(isA<MailProtocolException>()),
-        );
-      });
+      test(
+        'lists nested too deeply read as empty, the rest as usual',
+        () async {
+          // 100,000 levels, holding what must not be taken for syntax.
+          final r = await parse(
+            '* 4 FETCH (BODYSTRUCTURE ${'(' * 100000}"a)" {3}\r\n)((NIL b[(]'
+            '${')' * 100000} UID 7)\r\n',
+          ) as ImapUntaggedData;
+          final m = FetchedMessage.fromResponse(r);
+          expect(m.uid, 7);
+          var depth = 0;
+          for (
+            ImapValue? value = r.values.single.asList![1];
+            value != null;
+            value = value.asList?.firstOrNull
+          ) {
+            depth++;
+          }
+          // 64 levels with the FETCH list, then the empty one.
+          expect(depth, 64);
+
+          expect(
+            parse('* X ${'(' * 100}${')' * 99}\r\n'),
+            throwsA(isA<MailProtocolException>()),
+          );
+        },
+      );
 
       test('unbalanced and unterminated input is refused', () async {
         expect(parse('* X (a b\r\n'), throwsA(isA<MailProtocolException>()));

@@ -36,16 +36,18 @@ final class SummaryMapper {
 
   static const _maxSnippet = 200;
 
-  /// The FETCH items a summary needs on this server.
+  /// The FETCH items a summary needs on this server; without
+  /// [structure], for a message whose own can't be read.
   static FetchItems fetchItems(
     ImapCapabilities capabilities, {
     required bool modSeq,
+    bool structure = true,
   }) => FetchItems(
     flags: true,
     internalDate: true,
     size: true,
     envelope: true,
-    bodyStructure: true,
+    bodyStructure: structure,
     modSeq: modSeq,
     preview: capabilities.has('PREVIEW'),
     headerFields: headerFields,

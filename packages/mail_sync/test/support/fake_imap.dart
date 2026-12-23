@@ -145,6 +145,9 @@ final class FakeImap {
   /// counters too.
   bool listStatus = false;
 
+  /// The BODYSTRUCTURE it gives for a message, by its subject.
+  final structures = <String, String>{};
+
   /// Folders it lists but refuses to open.
   final refuseSelect = <String>{};
 
@@ -749,7 +752,10 @@ final class FakeImap {
     }
     // The text alone: the structure, the header and parts by section.
     final text = FakeMime.textItems(m.raw, line);
-    if (text.structure case final structure?) items.add(structure);
+    if (text.structure case final structure?) {
+      final own = structures[_header(m, 'subject')];
+      items.add(own == null ? structure : 'BODYSTRUCTURE $own');
+    }
     body += text.literals;
     final fields = RegExp(
       r'BODY\.PEEK\[HEADER\.FIELDS \(([^)]*)\)\]',

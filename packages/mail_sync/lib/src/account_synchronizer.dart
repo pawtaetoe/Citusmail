@@ -458,15 +458,15 @@ final class AccountSynchronizer {
         return; // Too many connections, or offline: the others go on.
       }
       if (client == null) return; // No room in the budget.
+      // It never hands over: it stops between folders instead.
+      final lease = _Lease(_connections, account, client, handsOver: false);
       try {
-        // It never hands over: it stops between folders instead.
-        await work(
-          _Lease(_connections, account, client, handsOver: false),
-          _mailboxSync.another(),
-        );
+        await work(lease, _mailboxSync.another());
       } finally {
         // Not kept: one connection per account waits for the next sync.
-        await _connections.give(account, client, keep: false);
+        if (lease.held case final client?) {
+          await _connections.give(account, client, keep: false);
+        }
       }
     }
 
@@ -550,7 +550,7 @@ final class _Lease extends SyncLease {
   /// main connection; extra ones stop between folders instead).
   final bool handsOver;
 
-  /// Null while it is handed over.
+  /// Null while it is handed over or replaced.
   ImapClient? held;
 
   /// Whether a batch was done since the last hand-over.
@@ -572,6 +572,15 @@ final class _Lease extends SyncLease {
     _advanced = false;
     await _connections.give(_account, client, keep: false);
     held = await _connections.takeBack(_account);
+    return true;
+  }
+
+  @override
+  Future<bool> renew() async {
+    final client = held!;
+    held = null;
+    await _connections.give(_account, client, keep: false);
+    held = await _connections.take(_account);
     return true;
   }
 }
