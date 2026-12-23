@@ -131,6 +131,36 @@ void main() {
       expect(draft.quote, contains('> First line\n>\n> Second line'));
     });
 
+    test('a reply quotes the text after a photo too', () {
+      final (message, _) = received();
+      final view = MessageView.parse(
+        utf8.encode(
+          [
+            'From: Bob <bob@x.example>',
+            'Content-Type: multipart/mixed; boundary="b"',
+            '',
+            '--b',
+            'Content-Type: text/plain',
+            '',
+            'Before',
+            '--b',
+            'Content-Type: image/png',
+            'Content-Disposition: inline; filename=photo.png',
+            '',
+            'x',
+            '--b',
+            'Content-Type: text/plain',
+            '',
+            'After',
+            '--b--',
+            '',
+          ].join('\r\n'),
+        ),
+      );
+      final draft = ReplyBuilder(store).reply(message, view);
+      expect(draft.quote, endsWith('> Before\n> After'));
+    });
+
     test('a reply to a message without References still names its parent', () {
       final (_, view) = received();
       store.messages.upsertSummaries(inbox.id, [

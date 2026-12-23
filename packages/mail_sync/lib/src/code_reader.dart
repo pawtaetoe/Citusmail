@@ -86,28 +86,65 @@ final class CodeReader {
         i,
         i + perFetch > uids.length ? uids.length : i + perFetch,
       );
-      final imap = await on.resume(inbox.encodedName, selected.uidValidity);
-      final structures = await MessageLoader.structures(imap, part);
+      final structures = await _structures(
+        on,
+        inbox.encodedName,
+        selected.uidValidity,
+        part,
+      );
       for (final uid in part) {
         final message = byUid[uid];
         final structure = structures[uid];
         if (message == null || structure == null) continue;
-        final raw = await _loader.storeText(imap, message, structure);
-        if (raw == null || raw.length > maxBytes) continue;
-        seen.add(message.id);
-        final view = MessageView.parse(raw);
-        final code =
-            VerificationCodes.inMessage(message.subject, view.body.plainText) ??
-            '';
-        _store.messages.setCode(message.id, code);
-        if (code.isNotEmpty) found++;
+        try {
+          final imap = await on.resume(inbox.encodedName, selected.uidValidity);
+          final raw = await _loader.storeText(imap, message, structure);
+          if (raw == null || raw.length > maxBytes) continue;
+          final view = MessageView.parse(raw);
+          final code =
+              VerificationCodes.inMessage(
+                message.subject,
+                view.body.plainText,
+              ) ??
+              '';
+          _store.messages.setCode(message.id, code);
+          seen.add(message.id);
+          if (code.isNotEmpty) found++;
+        } on MailProtocolException {
+          // The connection broke on it: marked as read below, too.
+          if (!await on.renew()) rethrow;
+        } on Error {
+          // An email that can't be read: marked as read below, so it is
+          // not tried on every sync.
+        }
       }
       on.advanced();
     }
-    // Gone from the server, or larger than it said: not asked again.
+    // Gone from the server, unreadable or larger than it said: not asked again.
     for (final message in waiting) {
       if (!seen.contains(message.id)) _store.messages.setCode(message.id, '');
     }
     return found;
+  }
+
+  /// [MessageLoader.structures] of [uids], without those the server gives
+  /// in a way that can't be read (it breaks the connection).
+  static Future<Map<int, ImapBodyPart>> _structures(
+    SyncLease lease,
+    String encodedName,
+    int uidValidity,
+    List<int> uids,
+  ) async {
+    try {
+      final imap = await lease.resume(encodedName, uidValidity);
+      return await MessageLoader.structures(imap, uids);
+    } on MailProtocolException {
+      if (!await lease.renew()) rethrow;
+    }
+    if (uids.length == 1) return const {};
+    return {
+      for (final uid in uids)
+        ...await _structures(lease, encodedName, uidValidity, [uid]),
+    };
   }
 }

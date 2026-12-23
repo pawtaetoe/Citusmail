@@ -55,12 +55,23 @@ final class OutboxController {
   }
 
   /// Deletes a failed message, with Undo.
-  void discardSend(OutboxEntry entry) {
+  void discardSend(OutboxEntry entry) =>
+      _remove(entry, _store.outbox.discardFailed, 'Message deleted.');
+
+  /// Takes a sent message out of the outbox though its copy in Sent is
+  /// missing, with Undo.
+  void dismissSent(OutboxEntry entry) => _remove(
+    entry,
+    _store.outbox.dismissSent,
+    'It won\'t be saved to your Sent folder.',
+  );
+
+  void _remove(OutboxEntry entry, bool Function(int id) remove, String done) {
     final current = _store.outbox.byId(entry.id);
-    if (current == null || !_store.outbox.discardFailed(entry.id)) return;
+    if (current == null || !remove(entry.id)) return;
     _refresh();
     _notify(
-      'Message deleted.',
+      done,
       undo: () {
         _store.outbox.restore(current);
         _refresh();
@@ -68,8 +79,19 @@ final class OutboxController {
     );
   }
 
-  /// Whether a failed message can go back to compose.
+  /// Why [entry] can't go out yet: its account waits for its sign-in on
+  /// this device. Null when it can.
+  String? signInNeeded(OutboxEntry entry) {
+    final account = _store.accounts.byId(entry.accountId);
+    return account == null || !account.needsSignIn
+        ? null
+        : 'Sign in to ${account.email} to send it.';
+  }
+
+  /// Whether a failed message can go back to compose (one that was sent
+  /// can't: it would arrive twice).
   static bool canEdit(OutboxEntry entry) => switch (entry.action) {
+    SendAction(smtpAccepted: true) => false,
     SendAction(:final draft, :final schedule) =>
       (schedule?.draft ?? draft) != null,
     _ => false,
@@ -114,6 +136,10 @@ final class OutboxController {
   /// Sends a scheduled message now (with Undo, which puts it back at its
   /// time).
   void sendScheduledNow(ScheduledSend s) {
+    if (signInNeeded(s.entry) case final reason?) {
+      _notify(reason);
+      return;
+    }
     final now = SendLaterTimes.clock();
     final pending = scheduledSends.sendNow(s, now: now);
     if (pending != null) _followScheduled(s, pending, now);
@@ -186,6 +212,10 @@ final class OutboxController {
 
   /// Sends a scheduled message at [at] instead.
   void rescheduleSend(ScheduledSend s, DateTime at, String done) {
+    if (signInNeeded(s.entry) case final reason?) {
+      _notify(reason);
+      return;
+    }
     final PendingSend? pending;
     final now = SendLaterTimes.clock();
     try {

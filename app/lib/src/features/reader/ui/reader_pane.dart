@@ -119,7 +119,7 @@ final class ReaderPane extends StatelessWidget {
         return switch (controller.reader.value) {
           ReaderReady(:final message, :final view, textOnly: false)
               when message.id == id =>
-            view.attachments,
+            view,
           _ => null,
         };
       },

@@ -62,31 +62,33 @@ final class AttachmentDownload extends ChangeNotifier {
     required this._usesOAuth,
   });
 
-  /// Downloads the whole email; its attachments, or null if it still
-  /// isn't whole afterwards.
-  final Future<List<AttachmentView>?> Function() _download;
+  /// Downloads the whole email, or null if it still isn't whole
+  /// afterwards.
+  final Future<MessageView?> Function() _download;
   final bool Function() _offline;
   final bool Function() _usesOAuth;
 
-  /// The file being downloaded, for its progress; null when idle.
-  String? get pending => _pending;
-  String? _pending;
+  (String, FileNumber)? _pending;
 
   bool _disposed = false;
 
-  /// Downloads for the tapped [fileName]. Null while another tap is still
+  /// Whether the file called [fileName] with [number] is being
+  /// downloaded, for its progress.
+  bool downloading(String fileName, FileNumber number) =>
+      _pending == (fileName, number);
+
+  /// Downloads for the tapped file: the one called [fileName] with
+  /// [number], from [FilePart.numbered]. Null while another tap is still
   /// downloading (taps are not queued).
-  Future<AttachmentFetch?> fetch(String fileName) async {
+  Future<AttachmentFetch?> fetch(String fileName, FileNumber number) async {
     if (_pending != null) return null;
     if (_offline()) {
       return const AttachmentFetchFailed(AttachmentProblem.offline);
     }
-    _set(fileName);
+    _set((fileName, number));
     try {
-      final attachments = await _download();
-      final found = attachments
-          ?.where((a) => a.fileName == fileName)
-          .firstOrNull;
+      final view = await _download();
+      final found = view == null ? null : FilePart.find(view, fileName, number);
       return found == null
           ? const AttachmentFetchFailed(AttachmentProblem.missing)
           : AttachmentFetched(found);
@@ -121,9 +123,9 @@ final class AttachmentDownload extends ChangeNotifier {
     }
   }
 
-  void _set(String? fileName) {
+  void _set((String, FileNumber)? file) {
     if (_disposed) return;
-    _pending = fileName;
+    _pending = file;
     notifyListeners();
   }
 

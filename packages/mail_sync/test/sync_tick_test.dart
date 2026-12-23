@@ -322,13 +322,14 @@ void main() {
       await sync.sync(account);
       expect(server.since(mark, 'UID SEARCH'), isEmpty);
 
-      // Keeping more mail looks again.
+      // Keeping more mail looks again, once: for gaps, then older mail.
       store.settings.write(
         KeepMail.setting.key,
         KeepMail.everything.storageName,
       );
       await sync.sync(account);
-      expect(server.since(mark, 'UID SEARCH'), hasLength(1));
+      await sync.sync(account);
+      expect(server.since(mark, 'UID SEARCH'), hasLength(2));
     });
   });
 

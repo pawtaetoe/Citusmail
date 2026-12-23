@@ -246,7 +246,12 @@ final class AppDataSnapshotter {
   AppliedChanges apply(Map<String, SyncRecord> merged) =>
       _store.transaction(() {
         final changes = AppliedChanges();
-        for (final record in merged.values) {
+        // Accounts first: other records are for one.
+        final (accounts, others) = (
+          merged.values.where((r) => r.kind == RecordKind.account),
+          merged.values.where((r) => r.kind != RecordKind.account),
+        );
+        for (final record in accounts.followedBy(others)) {
           try {
             _apply(record, changes);
           } on ArgumentError {

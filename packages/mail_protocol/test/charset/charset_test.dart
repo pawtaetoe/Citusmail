@@ -325,6 +325,18 @@ void main() {
       expect(result.source, CharsetSource.guessed);
     });
 
+    test('text labelled US-ASCII that is not is guessed', () {
+      for (final label in ['us-ascii', ' ASCII ', 'ANSI_X3.4-1968']) {
+        expect(decoder.decode([0xC3, 0xA9], charsetLabel: label).text, 'é');
+        expect(decoder.decode([0x41, 0xE9], charsetLabel: label).text, 'Aé');
+        expect(decoder.decode([0x41, 0x42], charsetLabel: label).text, 'AB');
+      }
+      // Latin-1 is a real answer, even for bytes that are valid UTF-8.
+      final latin1 = decoder.decode([0xC3, 0xA9], charsetLabel: 'iso-8859-1');
+      expect(latin1.text, 'Ã©');
+      expect(latin1.source, CharsetSource.declared);
+    });
+
     test('otherwise guess Windows-1252', () {
       final result = decoder.decode([0x93, 0x41, 0x94]);
       expect(result.text, '“A”');

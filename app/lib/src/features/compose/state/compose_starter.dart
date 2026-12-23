@@ -36,9 +36,16 @@ final class ComposeStarter {
   /// Opens [draft] in the compose window.
   void show(Draft draft) => onCompose?.call(draft);
 
-  /// A new message from the account being viewed (or the first account).
+  /// A new message from the account being viewed (or the first account),
+  /// unless that one waits for its sign-in and another can send.
   void compose() {
-    final accountId = _accountInView() ?? _store.accounts.all().firstOrNull?.id;
+    final accounts = _store.accounts.all();
+    final inView = _accountInView();
+    final waits = accounts.any((a) => a.id == inView && a.needsSignIn);
+    final signedIn = accounts.where((a) => !a.needsSignIn).firstOrNull?.id;
+    final accountId = waits
+        ? signedIn ?? inView
+        : inView ?? signedIn ?? accounts.firstOrNull?.id;
     if (accountId != null) onCompose?.call(Draft(accountId: accountId));
   }
 
@@ -91,10 +98,12 @@ final class ComposeStarter {
   /// downloading it first if needed.
   Future<void> editDraft(StoredMessage message) async {
     try {
-      if (_store.messages.body(message.id) == null) {
+      // The whole message: with its text alone, saving or sending the
+      // draft would lose its attachments.
+      if (_store.messages.fullBody(message.id) == null) {
         await _services.worker.loadBody(message.id);
       }
-      final raw = _store.messages.body(message.id);
+      final raw = _store.messages.fullBody(message.id);
       if (raw == null || _disposed) return;
       onCompose?.call(_services.drafts.fromDraftsFolder(message, raw));
     } on SyncWorkerException {

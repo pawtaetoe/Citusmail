@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math';
+
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -9,6 +11,9 @@ import '../database/mail_database.dart';
 import '../database/store_exception.dart';
 import '../model/account.dart';
 import 'app_data_sync_repository.dart';
+import 'owned_settings.dart';
+import 'setting.dart';
+import 'settings_repository.dart';
 
 /// Accounts. Removing an account removes all of its folders, messages and
 /// queued actions (foreign keys cascade, and secure_delete overwrites them).
@@ -20,6 +25,29 @@ final class AccountRepository {
   static const _columns =
       'id, email, display_name, username, imap_host, imap_port, imap_security, '
       'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in, needs_sign_in';
+
+  /// The id the next account gets. SQLite would give the highest one
+  /// again once its account is removed.
+  static const _nextId = IntSetting('accounts.nextId', fallback: 1);
+
+  /// Takes the next id, for good.
+  int _takeId() {
+    final id = _freeId();
+    _nextId.write(SettingsRepository(_db), id + 1);
+    return id;
+  }
+
+  /// An id no account ever had (as far as known: older versions did not
+  /// note them).
+  int _freeId() {
+    final highest =
+        _db
+                .select('SELECT coalesce(max(id), 0) FROM accounts')
+                .first
+                .columnAt(0)
+            as int;
+    return max(_nextId.read(SettingsRepository(_db)), highest + 1);
+  }
 
   Account add(NewAccount account) => _insert(account);
 
@@ -48,12 +76,16 @@ final class AccountRepository {
                 .first
                 .columnAt(0)
             as int;
+    // An older version may have left settings for the id.
+    OwnedSettings(_db).dropOrphans();
+    final id = _takeId();
     try {
       _db.execute(
-        'INSERT INTO accounts (email, display_name, username, imap_host, imap_port, imap_security, '
+        'INSERT INTO accounts (id, email, display_name, username, imap_host, imap_port, imap_security, '
         'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in, needs_sign_in) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
+          id,
           account.email,
           account.displayName,
           account.username,
@@ -78,7 +110,7 @@ final class AccountRepository {
       }
       rethrow;
     }
-    return byId(AccountId(_db.lastInsertRowId))!;
+    return byId(AccountId(id))!;
   });
 
   List<Account> all() => _db
@@ -144,10 +176,13 @@ final class AccountRepository {
     }
   });
 
-  /// Removes the account and everything stored for it. The caller also
-  /// removes its keychain entry.
-  void remove(AccountId id) =>
-      _db.execute('DELETE FROM accounts WHERE id = ?', [id.value]);
+  /// Removes the account and everything stored for it, its settings too.
+  /// The caller also removes its keychain entry.
+  void remove(AccountId id) => _db.transaction(() {
+    _nextId.write(SettingsRepository(_db), _freeId());
+    _db.execute('DELETE FROM accounts WHERE id = ?', [id.value]);
+    OwnedSettings(_db).dropOrphans();
+  });
 
   /// The user removed [account]: as [remove], and remembered for the
   /// user's other devices (at [at] by [device]: when that removal came

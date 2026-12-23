@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math';
+
 import 'document.dart';
 
 /// Converts a plain-text body into a [RichDocument]: paragraphs, `>`
@@ -14,6 +16,9 @@ final class PlainTextConverter {
   /// Longer text is cut (and the document marked truncated).
   final int maxLength;
 
+  /// Quotes nested deeper than this are shown at this depth.
+  static const maxDepth = 50;
+
   /// [flowed] and [delSp] follow the `format=flowed` and `delsp=yes`
   /// Content-Type parameters (RFC 3676).
   RichDocument convert(String text, {bool flowed = false, bool delSp = false}) {
@@ -23,7 +28,7 @@ final class PlainTextConverter {
         .replaceAll('\r', '\n');
     final lines = _QuotedLine.split(body);
     final joined = flowed ? _unflow(lines, delSp: delSp) : lines;
-    return RichDocument(_blocks(joined, 0), truncated: truncated);
+    return RichDocument(_blocks(joined), truncated: truncated);
   }
 
   /// Joins soft-broken lines: in format=flowed a line ending in a space
@@ -33,31 +38,34 @@ final class PlainTextConverter {
     required bool delSp,
   }) {
     final result = <_QuotedLine>[];
-    for (final line in lines) {
+    final joined = StringBuffer();
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
       // Space-stuffing: the sender added one leading space (for quoted
       // lines it was already removed with the quote marks).
       final text = line.depth == 0 && line.text.startsWith(' ')
           ? line.text.substring(1)
           : line.text;
-      final previous = result.isEmpty ? null : result.last;
-      if (previous != null &&
-          previous.depth == line.depth &&
-          previous.text.endsWith(' ') &&
-          previous.text != '-- ') {
-        final kept = delSp
-            ? previous.text.substring(0, previous.text.length - 1)
-            : previous.text;
-        result[result.length - 1] = _QuotedLine(line.depth, kept + text);
-      } else {
-        result.add(_QuotedLine(line.depth, text));
+      final signature = joined.isEmpty && text == '-- ';
+      if (text.endsWith(' ') &&
+          !signature &&
+          i + 1 < lines.length &&
+          lines[i + 1].depth == line.depth) {
+        joined.write(delSp ? text.substring(0, text.length - 1) : text);
+        continue;
       }
+      joined.write(text);
+      result.add(_QuotedLine(line.depth, joined.toString()));
+      joined.clear();
     }
     return result;
   }
 
-  /// Lines at [depth] become paragraphs; deeper runs become quotes.
-  static List<Block> _blocks(List<_QuotedLine> lines, int depth) {
-    final blocks = <Block>[];
+  /// Lines become paragraphs, and runs of quoted ones quotes, down to
+  /// [maxDepth]. Without recursion: the depth is the sender's choice.
+  static List<Block> _blocks(List<_QuotedLine> lines) {
+    // The blocks at each depth, from the text down to the current quote.
+    final open = <List<Block>>[[]];
     final paragraph = <String>[];
 
     void endParagraph() {
@@ -67,7 +75,7 @@ final class PlainTextConverter {
         if (i > 0) inlines.add(const LineBreak());
         inlines.addAll(_linkify(paragraph[i]));
       }
-      blocks.add(
+      open.last.add(
         ParagraphBlock(
           List.unmodifiable(inlines),
           direction: Inline.directionOf(inlines),
@@ -76,36 +84,35 @@ final class PlainTextConverter {
       paragraph.clear();
     }
 
-    var i = 0;
-    while (i < lines.length) {
-      final line = lines[i];
-      if (line.depth > depth) {
-        endParagraph();
-        final quoted = <_QuotedLine>[];
-        while (i < lines.length && lines[i].depth > depth) {
-          quoted.add(lines[i]);
-          i++;
-        }
-        final inner = _blocks(quoted, depth + 1);
-        if (inner.isNotEmpty) {
-          blocks.add(
-            QuoteBlock(
-              List.unmodifiable(inner),
-              direction: Block.firstDirection(inner),
-            ),
-          );
-        }
-        continue;
+    void moveTo(int depth) {
+      if (depth == open.length - 1) return;
+      endParagraph();
+      while (open.length - 1 < depth) {
+        open.add([]);
       }
+      while (open.length - 1 > depth) {
+        final inner = open.removeLast();
+        if (inner.isEmpty) continue;
+        open.last.add(
+          QuoteBlock(
+            List.unmodifiable(inner),
+            direction: Block.firstDirection(inner),
+          ),
+        );
+      }
+    }
+
+    for (final line in lines) {
+      moveTo(line.depth);
       if (line.text.trim().isEmpty) {
         endParagraph();
       } else {
         paragraph.add(line.text.trimRight());
       }
-      i++;
     }
+    moveTo(0);
     endParagraph();
-    return blocks;
+    return open.single;
   }
 
   /// Splits text into runs, turning web and mail addresses into links.
@@ -113,12 +120,12 @@ final class PlainTextConverter {
     final runs = <Inline>[];
     var position = 0;
     for (final match in _links.allMatches(text)) {
-      var candidate = match.group(0)!;
       // Trailing punctuation usually ends the sentence, not the link.
-      while (candidate.isNotEmpty &&
-          '.,;:!?\'")]>'.contains(candidate[candidate.length - 1])) {
-        candidate = candidate.substring(0, candidate.length - 1);
+      var end = match.end;
+      while (end > match.start && '.,;:!?\'")]>'.contains(text[end - 1])) {
+        end--;
       }
+      final candidate = text.substring(match.start, end);
       final href = candidate.toLowerCase().startsWith('www.')
           ? 'https://$candidate'
           : candidate.contains('@') &&
@@ -132,19 +139,22 @@ final class PlainTextConverter {
         runs.add(TextRun(text.substring(position, match.start)));
       }
       runs.add(TextRun(candidate, link: link));
-      position = match.start + candidate.length;
+      position = end;
     }
     if (position < text.length) runs.add(TextRun(text.substring(position)));
     return runs;
   }
 
+  /// An address starts where a word does, so a long word without an "@"
+  /// is read once, not again from each of its letters.
   static final _links = RegExp(
-    r'''(?:https?://|mailto:|www\.)[^\s<>"]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+''',
+    r'''(?:https?://|mailto:|www\.)[^\s<>"]+|(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,256}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+''',
     caseSensitive: false,
   );
 }
 
-/// A line with its quote depth (number of leading `>`).
+/// A line with its quote depth (number of leading `>`, at most
+/// [PlainTextConverter.maxDepth]).
 final class _QuotedLine {
   const _QuotedLine(this.depth, this.text);
 
@@ -166,6 +176,6 @@ final class _QuotedLine {
     }
     var text = line.substring(i);
     if (depth > 0 && text.startsWith(' ')) text = text.substring(1);
-    return _QuotedLine(depth, text);
+    return _QuotedLine(min(depth, PlainTextConverter.maxDepth), text);
   }
 }

@@ -113,6 +113,56 @@ void main() {
     return found;
   }
 
+  testWidgets('the text after an inline photo is sent too', (tester) async {
+    final store = app.store;
+    final inbox = store.mailboxes.inbox(store.accounts.all().single.id)!;
+    store.messages.upsertSummaries(inbox.id, [
+      MessageSummary(
+        uid: 90,
+        receivedAt: DateTime.now().toUtc(),
+        subject: 'Garden plans',
+      ),
+    ]);
+    store.messages.saveBody(
+      store.messages.byUid(inbox.id, 90)!.id,
+      utf8.encode(
+        [
+          'Subject: Garden plans',
+          'Content-Type: multipart/mixed; boundary="b"',
+          '',
+          '--b',
+          'Content-Type: text/plain',
+          '',
+          'Here is the pond.',
+          '--b',
+          'Content-Type: image/png',
+          'Content-Disposition: inline; filename=pond.png',
+          '',
+          'x',
+          '--b',
+          'Content-Type: text/plain',
+          '',
+          'We dig on Monday.',
+          '--b--',
+          '',
+        ].join('\r\n'),
+      ),
+      searchableText: '',
+    );
+    await setUpAi();
+    app.services.ai.features.confirm(
+      AiFeatures.summaries.id,
+      AiProviderKind.claude,
+      'Anthropic',
+    );
+    await show(tester);
+    await open(tester, 'Garden plans');
+    await action(tester, 'Summarise');
+    final sent = fake.requests.single.messages.single.text;
+    expect(sent, contains('Here is the pond.'));
+    expect(sent, contains('We dig on Monday.'));
+  });
+
   testWidgets('off: no Summarise, and nothing set up: none either', (
     tester,
   ) async {

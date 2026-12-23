@@ -356,7 +356,7 @@ final class _ComposePageState extends State<ComposePage> {
         'application/octet-stream';
   }
 
-  static String _problem(ComposeProblem problem) => switch (problem) {
+  String _problem(ComposeProblem problem) => switch (problem) {
     ComposeProblem.noRecipients => 'Add at least one recipient.',
     ComposeProblem.invalidRecipient =>
       'Check the addresses: one of them isn\'t an email address.',
@@ -364,6 +364,9 @@ final class _ComposePageState extends State<ComposePage> {
       'The attachments are too large to send (at most '
           '${MailText.size(OutgoingMessages.defaultMaxAttachmentBytes)}).',
     ComposeProblem.accountMissing => 'Choose the account to send from.',
+    ComposeProblem.accountNeedsSignIn =>
+      'Sign in to ${_c.account?.email} on this device before sending from '
+          'it.',
   };
 
   // Esc reaches the window only once suggestions, menus and the text

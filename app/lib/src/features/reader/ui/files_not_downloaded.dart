@@ -34,9 +34,9 @@ final class FilesNotDownloaded extends StatefulWidget {
   /// No account can connect now.
   final bool Function() offline;
 
-  /// Downloads the whole email: its attachments, or null if it still
-  /// isn't whole (or another email is open now).
-  final Future<List<AttachmentView>?> Function() download;
+  /// Downloads the whole email, or null if it still isn't whole (or
+  /// another email is open now).
+  final Future<MessageView?> Function() download;
 
   /// The account signs in with OAuth (for the right sign-in message).
   final bool Function() usesOAuth;
@@ -70,18 +70,23 @@ final class _FilesNotDownloadedState extends State<FilesNotDownloaded> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final file in widget.files)
+        for (final (file, number) in FilePart.numbered(widget.files))
           if (!file.isLayoutImage)
-            _chip(context, file, widget.trust.attachment(file.name)),
+            _chip(context, file, number, widget.trust.attachment(file.name)),
       ],
     ),
   );
 
   /// A file, marked as the checks judged its name, with a spinner while
   /// it downloads.
-  Widget _chip(BuildContext context, FilePart file, AttachmentVerdict? risky) {
+  Widget _chip(
+    BuildContext context,
+    FilePart file,
+    FileNumber number,
+    AttachmentVerdict? risky,
+  ) {
     final style = risky == null ? null : TrustStyle.of(context, risky.level);
-    final downloading = _download.pending == file.name;
+    final downloading = _download.downloading(file.name, number);
     final iconSize = CitusTokens.of(context).dense ? 14.0 : 16.0;
     return CitusChip(
       icon: style?.icon ?? AppIcons.attachment,
@@ -103,13 +108,13 @@ final class _FilesNotDownloadedState extends State<FilesNotDownloaded> {
           : widget.offline()
           ? NeedsConnection.attachment
           : risky?.reason ?? 'Download and save',
-      onPressed: downloading ? null : () => _fetch(file.name),
+      onPressed: downloading ? null : () => _fetch(file.name, number),
     );
   }
 
-  Future<void> _fetch(String fileName) async {
+  Future<void> _fetch(String fileName, FileNumber number) async {
     final messenger = ScaffoldMessenger.of(context);
-    final result = await _download.fetch(fileName);
+    final result = await _download.fetch(fileName, number);
     switch (result) {
       case null:
         return; // another file is still downloading
@@ -127,7 +132,7 @@ final class _FilesNotDownloadedState extends State<FilesNotDownloaded> {
                   ? SnackBarAction(
                       label: 'Retry',
                       onPressed: () {
-                        if (mounted) _fetch(fileName);
+                        if (mounted) _fetch(fileName, number);
                       },
                     )
                   : null,

@@ -116,6 +116,158 @@ void main() {
       );
     });
 
+    test('an account id is never used again', () {
+      final alice = temp.addAccount();
+      final bob = temp.addAccount('bob@citusmail.test');
+      store.accounts.remove(bob.id);
+      final carol = temp.addAccount('carol@citusmail.test');
+      expect(carol.id.value, greaterThan(bob.id.value));
+      store.accounts.remove(alice.id);
+      store.accounts.remove(carol.id);
+      temp.reopen();
+      store = temp.store;
+      expect(
+        temp.addAccount().id.value,
+        greaterThan(carol.id.value),
+        reason: 'none left, and after a restart',
+      );
+    });
+
+    group('settings about an account', () {
+      late Account alice;
+      late Account bob;
+
+      /// Everything kept about [account], under and inside its settings.
+      void fill(Account account) {
+        final id = account.id;
+        final box = store.mailboxes.replaceAll(id, [folder('INBOX')]).single;
+        store.messages.upsertSummaries(box.id, [summary(1)]);
+        for (final name in OwnedSettings.accountNames) {
+          store.settings.write(OwnedSettings.ofAccount(name, id), 'x');
+        }
+        for (final name in OwnedSettings.mailboxNames) {
+          store.settings.write(OwnedSettings.ofMailbox(name, box.id), 'x');
+        }
+      }
+
+      int messageOf(Account account) => store.messages
+          .list(
+            MessageQuery(mailboxIds: [store.mailboxes.inbox(account.id)!.id]),
+          )
+          .single
+          .id
+          .value;
+
+      setUp(() {
+        fill(alice = temp.addAccount());
+        fill(bob = temp.addAccount('bob@citusmail.test'));
+      });
+
+      Set<String> keys() => {
+        for (final row in store.database.select('SELECT key FROM settings'))
+          row.columnAt(0) as String,
+      };
+
+      test('go with it, the others stay', () {
+        final a = alice.id.value, b = bob.id.value;
+        final bobsBox = store.mailboxes.inbox(bob.id)!.id.value;
+        final ofBob = {
+          for (final key in keys())
+            if (key.endsWith('.$b') || key.endsWith('.$bobsBox')) key,
+        };
+        store.settings
+          ..write('sync.account', '$b')
+          ..write('app.notifications', 'off');
+        store.accounts.remove(bob.id);
+        expect(keys().intersection(ofBob), isEmpty);
+        expect(store.settings.read('sync.account'), isNull);
+        expect(store.settings.read('app.notifications'), 'off');
+        for (final name in OwnedSettings.accountNames) {
+          expect(store.settings.read('$name.$a'), 'x', reason: name);
+        }
+      });
+
+      test('inside shared values go with it, the others stay', () {
+        final a = alice.id.value, b = bob.id.value;
+        final aMail = messageOf(alice), bMail = messageOf(bob);
+        String unsubscribe(int id) => jsonEncode({'account': id, 'list': 'l'});
+        store.settings
+          ..write('sync.account', '$a')
+          ..write('ui.openAccounts', '$a,$b')
+          ..write('commandBar.recent', 'go.inbox,go.account.$b,go.account.$a')
+          ..write('autoRead.failed', '$aMail:2,$bMail:3')
+          ..write(
+            'followUps.list',
+            jsonEncode([
+              {'id': 'a@x.example', 'account': a},
+              {'id': 'b@x.example', 'account': b},
+            ]),
+          )
+          ..write(
+            'unsubscribe.queued',
+            jsonEncode([unsubscribe(b), unsubscribe(a)]),
+          )
+          ..write(
+            'ai.sorting.log',
+            jsonEncode([
+              {'id': bMail, 'category': 'codes'},
+              {'id': aMail, 'category': 'general'},
+            ]),
+          );
+        store.accounts.remove(bob.id);
+        expect(store.settings.read('sync.account'), '$a');
+        expect(store.settings.read('ui.openAccounts'), '$a');
+        expect(
+          store.settings.read('commandBar.recent'),
+          'go.inbox,go.account.$a',
+        );
+        expect(store.settings.read('autoRead.failed'), '$aMail:2');
+        expect(jsonDecode(store.settings.read('followUps.list')!), [
+          {'id': 'a@x.example', 'account': a},
+        ]);
+        expect(jsonDecode(store.settings.read('unsubscribe.queued')!), [
+          unsubscribe(a),
+        ]);
+        expect(jsonDecode(store.settings.read('ai.sorting.log')!), [
+          {'id': aMail, 'category': 'general'},
+        ]);
+      });
+
+      test('damaged shared values are left alone', () {
+        store.settings
+          ..write('followUps.list', '[{"account":')
+          ..write('unsubscribe.queued', '["not json"]');
+        store.accounts.remove(bob.id);
+        expect(store.settings.read('followUps.list'), '[{"account":');
+        expect(store.settings.read('unsubscribe.queued'), '["not json"]');
+      });
+
+      test('left by a version that kept them are not inherited', () {
+        // As before ids were kept: the highest id is free again, and what
+        // was stored for it is still there.
+        store.database
+          ..execute('DELETE FROM accounts WHERE id = ?', [bob.id.value])
+          ..execute("DELETE FROM settings WHERE key = 'accounts.nextId'");
+        final carol = temp.addAccount('carol@citusmail.test');
+        expect(
+          keys().where((key) => key.endsWith('.${carol.id.value}')),
+          isEmpty,
+        );
+      });
+
+      test('stay when removing it fails', () {
+        final before = keys();
+        expect(
+          () => store.transaction(() {
+            store.accounts.remove(bob.id);
+            throw StateError('stopped');
+          }),
+          throwsStateError,
+        );
+        expect(keys(), before);
+      });
+    });
+
     test('removing an account removes everything stored for it', () {
       final a = temp.addAccount();
       final inbox = store.mailboxes.replaceAll(a.id, [folder('INBOX')]).single;
@@ -1606,6 +1758,20 @@ void main() {
       expect(store.outbox.discardFailed(entry.id), isFalse);
       store.outbox.markFailed(entry.id, 'rejected');
       expect(store.outbox.discardFailed(entry.id), isTrue);
+      expect(store.outbox.sends(), isEmpty);
+    });
+
+    test('only sent entries can be dismissed', () {
+      final entry = send();
+      expect(store.outbox.dismissSent(entry.id), isFalse);
+      store.outbox.markFailed(entry.id, 'rejected');
+      expect(store.outbox.dismissSent(entry.id), isFalse);
+      store.outbox.updateAction(
+        entry.id,
+        (entry.action as SendAction).markAccepted(),
+      );
+      expect(store.outbox.dismissSent(entry.id), isTrue);
+      expect(store.outbox.dismissSent(entry.id), isFalse, reason: 'gone');
       expect(store.outbox.sends(), isEmpty);
     });
 

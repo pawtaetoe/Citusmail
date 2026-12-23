@@ -26,6 +26,8 @@ final class ImapResponseLimits {
   final int maxResponseBytes;
 
   /// Deepest list nesting (BODYSTRUCTURE nests with the MIME tree).
+  /// Lists below it read as empty: anyone can send mail nested deeper,
+  /// and one such message must not cost the whole response.
   final int maxNesting;
 
   /// Most values in one response.
@@ -186,7 +188,8 @@ final class _Cursor {
     final c = peekByte!;
     if (c == 0x28) {
       if (depth + 1 > _limits.maxNesting) {
-        throw const MailProtocolException('response nests too deeply');
+        await _skipList();
+        return ImapList(const []);
       }
       _pos++;
       final items = await readValues(depth: depth + 1);
@@ -197,13 +200,42 @@ final class _Cursor {
       return ImapList(items);
     }
     if (c == 0x22) return _readQuoted();
-    if (c == 0x7B ||
-        (c == 0x7E && _pos + 1 < _line.length && _line[_pos + 1] == 0x7B)) {
-      return _readLiteral();
-    }
+    if (_atLiteral) return _readLiteral();
     final atom = _readAtom();
     if (atom.toUpperCase() == 'NIL') return const ImapNil();
     return ImapAtom(atom);
+  }
+
+  /// Moves past a list and all it contains, without recursion.
+  Future<void> _skipList() async {
+    var open = 0;
+    do {
+      skipSpaces();
+      final c = peekByte;
+      if (c == null) {
+        throw const MailProtocolException('missing ")" in response');
+      }
+      if (c == 0x28) {
+        open++;
+        _pos++;
+      } else if (c == 0x29) {
+        open--;
+        _pos++;
+      } else if (c == 0x22) {
+        _readQuoted();
+      } else if (_atLiteral) {
+        await _readLiteral();
+      } else {
+        _readAtom();
+      }
+    } while (open > 0);
+  }
+
+  /// Whether a literal (`{n}` or `~{n}`) starts here.
+  bool get _atLiteral {
+    final c = peekByte;
+    return c == 0x7B ||
+        (c == 0x7E && _pos + 1 < _line.length && _line[_pos + 1] == 0x7B);
   }
 
   ImapString _readQuoted() {

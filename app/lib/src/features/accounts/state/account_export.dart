@@ -118,7 +118,7 @@ final class AccountExport {
       accounts: out,
       ownClients: clients,
       syncCode: code?.toString(),
-      syncAccount: code == null ? null : _services.deviceSync.account?.email,
+      syncAccount: code == null ? null : _services.deviceSync.address,
     );
   }
 

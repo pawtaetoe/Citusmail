@@ -523,6 +523,24 @@ void main() {
       expect(AppDataSync.accountIn(laptop.store)?.id, pending.id);
     });
 
+    test('an awaited sync account carries the data once it is here', () {
+      AppDataSync.awaitAccount(laptop.store, 'Alice@example.com');
+      expect(AppDataSync.awaitedIn(laptop.store), 'Alice@example.com');
+      // Not the laptop's other account: that would split the data.
+      expect(AppDataSync.chosenIn(laptop.store), isNull);
+      addAlice();
+      _exchange(phone, laptop);
+      final arrived = aliceOn(laptop)!;
+      expect(AppDataSync.awaitedIn(laptop.store), isNull);
+      expect(AppDataSync.chosenIn(laptop.store)?.id, arrived.id);
+      expect(AppDataSync.accountIn(laptop.store), isNull);
+      laptop.store.accounts.markSignedIn(arrived.id);
+      expect(AppDataSync.accountIn(laptop.store)?.id, arrived.id);
+      // Choosing another one ends the wait.
+      AppDataSync.chooseAccount(laptop.store, laptop.account);
+      expect(AppDataSync.accountIn(laptop.store)?.id, laptop.account.id);
+    });
+
     test('a pending account is refused before any connection', () async {
       addAlice();
       _exchange(phone, laptop);

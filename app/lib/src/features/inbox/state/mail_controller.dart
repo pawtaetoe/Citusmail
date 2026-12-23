@@ -895,6 +895,11 @@ final class MailController {
 
   void editFailed(OutboxEntry entry) => outboxController.editFailed(entry);
 
+  void dismissSent(OutboxEntry entry) => outboxController.dismissSent(entry);
+
+  String? signInNeeded(OutboxEntry entry) =>
+      outboxController.signInNeeded(entry);
+
   // ---------------------------------------------------------- send later
 
   /// Messages scheduled with "Send later".

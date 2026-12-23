@@ -10,7 +10,9 @@ import 'draft_store.dart';
 
 /// Messages that could not be sent (sent at once, after the undo delay,
 /// at a scheduled time, or tried again from the outbox): telling the user
-/// once, and taking one back to fix it.
+/// once, and taking one back to fix it. Never one the SMTP server
+/// accepted (only its copy in Sent is missing): sent again, it would
+/// arrive twice.
 final class FailedSends {
   FailedSends(this._store) : _drafts = DraftStore(_store);
 
@@ -24,28 +26,35 @@ final class FailedSends {
     final claimed = <OutboxEntry>[];
     for (final entry in _store.outbox.sends()) {
       final action = entry.action as SendAction;
-      if (entry.state != OutboxState.failed || action.failureNoticed) continue;
+      if (entry.state != OutboxState.failed ||
+          action.smtpAccepted ||
+          action.failureNoticed) {
+        continue;
+      }
       _store.outbox.updateAction(entry.id, action.withFailureNoticed(true));
       claimed.add(entry);
     }
     return claimed;
   });
 
-  /// Tries [entry] again; a new failure is told about again.
+  /// Tries [entry] again; a new failure is told about again. For a sent
+  /// message, saving its copy in Sent is tried at once.
   void retry(OutboxEntry entry) => _store.transaction(() {
     final current = _store.outbox.byId(entry.id);
     if (current?.action case final SendAction action) {
       _store.outbox.updateAction(entry.id, action.withFailureNoticed(false));
+      if (action.smtpAccepted) _store.outbox.reschedule([entry.id], null);
     }
     _store.outbox.retryFailed(entry.id);
   });
 
   /// Takes [entry] out of the outbox to keep writing it: its draft is
-  /// saved on the device. Null if it is no longer failed or was queued
-  /// without its draft.
+  /// saved on the device. Null if it is no longer failed, was sent after
+  /// all, or was queued without its draft.
   Draft? edit(OutboxEntry entry) => _store.transaction(() {
     final current = _store.outbox.byId(entry.id);
     if (current == null || current.state != OutboxState.failed) return null;
+    if (current.action case SendAction(smtpAccepted: true)) return null;
     final draft = draftOf(current);
     if (draft == null || !_store.outbox.discardFailed(entry.id)) return null;
     return _drafts.save(draft);

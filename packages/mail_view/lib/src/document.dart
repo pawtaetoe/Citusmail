@@ -24,6 +24,22 @@ final class RichDocument {
 
   static const empty = RichDocument([]);
 
+  /// [documents] one after the other.
+  factory RichDocument.joined(List<RichDocument> documents) =>
+      switch (documents) {
+        [] => empty,
+        [final only] => only,
+        _ => RichDocument(
+          List.unmodifiable([for (final d in documents) ...d.blocks]),
+          remoteImages: documents.fold(0, (sum, d) => sum + d.remoteImages),
+          trackers: documents.fold(0, (sum, d) => sum + d.trackers),
+          trackerHosts: Set.unmodifiable({
+            for (final d in documents) ...d.trackerHosts,
+          }),
+          truncated: documents.any((d) => d.truncated),
+        ),
+      };
+
   final List<Block> blocks;
 
   /// Content images on the sender's servers (not loaded by default).

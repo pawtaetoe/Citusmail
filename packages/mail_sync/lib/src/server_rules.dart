@@ -200,7 +200,7 @@ final class ServerRules {
 
   /// The account's last known state, as [ServerRulesStatus.toJson].
   static StringSetting _status(AccountId accountId) =>
-      StringSetting('serverRules.${accountId.value}');
+      StringSetting(OwnedSettings.ofAccount('serverRules', accountId));
 
   bool get enabled => setting.read(_store.settings);
 

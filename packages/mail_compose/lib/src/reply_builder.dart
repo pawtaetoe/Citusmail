@@ -142,8 +142,7 @@ final class ReplyBuilder {
   /// The original's text for quoting: its plain-text version exactly as
   /// written when there is one, else the text of the (safe) HTML view.
   static String _text(MessageView view) {
-    final plain = view.message.textBody?.decodeText().text;
-    final text = (plain ?? view.body.plainText).trimRight();
+    final text = (view.message.plainText ?? view.body.plainText).trimRight();
     return text.length > maxQuoteLength
         ? text.substring(0, maxQuoteLength)
         : text;

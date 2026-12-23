@@ -17,6 +17,10 @@ enum DraftOutcome {
   /// Nothing was written; nothing kept.
   discarded,
 
+  /// A saved draft opened and closed as it was; its copy on the server
+  /// stays.
+  unchanged,
+
   /// Queued for the server's Drafts folder (it goes there with the next
   /// sync, also when offline now).
   savedToServer,
@@ -161,9 +165,7 @@ final class DraftStore {
   Draft fromDraftsFolder(StoredMessage message, Uint8List raw) {
     final view = MessageView.parse(raw);
     final parsed = view.message;
-    final whole = view.isHtml
-        ? view.body.plainText
-        : (parsed.textBody?.decodeText().text ?? '');
+    final whole = view.isHtml ? view.body.plainText : (parsed.plainText ?? '');
     final text = _splitAtSignOff(
       whole,
       SignOffHeader.decode(parsed.headers.value(SignOffHeader.name)),
@@ -187,7 +189,8 @@ final class DraftStore {
       ],
       inReplyTo: parsed.inReplyTo.firstOrNull,
       references: parsed.references,
-      savedMessageId: parsed.messageId ?? message.messageId,
+      // Empty for one without an id, which still is on the server.
+      savedMessageId: parsed.messageId ?? message.messageId ?? '',
     );
   }
 

@@ -32,6 +32,7 @@ export 'src/repository/image_sender_repository.dart';
 export 'src/repository/mailbox_repository.dart';
 export 'src/repository/message_repository.dart';
 export 'src/repository/outbox_repository.dart';
+export 'src/repository/owned_settings.dart';
 export 'src/repository/receipt_repository.dart';
 export 'src/repository/screener_repository.dart';
 export 'src/repository/search_filters.dart';

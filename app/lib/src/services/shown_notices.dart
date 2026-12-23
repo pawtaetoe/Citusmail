@@ -55,7 +55,7 @@ final class ShownNotices {
   /// `<summary>;<id> <id> …`, oldest first; `<summary>` is the index of
   /// a [ShownSummary].
   static StringSetting _key(AccountId accountId) =>
-      StringSetting('notify.shown.${accountId.value}');
+      StringSetting(OwnedSettings.ofAccount('notify.shown', accountId));
 
   /// Notes [messages] of [accountId] as announced; [summary] is what the
   /// account's summary shows now ([ShownSummary.none]: left as it was).

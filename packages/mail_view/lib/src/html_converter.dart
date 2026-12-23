@@ -63,6 +63,16 @@ final class HtmlConverter {
 
   final HtmlConverterLimits limits;
 
+  /// [image] by itself, under the rules for images in HTML, or null if it
+  /// is not one to show.
+  RichDocument? imageDocument(ContentIdImage image) =>
+      switch (_safeImage(image, limits)) {
+        final safe? => RichDocument([
+          ParagraphBlock([ImageInline(safe.bytes, mimeType: safe.mimeType)]),
+        ]),
+        null => null,
+      };
+
   RichDocument convert(String source, {ContentIdResolver? resolveContentId}) {
     final tooLong = source.length > limits.maxSourceLength;
     final document = html.parse(
@@ -91,6 +101,22 @@ final class HtmlConverter {
     );
   }
 }
+
+/// Which images inside a message are shown.
+ContentIdImage? _safeImage(ContentIdImage image, HtmlConverterLimits limits) {
+  final type = image.mimeType.toLowerCase() == 'image/jpg'
+      ? 'image/jpeg'
+      : image.mimeType.toLowerCase();
+  if (!_imageTypes.contains(type)) return null; // never SVG
+  if (image.bytes.length > limits.maxImageBytes) return null;
+  // The bytes decide, not the label: a readable header of an allowed
+  // type and a size safe to decode.
+  final info = ImageHeader.read(image.bytes);
+  if (info == null) return null;
+  return (bytes: image.bytes, mimeType: info.mimeType);
+}
+
+const _imageTypes = {'image/png', 'image/jpeg', 'image/gif', 'image/webp'};
 
 /// Thrown internally when a limit is reached; the work done so far is kept.
 final class _LimitReached implements Exception {
@@ -688,13 +714,6 @@ final class _Conversion {
     );
   }
 
-  static const _imageTypes = {
-    'image/png',
-    'image/jpeg',
-    'image/gif',
-    'image/webp',
-  };
-
   ContentIdImage? _embeddedImage(String src) {
     final lower = src.toLowerCase();
     ContentIdImage? image;
@@ -710,16 +729,7 @@ final class _Conversion {
       image = _dataUri(src);
     }
     if (image == null) return null;
-    final type = image.mimeType.toLowerCase() == 'image/jpg'
-        ? 'image/jpeg'
-        : image.mimeType.toLowerCase();
-    if (!_imageTypes.contains(type)) return null; // never SVG
-    if (image.bytes.length > limits.maxImageBytes) return null;
-    // The bytes decide, not the label: a readable header of an allowed
-    // type and a size safe to decode.
-    final info = ImageHeader.read(image.bytes);
-    if (info == null) return null;
-    return (bytes: image.bytes, mimeType: info.mimeType);
+    return _safeImage(image, limits);
   }
 
   /// A remote image's address as https, or null for anything else
