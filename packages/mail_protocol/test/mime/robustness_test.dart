@@ -320,4 +320,20 @@ void main() {
       });
     });
   });
+
+  group('a mislabelled body is still read', () {
+    test('8-bit UTF-8 without a charset', () {
+      for (final header in [
+        '',
+        'Content-Type: text/plain\r\n',
+        'Content-Type: text/plain; charset=us-ascii\r\n',
+        'Content-Type: broken\r\n',
+      ]) {
+        final m = parser.parse(
+          Uint8List.fromList(utf8.encode('Subject: Hi\r\n$header\r\nCafé')),
+        );
+        expect(m.root.decodeText().text, 'Café', reason: header);
+      }
+    });
+  });
 }
