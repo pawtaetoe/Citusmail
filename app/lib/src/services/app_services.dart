@@ -493,8 +493,9 @@ final class AppServices {
   bool get closed => _closed;
 
   /// "Forgot PIN": removes everything on this device: every account and
-  /// its password, the local mail, the database key and the PIN. Mail on
-  /// the servers is untouched; the user adds their accounts again.
+  /// its password, the user's own keys and app registrations, the local
+  /// mail, the database key and the PIN. Mail on the servers is
+  /// untouched; the user adds their accounts again.
   Future<void> resetEverything() async {
     final accounts = store.accounts.all();
     await dispose();
@@ -503,6 +504,12 @@ final class AppServices {
     }
     await secrets.delete(AppLock.pinKey);
     await secrets.delete(KeychainSyncCodes.key);
+    await secrets.delete(VirusTotalChecks.keychainKey);
+    await secrets.delete(LinkSafety.keychainKey);
+    final clients = OwnOAuthClients(secrets);
+    for (final provider in OAuthProvider.all) {
+      await clients.forget(provider.id);
+    }
     await ai.forgetKeys();
     final path = _databasePath;
     if (path != null) await AppStartup.resetLocalData(path, secrets: secrets);
