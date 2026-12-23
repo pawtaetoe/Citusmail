@@ -69,6 +69,28 @@ abstract final class Domains {
     return 1;
   }
 
+  /// Whether [host] is under an ending only governments can register in:
+  /// `acra.gov.sg`, `irs.gov`, `impots.gouv.fr`.
+  static bool isGovernment(String host) {
+    if (registrable(host) == null) return false;
+    final labels = normalize(host)!.split('.');
+    if (labels.last == 'gov') return true;
+    final ending = labels.sublist(labels.length - 2).join('.');
+    if (_otherGovernmentEndings.contains(ending)) return true;
+    // Listed as a registry: `gov.xx` could otherwise be anyone's name.
+    return _governmentLabels.contains(labels[labels.length - 2]) &&
+        labels.last.length == 2 &&
+        publicSuffixRules.contains(ending);
+  }
+
+  static const _governmentLabels = {'gov', 'gouv', 'gob', 'gub', 'govt'};
+
+  // One by one: `go.it`, `gv.vc` and `gv.uy` are not governments'.
+  static const _otherGovernmentEndings = {
+    'go.cr', 'go.id', 'go.jp', 'go.ke', 'go.kr', 'go.th', 'go.tz', 'go.ug', //
+    'gov.scot', 'gv.at',
+  };
+
   static String _asciiLower(String s) => String.fromCharCodes([
     for (final c in s.codeUnits) c >= 0x41 && c <= 0x5A ? c + 0x20 : c,
   ]);

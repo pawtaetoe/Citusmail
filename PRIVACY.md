@@ -64,7 +64,8 @@ too; for this, the text of new verification mail (from the last day)
 is downloaded from your own mail server, and it stays unread. Phishing checks
 (sender verification, lookalike addresses, deceptive links, risky
 attachments, and mail that claims to speak for your own organisation or a
-big company while coming from elsewhere) also run on the device only, using the results your own mail
+big company while coming from elsewhere, unless your mail server confirmed
+that a government agency sent it) also run on the device only, using the results your own mail
 server already wrote into the message and a built-in list of domain
 endings. No link, address or file is looked up anywhere, unless you turn on Google
 Safe Browsing (see above), which still checks links on the device first.
