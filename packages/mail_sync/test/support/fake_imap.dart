@@ -642,6 +642,8 @@ final class FakeImap {
         case 'CHARSET' || 'MODSEQ':
           i++;
           return true;
+        case 'UNDELETED':
+          return !m.flags.contains(r'\Deleted');
         case 'FLAGGED':
           return m.flags.contains(r'\Flagged');
         case 'HEADER':

@@ -209,6 +209,35 @@ void main() {
       expect(phone.blocks.all().single.value, 'spam.example');
     });
 
+    test('without UIDPLUS, snapshots replaced are not read again, and two '
+        'devices come to rest', () async {
+      server.uidPlus = false;
+      for (var n = 1; n <= 4; n++) {
+        laptop.blocks.block(BlockKind.domain, 'spam$n.example');
+        await exchange(laptop, onLaptop);
+      }
+      final live = [
+        for (final m in dataFolder().messages)
+          if (!m.flags.contains(r'\Deleted')) m.uid,
+      ];
+      expect(live, hasLength(1));
+      final mark = server.commands.length;
+      await exchange(phone, onPhone);
+      expect(phone.blocks.all(), hasLength(4));
+      expect(
+        server.since(mark, 'UID FETCH').single,
+        startsWith('UID FETCH ${live.single} '),
+      );
+
+      await exchange(laptop, onLaptop);
+      await exchange(phone, onPhone);
+      final quiet = server.commands.length;
+      await exchange(laptop, onLaptop);
+      await exchange(phone, onPhone);
+      expect(server.since(quiet, 'UID'), isEmpty);
+      expect(server.since(quiet, 'APPEND'), isEmpty);
+    });
+
     test('without UIDPLUS a new snapshot is stored once', () async {
       server.uidPlus = false;
       await exchange(laptop, onLaptop);
