@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mail_compose/mail_compose.dart';
+import 'package:mail_store/mail_store.dart' show Account;
 import 'package:mail_sync/mail_sync.dart';
 
 import '../../../core/widgets/motion/motion.dart';
@@ -22,15 +23,16 @@ abstract final class ComposeLauncher {
   static Future<void> open(
     BuildContext context,
     AppServices services,
-    Draft draft,
-  ) async {
+    Draft draft, {
+    Future<void> Function(Account account)? onSignIn,
+  }) async {
     final controller = ComposeController(services, draft);
     // A screen of its own, on phones and desktops alike: room to write,
     // and the inbox is one Close (or Back) away.
     final result = await Navigator.of(context).push<ComposeResult>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => ComposePage(controller: controller),
+        builder: (_) => ComposePage(controller: controller, onSignIn: onSignIn),
       ),
     );
     controller.dispose();
@@ -38,7 +40,7 @@ abstract final class ComposeLauncher {
     final messenger = ScaffoldMessenger.of(context);
     switch (result) {
       case ComposeSent(:final pending, :final followUp):
-        _offerUndo(context, services, pending, followUp);
+        _offerUndo(context, services, pending, followUp, onSignIn);
       case ComposeClosed(outcome: DraftOutcome.savedToServer):
         messenger.showNotice('Saved to Drafts.');
       case ComposeClosed(outcome: DraftOutcome.keptOnDevice):
@@ -59,6 +61,7 @@ abstract final class ComposeLauncher {
     AppServices services,
     PendingSend pending,
     FollowUp? followUp,
+    Future<void> Function(Account account)? onSignIn,
   ) {
     final messenger = ScaffoldMessenger.of(context);
     final scheduled = pending.scheduledFor;
@@ -87,7 +90,7 @@ abstract final class ComposeLauncher {
         if (restored == null) {
           messenger.showNotice('Too late: the message is on its way.');
         } else if (context.mounted) {
-          unawaited(open(context, services, restored));
+          unawaited(open(context, services, restored, onSignIn: onSignIn));
         }
       },
     );

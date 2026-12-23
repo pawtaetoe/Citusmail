@@ -69,6 +69,9 @@ final class FakeMailServers {
   /// The response code APPEND is refused with (`OVERQUOTA`), if it is.
   String? refuseAppend;
 
+  /// The UIDVALIDITY of every folder.
+  int uidValidity = 1;
+
   /// Times APPEND was refused.
   int appendsRefused = 0;
 
@@ -134,17 +137,22 @@ final class FakeMailServers {
         case 'SELECT' || 'EXAMINE':
           selected = quoted(0);
           final count = folders[selected]?.length ?? 0;
-          return '* $count EXISTS\r\n* OK [UIDVALIDITY 1] ok\r\n'
+          return '* $count EXISTS\r\n* OK [UIDVALIDITY $uidValidity] ok\r\n'
               '* OK [UIDNEXT ${count + 1}] ok\r\n$tag OK [READ-WRITE] done\r\n';
         case 'UID SEARCH':
           final wanted = RegExp(
             r'HEADER "?Message-ID"? "?<?([^"\s>]+)>?"?',
             caseSensitive: false,
           ).firstMatch(line)?.group(1);
+          final uid = RegExp(r'^UID SEARCH .*\bUID (\d+)\b')
+              .firstMatch(line)
+              ?.group(1);
           final messages = folders[selected] ?? const <Uint8List>[];
           final found = [
             for (var i = 0; i < messages.length; i++)
-              if (wanted == null || _messageId(messages[i]) == wanted) i + 1,
+              if ((wanted == null || _messageId(messages[i]) == wanted) &&
+                  (uid == null || uid == '${i + 1}'))
+                i + 1,
           ];
           return '* SEARCH${found.map((n) => ' $n').join()}\r\n'
               '$tag OK done\r\n';

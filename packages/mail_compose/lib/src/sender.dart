@@ -103,6 +103,7 @@ final class Sender {
             : SendSchedule(at: at, draft: draft.encodeContent()),
         // Brought back for editing if it fails.
         draft: at == null ? draft.encodeContent() : null,
+        replaces: _drafts.copyToReplace(draft),
       );
       final sendId = _store.outbox
           .enqueue(account.id, send, data: built.bytes, notBefore: sendAt)

@@ -251,8 +251,8 @@ final class OutboxReplayer {
           if (action is! SendAction || action.smtpAccepted) continue;
           outcome = await _attempt(entry, backOff: backOff, () async {
             await _sendOnce(entry, action, smtpOnce);
-            // Without a Sent folder, it is done.
-            return _sentFolder(action) == null;
+            // Without a Sent folder or a draft to remove, it is done.
+            return _sentFolder(action) == null && action.replaces == null;
           });
         } else {
           final client = await imap();
@@ -430,6 +430,7 @@ final class OutboxReplayer {
       case final AppendAction a:
         final target = _mailbox(a.mailboxId);
         await _appendOnce(imap, target, _data(entry), a.flags.toSet());
+        await _removeReplaced(imap, a.replaces);
       case final RemoveDraftAction a:
         await _removeDraft(imap, _mailbox(a.mailboxId), a.messageId);
       case final SendAction a:
@@ -437,6 +438,7 @@ final class OutboxReplayer {
         if (_sentFolder(action) case final sent?) {
           await _appendOnce(imap, sent, _data(entry), {r'\Seen'});
         }
+        await _removeReplaced(imap, action.replaces);
     }
   }
 
@@ -493,15 +495,40 @@ final class OutboxReplayer {
     if (imap.selected?.name != drafts.encodedName || imap.selected!.readOnly) {
       await imap.select(drafts.encodedName);
     }
+    await _deleteDrafts(imap, SearchCriteria.header('Message-ID', messageId));
+  }
+
+  /// Deletes the older copy [copy] of a draft whose newer one is stored
+  /// (or sent): only that message, and only while it is still a draft in
+  /// the same folder. If the server refuses, it stays: that never counts
+  /// against the newer copy.
+  Future<void> _removeReplaced(ImapClient imap, DraftCopy? copy) async {
+    final drafts = copy == null ? null : _store.mailboxes.byId(copy.mailboxId);
+    if (copy == null || drafts == null) return;
+    try {
+      final selected =
+          imap.selected?.name == drafts.encodedName && !imap.selected!.readOnly
+          ? imap.selected!
+          : await imap.select(drafts.encodedName);
+      if (selected.uidValidity != copy.uidValidity) return;
+      final uid = SearchCriteria.uids(SequenceSet.of([copy.uid]));
+      if (!await _deleteDrafts(imap, uid)) return;
+    } on ImapCommandException {
+      return;
+    }
+    _store.messages.removeUids(drafts.id, [copy.uid]);
+  }
+
+  /// Deletes the messages [which] of the selected folder that are marked
+  /// as drafts; returns whether there were any.
+  Future<bool> _deleteDrafts(ImapClient imap, SearchCriteria which) async {
     final found = (await imap.uidSearch(
-      SearchCriteria.and([
-        SearchCriteria.header('Message-ID', messageId),
-        SearchCriteria.draft(),
-      ]),
+      SearchCriteria.and([which, SearchCriteria.draft()]),
     )).matches;
-    if (found.isEmpty) return; // already gone: nothing to do
+    if (found.isEmpty) return false; // already gone: nothing to do
     await imap.uidStore(found, FlagChange.add, {r'\Deleted'});
     if (imap.capabilities.has('UIDPLUS')) await imap.uidExpunge(found);
+    return true;
   }
 
   /// Appends unless a message with the same Message-ID is already there.

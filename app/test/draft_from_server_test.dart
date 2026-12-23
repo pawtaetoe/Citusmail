@@ -86,6 +86,21 @@ void main() {
     expect(app.store.outbox.all(c.accountId), isEmpty);
   });
 
+  test('a draft without a Message-ID, closed after a change, replaces '
+      'exactly that copy', () async {
+    final message = draft('text/plain', 'Some text', messageId: null);
+    await c.compose.editDraft(message);
+    final compose = ComposeController(app.services, c.drafts.single);
+    addTearDown(compose.dispose);
+    compose.setSubject('Lease, signed');
+    final result = compose.close() as ComposeClosed;
+    expect(result.outcome, DraftOutcome.savedToServer);
+    final action = app.store.outbox.all(c.accountId).single.action;
+    final replaced = (action as AppendAction).replaces!;
+    expect(replaced.mailboxId, message.mailboxId);
+    expect(replaced.uid, message.uid);
+  });
+
   group('a formatted draft', () {
     late ComposeController compose;
     setUp(() async {
