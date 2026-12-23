@@ -140,6 +140,38 @@ void main() {
       expect(server.since(mark, 'UID FETCH'), isEmpty, reason: 'once');
     });
 
+    test('can\'t be read, of a code email: asked for once, the others '
+        'are read', () async {
+      const subject = 'Your verification code';
+      void add(String subject) => server.folders['INBOX']!.add(
+        raw: Uint8List.fromList(
+          ascii.encode(
+            'From: robin@x.example\r\n'
+            'Subject: $subject\r\n'
+            '\r\n'
+            'Your code is 482913\r\n',
+          ),
+        ),
+      );
+      server.structures['Your login code'] = '($part \x01)';
+      add(subject);
+      add('Your login code');
+      add(subject);
+      expect(await engine.syncAccount(account.id), isNotNull);
+      final inbox = folder('INBOX').id;
+      final codes = [
+        for (final m in server.folders['INBOX']!.messages)
+          store.messages.byUid(inbox, m.uid)!.code,
+      ];
+      expect(codes, ['482913', '', '482913']);
+
+      final mark = server.commands.length;
+      final logins = server.logins;
+      expect(await engine.syncAccount(account.id), isNotNull);
+      expect(server.since(mark, 'UID FETCH'), isEmpty, reason: 'once');
+      expect(server.logins, logins);
+    });
+
     test('is unreadable for every email: the sync fails', () async {
       server.structures['odd'] = '($part \x01)';
       for (var i = 0; i < 20; i++) {
