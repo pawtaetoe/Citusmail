@@ -108,6 +108,18 @@ final class OutboxRepository {
     return _db.updatedRows > 0;
   }
 
+  /// Removes a send the SMTP server accepted (the user gave up on its copy
+  /// in Sent). Returns whether [id] was one.
+  bool dismissSent(int id) => _db.transaction(() {
+    switch (_byId(id)?.action) {
+      case SendAction(smtpAccepted: true):
+        complete(id);
+        return true;
+      default:
+        return false;
+    }
+  });
+
   /// Puts back an entry the user removed (Undo), under its old id when
   /// that is still free. Returns it, or null if its account is gone.
   OutboxEntry? restore(OutboxEntry entry) => _db.transaction(() {

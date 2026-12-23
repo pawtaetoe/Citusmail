@@ -55,12 +55,23 @@ final class OutboxController {
   }
 
   /// Deletes a failed message, with Undo.
-  void discardSend(OutboxEntry entry) {
+  void discardSend(OutboxEntry entry) =>
+      _remove(entry, _store.outbox.discardFailed, 'Message deleted.');
+
+  /// Takes a sent message out of the outbox though its copy in Sent is
+  /// missing, with Undo.
+  void dismissSent(OutboxEntry entry) => _remove(
+    entry,
+    _store.outbox.dismissSent,
+    'It won\'t be saved to your Sent folder.',
+  );
+
+  void _remove(OutboxEntry entry, bool Function(int id) remove, String done) {
     final current = _store.outbox.byId(entry.id);
-    if (current == null || !_store.outbox.discardFailed(entry.id)) return;
+    if (current == null || !remove(entry.id)) return;
     _refresh();
     _notify(
-      'Message deleted.',
+      done,
       undo: () {
         _store.outbox.restore(current);
         _refresh();

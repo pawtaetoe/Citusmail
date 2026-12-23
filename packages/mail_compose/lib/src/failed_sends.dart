@@ -37,11 +37,13 @@ final class FailedSends {
     return claimed;
   });
 
-  /// Tries [entry] again; a new failure is told about again.
+  /// Tries [entry] again; a new failure is told about again. For a sent
+  /// message, saving its copy in Sent is tried at once.
   void retry(OutboxEntry entry) => _store.transaction(() {
     final current = _store.outbox.byId(entry.id);
     if (current?.action case final SendAction action) {
       _store.outbox.updateAction(entry.id, action.withFailureNoticed(false));
+      if (action.smtpAccepted) _store.outbox.reschedule([entry.id], null);
     }
     _store.outbox.retryFailed(entry.id);
   });

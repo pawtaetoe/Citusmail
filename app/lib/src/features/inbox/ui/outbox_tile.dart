@@ -35,16 +35,33 @@ final class _OutboxTileState extends State<OutboxTile> {
     }
   }
 
+  static const _notSaved = 'It was sent, but not saved to your Sent folder';
+
+  /// Only its copy in Sent is missing (being saved, or that didn't work).
+  static String _sentStatus(OutboxEntry entry, DateTime now) {
+    final error = entry.lastError;
+    final waits =
+        entry.state == OutboxState.failed || entry.notBefore.isAfter(now);
+    if (error == null || !waits) return 'Sent. Saving a copy…';
+    // The sync words it so itself, except for what older versions stored.
+    return error.startsWith(_notSaved) ? error : '$_notSaved: $error';
+  }
+
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
     final controller = widget.controller;
     final theme = Theme.of(context);
-    final failed = entry.state == OutboxState.failed;
+    final sent = switch (entry.action) {
+      SendAction(:final smtpAccepted) => smtpAccepted,
+      _ => false,
+    };
+    final failed = !sent && entry.state == OutboxState.failed;
     final scheduled = ScheduledSend.of(entry);
     final now = SendLaterTimes.clock();
     final waiting = scheduled != null && scheduled.waitingAt(now);
     final status = switch (entry) {
+      _ when sent => _sentStatus(entry, now),
       _ when failed =>
         'Not sent: ${entry.lastError ?? 'the server refused it'}',
       _ when entry.lastError != null => 'Will try again: ${entry.lastError}',
@@ -78,7 +95,22 @@ final class _OutboxTileState extends State<OutboxTile> {
         style: TextStyle(color: failed ? theme.colorScheme.error : null),
       ),
       isThreeLine: true,
-      trailing: failed
+      trailing: sent && entry.lastError != null
+          ? Wrap(
+              children: [
+                CitusButton.icon(
+                  tooltip: 'Retry saving',
+                  icon: AppIcons.retry,
+                  onPressed: () => controller.retrySend(entry),
+                ),
+                CitusButton.icon(
+                  tooltip: 'Dismiss',
+                  icon: AppIcons.close,
+                  onPressed: () => controller.dismissSent(entry),
+                ),
+              ],
+            )
+          : failed
           ? Wrap(
               children: [
                 CitusButton.icon(

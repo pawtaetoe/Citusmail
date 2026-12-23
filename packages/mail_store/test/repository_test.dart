@@ -1609,6 +1609,20 @@ void main() {
       expect(store.outbox.sends(), isEmpty);
     });
 
+    test('only sent entries can be dismissed', () {
+      final entry = send();
+      expect(store.outbox.dismissSent(entry.id), isFalse);
+      store.outbox.markFailed(entry.id, 'rejected');
+      expect(store.outbox.dismissSent(entry.id), isFalse);
+      store.outbox.updateAction(
+        entry.id,
+        (entry.action as SendAction).markAccepted(),
+      );
+      expect(store.outbox.dismissSent(entry.id), isTrue);
+      expect(store.outbox.dismissSent(entry.id), isFalse, reason: 'gone');
+      expect(store.outbox.sends(), isEmpty);
+    });
+
     test('a discarded entry comes back as it was', () {
       final entry = send();
       store.outbox.markFailed(entry.id, 'rejected');
