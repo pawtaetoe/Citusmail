@@ -674,16 +674,16 @@ final class ComposeController extends ChangeNotifier {
       list.commit();
     }
     _draft = _withRecipients(_draft);
-    // A reply or forward opened and closed without writing anything is
-    // not kept: only its recipients and quote are in it, made by the app.
-    final untouched =
-        !_edited &&
-        _draft.id == null &&
-        _draft.savedMessageId == null &&
-        _draft.body.trim().isEmpty;
-    final outcome = untouched
-        ? DraftOutcome.discarded
-        : services.drafts.close(_draft);
+    final asOpened = !_edited && _draft.id == null;
+    final outcome = switch (_draft) {
+      // Saving it again would cost it its formatting.
+      Draft(savedMessageId: _?) when asOpened => DraftOutcome.unchanged,
+      // A reply or forward opened and closed without writing anything is
+      // not kept: only its recipients and quote are in it, made by the app.
+      Draft(:final body) when asOpened && body.trim().isEmpty =>
+        DraftOutcome.discarded,
+      _ => services.drafts.close(_draft),
+    };
     _finish();
     services.worker.requestFolderSync(
       services.drafts.foldersOf(_draft.accountId),

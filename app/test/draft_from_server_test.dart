@@ -7,7 +7,9 @@
 
 import 'dart:convert';
 
+import 'package:citusmail/src/features/compose/state/compose_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'support/controllers.dart';
@@ -66,4 +68,33 @@ void main() {
       expect(c.lastNotice, 'Can\'t open the draft while offline.');
     },
   );
+
+  group('a formatted draft', () {
+    late ComposeController compose;
+    setUp(() async {
+      await c.compose.editDraft(
+        draft('text/html', '<h1>Offer</h1><p>Some <b>bold</b> text</p>'),
+      );
+      compose = ComposeController(app.services, c.drafts.single);
+    });
+    tearDown(() => compose.dispose());
+
+    test('closed as it was opened stays as it is on the server', () {
+      final result = compose.close() as ComposeClosed;
+      expect(result.outcome, DraftOutcome.unchanged);
+      expect(app.store.outbox.all(c.accountId), isEmpty);
+      expect(app.store.drafts.all(), isEmpty);
+      expect(app.store.messages.byUid(c.box('Drafts').id, 9), isNotNull);
+    });
+
+    test('closed after a change is replaced on the server', () {
+      compose.setSubject('Lease, signed');
+      final result = compose.close() as ComposeClosed;
+      expect(result.outcome, DraftOutcome.savedToServer);
+      expect(app.store.outbox.all(c.accountId).map((e) => e.action), [
+        isA<AppendAction>(),
+        isA<RemoveDraftAction>(),
+      ]);
+    });
+  });
 }

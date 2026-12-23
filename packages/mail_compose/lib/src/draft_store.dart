@@ -17,6 +17,10 @@ enum DraftOutcome {
   /// Nothing was written; nothing kept.
   discarded,
 
+  /// A saved draft opened and closed as it was; its copy on the server
+  /// stays.
+  unchanged,
+
   /// Queued for the server's Drafts folder (it goes there with the next
   /// sync, also when offline now).
   savedToServer,

@@ -45,7 +45,10 @@ abstract final class ComposeLauncher {
         messenger.showNotice(
           'This account has no Drafts folder; the draft is kept on this device.',
         );
-      case ComposeClosed(outcome: DraftOutcome.discarded) || null:
+      case ComposeClosed(
+            outcome: DraftOutcome.discarded || DraftOutcome.unchanged,
+          ) ||
+          null:
         break;
     }
   }
