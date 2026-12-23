@@ -5,7 +5,9 @@
 // One folder or one email that can't be read never stops the rest of the
 // account from syncing; a lost connection still does.
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
@@ -147,5 +149,28 @@ void main() {
       expect(failures.single.kind, SyncFailureKind.server);
       expect(server.logins, 5);
     });
+  });
+
+  test('a code email with thousands of quote marks: the sync goes on, and '
+      'it is read once', () async {
+    server.folders['INBOX']!.add(
+      raw: Uint8List.fromList(
+        ascii.encode(
+          'From: robin@x.example\r\n'
+          'To: alice@citusmail.test\r\n'
+          'Subject: Your verification code\r\n'
+          'Message-ID: <quotes@x.example>\r\n'
+          '\r\n'
+          '${'>' * 8000} Your code is 482913\r\n',
+        ),
+      ),
+    );
+    expect(await engine.syncAccount(account.id), isNotNull);
+    final uid = server.folders['INBOX']!.messages.single.uid;
+    expect(store.messages.byUid(folder('INBOX').id, uid)!.code, '482913');
+
+    final mark = server.commands.length;
+    expect(await engine.syncAccount(account.id), isNotNull);
+    expect(server.since(mark, 'UID FETCH'), isEmpty);
   });
 }

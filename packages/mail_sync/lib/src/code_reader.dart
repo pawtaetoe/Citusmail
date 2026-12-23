@@ -92,15 +92,23 @@ final class CodeReader {
         final message = byUid[uid];
         final structure = structures[uid];
         if (message == null || structure == null) continue;
-        final raw = await _loader.storeText(imap, message, structure);
-        if (raw == null || raw.length > maxBytes) continue;
-        seen.add(message.id);
-        final view = MessageView.parse(raw);
-        final code =
-            VerificationCodes.inMessage(message.subject, view.body.plainText) ??
-            '';
-        _store.messages.setCode(message.id, code);
-        if (code.isNotEmpty) found++;
+        try {
+          final raw = await _loader.storeText(imap, message, structure);
+          if (raw == null || raw.length > maxBytes) continue;
+          final view = MessageView.parse(raw);
+          final code =
+              VerificationCodes.inMessage(
+                message.subject,
+                view.body.plainText,
+              ) ??
+              '';
+          _store.messages.setCode(message.id, code);
+          seen.add(message.id);
+          if (code.isNotEmpty) found++;
+        } on Error {
+          // An email that can't be read: marked as read below, so it is
+          // not tried on every sync.
+        }
       }
       on.advanced();
     }

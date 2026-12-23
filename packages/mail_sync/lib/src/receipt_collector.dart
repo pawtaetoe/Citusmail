@@ -95,9 +95,14 @@ final class ReceiptCollector {
         final message = byUid[uid];
         final structure = structures[uid];
         if (message == null || structure == null) continue;
-        final raw = await _loader.storeText(imap, message, structure);
-        if (raw == null) continue;
-        if (read(account, message, raw) != null) recorded++;
+        try {
+          final raw = await _loader.storeText(imap, message, structure);
+          if (raw == null) continue;
+          if (read(account, message, raw) != null) recorded++;
+        } on Error {
+          // A report that can't be read is not tried on every sync.
+          _store.receipts.markReportRead(message.id);
+        }
       }
       on.advanced();
     }

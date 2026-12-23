@@ -335,7 +335,47 @@ void main() {
         d.plainText,
         'This is a long line that was wrapped.\nNew line.\nquoted more\n',
       );
+      expect(
+        converter
+            .convert('Bye\n-- \nBob\nlong \nword', flowed: true, delSp: true)
+            .plainText,
+        'Bye\n--\nBob\nlongword\n',
+      );
     });
+
+    test('quotes are nested to a limit, however many marks a line has', () {
+      int depthOf(String text) {
+        var depth = 0;
+        var blocks = converter.convert(text).blocks;
+        while (blocks.single is QuoteBlock) {
+          depth++;
+          blocks = (blocks.single as QuoteBlock).children;
+        }
+        return depth;
+      }
+
+      expect(depthOf('${'>' * 49} hi'), 49);
+      expect(depthOf('${'>' * 50} hi'), 50);
+      expect(depthOf('${'>' * 51} hi'), 50);
+      expect(converter.convert('${'>' * 100000} hi').plainText, 'hi\n');
+    });
+
+    // Most took far longer when their size counted squared.
+    for (final (name, text) in [
+      ('one long word', 'a' * 30000),
+      ('a long word before an @', '${'a' * 30000}@'),
+      ('a long word after an @', 'a@${'b' * 30000}'),
+      ('many @', 'a@' * 100000),
+      ('punctuation after a link', 'https://${'.' * 200000}'),
+      ('soft-broken lines', 'a \n' * 200000),
+      ('changing quote depths', 'a\n${'>' * 60}b\n' * 3000),
+    ]) {
+      test('hostile text is read in linear time: $name', () {
+        final watch = Stopwatch()..start();
+        converter.convert(text, flowed: true);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      }, timeout: const Timeout(Duration(minutes: 2)));
+    }
   });
 
   group('attachments', () {

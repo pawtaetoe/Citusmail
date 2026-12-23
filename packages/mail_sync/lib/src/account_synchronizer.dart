@@ -247,14 +247,14 @@ final class AccountSynchronizer {
         try {
           receipts = await ReceiptCollector(_store)
               .collect(await _step(lease), account, lease: lease);
-        } on MailException {
+        } on Object {
           receipts = 0;
         }
         // Codes in new verification mail, for the list. Also optional.
         try {
           await CodeReader(_store)
               .read(await _step(lease), account, lease: lease);
-        } on MailException {
+        } on Object {
           // Read again next time.
         }
       }
