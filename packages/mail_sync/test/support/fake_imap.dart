@@ -145,6 +145,9 @@ final class FakeImap {
   /// counters too.
   bool listStatus = false;
 
+  /// Whether it has UIDPLUS: APPEND says the UID, and UID EXPUNGE works.
+  bool uidPlus = true;
+
   /// The BODYSTRUCTURE it gives for a message, by its subject.
   final structures = <String, String>{};
 
@@ -312,8 +315,8 @@ final class FakeImap {
   }
 
   String get _capabilities =>
-      'IMAP4rev1 AUTH=PLAIN SASL-IR LITERAL+ UIDPLUS MOVE SPECIAL-USE UNSELECT '
-      'LIST-EXTENDED${condstore ? ' CONDSTORE' : ''}'
+      'IMAP4rev1 AUTH=PLAIN SASL-IR LITERAL+ MOVE SPECIAL-USE UNSELECT '
+      'LIST-EXTENDED${uidPlus ? ' UIDPLUS' : ''}${condstore ? ' CONDSTORE' : ''}'
       '${gmail ? ' X-GM-EXT-1' : ''}${idle ? ' IDLE' : ''}'
       '${listStatus ? ' LIST-STATUS' : ''}';
 
@@ -461,7 +464,7 @@ final class FakeImap {
             m.modSeq = ++folder.highestModSeq;
           }
           return '$tag OK done\r\n';
-        case 'UID EXPUNGE':
+        case 'UID EXPUNGE' when uidPlus:
           final folder = selected!;
           final set = _set(words[2], folder);
           folder.messages.removeWhere(
@@ -509,7 +512,8 @@ final class FakeImap {
             w.replaceAll(RegExp('[()]'), ''),
       }..remove('');
       final added = folder.add(raw: message, flags: flags, messageId: '');
-      send('$tag OK [APPENDUID ${folder.uidValidity} ${added.uid}] done\r\n');
+      final code = '[APPENDUID ${folder.uidValidity} ${added.uid}] ';
+      send('$tag OK ${uidPlus ? code : ''}done\r\n');
     }
 
     socket.listen(

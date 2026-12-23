@@ -137,4 +137,84 @@ void main() {
     await exchange(laptop, same);
     expect(server.since(mark, 'UID'), isEmpty);
   });
+
+  group('what changes during an exchange is in the next one', () {
+    late Account onPhone;
+    late Account onLaptop;
+
+    setUp(() async {
+      onPhone = server.addAccount(phone);
+      await phoneEngine.syncAccount(onPhone.id);
+      onLaptop = server.addAccount(laptop);
+      await laptopEngine.syncAccount(onLaptop.id);
+    });
+
+    // Runs [change] once, as the server gets the next [command].
+    void during(String command, void Function() change) {
+      var done = false;
+      server.dropOn = (line) {
+        if (!done && line.startsWith(command)) {
+          done = true;
+          change();
+        }
+        return false;
+      };
+    }
+
+    Future<void> expectQuiet() async {
+      final mark = server.commands.length;
+      await exchange(laptop, onLaptop);
+      expect(server.since(mark, 'UID'), isEmpty);
+      expect(server.since(mark, 'APPEND'), isEmpty);
+    }
+
+    FakeFolder dataFolder() => server.folders.entries
+        .singleWhere((f) => f.key.contains(StoredMailbox.appDataName))
+        .value;
+
+    for (final uidPlus in [true, false]) {
+      for (final command in ['APPEND', 'STATUS', 'UID SEARCH']) {
+        test('another device\'s snapshot, at $command '
+            '${uidPlus ? 'with' : 'without'} UIDPLUS', () async {
+          server.uidPlus = uidPlus;
+          phone.blocks.block(BlockKind.domain, 'spam.example');
+          await exchange(phone, onPhone);
+          final folder = dataFolder();
+          final snapshot = folder.messages.single;
+          folder.remove(snapshot.uid);
+
+          // Once the laptop has read the folder.
+          during('UID SEARCH', () {
+            during(command, () => folder.add(raw: snapshot.raw));
+          });
+          await exchange(laptop, onLaptop);
+          expect(folder.messages, hasLength(2));
+
+          await exchange(laptop, onLaptop);
+          expect(laptop.blocks.all().single.value, 'spam.example');
+          await expectQuiet();
+        });
+      }
+    }
+
+    test('a change on this device', () async {
+      during(
+        'APPEND',
+        () => laptop.blocks.block(BlockKind.domain, 'spam.example'),
+      );
+      await exchange(laptop, onLaptop);
+      expect((await exchange(laptop, onLaptop)).published, isTrue);
+      await expectQuiet();
+      await exchange(phone, onPhone);
+      expect(phone.blocks.all().single.value, 'spam.example');
+    });
+
+    test('without UIDPLUS a new snapshot is stored once', () async {
+      server.uidPlus = false;
+      await exchange(laptop, onLaptop);
+      laptop.blocks.block(BlockKind.domain, 'spam.example');
+      expect((await exchange(laptop, onLaptop)).published, isTrue);
+      await expectQuiet();
+    });
+  });
 }
