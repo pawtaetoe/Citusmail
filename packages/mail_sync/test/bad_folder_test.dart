@@ -1,0 +1,110 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// One folder or one email that can't be read never stops the rest of the
+// account from syncing; a lost connection still does.
+
+import 'dart:io';
+
+import 'package:mail_sort/mail_sort.dart';
+import 'package:mail_store/mail_store.dart';
+import 'package:mail_sync/mail_sync.dart';
+import 'package:test/test.dart';
+
+import 'support/fake_imap.dart';
+
+void main() {
+  final skip = FakeImap.skipReason;
+  if (skip != null) {
+    test('needs the test certificates', () {}, skip: skip);
+    return;
+  }
+
+  late FakeImap server;
+  late Directory directory;
+  late MailStore store;
+  late Account account;
+  late SyncEngine engine;
+  late List<SyncFailure> failures;
+
+  setUp(() async {
+    server = await FakeImap.start(condstore: true);
+    directory = Directory.systemTemp.createTempSync('bad_folder');
+    store = MailStore.open('${directory.path}/mail.db', DatabaseKey.generate());
+    account = server.addAccount(store);
+    engine = SyncEngine(
+      store,
+      server.connector(),
+      classifier: const HeaderRuleClassifier(),
+    );
+    failures = [];
+    engine.events.listen((e) {
+      if (e is AccountSyncFailed) failures.add(e.failure);
+    });
+  });
+
+  tearDown(() async {
+    await engine.dispose();
+    store.close();
+    await server.close();
+    directory.deleteSync(recursive: true);
+  });
+
+  StoredMailbox folder(String name) => store.mailboxes
+      .forAccount(account.id)
+      .firstWhere((m) => m.encodedName == name);
+  int count(String name) => store.messages.uids(folder(name).id).length;
+
+  group('a folder the server refuses to open', () {
+    const others = ['B', 'C', 'D', 'E', 'F'];
+
+    setUp(() {
+      server.folders['A shared'] = FakeFolder()..add();
+      for (final name in others) {
+        server.folders[name] = FakeFolder()..add();
+      }
+      server.folders['INBOX']!.add();
+      server.refuseSelect.add('A shared');
+    });
+
+    test('the others sync, and it is reported', () async {
+      // The second time without a fresh folder list.
+      for (var i = 0; i < 2; i++) {
+        final report = await engine.syncAccount(account.id);
+        expect(report, isNotNull);
+        expect(report!.refused.keys, [folder('A shared').id]);
+        expect(report.refused.values.single.message, contains('NOPERM'));
+        expect(report.mailboxes, hasLength(6));
+      }
+      for (final name in ['INBOX', ...others]) {
+        expect(count(name), 1, reason: name);
+      }
+      expect(failures, isEmpty);
+    });
+
+    test('asked for alone, or the inbox: the sync fails', () async {
+      await engine.syncAccount(account.id);
+      final shared = folder('A shared').id;
+      expect(
+        await engine.syncAccount(account.id, mailboxIds: {shared}),
+        isNull,
+      );
+      expect(failures.single.kind, SyncFailureKind.server);
+
+      server.refuseSelect
+        ..clear()
+        ..add('INBOX');
+      server.folders['F']!.add();
+      expect(await engine.syncAccount(account.id), isNull);
+      expect(failures, hasLength(2));
+      expect(count('F'), 2, reason: 'the others synced');
+    });
+
+    test('a lost connection still fails the sync', () async {
+      server.dropOn = (command) => command.startsWith('SELECT "C"');
+      expect(await engine.syncAccount(account.id), isNull);
+      expect(failures.single.kind, SyncFailureKind.network);
+    });
+  });
+}

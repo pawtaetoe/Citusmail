@@ -81,13 +81,15 @@ final class AccountSyncReport {
   AccountSyncReport({
     required this.replay,
     required Map<MailboxId, MailboxSyncResult> mailboxes,
+    Map<MailboxId, SyncFailure> refused = const {},
     this.movedByRules = 0,
     this.receipts = 0,
     this.appData,
     this.appDataFailure,
     this.serverRules,
     this.archived,
-  }) : mailboxes = Map.unmodifiable(mailboxes);
+  }) : mailboxes = Map.unmodifiable(mailboxes),
+       refused = Map.unmodifiable(refused);
 
   /// Gmail's archived mail filled in on this full sync
   /// ([ArchivedBackfill]); null on other servers' syncs and inbox checks.
@@ -113,6 +115,10 @@ final class AccountSyncReport {
 
   /// Result per mailbox id.
   final Map<MailboxId, MailboxSyncResult> mailboxes;
+
+  /// Folders the server would not open or read (a shared folder without
+  /// permission, say), and why. The others synced.
+  final Map<MailboxId, SyncFailure> refused;
 }
 
 /// One full sync of an account, in a fixed order:
@@ -200,7 +206,7 @@ final class AccountSynchronizer {
         lease: lease,
       );
 
-      final results = await _syncFolders(
+      final (:results, :refused) = await _syncFolders(
         account,
         lease,
         foldersToSync(
@@ -309,6 +315,7 @@ final class AccountSynchronizer {
       return AccountSyncReport(
         replay: replay,
         mailboxes: results,
+        refused: refused,
         movedByRules: movedByRules,
         receipts: receipts,
         appData: appData,
@@ -370,8 +377,8 @@ final class AccountSynchronizer {
   /// to [SyncSettings.connections] - 1 more, as many as the account's
   /// connection budget has room for, each taking the next folder when it
   /// is done with one. A connection the server refuses is simply not
-  /// used. After a folder fails, no new one is started and the first
-  /// failure is thrown once the others are done.
+  /// used. After the connection fails, no new folder is started and the
+  /// first failure is thrown once the others are done.
   ///
   /// Between folders, an extra connection stops when another piece of
   /// work waits for one (it is handed over) or the budget was lowered.
@@ -379,10 +386,18 @@ final class AccountSynchronizer {
   /// between folders and inside them, between two batches
   /// ([MailboxSynchronizer.sync] with a lease), and taken back after it.
   ///
-  /// When the folder list was not [listed] in this sync, a folder the
-  /// server refuses to open may have been deleted elsewhere: the list is
-  /// read again, and a folder that is gone is no failure.
-  Future<Map<MailboxId, MailboxSyncResult>> _syncFolders(
+  /// A folder the server refuses to open or read never holds up the
+  /// others: it is reported as refused, and fails the sync only if it is
+  /// the inbox or nothing else synced. When the folder list was not
+  /// [listed] in this sync, it may have been deleted elsewhere: the list
+  /// is read again, and a folder that is gone is not reported.
+  Future<
+    ({
+      Map<MailboxId, MailboxSyncResult> results,
+      Map<MailboxId, SyncFailure> refused,
+    })
+  >
+  _syncFolders(
     Account account,
     _Lease main,
     Iterable<StoredMailbox> folders, {
@@ -426,7 +441,7 @@ final class AccountSynchronizer {
           );
           lease.advanced();
         } on Object catch (e, s) {
-          if (e is ImapCommandException && !listed) {
+          if (e is ImapCommandException) {
             refused[mailbox] = (e, s);
             continue;
           }
@@ -461,18 +476,23 @@ final class AccountSynchronizer {
       for (var i = 0; i < extras; i++) extra(),
     ]);
     if (failure case (final e, final s)) Error.throwWithStackTrace(e, s);
-    if (refused.isNotEmpty) {
+    if (refused.isNotEmpty && !listed) {
       await _listFolders(account, main.client, force: true);
       final names = {
         for (final m in _store.mailboxes.forAccount(account.id)) m.encodedName,
       };
-      for (final MapEntry(key: mailbox, value: (e, s)) in refused.entries) {
-        if (names.contains(mailbox.encodedName)) {
-          Error.throwWithStackTrace(e, s);
-        }
-      }
+      refused.removeWhere((m, _) => !names.contains(m.encodedName));
     }
-    return results;
+    for (final MapEntry(key: mailbox, value: (e, s)) in refused.entries) {
+      if (mailbox.isInbox || results.isEmpty) Error.throwWithStackTrace(e, s);
+    }
+    return (
+      results: results,
+      refused: {
+        for (final MapEntry(key: mailbox, value: (e, _)) in refused.entries)
+          mailbox.id: SyncFailure.from(e),
+      },
+    );
   }
 
   /// Before the next step: the one before it is done, so [lease]'s

@@ -145,6 +145,9 @@ final class FakeImap {
   /// counters too.
   bool listStatus = false;
 
+  /// Folders it lists but refuses to open.
+  final refuseSelect = <String>{};
+
   /// Logins refused once this many connections are logged in (Gmail
   /// allows about 15 per account); null for no limit.
   int? maxLoggedIn;
@@ -399,6 +402,10 @@ final class FakeImap {
           if (folder == null) return '$tag NO [NONEXISTENT] no such folder\r\n';
           return '${_status(words[1], folder, line)}$tag OK done\r\n';
         case 'SELECT' || 'EXAMINE':
+          if (refuseSelect.contains(words[1])) {
+            selected = null;
+            return '$tag NO [NOPERM] Permission denied\r\n';
+          }
           final folder = selected = folders[words[1]];
           if (folder == null) return '$tag NO [NONEXISTENT] no such folder\r\n';
           return '* ${folder.messages.length} EXISTS\r\n'
