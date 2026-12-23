@@ -10,6 +10,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
 
 import 'mail_vectors.dart';
+import 'sync_lease.dart';
 
 /// Why a message body could not be downloaded.
 enum BodyProblem {
@@ -156,6 +157,34 @@ final class MessageLoader {
       for (final f in fetched.messages)
         if (f.uid case final uid? when f.bodyStructure != null)
           uid: f.bodyStructure!,
+    };
+  }
+
+  /// [structures] of [uids] in the folder [encodedName], without those the
+  /// server gives in a way that can't be read (it breaks the connection):
+  /// each of them goes to [unreadable].
+  static Future<Map<int, ImapBodyPart>> readableStructures(
+    SyncLease lease,
+    String encodedName,
+    int uidValidity,
+    List<int> uids, {
+    void Function(int uid)? unreadable,
+  }) async {
+    final imap = await lease.resume(encodedName, uidValidity);
+    try {
+      return await structures(imap, uids);
+    } on MailProtocolException {
+      if (!await lease.renew()) rethrow;
+    }
+    if (uids.length == 1) {
+      unreadable?.call(uids.single);
+      return const {};
+    }
+    return {
+      for (final uid in uids)
+        ...await readableStructures(lease, encodedName, uidValidity, [
+          uid,
+        ], unreadable: unreadable),
     };
   }
 

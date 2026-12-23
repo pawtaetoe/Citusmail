@@ -15,6 +15,7 @@ import 'package:mail_sync/mail_sync.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_imap.dart';
+import 'support/mdn_samples.dart';
 
 void main() {
   final skip = FakeImap.skipReason;
@@ -164,6 +165,27 @@ void main() {
           store.messages.byUid(inbox, m.uid)!.code,
       ];
       expect(codes, ['482913', '', '482913']);
+
+      final mark = server.commands.length;
+      final logins = server.logins;
+      expect(await engine.syncAccount(account.id), isNotNull);
+      expect(server.since(mark, 'UID FETCH'), isEmpty, reason: 'once');
+      expect(server.logins, logins);
+    });
+
+    test('can\'t be read, of a read receipt: asked for once, the others '
+        'are read', () async {
+      const sent = 'trip-2@citusmail.test';
+      store.receipts.requested(account.id, sent);
+      final receipt = thunderbirdReceipt().replaceAll('\n', '\r\n');
+      void add(String text) => server.folders['INBOX']!.add(
+        raw: Uint8List.fromList(utf8.encode(text)),
+      );
+      server.structures['odd'] = '($part \x01)';
+      add(receipt.replaceFirst(RegExp(r'Subject: .*\r\n'), 'Subject: odd\r\n'));
+      add(receipt);
+      expect(await engine.syncAccount(account.id), isNotNull);
+      expect(store.receipts.forMessage(account.id, sent), isNotEmpty);
 
       final mark = server.commands.length;
       final logins = server.logins;
