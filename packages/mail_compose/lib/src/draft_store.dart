@@ -125,19 +125,20 @@ final class DraftStore {
       return DraftOutcome.keptOnDevice;
     }
     final built = messages.forDraftsFolder(draft, account);
+    final savedId = _removableId(draft);
     _store.transaction(() {
-      // New copy first, then remove the old one: a failure in between
-      // leaves two copies, never none.
+      // The old copy goes only once the new one is stored.
       _store.outbox.enqueue(
         account.id,
         AppendAction(
           mailboxId: folder.id,
           flags: const [r'\Draft', r'\Seen'],
           replaces: copyToReplace(draft),
+          replacesId: savedId,
         ),
         data: built.bytes,
       );
-      _removeServerCopy(account.id, folder, draft.savedMessageId);
+      if (savedId != null) _hideCopy(folder, savedId);
       if (draft.id case final id?) _store.drafts.delete(id);
     });
     return DraftOutcome.savedToServer;
@@ -151,8 +152,13 @@ final class DraftStore {
       draft.accountId,
       SpecialUse.drafts,
     );
-    if (folder != null) {
-      _removeServerCopy(draft.accountId, folder, draft.savedMessageId);
+    final savedId = _removableId(draft);
+    if (folder != null && savedId != null) {
+      _store.outbox.enqueue(
+        draft.accountId,
+        RemoveDraftAction(mailboxId: folder.id, messageId: savedId),
+      );
+      _hideCopy(folder, savedId);
     }
     if (copyToReplace(draft) case final copy?) {
       _store.outbox.enqueue(
@@ -258,21 +264,22 @@ final class DraftStore {
     );
   }
 
-  /// Queues removal of the folder copy [messageId] and hides it from the
-  /// local cache at once (the server confirms on the next sync).
-  void _removeServerCopy(
-    AccountId accountId,
-    StoredMailbox folder,
-    String? messageId,
-  ) {
-    if (messageId == null || messageId.isEmpty) return;
-    final RemoveDraftAction action;
+  /// The Message-ID to remove [draft]'s server copy by, if it has one we
+  /// could have written.
+  static String? _removableId(Draft draft) {
+    final id = draft.savedMessageId;
+    if (id == null) return null;
     try {
-      action = RemoveDraftAction(mailboxId: folder.id, messageId: messageId);
+      RemoveDraftAction.checkId(id);
+      return id;
     } on ArgumentError {
-      return; // not an id we could have written; leave it alone
+      return null;
     }
-    _store.outbox.enqueue(accountId, action);
+  }
+
+  /// Hides the copy [messageId] in [folder] from the local cache at once
+  /// (the server confirms on the next sync).
+  void _hideCopy(StoredMailbox folder, String messageId) {
     final cached = _store.messages
         .list(MessageQuery(mailboxIds: [folder.id], limit: 500))
         .where((m) => m.messageId == messageId && m.flags.draft)

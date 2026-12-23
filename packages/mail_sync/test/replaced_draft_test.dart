@@ -144,6 +144,39 @@ void main() {
     expect(cached(), [1, 2, 3]);
   });
 
+  group('with a Message-ID', () {
+    final named = utf8.encode(
+      'From: alice@citusmail.test\r\nTo: bob@x.example\r\n'
+      'Subject: Plans\r\nMessage-ID: <old@x.example>\r\n\r\nSunday?',
+    );
+
+    setUp(() {
+      servers.folders['Drafts'] = [raw, named, raw];
+      final draft = DraftStore(store)
+          .fromDraftsFolder(store.messages.byUid(drafts.id, 2)!, named);
+      DraftStore(store).close(draft.copyWith(body: 'Saturday?'));
+    });
+
+    test('saved: that copy goes after the new one is stored', () async {
+      await replay();
+      expect(servers.folders['Drafts'], hasLength(4));
+      expect(deletions(), removesOnlyTheSecond);
+      expect(store.outbox.all(account.id), isEmpty);
+    });
+
+    test('not saved (mailbox full): that copy stays until it is', () async {
+      servers.refuseAppend = 'OVERQUOTA';
+      await replay();
+      expect(servers.appendsRefused, 1);
+      expect(deletions(), isEmpty);
+
+      servers.refuseAppend = null;
+      await replay(after: const Duration(days: 1));
+      expect(servers.folders['Drafts'], hasLength(4));
+      expect(deletions(), removesOnlyTheSecond);
+    });
+  });
+
   test('a folder reset on the server: nothing is removed', () async {
     DraftStore(store).close(opened().copyWith(body: 'Saturday?'));
     servers.uidValidity = 2;

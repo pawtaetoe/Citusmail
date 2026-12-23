@@ -431,6 +431,13 @@ final class OutboxReplayer {
         final target = _mailbox(a.mailboxId);
         await _appendOnce(imap, target, _data(entry), a.flags.toSet());
         await _removeReplaced(imap, a.replaces);
+        if (a.replacesId case final id?) {
+          try {
+            await _removeDraft(imap, target, id);
+          } on ImapCommandException {
+            // It stays: that never counts against the newer copy.
+          }
+        }
       case final RemoveDraftAction a:
         await _removeDraft(imap, _mailbox(a.mailboxId), a.messageId);
       case final SendAction a:

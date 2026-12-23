@@ -1031,6 +1031,15 @@ void main() {
         ),
         throwsFormatException,
       );
+
+      AppendAction read(String action) =>
+          OutboxAction.decode(action) as AppendAction;
+      final named = AppendAction(mailboxId: MailboxId(4), replacesId: 'a@x');
+      expect(read(named.encode()).replacesId, 'a@x');
+      // As versions before it wrote them.
+      const older = '{"type":"append","mailboxId":4,"flags":[]}';
+      expect(read(older).replacesId, isNull);
+      expect(read(older).replaces, isNull);
     });
 
     test('the folders queued changes touch, per account', () {

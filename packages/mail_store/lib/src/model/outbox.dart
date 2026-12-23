@@ -53,6 +53,9 @@ sealed class OutboxAction {
           mailboxId: _mailbox(json, 'mailboxId'),
           flags: _strings(json, 'flags'),
           replaces: _replaces(json),
+          replacesId: json['replacesId'] == null
+              ? null
+              : _string(json, 'replacesId'),
         ),
         'removeDraft' => RemoveDraftAction(
           mailboxId: _mailbox(json, 'mailboxId'),
@@ -255,7 +258,10 @@ final class AppendAction extends OutboxAction {
     required this.mailboxId,
     List<String> flags = const [],
     this.replaces,
-  }) : flags = List.unmodifiable(flags);
+    this.replacesId,
+  }) : flags = List.unmodifiable(flags) {
+    if (replacesId case final id?) RemoveDraftAction.checkId(id);
+  }
 
   final MailboxId mailboxId;
   final List<String> flags;
@@ -263,12 +269,16 @@ final class AppendAction extends OutboxAction {
   /// The older copy of this draft, removed once this one is stored.
   final DraftCopy? replaces;
 
+  /// The Message-ID of that copy (without angle brackets), when it has one.
+  final String? replacesId;
+
   @override
   Map<String, Object?> toJson() => {
     'type': 'append',
     'mailboxId': mailboxId.value,
     'flags': flags,
     'replaces': ?replaces?.toJson(),
+    'replacesId': ?replacesId,
   };
 }
 
@@ -277,6 +287,11 @@ final class AppendAction extends OutboxAction {
 /// real message can never be deleted this way.
 final class RemoveDraftAction extends OutboxAction {
   RemoveDraftAction({required this.mailboxId, required this.messageId}) {
+    checkId(messageId);
+  }
+
+  /// Throws [ArgumentError] unless [messageId] is one, without brackets.
+  static void checkId(String messageId) {
     if (messageId.isEmpty ||
         messageId.length > 998 ||
         messageId.contains(RegExp(r'[\s<>]'))) {

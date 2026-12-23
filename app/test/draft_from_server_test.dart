@@ -123,10 +123,8 @@ void main() {
       compose.setSubject('Lease, signed');
       final result = compose.close() as ComposeClosed;
       expect(result.outcome, DraftOutcome.savedToServer);
-      expect(app.store.outbox.all(c.accountId).map((e) => e.action), [
-        isA<AppendAction>(),
-        isA<RemoveDraftAction>(),
-      ]);
+      final action = app.store.outbox.all(c.accountId).single.action;
+      expect((action as AppendAction).replacesId, 'lease@x.example');
     });
   });
 }
