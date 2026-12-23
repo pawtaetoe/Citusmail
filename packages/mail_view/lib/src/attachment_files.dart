@@ -142,6 +142,16 @@ final class FilePart {
     for (final a in view.attachments) FilePart.fromView(a),
   ];
 
+  /// Each of a message's [files] with its index among those of the same
+  /// name (usually 0), which tells them apart in the downloaded message.
+  static List<(FilePart, int)> numbered(List<FilePart> files) {
+    final seen = <String, int>{};
+    return [
+      for (final file in files)
+        (file, seen[file.name] = (seen[file.name] ?? -1) + 1),
+    ];
+  }
+
   /// The stored header (in the message's kept headers) that holds the
   /// files, one value per file. Only the app writes it: the header fields
   /// asked from servers never include it.

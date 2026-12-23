@@ -70,18 +70,23 @@ final class _FilesNotDownloadedState extends State<FilesNotDownloaded> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final file in widget.files)
+        for (final (file, index) in FilePart.numbered(widget.files))
           if (!file.isLayoutImage)
-            _chip(context, file, widget.trust.attachment(file.name)),
+            _chip(context, file, index, widget.trust.attachment(file.name)),
       ],
     ),
   );
 
   /// A file, marked as the checks judged its name, with a spinner while
   /// it downloads.
-  Widget _chip(BuildContext context, FilePart file, AttachmentVerdict? risky) {
+  Widget _chip(
+    BuildContext context,
+    FilePart file,
+    int index,
+    AttachmentVerdict? risky,
+  ) {
     final style = risky == null ? null : TrustStyle.of(context, risky.level);
-    final downloading = _download.pending == file.name;
+    final downloading = _download.downloading(file.name, index);
     final iconSize = CitusTokens.of(context).dense ? 14.0 : 16.0;
     return CitusChip(
       icon: style?.icon ?? AppIcons.attachment,
@@ -103,13 +108,13 @@ final class _FilesNotDownloadedState extends State<FilesNotDownloaded> {
           : widget.offline()
           ? NeedsConnection.attachment
           : risky?.reason ?? 'Download and save',
-      onPressed: downloading ? null : () => _fetch(file.name),
+      onPressed: downloading ? null : () => _fetch(file.name, index),
     );
   }
 
-  Future<void> _fetch(String fileName) async {
+  Future<void> _fetch(String fileName, int index) async {
     final messenger = ScaffoldMessenger.of(context);
-    final result = await _download.fetch(fileName);
+    final result = await _download.fetch(fileName, index);
     switch (result) {
       case null:
         return; // another file is still downloading
@@ -127,7 +132,7 @@ final class _FilesNotDownloadedState extends State<FilesNotDownloaded> {
                   ? SnackBarAction(
                       label: 'Retry',
                       onPressed: () {
-                        if (mounted) _fetch(fileName);
+                        if (mounted) _fetch(fileName, index);
                       },
                     )
                   : null,

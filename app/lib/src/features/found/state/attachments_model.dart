@@ -189,9 +189,7 @@ final class AttachmentsModel extends ChangeNotifier {
         final parts = r.files.isNotEmpty
             ? r.files.map(FilePart.decode).nonNulls.toList()
             : parsed[r.message.id] ?? const <FilePart>[];
-        final seen = <String, int>{};
-        for (final part in parts) {
-          final index = seen[part.name] = (seen[part.name] ?? -1) + 1;
+        for (final (part, index) in FilePart.numbered(parts)) {
           final file = LibraryFile(
             message: r.message,
             file: part,
