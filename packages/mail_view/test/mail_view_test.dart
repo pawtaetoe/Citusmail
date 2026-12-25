@@ -456,6 +456,16 @@ void main() {
       expect(mixed.message.plainText, isNull, reason: 'some is only HTML');
     });
 
+    for (final (where, texts) in [
+      ('first', ['', 'Hello', 'Footer']),
+      ('between two', ['Hello', '', 'Footer']),
+    ]) {
+      test('an empty text $where adds no blank line', () {
+        final view = multipart('mixed', [...texts.map(plain)]);
+        expect(view.message.plainText, 'Hello\nFooter');
+      });
+    }
+
     test('a text file shown inline stays a file', () {
       final view = multipart('mixed', [
         plain('See the notes'),
