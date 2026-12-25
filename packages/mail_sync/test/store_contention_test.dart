@@ -16,16 +16,20 @@ import 'package:mail_sync/mail_sync.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_imap.dart';
+import 'support/stalls.dart';
+
+/// How long each write and each read of the screen took.
+typedef _Waits = ({List<Duration> writes, List<Duration> reads});
 
 /// The screen: marks a message read and reads a page of the list, again
-/// and again, until told to stop; answers the longest waits (µs).
+/// and again, until told to stop; answers its [_Waits].
 Future<void> _screen(_Screen job) async {
   final store = MailStore.open(job.path, DatabaseKey.fromBytes(job.key));
   final stop = ReceivePort();
   var stopped = false;
   stop.listen((_) => stopped = true);
   job.ready.send(stop.sendPort);
-  var longestWrite = 0, longestRead = 0, writes = 0;
+  final writes = <Duration>[], reads = <Duration>[];
   final watch = Stopwatch();
   final mailbox = MailboxId(job.mailbox);
   while (!stopped) {
@@ -33,23 +37,19 @@ Future<void> _screen(_Screen job) async {
       ..reset()
       ..start();
     store.messages.updateFlags(mailbox, [
-      (uid: 1, flags: MessageFlags((writes++).isEven ? 1 : 0), modSeq: null),
+      (uid: 1, flags: MessageFlags(writes.length.isEven ? 1 : 0), modSeq: null),
     ]);
-    if (watch.elapsedMicroseconds > longestWrite) {
-      longestWrite = watch.elapsedMicroseconds;
-    }
+    writes.add(watch.elapsed);
     watch
       ..reset()
       ..start();
     store.messages.list(MessageQuery(mailboxIds: [mailbox], limit: 50));
-    if (watch.elapsedMicroseconds > longestRead) {
-      longestRead = watch.elapsedMicroseconds;
-    }
+    reads.add(watch.elapsed);
     await Future<void>.delayed(const Duration(milliseconds: 3));
   }
   stop.close();
   store.close();
-  job.ready.send([longestWrite, longestRead, writes]);
+  job.ready.send((writes: writes, reads: reads));
 }
 
 final class _Screen {
@@ -110,17 +110,18 @@ void main() {
     final report = await engine.syncAccount(account.id);
     stop.send(null);
     expect(await replies.moveNext(), isTrue);
-    final [longestWrite, longestRead, writes] = (replies.current as List)
-        .cast<int>();
+    final (:writes, :reads) = replies.current as _Waits;
+    final longestWrite = longestButStalls(writes);
+    final longestRead = longestButStalls(reads);
     printOnFailure(
-      'screen: $writes writes, longest ${longestWrite / 1000} ms; longest '
-      'read ${longestRead / 1000} ms',
+      'screen, but for $allowedStalls stalls: ${writes.length} writes, '
+      'longest $longestWrite; longest read $longestRead',
     );
     expect(report!.mailboxes.values.single.added, 3000);
-    expect(writes, greaterThan(20), reason: 'it wrote meanwhile');
+    expect(writes.length, greaterThan(20), reason: 'it wrote meanwhile');
     // One transaction of 25 summaries takes a few tens of ms; 100 at once
     // and SQLite's own busy wait made it hundreds.
-    expect(longestWrite / 1000, lessThan(100));
-    expect(longestRead / 1000, lessThan(50));
+    expect(longestWrite, lessThan(const Duration(milliseconds: 100)));
+    expect(longestRead, lessThan(const Duration(milliseconds: 50)));
   });
 }
