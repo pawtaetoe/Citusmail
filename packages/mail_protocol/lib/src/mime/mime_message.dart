@@ -90,6 +90,7 @@ final class MimeMessage {
     final out = StringBuffer();
     for (final (i, part) in texts.indexed) {
       final text = part.decodeText().text;
+      if (text.isEmpty) continue;
       out.write(text);
       if (i < texts.length - 1 && !text.endsWith('\n')) out.write('\n');
     }
