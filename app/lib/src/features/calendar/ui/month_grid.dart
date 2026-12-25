@@ -13,7 +13,10 @@ import 'day_list.dart';
 /// A month, Monday first, with a dot under each day that has something
 /// on; arrows go to the month before and after. With [itemsOn] (wide
 /// windows), each day lists what is on it instead of the dot.
-final class MonthGrid extends StatelessWidget {
+///
+/// Arrow keys go from day to day, past what is on them; Tab goes through
+/// that too.
+final class MonthGrid extends StatefulWidget {
   const MonthGrid({
     super.key,
     required this.month,
@@ -35,9 +38,6 @@ final class MonthGrid extends StatelessWidget {
   /// columns are narrow.
   static const phoneCellHeight = 48.0;
 
-  /// The weekday letters' row (not something to tap).
-  static const _weekdayHeight = 40.0;
-
   final DateTime month;
 
   /// When folded to one row: that week's Monday.
@@ -58,38 +58,121 @@ final class MonthGrid extends StatelessWidget {
   final DateTime now;
   final void Function(CalendarItem item) onOpen;
 
+  @override
+  State<MonthGrid> createState() => _MonthGridState();
+}
+
+final class _MonthGridState extends State<MonthGrid> {
   static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  /// The weekday letters' row (not something to tap).
+  static const _weekdayHeight = 40.0;
+
+  /// One for each day of the longest month, in the order days are shown.
+  final _days = [
+    for (var i = 0; i < 31; i++) FocusNode(debugLabel: 'calendar day $i'),
+  ];
+
+  @override
+  void dispose() {
+    for (final node in _days) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Moves the focus from the day at [index] of [count], the first of
+  /// them after [lead] empty cells. In a row above or below without that
+  /// weekday, the first or last day; past the grid's edge, to what is
+  /// there.
+  void _move(
+    DirectionalFocusIntent intent,
+    int index, {
+    required int count,
+    required int lead,
+  }) {
+    const perRow = DateTime.daysPerWeek;
+    int rowOf(int index) => (lead + index) ~/ perRow;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final step = switch (intent.direction) {
+      TraversalDirection.up => -perRow,
+      TraversalDirection.down => perRow,
+      TraversalDirection.left => rtl ? 1 : -1,
+      TraversalDirection.right => rtl ? -1 : 1,
+    };
+    final target = index + step;
+    final leaves = switch (intent.direction) {
+      TraversalDirection.up => rowOf(index) == 0,
+      TraversalDirection.down => rowOf(index) == rowOf(count - 1),
+      TraversalDirection.left || TraversalDirection.right =>
+        target < 0 || target >= count || rowOf(target) != rowOf(index),
+    };
+    if (leaves) {
+      DirectionalFocusAction().invoke(intent);
+      return;
+    }
+    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+      _days[target.clamp(0, count - 1)],
+      alignmentPolicy: step < 0
+          ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+          : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final MonthGrid(
+      :month,
+      :week,
+      :today,
+      :busy,
+      :picked,
+      :onMonth,
+      :onWeek,
+      onFold: fold,
+      :onPick,
+      :now,
+      :onOpen,
+      :cellHeight,
+      :itemsOn,
+    ) = widget;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final material = MaterialLocalizations.of(context);
-    final week = this.week;
     final first = week ?? DateTime(month.year, month.month);
-    final days = DateUtils.getDaysInMonth(month.year, month.month);
+    final count = week != null
+        ? DateTime.daysPerWeek
+        : DateUtils.getDaysInMonth(month.year, month.month);
     final lead = first.weekday - 1;
-    Widget cell(DateTime day) => DayCell(
-      day: day,
-      today: today,
-      busy: busy.contains(day),
-      picked: picked == day,
-      onTap: onPick,
-      items: itemsOn?.call(day),
-      now: now,
-      onOpen: onOpen,
-    );
+    Widget cell(int index) {
+      final day = DateTime(first.year, first.month, first.day + index);
+      return Actions(
+        actions: {
+          DirectionalFocusIntent: CallbackAction<DirectionalFocusIntent>(
+            onInvoke: (intent) {
+              _move(intent, index, count: count, lead: lead);
+              return null;
+            },
+          ),
+        },
+        child: DayCell(
+          day: day,
+          today: today,
+          busy: busy.contains(day),
+          picked: picked == day,
+          focusNode: _days[index],
+          onTap: onPick,
+          items: itemsOn?.call(day),
+          now: now,
+          onOpen: onOpen,
+        ),
+      );
+    }
+
     final cells = <Widget>[
-      if (week != null)
-        for (var d = 0; d < 7; d++)
-          cell(DateTime(week.year, week.month, week.day + d))
-      else ...[
-        for (var i = 0; i < lead; i++) const SizedBox.shrink(),
-        for (var d = 1; d <= days; d++)
-          cell(DateTime(month.year, month.month, d)),
-      ],
+      for (var i = 0; i < lead; i++) const SizedBox.shrink(),
+      for (var i = 0; i < count; i++) cell(i),
     ];
-    final fold = onFold;
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 8),
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
@@ -180,6 +263,7 @@ final class DayCell extends StatelessWidget {
     required this.today,
     required this.busy,
     required this.picked,
+    required this.focusNode,
     required this.onTap,
     required this.now,
     required this.onOpen,
@@ -190,6 +274,9 @@ final class DayCell extends StatelessWidget {
   final DateTime today;
   final bool busy;
   final bool picked;
+
+  /// The day's own, not that of what is on it.
+  final FocusNode focusNode;
   final ValueChanged<DateTime> onTap;
 
   /// What is on the day, listed in the cell (wide windows); null shows a
@@ -245,6 +332,7 @@ final class DayCell extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           key: ValueKey('calendar-cell-${day.toIso8601String()}'),
+          focusNode: focusNode,
           borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: () => onTap(day),
           child: Container(
@@ -289,6 +377,7 @@ final class DayCell extends StatelessWidget {
               type: MaterialType.transparency,
               child: InkWell(
                 key: ValueKey('calendar-cell-${day.toIso8601String()}'),
+                focusNode: focusNode,
                 borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
                 onTap: () => onTap(day),
                 // A faint edge, so each day's items read as its own.
