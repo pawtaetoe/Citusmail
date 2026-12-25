@@ -248,9 +248,7 @@ void main() {
       ),
     ]);
     const id = 'plans-1@citusmail.test';
-    // This year, so the date shows without a year; midday UTC, the same day
-    // in most zones.
-    final year = DateTime.now().year;
+    // A past year in local time: the same label on any day, in any zone.
     app.store.receipts.requested(accountId(), id);
     for (final (who, kind, minute) in [
       ('ana@northwind.example', 'displayed', 42),
@@ -262,14 +260,17 @@ void main() {
         id,
         recipient: who,
         disposition: kind,
-        at: DateTime.utc(year, 11, 6, 12, minute),
+        at: DateTime(2024, 11, 6, 12, minute),
       );
     }
     await show(tester);
     await openSent(tester, 'Quarterly plans');
-    expect(find.textContaining('Read by Ana Silva on Nov 6, '), findsOneWidget);
     expect(
-      find.textContaining('Read by ben@contoso.example on Nov 6, '),
+      find.textContaining('Read by Ana Silva on Nov 6, 2024,'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Read by ben@contoso.example on Nov 6, 2024,'),
       findsOneWidget,
     );
     // Deleted unread: nothing, and no "no answer" either.
