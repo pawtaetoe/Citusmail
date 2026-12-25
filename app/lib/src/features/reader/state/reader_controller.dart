@@ -15,9 +15,11 @@ import 'package:mail_view/mail_view.dart';
 
 import '../../../services/app_services.dart';
 import '../../compose/state/compose_starter.dart';
+import '../../discover/state/tip_log.dart';
 import '../../inbox/state/mail_counts.dart';
 import '../../inbox/state/message_list_model.dart';
 import '../../inbox/state/same_content.dart';
+import 'read_by.dart';
 import 'reader_state.dart';
 
 /// The open message: opening it (read, downloaded and checked), moving to
@@ -56,7 +58,11 @@ final class ReaderController {
     if (_compose.isDraft(message)) return _compose.editDraft(message);
     if (!message.flags.seen) {
       _services.actions.markRead([message]);
-      _services.worker.requestSync(message.accountId);
+      // Only this folder, not every folder of the account.
+      _services.worker.requestSync(
+        message.accountId,
+        mailboxIds: {message.mailboxId},
+      );
       message = _store.messages.byId(message.id) ?? message;
       _list.refresh();
       _counts.refresh();
@@ -88,9 +94,21 @@ final class ReaderController {
               : 'The server didn\'t accept your password.',
         SyncFailureKind.security =>
           'The connection was refused for security reasons.',
-        SyncFailureKind.server =>
-          'The server had a problem: ${e.failure.message}',
+        SyncFailureKind.server => 'The server had a problem. Try again later.',
       });
+    } on Object catch (error, stack) {
+      // A bug (parsing, the store): reported, and the pane offers a retry
+      // instead of spinning.
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'citusmail',
+          context: ErrorDescription('while opening a message'),
+        ),
+      );
+      if (_disposed || selected?.id != message.id) return;
+      reader.value = ReaderFailed(message, 'This message couldn\'t be shown.');
     }
   }
 
@@ -312,6 +330,34 @@ final class ReaderController {
     if (!asked) return null;
     return _store.receipts.forMessage(message.accountId, id);
   }
+
+  /// Who read [message], from the receipts that came back, oldest first.
+  List<ReadBy> readsOf(StoredMessage message) => ReadBy.of(_store, message);
+
+  late final _tips = TipLog(_store);
+
+  /// Whether tip [id] could show at [where] (the email it is about),
+  /// without counting it as shown.
+  bool couldTakeTip(String id, {required Object where}) =>
+      _tips.couldTake(id, where: where);
+
+  /// Whether tip [id] may show at [where] now; if so it counts as shown.
+  bool takeTip(String id, {required Object where}) =>
+      _tips.take(id, where: where);
+
+  /// Whether tip [id] was put away in this session.
+  bool tipDismissed(String id) => _tips.dismissed(id);
+
+  /// Puts tip [id] away.
+  void dismissTip(String id) => _tips.dismiss(id);
+
+  /// Turns all tips off.
+  void turnOffTips() => _tips.enabled = false;
+
+  /// Whether only the text of [message] is on the device ("Available
+  /// offline"), not the whole message.
+  bool isTextOnly(StoredMessage message) =>
+      _store.messages.isTextOnly(message.id);
 
   void dispose() {
     if (_disposed) return;

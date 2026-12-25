@@ -96,7 +96,9 @@ final class FakeFolder {
 /// With [gmail], it says it has Gmail's extensions (`X-GM-EXT-1`) and
 /// answers `X-GM-RAW` searches: `in:inbox` (and sent, drafts, spam, trash)
 /// is true when that folder has a message with the same Message-ID,
-/// `is:starred` when it is flagged, other words when the message has them;
+/// `is:starred` when it is flagged, `is:unread` when it is not seen,
+/// `from:`, `after:` and `before:` (epoch seconds) on its sender and
+/// date, other words when the message has them;
 /// a leading `-` turns any of them around.
 final class FakeImap {
   FakeImap._(this._server, this._smtp, this.condstore, this.gmail, this.idle);
@@ -143,6 +145,15 @@ final class FakeImap {
   /// counters too.
   bool listStatus = false;
 
+  /// Whether it has UIDPLUS: APPEND says the UID, and UID EXPUNGE works.
+  bool uidPlus = true;
+
+  /// The BODYSTRUCTURE it gives for a message, by its subject.
+  final structures = <String, String>{};
+
+  /// Folders it lists but refuses to open.
+  final refuseSelect = <String>{};
+
   /// Logins refused once this many connections are logged in (Gmail
   /// allows about 15 per account); null for no limit.
   int? maxLoggedIn;
@@ -179,6 +190,13 @@ final class FakeImap {
 
   /// Logins refused for [maxLoggedIn].
   int refused = 0;
+
+  /// Whether every login is refused for its password (it was changed or
+  /// revoked).
+  bool rejectPassword = false;
+
+  /// Logins refused for [rejectPassword].
+  int rejected = 0;
 
   /// Commands since [mark] whose name starts with [prefix].
   List<String> since(int mark, String prefix) => [
@@ -297,8 +315,8 @@ final class FakeImap {
   }
 
   String get _capabilities =>
-      'IMAP4rev1 AUTH=PLAIN SASL-IR LITERAL+ UIDPLUS MOVE SPECIAL-USE UNSELECT '
-      'LIST-EXTENDED${condstore ? ' CONDSTORE' : ''}'
+      'IMAP4rev1 AUTH=PLAIN SASL-IR LITERAL+ MOVE SPECIAL-USE UNSELECT '
+      'LIST-EXTENDED${uidPlus ? ' UIDPLUS' : ''}${condstore ? ' CONDSTORE' : ''}'
       '${gmail ? ' X-GM-EXT-1' : ''}${idle ? ' IDLE' : ''}'
       '${listStatus ? ' LIST-STATUS' : ''}';
 
@@ -356,6 +374,11 @@ final class FakeImap {
         case 'CAPABILITY':
           return '* CAPABILITY $_capabilities\r\n$tag OK done\r\n';
         case 'AUTHENTICATE' || 'LOGIN':
+          if (rejectPassword) {
+            rejected++;
+            return '$tag NO [AUTHENTICATIONFAILED] Invalid credentials '
+                '(Failure)\r\n';
+          }
           if (maxLoggedIn case final max? when loggedIn >= max) {
             refused++;
             return '$tag NO [ALERT] Too many simultaneous connections. '
@@ -385,6 +408,10 @@ final class FakeImap {
           if (folder == null) return '$tag NO [NONEXISTENT] no such folder\r\n';
           return '${_status(words[1], folder, line)}$tag OK done\r\n';
         case 'SELECT' || 'EXAMINE':
+          if (refuseSelect.contains(words[1])) {
+            selected = null;
+            return '$tag NO [NOPERM] Permission denied\r\n';
+          }
           final folder = selected = folders[words[1]];
           if (folder == null) return '$tag NO [NONEXISTENT] no such folder\r\n';
           return '* ${folder.messages.length} EXISTS\r\n'
@@ -437,7 +464,7 @@ final class FakeImap {
             m.modSeq = ++folder.highestModSeq;
           }
           return '$tag OK done\r\n';
-        case 'UID EXPUNGE':
+        case 'UID EXPUNGE' when uidPlus:
           final folder = selected!;
           final set = _set(words[2], folder);
           folder.messages.removeWhere(
@@ -485,7 +512,8 @@ final class FakeImap {
             w.replaceAll(RegExp('[()]'), ''),
       }..remove('');
       final added = folder.add(raw: message, flags: flags, messageId: '');
-      send('$tag OK [APPENDUID ${folder.uidValidity} ${added.uid}] done\r\n');
+      final code = '[APPENDUID ${folder.uidValidity} ${added.uid}] ';
+      send('$tag OK ${uidPlus ? code : ''}done\r\n');
     }
 
     socket.listen(
@@ -606,9 +634,16 @@ final class FakeImap {
         case 'SINCE':
           final since = _parseDate(keys[i++]);
           return !filterDates || !m.date.isBefore(since);
+        case 'BEFORE':
+          final before = _parseDate(keys[i++]);
+          return !filterDates || m.date.isBefore(before);
+        case 'UNSEEN':
+          return !m.flags.contains(r'\Seen');
         case 'CHARSET' || 'MODSEQ':
           i++;
           return true;
+        case 'UNDELETED':
+          return !m.flags.contains(r'\Deleted');
         case 'FLAGGED':
           return m.flags.contains(r'\Flagged');
         case 'HEADER':
@@ -664,6 +699,15 @@ final class FakeImap {
           ? inFolder(term.substring(3))
           : term == 'is:starred'
           ? m.flags.contains(r'\Flagged')
+          : term == 'is:unread'
+          ? !m.flags.contains(r'\Seen')
+          : term.startsWith('from:')
+          ? _header(m, 'from')!.toLowerCase().contains(term.substring(5))
+          : term.startsWith('after:')
+          ? m.date.millisecondsSinceEpoch ~/ 1000 >=
+                int.parse(term.substring(6))
+          : term.startsWith('before:')
+          ? m.date.millisecondsSinceEpoch ~/ 1000 < int.parse(term.substring(7))
           : text.contains(term);
       if (hit == negated) return false;
     }
@@ -714,7 +758,10 @@ final class FakeImap {
     }
     // The text alone: the structure, the header and parts by section.
     final text = FakeMime.textItems(m.raw, line);
-    if (text.structure case final structure?) items.add(structure);
+    if (text.structure case final structure?) {
+      final own = structures[_header(m, 'subject')];
+      items.add(own == null ? structure : 'BODYSTRUCTURE $own');
+    }
     body += text.literals;
     final fields = RegExp(
       r'BODY\.PEEK\[HEADER\.FIELDS \(([^)]*)\)\]',

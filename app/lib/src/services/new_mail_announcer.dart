@@ -14,7 +14,9 @@ import 'mail_notifier.dart';
 /// While the app runs: after each sync, claims new mail and announces it,
 /// unless the user is looking at the app (then the list shows it); posts
 /// reminders of bills and trials when it is time; and announces snoozed
-/// mail that came back ([backFromSnooze]). Also keeps the "Latest code"
+/// mail that came back ([backFromSnooze]). Takes down notifications of
+/// mail since read, moved or deleted, here or elsewhere, as each sync
+/// starts (every change here asks for one) and ends. Also keeps the "Latest code"
 /// tile's value up to date ([LatestCode]): a new code, or one deleted
 /// here (a sync follows every change).
 final class NewMailAnnouncer {
@@ -35,6 +37,9 @@ final class NewMailAnnouncer {
     if (event is AccountSynced || event is AccountSyncFailed) {
       unawaited(_latestCode.update());
     }
+    if (_notifier case final notifier?) {
+      unawaited(notifier.withdrawHandled(_services.store, event.accountId));
+    }
     if (event is! AccountSynced) return;
     // Always claimed, so mail seen here is not announced later by the
     // background job.
@@ -44,9 +49,9 @@ final class NewMailAnnouncer {
     unawaited(notifier.remind(_services.store));
     // Follow-ups held back overnight go out in the morning.
     followUpsBack();
-    // A message scheduled with "Send later" that failed: a quiet note,
-    // also while the app is in front (the Outbox shows it too).
-    if (_services.settings.notifications) {
+    // A message that could not be sent: a quiet note while the app is
+    // away. In front, the mail screen tells the user itself.
+    if (_services.settings.notifications && !inFront) {
       unawaited(notifier.announceFailedSends(_services.store));
     }
     if (mail.isEmpty) return;
@@ -56,9 +61,24 @@ final class NewMailAnnouncer {
     }
     final account = _services.store.accounts.byId(event.accountId);
     if (account != null) {
-      unawaited(notifier.announce(_services.store, account, mail));
+      unawaited(
+        notifier.announce(
+          _services.store,
+          account,
+          mail,
+          loadText: _services.worker.loadText,
+        ),
+      );
     }
   }
+
+  /// Whether the user has the app in front: the mail screen then tells
+  /// them what failed to send, not a notification. Unknown counts as in
+  /// front (as before the first lifecycle change).
+  static bool get inFront => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+    _ => false,
+  };
 
   /// Announces snoozed mail that came back, by the same rules as new
   /// mail: not while the user is looking at the app (the list shows it on
@@ -70,7 +90,13 @@ final class NewMailAnnouncer {
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       return;
     }
-    unawaited(notifier.announceBackFromSnooze(_services.store, back));
+    unawaited(
+      notifier.announceBackFromSnooze(
+        _services.store,
+        back,
+        loadText: _services.worker.loadText,
+      ),
+    );
   }
 
   /// Announces sent mail back with "No reply yet" (see

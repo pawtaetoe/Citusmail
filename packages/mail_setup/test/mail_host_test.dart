@@ -141,6 +141,28 @@ void main() {
       expect(KnownProvider.forImapHost(s.imap.host)?.needsAppPassword, isTrue);
     });
 
+    test(
+      'a Google Workspace domain is found before Mozilla is asked',
+      () async {
+        var asked = false;
+        final result =
+            await AccountDiscovery(
+              fetcher: _Files(),
+              srv: _Dns(const [
+                MxRecord(1, 'aspmx.l.google.com.'),
+                MxRecord(5, 'alt1.aspmx.l.google.com.'),
+              ]),
+              prober: _NoServers(),
+            ).discover(
+              'ana@company.example',
+              askMozillaConsent: (_) async => asked = true,
+            );
+        expect(result.host, MailHost.google);
+        expect(KnownProvider.gmail.serves(result.settings!), isTrue);
+        expect(asked, isFalse, reason: 'nothing to ask Mozilla for');
+      },
+    );
+
     test('a Microsoft 365 domain gets no settings: it signs in', () async {
       final result = await AccountDiscovery(
         fetcher: _Files(),

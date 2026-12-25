@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:mail_view/mail_view.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../app/app.dart' show appName;
+
 /// Where a file was saved: [path] is what to tell the user.
 final class SavedFile {
   const SavedFile(this.path);
@@ -33,7 +35,7 @@ abstract final class AttachmentSaver {
       await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
 
   /// The folder on Android, as the Files app names it.
-  static const androidFolder = 'Download/Citusmail';
+  static const androidFolder = 'Download/$appName';
 
   /// Writes [attachment] and returns where. Never overwrites a file.
   static Future<SavedFile> save(AttachmentView attachment) =>

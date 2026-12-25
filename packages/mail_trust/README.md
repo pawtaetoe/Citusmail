@@ -25,6 +25,11 @@ links and attachments.
 | Hidden recipient list (`To: undisclosed-recipients:;`, or only Bcc) | caution |
 | A link opens a free form service (Google Forms, Microsoft Forms, Typeform...) | caution, also on the link |
 
+A government agency may name any company: the two checks on names are
+skipped when the sender is under a government registry (`Domains.isGovernment`:
+`.gov`, `.gov.sg`, `.gouv.fr`...) and the user's own server confirmed that same
+domain (DMARC or an aligned DKIM signature). Every other check still runs.
+
 The last four catch scams from real, verified addresses (often a hijacked
 account), which pass every sender check.
 

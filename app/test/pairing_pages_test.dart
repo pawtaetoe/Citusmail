@@ -80,6 +80,29 @@ void main() {
     expect(decodeQrFrame(blank), isNull);
   });
 
+  testWidgets('computer: a failed start is said plainly', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReceiveAccountsPage(
+          services: computer.services,
+          importer: fakeImport,
+          startHost: (receive) async => throw const SocketException(
+            'Failed to create server socket (OS Error: errno = 98)',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Couldn\'t open a connection on this network. Check your network '
+        'connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('errno'), findsNothing);
+  });
+
   testWidgets('computer: QR code, check code once connected, results', (
     tester,
   ) async {

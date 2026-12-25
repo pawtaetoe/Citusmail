@@ -27,6 +27,14 @@ final class OAuthBrowser {
   static const _channel = MethodChannel('citusmail/oauth');
   static Completer<Uri>? _waiting;
 
+  static const _cancelled = OAuthException(
+    OAuthProblem.cancelled,
+    'sign-in was cancelled',
+  );
+
+  /// Completes when the user cancels the running sign-in.
+  Completer<void>? _cancel;
+
   /// Called once at start-up on Android: answers arrive as app links.
   static void listenForAndroidAnswers() {
     _channel.setMethodCallHandler((call) async {
@@ -42,6 +50,7 @@ final class OAuthBrowser {
   /// Signs in with [provider] for [email]; returns the tokens. Throws
   /// [OAuthException] (cancelled, refused, network) or [TimeoutException].
   Future<OAuthTokens> signIn(OAuthProvider provider, String email) async {
+    final cancel = _cancel = Completer<void>();
     final AuthorizationRequest request;
     final Uri answer;
     if (Platform.isAndroid && provider.appLinkRedirect) {
@@ -51,10 +60,17 @@ final class OAuthBrowser {
         loginHint: email,
       );
       final waiting = _waiting = Completer<Uri>();
+      unawaited(
+        cancel.future.then((_) {
+          if (!waiting.isCompleted) waiting.completeError(_cancelled);
+        }),
+      );
       await _open(request.url);
       answer = await waiting.future.timeout(timeout);
     } else {
       final receiver = await LoopbackReceiver.start(timeout: timeout);
+      // Closing the listener ends the wait as cancelled.
+      unawaited(cancel.future.then((_) => receiver.close()));
       try {
         request = AuthorizationRequest.start(
           provider,
@@ -64,6 +80,8 @@ final class OAuthBrowser {
         final pending = receiver.answer(
           (uri) => uri.queryParameters['state'] == request.state,
         );
+        // Not left uncaught if the browser fails to open.
+        pending.ignore();
         await _open(request.url);
         answer = await pending;
       } finally {
@@ -71,6 +89,13 @@ final class OAuthBrowser {
       }
     }
     return _tokens.exchange(request, request.codeFrom(answer));
+  }
+
+  /// Stops waiting for the browser: the running [signIn] throws
+  /// [OAuthException] (cancelled) and its listener closes.
+  void cancel() {
+    final cancel = _cancel;
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
   }
 
   static Future<void> _open(Uri url) async {

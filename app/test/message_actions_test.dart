@@ -337,6 +337,17 @@ void main() {
       );
     });
 
+    test('a refused folder is worded without the server\'s text', () {
+      expect(
+        FolderController.notCreated(
+          const SyncWorkerException(
+            SyncFailure(SyncFailureKind.server, 'NO [CANNOT] mailbox x1'),
+          ),
+        ),
+        'The server didn\'t create the folder. Try again.',
+      );
+    });
+
     test('creating a folder offline says so', () async {
       expect(
         await folders.createFolder(c.accountId, 'Receipts'),

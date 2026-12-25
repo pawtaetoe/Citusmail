@@ -254,6 +254,17 @@ final class CitusButton extends StatelessWidget {
       style = style.copyWith(shape: WidgetStatePropertyAll(shape));
     }
     final enabled = onPressed != null && !loading;
+    if (loading) {
+      // Busy, not unavailable: keep the full colours so the label reads.
+      style = style.copyWith(
+        backgroundColor: WidgetStatePropertyAll(
+          style.backgroundColor?.resolve({}),
+        ),
+        foregroundColor: WidgetStatePropertyAll(
+          style.foregroundColor?.resolve({}),
+        ),
+      );
+    }
     final iconSize = tokens.iconSize(size);
     final Widget? lead = loading
         ? SizedBox.square(
@@ -267,7 +278,7 @@ final class CitusButton extends StatelessWidget {
         ? null
         : Icon(icon);
     final Widget content = _iconOnly
-        ? lead!
+        ? Semantics(label: tooltip, child: lead)
         : Row(
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,

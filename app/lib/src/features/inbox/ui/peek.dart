@@ -10,11 +10,10 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 import '../state/mail_controller.dart';
-import '../state/message_reads.dart';
 import 'mail_shell.dart';
 
 /// A look at an email without opening it: who, what, when and its first
@@ -66,7 +65,7 @@ abstract final class Peek {
             child: Material(
               elevation: 8,
               color: Theme.of(context).colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(CitusmailTheme.radiusCard),
+              borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
               clipBehavior: Clip.antiAlias,
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -162,11 +161,8 @@ final class _PeekCardState extends State<PeekCard> {
 
   MailController get _c => widget.controller;
 
-  MailStore get _store => _c.services.store;
-
   /// The message as stored now (pinned or read since the list was built).
-  StoredMessage get _m =>
-      _store.messages.byId(widget.message.id) ?? widget.message;
+  StoredMessage get _m => _c.messageById(widget.message.id) ?? widget.message;
 
   @override
   void initState() {
@@ -176,14 +172,14 @@ final class _PeekCardState extends State<PeekCard> {
 
   Future<void> _load() async {
     try {
-      if (!MessageReads.downloaded(_store, _m.id)) {
+      if (!_c.isDownloaded(_m.id)) {
         // Its text alone, with BODY.PEEK: it stays unread on the server
         // and no attachment is downloaded.
         await _c.services.worker.loadText(_m.id);
       }
       if (!mounted) return;
       // The same text the pages read, kept per message.
-      final [text] = await plainTextReads.read(_store, [_m]);
+      final text = await _c.plainTextOf(_m);
       if (!mounted) return;
       setState(() => _text = Peek.excerpt(text));
     } on Object {
@@ -342,7 +338,7 @@ final class _Action extends StatelessWidget {
         excludeSemantics: true,
         onTap: onPressed,
         child: InkWell(
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),

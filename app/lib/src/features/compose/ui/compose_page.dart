@@ -2,40 +2,54 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/services.dart';
 import 'package:mail_ai/mail_ai.dart';
 import 'package:mail_compose/mail_compose.dart';
-import 'package:mail_store/mail_store.dart' show AccountId, SignOff;
+import 'package:mail_store/mail_store.dart' show Account, AccountId, SignOff;
 
 import '../../../core/state/validation.dart';
 import '../../../core/text/mail_text.dart';
+import '../../../core/text/problem_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/theme/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ai_confirm_dialog.dart';
 import '../../inbox/ui/mail_shell.dart';
 import '../../organise/ui/follow_up_sheet.dart';
 import '../state/compose_controller.dart';
 import '../state/compose_fields.dart';
+import '../state/send_warnings.dart';
 import '../state/writing_hints.dart';
 import 'recipient_field.dart';
+import 'send_button.dart';
 import 'send_later_sheet.dart';
+import 'sign_off_block.dart';
 import 'sign_offs_page.dart';
 import 'writing_hint_line.dart';
 import 'writing_sheet.dart';
 
 /// The compose window. Closing it keeps the draft (in the Drafts folder);
-/// it returns a [ComposeResult] to whoever opened it.
+/// it returns a [ComposeResult] to whoever opened it. Ctrl+Enter (Cmd+Enter
+/// on a Mac) sends as the Send button does; Esc closes as Close does,
+/// once open suggestions or menus have taken their own Esc.
 final class ComposePage extends StatefulWidget {
   const ComposePage({
     super.key,
     required this.controller,
+    this.onSignIn,
     this.pickFiles = _openFiles,
   });
 
   final ComposeController controller;
+
+  /// Asks for the sign-in of an account that waits for it, over this
+  /// window; without it, the problem has no button.
+  final Future<void> Function(Account account)? onSignIn;
 
   /// Asks the user for files to attach (tests replace it).
   final Future<List<XFile>> Function() pickFiles;
@@ -59,37 +73,143 @@ final class _ComposePageState extends State<ComposePage> {
     text: widget.controller.draft.quote,
   );
   final _bodyFocus = FocusNode();
+  final _scroll = ScrollController();
   final _signOffMenu = MenuController();
 
   ComposeController get _c => widget.controller;
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    // The app hidden, paused or about to end: the last edits are saved now.
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed) _c.flush();
+      },
+    );
     // Replies start above the quote.
     _body.selection = const TextSelection.collapsed(offset: 0);
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _c.flush();
     _subject.dispose();
     _body.dispose();
     _quote.dispose();
     _bodyFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   void _close() => Navigator.of(context).pop(_c.close());
 
-  void _send() {
+  /// Keys act only while this window is on top: not under a dialog, and
+  /// not again while it closes.
+  void _fromKeys(VoidCallback action) {
+    if (ModalRoute.isCurrentOf(context) ?? true) action();
+  }
+
+  static const _sendKeys = [
+    SingleActivator(
+      LogicalKeyboardKey.enter,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.enter,
+      meta: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.numpadEnter,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(
+      LogicalKeyboardKey.numpadEnter,
+      meta: true,
+      includeRepeats: false,
+    ),
+  ];
+
+  Future<void> _send() async {
+    if (!_c.readyToSend()) {
+      _showProblems();
+      return;
+    }
+    if (!await _confirmWarnings() || !mounted) return;
     final result = _c.send();
     if (result != null) Navigator.of(context).pop(result);
+  }
+
+  /// "Sign in" beside the problem that the account isn't signed in here.
+  Future<void> _signIn() async {
+    final account = _c.account;
+    if (account == null) return;
+    await widget.onSignIn?.call(account);
+    if (mounted) _c.recheckSignIn();
+  }
+
+  final _problemBox = GlobalKey();
+
+  /// What stops the message is in the header, which may be scrolled away:
+  /// it comes back into view, from the top as far as it fits (with large
+  /// text on a small phone, what is above it fills the screen).
+  void _showProblems() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final box = _problemBox.currentContext?.findRenderObject();
+    if (!mounted || !_scroll.hasClients || box == null) return;
+    final to = RenderAbstractViewport.of(box)
+        .getOffsetToReveal(box, 1)
+        .offset
+        .clamp(0.0, _scroll.position.maxScrollExtent);
+    if (_scroll.offset == to) return;
+    if (CitusMotion.reduced(context)) {
+      _scroll.jumpTo(to);
+    } else {
+      _scroll.animateTo(
+        to,
+        duration: CitusMotion.medium,
+        curve: CitusMotion.standard,
+      );
+    }
+  });
+
+  /// Asks once about likely slips; true to send (also when there are none).
+  Future<bool> _confirmWarnings() async {
+    final warnings = _c.sendWarnings;
+    if (warnings.isEmpty) return true;
+    return confirmDialog(
+      context,
+      title: warnings.length == 1
+          ? switch (warnings.single) {
+              SendWarning.noSubject => 'Send without a subject?',
+              SendWarning.noAttachment => 'Send without an attachment?',
+            }
+          : 'Send this message?',
+      message: [
+        for (final w in warnings)
+          switch (w) {
+            SendWarning.noSubject => 'It has no subject.',
+            SendWarning.noAttachment =>
+              'It mentions an attachment, but nothing is attached.',
+          },
+      ].join('\n'),
+      confirm: 'Send anyway',
+    );
   }
 
   /// "Send later": choose a time, then it waits in the Outbox. From the
   /// late-hour hint, 8:00 in the morning their time comes first.
   Future<void> _sendLater([LocalTimeHint? hint]) async {
-    if (!_c.readyToSend()) return;
+    if (!_c.readyToSend()) {
+      _showProblems();
+      return;
+    }
+    if (!await _confirmWarnings() || !mounted) return;
     final at = await SendLaterSheet.pick(
       context,
       suggested: hint == null
@@ -132,9 +252,9 @@ final class _ComposePageState extends State<ComposePage> {
 
   void _pickSignOff(Object picked) => switch (picked) {
     final SignOff s => _c.chooseSignOff(s),
-    _SignOffAction.none => _c.chooseSignOff(null),
-    _SignOffAction.write => _writeSignOff(),
-    _SignOffAction.manage => _manageSignOffs(),
+    SignOffAction.none => _c.chooseSignOff(null),
+    SignOffAction.write => _writeSignOff(),
+    SignOffAction.manage => _manageSignOffs(),
     _ => null,
   };
 
@@ -199,28 +319,34 @@ final class _ComposePageState extends State<ComposePage> {
     final refused = <String>[];
     var total = _c.draft.attachmentBytes;
     for (final file in files) {
-      // The size first: a file too large to send is never read.
-      switch (ComposeFields.attachment(
-        file.name,
-        await file.length(),
-        alreadyAttached: total,
-      )) {
-        case Invalid(:final reason):
-          refused.add(reason);
-        case Valid(value: final name):
-          final bytes = await file.readAsBytes();
-          total += bytes.length;
-          added.add(
-            DraftAttachment(
-              fileName: name,
-              mimeType: _mimeType(name),
-              bytes: bytes,
-            ),
-          );
+      // Removed, not allowed, or a cloud file that won't download.
+      try {
+        // The size first: a file too large to send is never read.
+        switch (ComposeFields.attachment(
+          file.name,
+          await file.length(),
+          alreadyAttached: total,
+        )) {
+          case Invalid(:final reason):
+            refused.add(reason);
+          case Valid(value: final name):
+            final bytes = await file.readAsBytes();
+            total += bytes.length;
+            added.add(
+              DraftAttachment(
+                fileName: name,
+                mimeType: _mimeType(name),
+                bytes: bytes,
+              ),
+            );
+        }
+      } on Exception catch (error) {
+        refused.add(problemText('Couldn\'t read ${file.name}.', error));
       }
     }
     if (!mounted) return;
     setState(() => _attachProblem = refused.isEmpty ? null : refused.join(' '));
+    if (refused.isNotEmpty) _showProblems();
     if (added.isNotEmpty) _c.addAttachments(added);
   }
 
@@ -253,7 +379,7 @@ final class _ComposePageState extends State<ComposePage> {
         'application/octet-stream';
   }
 
-  static String _problem(ComposeProblem problem) => switch (problem) {
+  String _problem(ComposeProblem problem) => switch (problem) {
     ComposeProblem.noRecipients => 'Add at least one recipient.',
     ComposeProblem.invalidRecipient =>
       'Check the addresses: one of them isn\'t an email address.',
@@ -261,10 +387,33 @@ final class _ComposePageState extends State<ComposePage> {
       'The attachments are too large to send (at most '
           '${MailText.size(OutgoingMessages.defaultMaxAttachmentBytes)}).',
     ComposeProblem.accountMissing => 'Choose the account to send from.',
+    ComposeProblem.accountNeedsSignIn =>
+      'Sign in to ${_c.account?.email} on this device before sending from '
+          'it.',
   };
 
+  // Esc reaches the window only once suggestions, menus and the text
+  // toolbar inside have let it pass.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      DismissIntent: CallbackAction<DismissIntent>(
+        onInvoke: (_) {
+          _fromKeys(_close);
+          return null;
+        },
+      ),
+    },
+    child: CallbackShortcuts(
+      bindings: {
+        for (final keys in _sendKeys)
+          keys: () => _fromKeys(() => unawaited(_send())),
+      },
+      child: _window(context),
+    ),
+  );
+
+  Widget _window(BuildContext context) {
     final theme = Theme.of(context);
     return PopScope(
       canPop: false,
@@ -386,7 +535,7 @@ final class _ComposePageState extends State<ComposePage> {
                       onPressed: _discard,
                     ),
                     SizedBox(width: phone ? 2 : 8),
-                    _SendButton(
+                    SendButton(
                       compact: compact,
                       size: size,
                       onSend: _send,
@@ -404,9 +553,10 @@ final class _ComposePageState extends State<ComposePage> {
                   ],
                 ),
               );
-              // On a wide window the fields stay a readable column in the
-              // middle; the toolbar keeps the full width.
-              final fields = Column(
+              // The header (From, To, Cc, Bcc, Subject, notices) scrolls
+              // with the text: many recipients, large text or the keyboard
+              // never squeeze the text out of sight.
+              final header = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (accounts.length > 1)
@@ -478,19 +628,39 @@ final class _ComposePageState extends State<ComposePage> {
                   const Divider(),
                   if (_c.problems.isNotEmpty || _attachProblem != null)
                     Container(
+                      key: _problemBox,
                       color: theme.colorScheme.errorContainer,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 10,
                       ),
-                      child: Text(
-                        [
-                          ..._c.problems.map(_problem),
-                          ?_attachProblem,
-                        ].join(' '),
-                        style: TextStyle(
-                          color: theme.colorScheme.onErrorContainer,
-                        ),
+                      // The button goes below the text when it doesn't
+                      // fit beside it.
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            [
+                              ..._c.problems.map(_problem),
+                              ?_attachProblem,
+                            ].join(' '),
+                            style: TextStyle(
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                          ),
+                          if (widget.onSignIn != null &&
+                              _c.problems.contains(
+                                ComposeProblem.accountNeedsSignIn,
+                              ))
+                            CitusButton(
+                              key: const ValueKey('compose-sign-in'),
+                              size: CitusSize.sm,
+                              onPressed: _signIn,
+                              child: const Text('Sign in'),
+                            ),
+                        ],
                       ),
                     ),
                   if (_c.canUndoWriting)
@@ -543,62 +713,67 @@ final class _ComposePageState extends State<ComposePage> {
                         ],
                       ),
                     ),
-                  Expanded(
-                    // What the user writes, then the sign-off, then the
-                    // quote of a reply; the space below focuses the text.
-                    child: CustomScrollView(
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          sliver: SliverList.list(
-                            children: [
-                              TextField(
-                                controller: _body,
-                                focusNode: _bodyFocus,
-                                autofocus: draft.to.isNotEmpty,
-                                onChanged: _c.setBody,
-                                minLines: 4,
-                                maxLines: null,
-                                keyboardType: TextInputType.multiline,
-                                textAlignVertical: TextAlignVertical.top,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  height: 1.45,
-                                ),
-                                decoration: CitusmailTheme.bareField(
-                                  hintText: 'Write your message',
-                                ),
-                              ),
-                              _SignOffBlock(
-                                menu: _signOffMenu,
-                                signOff: draft.signOff,
-                                signOffs: _c.signOffs,
-                                onSelected: _pickSignOff,
-                              ),
-                              if (_quote.text.isNotEmpty)
-                                TextField(
-                                  key: const ValueKey('compose-quote'),
-                                  controller: _quote,
-                                  onChanged: _c.setQuote,
-                                  maxLines: null,
-                                  keyboardType: TextInputType.multiline,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    height: 1.45,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  decoration: CitusmailTheme.bareField(),
-                                ),
-                            ],
+                ],
+              );
+              // On a wide window the fields stay a readable column in the
+              // middle; the toolbar keeps the full width. Below the header:
+              // what the user writes, then the sign-off, then the quote of
+              // a reply; the space below focuses the text.
+              final fields = CustomScrollView(
+                key: const ValueKey('compose-scroll'),
+                controller: _scroll,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.manual,
+                slivers: [
+                  SliverToBoxAdapter(child: header),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    sliver: SliverList.list(
+                      children: [
+                        TextField(
+                          controller: _body,
+                          focusNode: _bodyFocus,
+                          autofocus: draft.to.isNotEmpty,
+                          onChanged: _c.setBody,
+                          minLines: 4,
+                          maxLines: null,
+                          keyboardType: TextInputType.multiline,
+                          textAlignVertical: TextAlignVertical.top,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            height: 1.45,
+                          ),
+                          decoration: CitusmailTheme.bareField(
+                            hintText: 'Write your message',
                           ),
                         ),
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _bodyFocus.requestFocus,
-                            child: const SizedBox(height: 48),
-                          ),
+                        SignOffBlock(
+                          menu: _signOffMenu,
+                          signOff: draft.signOff,
+                          signOffs: _c.signOffs,
+                          onSelected: _pickSignOff,
                         ),
+                        if (_quote.text.isNotEmpty)
+                          TextField(
+                            key: const ValueKey('compose-quote'),
+                            controller: _quote,
+                            onChanged: _c.setQuote,
+                            maxLines: null,
+                            keyboardType: TextInputType.multiline,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              height: 1.45,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            decoration: CitusmailTheme.bareField(),
+                          ),
                       ],
+                    ),
+                  ),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _bodyFocus.requestFocus,
+                      child: const SizedBox(height: 48),
                     ),
                   ),
                 ],
@@ -631,98 +806,6 @@ final class _ComposePageState extends State<ComposePage> {
           ),
         ),
       ),
-    );
-  }
-}
-
-enum _SignOffAction { none, write, manage }
-
-/// The sign-off at the end of the message, marked as such: a select
-/// above it says which it is and offers the others, none, a new one, or
-/// managing the list (tapping the text opens it too).
-final class _SignOffBlock extends StatelessWidget {
-  const _SignOffBlock({
-    required this.menu,
-    required this.signOff,
-    required this.signOffs,
-    required this.onSelected,
-  });
-
-  final MenuController menu;
-  final SignOff? signOff;
-  final List<SignOff> signOffs;
-  final ValueChanged<Object> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = CitusTokens.of(context);
-    final current = signOff;
-    final label = switch (current) {
-      null => signOffs.isEmpty ? 'Add a sign-off' : 'No sign-off',
-      final s when !s.isSaved => 'Sign-off: this email only',
-      final s => 'Sign-off: ${s.name}',
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: CitusSpace.s),
-        CitusMenu(
-          controller: menu,
-          items: [
-            for (final s in signOffs)
-              CitusMenuItem(
-                checked: current?.id == s.id,
-                onSelected: () => onSelected(s),
-                child: Text(s.name),
-              ),
-            CitusMenuItem(
-              checked: current == null,
-              onSelected: () => onSelected(_SignOffAction.none),
-              child: const Text('None'),
-            ),
-            const CitusMenuSeparator(),
-            CitusMenuItem(
-              icon: AppIcons.add,
-              onSelected: () => onSelected(_SignOffAction.write),
-              child: const Text('Write a new sign-off…'),
-            ),
-            CitusMenuItem(
-              icon: AppIcons.settings,
-              onSelected: () => onSelected(_SignOffAction.manage),
-              child: const Text('Manage sign-offs…'),
-            ),
-          ],
-          builder: (context, controller) => CitusSelectTrigger(
-            buttonKey: const ValueKey('compose-sign-off'),
-            tooltip: 'Choose the sign-off (signature)',
-            icon: AppIcons.signOff,
-            size: CitusSize.sm,
-            label: label,
-            open: controller.isOpen,
-            onPressed: controller.toggleOpen,
-          ),
-        ),
-        if (current != null)
-          GestureDetector(
-            onTap: menu.open,
-            child: Container(
-              key: const ValueKey('compose-sign-off-text'),
-              margin: const EdgeInsets.only(top: CitusSpace.s, bottom: 4),
-              padding: const EdgeInsets.only(left: CitusSpace.m),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: tokens.border, width: 2),
-                ),
-              ),
-              child: Text(
-                current.block,
-                style: theme.textTheme.bodyLarge?.copyWith(height: 1.45),
-              ),
-            ),
-          ),
-        const SizedBox(height: CitusSpace.m),
-      ],
     );
   }
 }
@@ -780,74 +863,6 @@ final class _Toggle extends StatelessWidget {
               icon: selected ? selectedIcon : icon,
               onPressed: onPressed,
             ),
-    );
-  }
-}
-
-/// Send, with "Send later" attached on its right (a split button): the
-/// clock, or a long press on Send, offers the times.
-final class _SendButton extends StatelessWidget {
-  const _SendButton({
-    required this.onSend,
-    required this.onSendLater,
-    this.iconOnly = false,
-    this.compact = false,
-    this.size = CitusSize.md,
-  });
-
-  final VoidCallback onSend;
-  final VoidCallback onSendLater;
-  final bool iconOnly;
-  final bool compact;
-  final CitusSize size;
-
-  @override
-  Widget build(BuildContext context) {
-    const radius = Radius.circular(CitusTokens.radiusControl);
-    const left = RoundedRectangleBorder(
-      borderRadius: BorderRadius.horizontal(left: radius),
-    );
-    // One control: both halves give a little under the finger.
-    return PressScale(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (iconOnly)
-            CitusButton.icon(
-              tooltip: 'Send',
-              icon: AppIcons.send,
-              variant: CitusButtonVariant.primary,
-              compact: compact,
-              size: size,
-              shape: left,
-              onPressed: onSend,
-              onLongPress: onSendLater,
-            )
-          else
-            CitusButton(
-              icon: AppIcons.send,
-              compact: compact,
-              size: size,
-              shape: left,
-              onPressed: onSend,
-              onLongPress: onSendLater,
-              child: const Text('Send'),
-            ),
-          const SizedBox(width: 2),
-          CitusButton.icon(
-            key: const ValueKey('send-later'),
-            tooltip: 'Send later',
-            icon: AppIcons.sendLater,
-            variant: CitusButtonVariant.primary,
-            compact: compact,
-            size: size,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.horizontal(right: radius),
-            ),
-            onPressed: onSendLater,
-          ),
-        ],
-      ),
     );
   }
 }

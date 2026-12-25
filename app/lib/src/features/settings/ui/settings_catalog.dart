@@ -322,6 +322,20 @@ abstract final class SettingsCatalog {
       words: ['new account', 'another address', 'sign in'],
     ),
     SettingEntry(
+      SettingId.outOfOffice,
+      'accounts',
+      'Out-of-office reply',
+      words: [
+        'vacation',
+        'holiday',
+        'away',
+        'auto reply',
+        'automatic reply',
+        'autoresponder',
+        'leave',
+      ],
+    ),
+    SettingEntry(
       SettingId.keepMail,
       'accounts',
       'Keep mail from',

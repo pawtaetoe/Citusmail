@@ -10,6 +10,7 @@ import 'package:mail_sync/mail_sync.dart';
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/offline_mail.dart';
 
@@ -37,6 +38,48 @@ final class OfflineMailSettings extends StatefulWidget {
     OfflineRange.all => 'All mail',
   };
 
+  /// What it is doing, as the tile's subtitle: off (and what stays),
+  /// waiting for the power or network, downloading, ready or failed.
+  static String state(
+    OfflineRange range,
+    OfflineActivity activity, {
+    OfflinePause? paused,
+    required bool android,
+    bool kept = false,
+  }) {
+    if (!range.on) {
+      return kept
+          ? 'Off. The text already downloaded stays until you free up space.'
+          : 'Off. Emails you haven\'t opened show only their preview '
+                'without a connection.';
+    }
+    return switch (activity) {
+      OfflineActivity.paused => switch (paused) {
+        OfflinePause.chargingOnWifi =>
+          'Paused until the phone is charging on Wi-Fi.',
+        OfflinePause.charging =>
+          android
+              ? 'Paused until the phone is charging.'
+              : 'Paused while on battery. Starts again when plugged in.',
+        OfflinePause.wifi => 'Paused on mobile data. Waits for Wi-Fi.',
+        OfflinePause.batterySaver => 'Paused while battery saver is on.',
+        OfflinePause.batteryLow => 'Paused while the battery is low.',
+        null => 'Paused.',
+      },
+      OfflineActivity.downloading =>
+        'Downloading the text of your mail. Never attachments.',
+      OfflineActivity.done =>
+        range == OfflineRange.all
+            ? 'Ready: all your mail opens in full without a connection.'
+            : 'Ready: mail from the ${label(range).toLowerCase()} opens in '
+                  'full without a connection.',
+      OfflineActivity.failed =>
+        'Couldn\'t reach your mail server. Tries again after the next sync.',
+      OfflineActivity.idle =>
+        'Read recent mail in full without a connection. Never attachments.',
+    };
+  }
+
   /// What it does, in full ("Learn more").
   static const explanation =
       'Downloads the text of your emails in the Inbox, Archive and Sent, '
@@ -46,7 +89,8 @@ final class OfflineMailSettings extends StatefulWidget {
       'kept encrypted on this device. On a phone it runs only on Wi-Fi '
       'while charging; on a computer, not on battery. Free up space '
       'removes the downloaded text, except for emails you opened in the '
-      'last 30 days.';
+      'last 30 days. A shorter range removes the downloaded text of the '
+      'older emails the same way; the emails stay, with their previews.';
 
   @override
   State<OfflineMailSettings> createState() => _OfflineMailSettingsState();
@@ -63,6 +107,8 @@ final class _OfflineMailSettingsState extends State<OfflineMailSettings> {
     super.initState();
     _offline.addListener(_changed);
     unawaited(_readSpace());
+    // Paused shows at once, not only after the next run.
+    unawaited(_offline.check());
   }
 
   @override
@@ -94,19 +140,13 @@ final class _OfflineMailSettingsState extends State<OfflineMailSettings> {
       final removed = await _offline.freeUpSpace();
       await _readSpace();
       final freed = before - (_space?.bytes ?? before);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            removed == 0
-                ? 'Nothing to free: you opened all of it in the last 30 days'
-                : 'Freed ${MailText.size(freed < 0 ? 0 : freed)}',
-          ),
-        ),
+      messenger.showNotice(
+        removed == 0
+            ? 'Nothing to free: you opened all of it in the last 30 days'
+            : 'Freed ${MailText.size(freed < 0 ? 0 : freed)}',
       );
     } on Object {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Couldn\'t free up space. Try again.')),
-      );
+      messenger.showNotice('Couldn\'t free up space. Try again.');
     } finally {
       if (mounted) setState(() => _freeing = false);
     }
@@ -124,10 +164,13 @@ final class _OfflineMailSettingsState extends State<OfflineMailSettings> {
           leading: const Icon(AppIcons.availableOffline),
           title: const Text('Available offline'),
           subtitle: widget.explained(
-            range.on
-                ? 'Read recent mail in full without a connection. '
-                      'Never attachments.'
-                : 'Off: emails show their preview until opened online.',
+            OfflineMailSettings.state(
+              range,
+              _offline.activity,
+              paused: _offline.paused,
+              android: _offline.android,
+              kept: (space?.count ?? 0) > 0,
+            ),
             OfflineMailSettings.explanation,
           ),
           trailing: CitusSelect<OfflineRange>(

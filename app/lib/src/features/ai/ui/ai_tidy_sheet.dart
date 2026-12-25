@@ -8,8 +8,8 @@ import 'package:mail_store/mail_store.dart';
 import '../../../app/app.dart' show appName;
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/motion.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -113,11 +113,10 @@ abstract final class AiTidySheet {
           ? 'The first ${TidyCandidates.cap} of the emails you selected'
           : (n == 1 ? 'The email you selected' : 'The $n emails you selected');
     }
-    final store = controller.services.store;
     final where = switch (controller.location.value) {
       InboxLocation() => 'Inbox',
       SectionLocation(:final section) => MailText.section(section),
-      FolderLocation(:final mailboxId) => switch (store.mailboxes.byId(
+      FolderLocation(:final mailboxId) => switch (controller.mailboxById(
         mailboxId,
       )) {
         final box? => MailText.folder(box),
@@ -126,7 +125,9 @@ abstract final class AiTidySheet {
       PinsLocation() => 'Pins',
       SearchLocation() => 'these search results',
       SnoozedLocation() => 'Snoozed',
-      OutboxLocation() || FollowUpsLocation() => 'this list',
+      OutboxLocation() ||
+      FollowUpsLocation() ||
+      DeviceDraftsLocation() => 'this list',
     };
     return c.trimmed
         ? 'The ${TidyCandidates.cap} newest emails in $where'
@@ -390,11 +391,14 @@ final class _TidyPanelState extends State<_TidyPanel> {
     final ticked = _ticked[i];
     final all = ticked.length == step.messages.length;
     final open = _open.contains(i);
+    final label = AiTidySheet.label(context, step, ticked.length);
     return [
       ListTile(
         contentPadding: const EdgeInsets.only(left: 12, right: 8),
         leading: Checkbox(
           key: ValueKey('tidy-step-$i'),
+          // The tile's tap opens the step, so the box says what it ticks.
+          semanticLabel: 'Include $label',
           tristate: true,
           value: all ? true : (ticked.isEmpty ? false : null),
           onChanged: (_) => setState(() {
@@ -409,12 +413,7 @@ final class _TidyPanelState extends State<_TidyPanel> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
             const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                AiTidySheet.label(context, step, ticked.length),
-                key: ValueKey('tidy-label-$i'),
-              ),
-            ),
+            Expanded(child: Text(label, key: ValueKey('tidy-label-$i'))),
           ],
         ),
         trailing: Icon(open ? AppIcons.expand : AppIcons.chevron),

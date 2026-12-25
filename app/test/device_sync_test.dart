@@ -7,6 +7,7 @@ import 'package:citusmail/src/services/secret_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_appsync/mail_appsync.dart';
+import 'package:mail_sync/mail_sync.dart';
 
 import 'support/test_app.dart';
 
@@ -98,6 +99,23 @@ void main() {
       tester,
       () => find.text('Your sync code').evaluate().isNotEmpty,
     );
+  });
+
+  testWidgets('waiting for an account not here says so, and another can be '
+      'chosen', (tester) async {
+    AppDataSync.awaitAccount(app.store, 'bob@outlook.example');
+    await tester.runAsync(() => app.services.deviceSync.start());
+    await show(tester);
+    expect(
+      find.text('Starts once you sign in to bob@outlook.example here.'),
+      findsOneWidget,
+    );
+    expect(find.text('Stored in'), findsOneWidget);
+    await tester.tap(find.text('Turn off on this device'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Turn off'));
+    await until(tester, () => find.text('Turn on').evaluate().isNotEmpty);
+    expect(AppDataSync.awaitedIn(app.store), isNull);
   });
 
   testWidgets('turning off works offline and removes the code', (tester) async {

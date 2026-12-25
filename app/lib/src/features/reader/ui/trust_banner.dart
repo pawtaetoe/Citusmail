@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:mail_trust/mail_trust.dart';
 
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/theme/theme_extensions.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 
 /// Colours and icons for warnings: red for danger, amber for caution.
 final class TrustStyle {
@@ -14,7 +15,7 @@ final class TrustStyle {
 
   factory TrustStyle.of(BuildContext context, TrustLevel level) {
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
+    final status = StatusColors.of(context);
     return switch (level) {
       TrustLevel.danger => TrustStyle._(
         theme.colorScheme.errorContainer,
@@ -22,8 +23,8 @@ final class TrustStyle {
         AppIcons.untrusted,
       ),
       TrustLevel.caution || TrustLevel.ok => TrustStyle._(
-        dark ? const Color(0xFF3D2E0A) : const Color(0xFFFFF1CC),
-        dark ? const Color(0xFFFFDFA0) : const Color(0xFF5C3B00),
+        status.warning,
+        status.onWarning,
         AppIcons.warning,
       ),
     };
@@ -56,7 +57,7 @@ final class TrustBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
           color: style.background,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
         ),
         child: DefaultTextStyle.merge(
           style: TextStyle(color: style.foreground),
@@ -125,7 +126,7 @@ final class TrustReasons extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: style.background,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -46,6 +46,7 @@ final class DefaultMailConnector implements MailConnector {
 
   @override
   Future<ImapClient> imap(Account account) async {
+    _signedIn(account);
     final client = await ImapClient.connect(
       _endpointFor(account.imap),
       tls: tls,
@@ -67,6 +68,7 @@ final class DefaultMailConnector implements MailConnector {
 
   @override
   Future<ManageSieveClient> sieve(Account account) async {
+    _signedIn(account);
     final client = await ManageSieveClient.connect(
       _endpointFor(
         ServerSettings(
@@ -93,6 +95,7 @@ final class DefaultMailConnector implements MailConnector {
 
   @override
   Future<SmtpClient> smtp(Account account) async {
+    _signedIn(account);
     final client = await SmtpClient.connect(
       _endpointFor(account.smtp),
       tls: tls,
@@ -108,6 +111,14 @@ final class DefaultMailConnector implements MailConnector {
     } on Object {
       await client.close();
       rethrow;
+    }
+  }
+
+  /// An account that came from another device has no secret here yet:
+  /// refused before any connection, as a sign-in the user must give.
+  static void _signedIn(Account account) {
+    if (account.needsSignIn) {
+      throw ImapAuthenticationException('sign in on this device first');
     }
   }
 }

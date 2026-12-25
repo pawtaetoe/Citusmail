@@ -142,6 +142,108 @@ void main() {
     });
   });
 
+  group('typed punctuation and filters', () {
+    test('on Gmail, go to its search; what it finds is filtered', () async {
+      await start(gmail: true);
+      server.folders['[Gmail]/All Mail'] = FakeFolder(specialUse: 'All');
+      folder('[Gmail]/All Mail')
+        ..add(subject: 'Your redemption booking', date: daysAgo(250))
+        ..add(
+          subject: 'Read redemption booking',
+          date: daysAgo(260),
+          flags: {r'\Seen'},
+        )
+        ..add(
+          subject: 'Redemption booking from Bob',
+          from: 'bob@x.example',
+          date: daysAgo(270),
+        );
+      await engine.syncAccount(account.id);
+
+      final mark = server.commands.length;
+      final after = daysAgo(300);
+      final found = await engine.searchServer(
+        account.id,
+        '"redemption booking"?',
+        filters: SearchFilters(from: 'ana', unread: true, after: after),
+      );
+      expect(subjects(found), ['Your redemption booking']);
+      final seconds = after.millisecondsSinceEpoch ~/ 1000;
+      const phrase = r'\"redemption booking\"';
+      expect(server.since(mark, 'UID SEARCH'), [
+        'UID SEARCH X-GM-RAW "$phrase from:ana is:unread after:$seconds"',
+      ]);
+      expect(
+        await engine.searchServer(
+          account.id,
+          '',
+          filters: SearchFilters(before: daysAgo(300)),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('elsewhere, go to the server where it has them; the rest is '
+        'applied to what it finds', () async {
+      await start(gmail: false);
+      server.folders['Archive'] = FakeFolder(specialUse: 'Archive');
+      folder('Archive')
+        ..add(subject: 'Invoice old', from: 'bob@x.example', date: daysAgo(400))
+        ..add(
+          subject: 'Invoice read',
+          from: 'bob@x.example',
+          date: daysAgo(390),
+          flags: {r'\Seen'},
+        )
+        ..add(subject: 'Invoice other', date: daysAgo(380));
+      await engine.syncAccount(account.id);
+
+      var mark = server.commands.length;
+      expect(
+        subjects(
+          await engine.searchServer(
+            account.id,
+            'invoice?',
+            filters: SearchFilters(from: 'bob', unread: true),
+          ),
+        ),
+        ['Invoice old'],
+      );
+      expect(server.since(mark, 'UID SEARCH'), [
+        'UID SEARCH TEXT "invoice" FROM "bob" UNSEEN',
+        'UID SEARCH TEXT "invoice" FROM "bob" UNSEEN',
+      ]);
+
+      mark = server.commands.length;
+      final dated = await engine.searchServer(
+        account.id,
+        '',
+        filters: SearchFilters(after: daysAgo(395), before: daysAgo(385)),
+      );
+      expect(subjects(dated), ['Invoice read']);
+      expect(
+        server.since(mark, 'UID SEARCH'),
+        everyElement(matches(r'^UID SEARCH SINCE \S+ BEFORE \S+$')),
+      );
+
+      mark = server.commands.length;
+      expect(
+        await engine.searchServer(
+          account.id,
+          '',
+          filters: SearchFilters(hasAttachment: true),
+        ),
+        isEmpty,
+        reason: 'no message has an attachment',
+      );
+      expect(server.since(mark, 'UID SEARCH'), everyElement('UID SEARCH ALL'));
+
+      mark = server.commands.length;
+      expect(await engine.searchServer(account.id, '"?"'), isEmpty);
+      expect(server.since(mark, 'UID SEARCH'), isEmpty);
+    });
+  });
+
   group('elsewhere', () {
     setUp(() async {
       await start(gmail: false);

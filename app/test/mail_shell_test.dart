@@ -110,7 +110,10 @@ void main() {
           uid: 500 + i,
           receivedAt: DateTime.utc(2026, 11, 1, 9, i),
           subject: 'For Bob ${i + 1}',
-          from: MailAddress(localPart: 'school', domain: 'district.example'),
+          from: const MailAddress(
+            localPart: 'school',
+            domain: 'district.example',
+          ),
         ),
     ]);
     return bob;
@@ -294,7 +297,7 @@ void main() {
         uid: 70,
         receivedAt: DateTime.utc(2026, 11, 6, 15, 38),
         subject: 'test from my other address',
-        from: MailAddress(localPart: 'me', domain: 'other.example'),
+        from: const MailAddress(localPart: 'me', domain: 'other.example'),
       ),
     ]);
     await show(tester, const Size(1400, 900));
@@ -432,6 +435,112 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   });
 
+  List<String?> inbox() => [
+    for (final m in store.messages.list(const MessageQuery.inbox())) m.subject,
+  ];
+
+  MailController shellController(WidgetTester tester) =>
+      tester.widget<MessageTile>(find.byType(MessageTile).first).controller;
+
+  testWidgets('keyboard: a held E archives once; a held J keeps moving', (
+    tester,
+  ) async {
+    await show(tester, const Size(1400, 900));
+    await tester.tap(find.text('Lunch?'));
+    await settle(tester);
+    final before = inbox().length;
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyE);
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyE);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyE);
+    await tester.pump();
+    expect(inbox(), hasLength(before - 1));
+    expect(inbox(), isNot(contains('Lunch?')));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyJ);
+    await settle(tester);
+    final first = shellController(tester).selected;
+    expect(first, isNotNull);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyJ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+    await settle(tester);
+    final next = shellController(tester).selected;
+    expect(next, isNotNull);
+    expect(next!.id, isNot(first!.id));
+  });
+
+  testWidgets('keyboard: Enter opens the row in focus, numpad Enter too', (
+    tester,
+  ) async {
+    await show(tester, const Size(1400, 900));
+    // No row in focus: numpad Enter opens the first, as Enter does.
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+    await settle(tester);
+    final first = shellController(tester).selected;
+    expect(first, isNotNull);
+    expect(first!.subject, isNot('Lunch?'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    for (final (subject, key) in [
+      ('Lunch?', LogicalKeyboardKey.enter),
+      ('Hello there', LogicalKeyboardKey.numpadEnter),
+    ]) {
+      Focus.of(tester.element(find.text(subject))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+      expect(shellController(tester).selected?.subject, subject);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+    }
+  });
+
+  testWidgets('keyboard: Z and Ctrl+Z undo, while Undo shows', (tester) async {
+    await show(tester, const Size(1400, 900));
+    for (final ctrl in [false, true]) {
+      await tester.tap(find.text('Lunch?'));
+      await settle(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await tester.pump();
+      expect(find.text('Archived'), findsOneWidget);
+      expect(inbox(), isNot(contains('Lunch?')));
+      if (ctrl) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      if (ctrl) await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(inbox(), contains('Lunch?'), reason: 'ctrl: $ctrl');
+      expect(find.text('Archived'), findsNothing);
+      expect(shellController(tester).undoNotice, isNull);
+    }
+
+    // Once Undo is gone, Z does nothing.
+    await tester.tap(find.text('Lunch?'));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Archived'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.pump();
+    expect(inbox(), isNot(contains('Lunch?')));
+  });
+
+  testWidgets('keyboard: letters work with Caps Lock on', (tester) async {
+    await show(tester, const Size(1400, 900));
+    await tester.tap(find.text('Lunch?'));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE, character: 'E');
+    await tester.pump();
+    expect(find.text('Archived'), findsOneWidget);
+    expect(inbox(), isNot(contains('Lunch?')));
+  });
+
   testWidgets('without a Trash folder, delete asks first: it is for good', (
     tester,
   ) async {
@@ -564,7 +673,7 @@ void main() {
         uid: 20,
         receivedAt: DateTime.utc(2026, 10, 20, 8),
         subject: 'Your verification code',
-        from: MailAddress(localPart: 'no-reply', domain: 'bank.example'),
+        from: const MailAddress(localPart: 'no-reply', domain: 'bank.example'),
         category: MessageCategory.codes,
         code: '482913',
       ),
@@ -859,6 +968,39 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(MessageTile).evaluate().length, lessThan(30));
+  });
+
+  testWidgets('older mail that fails to load offers a retry, not a spinner', (
+    tester,
+  ) async {
+    final archive = store.mailboxes
+        .forAccount(store.accounts.all().single.id)
+        .firstWhere((b) => b.encodedName == 'Archive');
+    store.messages.upsertSummaries(archive.id, [
+      for (var i = 100; i < 103; i++)
+        MessageSummary(
+          uid: i,
+          receivedAt: DateTime.utc(2025, 1, 1).add(Duration(minutes: i)),
+          subject: 'Kept $i',
+          from: MailAddress(localPart: 'p$i', domain: 'x.example'),
+        ),
+    ]);
+    await show(tester, const Size(1400, 900));
+    await tester.tap(find.text('Archive'));
+    await tester.pump();
+    // Offline here: the server can't be reached.
+    await tester.tap(find.text('Load older messages'));
+    await settle(tester);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text("Couldn't load older messages."), findsOneWidget);
+    expect(find.text('No older messages'), findsNothing);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    expect(find.text("Couldn't load older messages."), findsNothing);
+    await settle(tester);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Try again'), findsOneWidget);
   });
 
   testWidgets('search finds stored mail', (tester) async {

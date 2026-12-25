@@ -54,6 +54,9 @@ final class AccountExport {
 
   final AppServices _services;
 
+  /// The accounts that can be chosen.
+  List<Account> get accounts => _services.store.accounts.all();
+
   static String _security(ConnectionSecurity s) => switch (s) {
     ConnectionSecurity.implicitTls => 'tls',
     ConnectionSecurity.startTls => 'starttls',
@@ -115,7 +118,7 @@ final class AccountExport {
       accounts: out,
       ownClients: clients,
       syncCode: code?.toString(),
-      syncAccount: code == null ? null : _services.deviceSync.account?.email,
+      syncAccount: code == null ? null : _services.deviceSync.address,
     );
   }
 

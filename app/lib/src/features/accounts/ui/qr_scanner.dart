@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../app/app.dart' show appName;
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 import 'qr_code.dart';
 
 /// Builds the scanner: calls [onCode] with the text of each QR code it
@@ -72,11 +72,15 @@ final class _CameraQrScannerState extends State<CameraQrScanner> {
       setState(() => _camera = camera);
       await camera.startImageStream(_onFrame);
     } on CameraException catch (e) {
+      final denied = e.code.contains('Denied') || e.code.contains('denied');
+      // The platform's own code and text, for the log only.
+      if (!denied) debugPrint('Camera failed: ${e.code} ${e.description}');
       _fail(
-        e.code.contains('Denied') || e.code.contains('denied')
+        denied
             ? '$appName needs the camera to scan the code. Allow it in '
                   'Android\'s settings for $appName, then try again.'
-            : 'The camera couldn\'t start. (${e.description ?? e.code})',
+            : 'The camera couldn\'t start. Close other apps using it, then '
+                  'try again.',
       );
     }
   }
@@ -126,7 +130,7 @@ final class _CameraQrScannerState extends State<CameraQrScanner> {
       return const Center(child: CircularProgressIndicator());
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(CitusmailTheme.radiusLarge),
+      borderRadius: BorderRadius.circular(CitusTokens.radiusSheet),
       child: CameraPreview(camera),
     );
   }

@@ -73,6 +73,22 @@ enum VerificationProblem {
   /// wants an app password (Gmail with 2-Step Verification).
   appPasswordRequired,
 
+  /// The account has IMAP turned off in its own settings (older Gmail
+  /// accounts: Settings → Forwarding and POP/IMAP).
+  imapDisabled,
+
+  /// IMAP is turned off for the whole domain by its administrator (a
+  /// Google Workspace work or school account).
+  imapDisabledByAdmin,
+
+  /// The provider wants the user to sign in on its website once before a
+  /// mail app may (Gmail after a sign-in it found unusual).
+  webLoginRequired,
+
+  /// The login was refused for now, not for its password: too many
+  /// connections or attempts, or a passing problem at the provider.
+  busy,
+
   /// The certificate is not valid for this host (see the certificate's
   /// name for a hint), expired, or not trusted.
   certificate,
@@ -178,11 +194,39 @@ final class AccountVerifier {
         const VerificationResult.success();
   }
 
-  /// Google's refusal of an account password: "Application-specific
-  /// password required" (IMAP, and SMTP with 534 5.7.9). The text decides,
-  /// not the code: other servers use 5.7.9 for "mechanism too weak".
-  static bool _asksForAppPassword(String text) =>
-      text.toLowerCase().contains('application-specific password');
+  /// What a refused login means, from the server's words. Gmail's
+  /// replies are matched on a few telling words rather than whole
+  /// sentences, so a reworded reply still lands in the right place:
+  ///
+  /// - "Application-specific password required" (IMAP `NO [ALERT]`, SMTP
+  ///   `534 5.7.9 ... InvalidSecondFactor`): the account password was
+  ///   used where an app password is needed. The text decides, not the
+  ///   code: other servers use 5.7.9 for "mechanism too weak".
+  /// - "Your account is not enabled for IMAP use" / "IMAP access is
+  ///   disabled for your domain": IMAP is off, by the user or the admin.
+  /// - "Please log in via your web browser" (IMAP `[ALERT]`, SMTP
+  ///   `534 5.7.14`), "Web login required" (`[WEBALERT]`): Google wants a
+  ///   sign-in on its website first.
+  /// - `[AUTHENTICATIONFAILED] Invalid credentials`, `535 5.7.8 Username
+  ///   and Password not accepted`: a wrong or revoked password.
+  static VerificationProblem refusal(String text, {bool temporary = false}) {
+    final t = text.toLowerCase();
+    if (RegExp(r'application[- ]specific password|invalidsecondfactor')
+        .hasMatch(t)) {
+      return VerificationProblem.appPasswordRequired;
+    }
+    if (t.contains('imap') &&
+        RegExp(r'not enabled|disabled|turned off|not allowed').hasMatch(t)) {
+      return RegExp(r'domain|administrator|admin\b').hasMatch(t)
+          ? VerificationProblem.imapDisabledByAdmin
+          : VerificationProblem.imapDisabled;
+    }
+    if (RegExp(r'web ?browser|web ?login|webalert|5\.7\.14').hasMatch(t)) {
+      return VerificationProblem.webLoginRequired;
+    }
+    if (temporary) return VerificationProblem.busy;
+    return VerificationProblem.credentials;
+  }
 
   static Future<VerificationResult?> _check(
     ServerRole role,
@@ -194,18 +238,20 @@ final class AccountVerifier {
     } on ImapAuthenticationException catch (e) {
       return VerificationResult.failure(
         role,
-        _asksForAppPassword(e.message)
-            ? VerificationProblem.appPasswordRequired
-            : VerificationProblem.credentials,
+        refusal(e.message, temporary: e.temporary),
         e.message,
       );
     } on SmtpAuthenticationException catch (e) {
       final reply = e.reply;
       return VerificationResult.failure(
         role,
-        reply != null && _asksForAppPassword(reply.text)
-            ? VerificationProblem.appPasswordRequired
-            : VerificationProblem.credentials,
+        reply == null
+            ? VerificationProblem.credentials
+            // 4xx: refused for now (454 4.7.0 "Too many login attempts").
+            : refusal(
+                '${reply.enhancedCode ?? ''} ${reply.text}',
+                temporary: reply.code >= 400 && reply.code < 500,
+              ),
         e.message,
       );
     } on MailTlsException catch (e) {

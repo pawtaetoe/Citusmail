@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:mail_lookup/mail_lookup.dart';
 
+import '../../../core/text/problem_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 
@@ -64,7 +65,24 @@ class _VirusTotalCheckState extends State<VirusTotalCheck> {
       result = VirusTotalCheck.describe(report, widget.what);
       flagged = report.flagged;
     } on VirusTotalException catch (e) {
-      result = 'VirusTotal couldn\'t check it: ${e.message}.';
+      result = switch (e.problem) {
+        VirusTotalProblem.badKey =>
+          'VirusTotal didn\'t accept the API key. Check it in Settings.',
+        VirusTotalProblem.quota =>
+          'The API key\'s quota is used up for now. Try again later.',
+        VirusTotalProblem.unavailable =>
+          'VirusTotal couldn\'t check it. Try again later.',
+      };
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'citusmail',
+          context: ErrorDescription('while checking with VirusTotal'),
+        ),
+      );
+      result = problemText('VirusTotal couldn\'t check it.', error);
     }
     if (!mounted) return;
     setState(() {

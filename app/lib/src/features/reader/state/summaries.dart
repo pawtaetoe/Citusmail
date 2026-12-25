@@ -367,9 +367,8 @@ final class MessageSummaries {
     for (final raw in raws)
       () {
         final view = MessageView.parse(raw);
-        final plain = view.message.textBody?.decodeText().text;
         return (
-          body: plain ?? view.body.plainText,
+          body: view.message.plainText ?? view.body.plainText,
           files: [for (final a in view.attachments) a.displayName],
         );
       }(),

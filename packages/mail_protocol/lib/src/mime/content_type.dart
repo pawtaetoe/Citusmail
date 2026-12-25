@@ -33,12 +33,9 @@ final class ContentType {
       subtype = subtype.toLowerCase(),
       parameters = parameters ?? MimeParameters.none;
 
-  /// RFC 2045 default when the field is missing or invalid.
-  static final ContentType textPlain = ContentType(
-    'text',
-    'plain',
-    MimeParameters(const {'charset': 'us-ascii'}),
-  );
+  /// RFC 2045 default when the field is missing or invalid. Without the
+  /// default charset (us-ascii), so other text in it is recognised.
+  static final ContentType textPlain = ContentType('text', 'plain');
 
   /// Default for parts of multipart/digest (RFC 2046 5.1.5).
   static final ContentType messageRfc822 = ContentType('message', 'rfc822');

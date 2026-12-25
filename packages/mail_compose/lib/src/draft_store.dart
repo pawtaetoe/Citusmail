@@ -17,6 +17,10 @@ enum DraftOutcome {
   /// Nothing was written; nothing kept.
   discarded,
 
+  /// A saved draft opened and closed as it was; its copy on the server
+  /// stays.
+  unchanged,
+
   /// Queued for the server's Drafts folder (it goes there with the next
   /// sync, also when offline now).
   savedToServer,
@@ -71,11 +75,38 @@ final class DraftStore {
     );
   }
 
-  /// Drafts still on the device (normally none: a draft is moved to the
-  /// server when its window closes, so these are left from a crash).
+  /// Drafts still on the device: left from a crash (a draft is moved to
+  /// the server when its window closes), or [keptOnDevice].
   List<Draft> onDevice() => [
     for (final stored in _store.drafts.all()) ?load(stored.id),
   ];
+
+  /// Whether [accountId] has a Drafts folder on its server. Without one,
+  /// closed drafts stay on the device ([keptOnDevice]).
+  bool hasDraftsFolder(AccountId accountId) =>
+      _store.mailboxes.bySpecialUse(accountId, SpecialUse.drafts) != null;
+
+  /// The folders a draft change in [accountId] touches on the server:
+  /// all a sync after it needs to look at (its Drafts folder, if any).
+  Map<AccountId, Set<MailboxId>> foldersOf(AccountId accountId) => {
+    accountId: {
+      ?_store.mailboxes.bySpecialUse(accountId, SpecialUse.drafts)?.id,
+    },
+  };
+
+  /// The drafts of [accountId] on the device, oldest first: for an
+  /// account without a Drafts folder, every draft it keeps.
+  List<Draft> keptOnDevice(AccountId accountId) => [
+    for (final stored in _store.drafts.forAccount(accountId)) ?load(stored.id),
+  ];
+
+  /// How many drafts each account without a Drafts folder keeps on the
+  /// device (accounts with none are left out).
+  Map<AccountId, int> keptOnDeviceCounts() => {
+    for (final MapEntry(key: id, :value)
+        in _store.drafts.countsByAccount().entries)
+      if (!hasDraftsFolder(id)) id: value,
+  };
 
   /// The compose window closed: an empty draft is dropped (with its older
   /// server copy); anything else goes to the server's Drafts folder,
@@ -94,31 +125,62 @@ final class DraftStore {
       return DraftOutcome.keptOnDevice;
     }
     final built = messages.forDraftsFolder(draft, account);
+    final savedId = _removableId(draft);
     _store.transaction(() {
-      // New copy first, then remove the old one: a failure in between
-      // leaves two copies, never none.
+      // The old copy goes only once the new one is stored.
       _store.outbox.enqueue(
         account.id,
-        AppendAction(mailboxId: folder.id, flags: const [r'\Draft', r'\Seen']),
+        AppendAction(
+          mailboxId: folder.id,
+          flags: const [r'\Draft', r'\Seen'],
+          replaces: copyToReplace(draft),
+          replacesId: savedId,
+        ),
         data: built.bytes,
       );
-      _removeServerCopy(account.id, folder, draft.savedMessageId);
+      if (savedId != null) _hideCopy(folder, savedId);
       if (draft.id case final id?) _store.drafts.delete(id);
     });
     return DraftOutcome.savedToServer;
   }
 
-  /// Throws the draft away, on the device and in the Drafts folder.
+  /// Throws the draft away, on the device and in the Drafts folder (a
+  /// copy without a Message-ID goes to Trash).
   void discard(Draft draft) => _store.transaction(() {
     if (draft.id case final id?) _store.drafts.delete(id);
     final folder = _store.mailboxes.bySpecialUse(
       draft.accountId,
       SpecialUse.drafts,
     );
-    if (folder != null) {
-      _removeServerCopy(draft.accountId, folder, draft.savedMessageId);
+    final savedId = _removableId(draft);
+    if (folder != null && savedId != null) {
+      _store.outbox.enqueue(
+        draft.accountId,
+        RemoveDraftAction(mailboxId: folder.id, messageId: savedId),
+      );
+      _hideCopy(folder, savedId);
+    }
+    if (copyToReplace(draft) case final copy?) {
+      _store.outbox.enqueue(
+        draft.accountId,
+        DeleteAction(
+          mailboxId: copy.mailboxId,
+          uidValidity: copy.uidValidity,
+          uids: [copy.uid],
+        ),
+      );
+      _store.messages.removeUids(copy.mailboxId, [copy.uid]);
     }
   });
+
+  /// The copy of [draft] without a Message-ID that a newer one replaces,
+  /// if it is in a folder of the account the draft is from.
+  DraftCopy? copyToReplace(Draft draft) {
+    final copy = draft.savedCopy;
+    if (copy == null) return null;
+    final folder = _store.mailboxes.byId(copy.mailboxId);
+    return folder?.accountId == draft.accountId ? copy : null;
+  }
 
   /// Moves every draft left on the device to the server (after a crash).
   int moveLeftoversToServer() {
@@ -134,13 +196,16 @@ final class DraftStore {
   Draft fromDraftsFolder(StoredMessage message, Uint8List raw) {
     final view = MessageView.parse(raw);
     final parsed = view.message;
-    final whole = view.isHtml
-        ? view.body.plainText
-        : (parsed.textBody?.decodeText().text ?? '');
+    final whole = view.isHtml ? view.body.plainText : (parsed.plainText ?? '');
     final text = _splitAtSignOff(
       whole,
       SignOffHeader.decode(parsed.headers.value(SignOffHeader.name)),
     );
+    final messageId = parsed.messageId ?? message.messageId ?? '';
+    final uidValidity = _store.mailboxes
+        .byId(message.mailboxId)
+        ?.syncState
+        .uidValidity;
     return Draft(
       accountId: message.accountId,
       to: parsed.to,
@@ -160,7 +225,15 @@ final class DraftStore {
       ],
       inReplyTo: parsed.inReplyTo.firstOrNull,
       references: parsed.references,
-      savedMessageId: parsed.messageId ?? message.messageId,
+      // Empty for one without an id, which still is on the server.
+      savedMessageId: messageId,
+      savedCopy: messageId.isEmpty && uidValidity != null
+          ? DraftCopy(
+              mailboxId: message.mailboxId,
+              uidValidity: uidValidity,
+              uid: message.uid,
+            )
+          : null,
     );
   }
 
@@ -191,21 +264,22 @@ final class DraftStore {
     );
   }
 
-  /// Queues removal of the folder copy [messageId] and hides it from the
-  /// local cache at once (the server confirms on the next sync).
-  void _removeServerCopy(
-    AccountId accountId,
-    StoredMailbox folder,
-    String? messageId,
-  ) {
-    if (messageId == null || messageId.isEmpty) return;
-    final RemoveDraftAction action;
+  /// The Message-ID to remove [draft]'s server copy by, if it has one we
+  /// could have written.
+  static String? _removableId(Draft draft) {
+    final id = draft.savedMessageId;
+    if (id == null) return null;
     try {
-      action = RemoveDraftAction(mailboxId: folder.id, messageId: messageId);
+      RemoveDraftAction.checkId(id);
+      return id;
     } on ArgumentError {
-      return; // not an id we could have written; leave it alone
+      return null;
     }
-    _store.outbox.enqueue(accountId, action);
+  }
+
+  /// Hides the copy [messageId] in [folder] from the local cache at once
+  /// (the server confirms on the next sync).
+  void _hideCopy(StoredMailbox folder, String messageId) {
     final cached = _store.messages
         .list(MessageQuery(mailboxIds: [folder.id], limit: 500))
         .where((m) => m.messageId == messageId && m.flags.draft)

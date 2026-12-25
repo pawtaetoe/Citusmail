@@ -31,6 +31,10 @@ page in their usual browser.
   the user's own Google Cloud project (**`OAuthRegistration`**). Tokens
   remember an own registration, so renewals use the client that issued
   them.
+  The app offers it only in tester builds
+  (`--dart-define=CITUSMAIL_GOOGLE_SIGN_IN=true`); public builds connect
+  Gmail with an app password, since this restricted scope needs Google's
+  verification and a yearly security assessment.
 
 IMAP and SMTP use the tokens through SASL XOAUTH2 (`mail_protocol`).
 

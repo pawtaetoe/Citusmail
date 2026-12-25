@@ -5,7 +5,8 @@
 # Regenerates the app icon files from code (needs Python 3 with Pillow):
 #   python3 tool/make_icons.py
 # Draws the app icon (matching assets/icon/icon.svg) and writes every
-# platform's sizes, plus the Android adaptive icon's foreground. Run from
+# platform's sizes (the Windows MSIX logos too), plus the Android adaptive
+# icon's foreground. Run from
 # the repository root.
 import os
 from PIL import Image, ImageChops, ImageDraw
@@ -123,4 +124,15 @@ icon.resize((256, 256), Image.LANCZOS).save(
     'app/windows/runner/resources/app_icon.ico',
     sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
 )
+# Windows MSIX (Microsoft Store): the package's logos, one file per scale
+# (and per target size for the taskbar and Start list), picked at run
+# time through resources.pri (packaging/windows/build-msix.ps1).
+msix = 'packaging/windows/msix/Assets'
+for name, base in [('Square44x44Logo', 44), ('Square150x150Logo', 150), ('StoreLogo', 50)]:
+    for scale in (100, 125, 150, 200, 400):
+        save(icon, f'{msix}/{name}.scale-{scale}.png', round(base * scale / 100))
+for size in (16, 24, 32, 48, 256):
+    # The icon is its own tile, so the plate-less form is the same image.
+    for form in ('targetsize', 'altform-unplated_targetsize'):
+        save(icon, f'{msix}/Square44x44Logo.{form}-{size}.png', size)
 print('icons written')

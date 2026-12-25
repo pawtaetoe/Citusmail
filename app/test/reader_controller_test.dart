@@ -11,6 +11,7 @@ import 'package:citusmail/src/features/inbox/state/mail_location.dart';
 import 'package:citusmail/src/features/inbox/state/message_list_model.dart';
 import 'package:citusmail/src/features/reader/state/reader_controller.dart';
 import 'package:citusmail/src/features/reader/state/reader_state.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_store/mail_store.dart';
@@ -93,6 +94,27 @@ void main() {
       expect(failed.reason, contains('Can\'t reach the server'));
     });
 
+    test('an unexpected error ends in a retry, not a spinner', () async {
+      // Read once, so opening it again only shows it.
+      await reader.open(inboxMessage('Hello there'));
+      final hello = inboxMessage('Hello there');
+      // Breaks a read that showing makes, as a bug would.
+      app.store.database.execute(
+        'ALTER TABLE message_addresses RENAME TO broken',
+      );
+      final reported = <FlutterErrorDetails>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = previous);
+
+      await reader.open(hello);
+
+      final failed = reader.reader.value as ReaderFailed;
+      expect(failed.message.id, hello.id);
+      expect(failed.reason, 'This message couldn\'t be shown.');
+      expect(reported, hasLength(1));
+    });
+
     test('readerFor leaves the message unread', () async {
       final hello = inboxMessage('Hello there');
       final ready = await reader.readerFor(hello);
@@ -149,7 +171,7 @@ void main() {
     test('a new message from the viewed account, else the first', () {
       compose.compose();
       expect(drafts.single.accountId, accountId());
-      viewed = AccountId(4242);
+      viewed = const AccountId(4242);
       compose.compose();
       expect(drafts.last.accountId, 4242);
     });

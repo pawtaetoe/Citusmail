@@ -9,6 +9,8 @@ import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
+import 'cancellable_sign_in.dart';
+import 'google_sign_in.dart';
 import 'setup_controller.dart';
 
 /// Gives a saved account a new password, or a new OAuth sign-in, without
@@ -19,18 +21,53 @@ final class Reconnector {
   Reconnector({
     required this._verify,
     required this._verifyOAuth,
-    required this._oauthSignIn,
+    required OAuthSignInFn oauthSignIn,
+    void Function()? cancelOAuthSignIn,
     required this._readSecret,
     required this._save,
     this._ownClient,
-  });
+    this._useAppPassword,
+    this.googleSignIn = googleSignInEnabled,
+  }) : _browserSignIn = CancellableSignIn(oauthSignIn, cancelOAuthSignIn);
+
+  /// Whether this build offers Google sign-in. Off, a Google account
+  /// reconnects with an app password instead ([needsAppPasswordGuide]).
+  final bool googleSignIn;
 
   final VerifyFn _verify;
   final VerifyOAuthFn _verifyOAuth;
-  final OAuthSignInFn _oauthSignIn;
+  final CancellableSignIn _browserSignIn;
   final Future<String?> Function(String key) _readSecret;
   final Future<void> Function(Account account, String secret) _save;
   final OwnClientFn? _ownClient;
+
+  /// Saves a checked app password for an account, moving it off OAuth if
+  /// it used that ([AppServices.useAppPassword]).
+  final Future<void> Function(Account account, String password)?
+  _useAppPassword;
+
+  /// Whether [account] reconnects through the guided Gmail setup: a
+  /// Google sign-in this build doesn't offer.
+  bool needsAppPasswordGuide(Account account) =>
+      !googleSignIn && account.oauthProvider == OAuthProvider.google.id;
+
+  /// Whether [account] is on Gmail's servers (the guide can help).
+  static bool isGmail(Account account) =>
+      KnownProvider.forImapHost(account.imap.host) == KnownProvider.gmail;
+
+  /// The guide's check for [account]: [code] with a password login on the
+  /// account's own servers, then saved in place of the old password or
+  /// sign-in.
+  Future<VerificationResult> useAppPassword(
+    Account account,
+    String code,
+  ) async {
+    final settings = settingsOf(account);
+    final result = await _verify(settings, code);
+    if (!result.succeeded) return result;
+    await (_useAppPassword ?? _save)(account, code);
+    return result;
+  }
 
   /// The account's saved settings, for checking a login.
   static DiscoveredSettings settingsOf(Account a) => DiscoveredSettings(
@@ -77,16 +114,27 @@ final class Reconnector {
 
   /// Runs the browser sign-in for [account] again, checks the mail
   /// servers with it, and saves the new tokens. Returns what went wrong,
-  /// or null.
+  /// or null. Throws [SignInCancelled] once [cancelSignIn] stopped it:
+  /// nothing is saved, whatever the browser answers later.
   Future<String?> signInAgain(Account account) async {
+    if (needsAppPasswordGuide(account)) {
+      return 'Google sign-in isn\'t available in this version. Reconnect '
+          'with an app password.';
+    }
     final provider = await providerFor(account);
     if (provider == null) {
       return 'This copy of $appName can\'t sign in to '
           '${account.oauthProvider ?? 'this provider'} accounts.';
     }
+    // Servers that came by sync, never the provider's: its token would go
+    // to them, so the sign-in doesn't start.
+    if (account.needsSignIn && !_providerServers(account, provider)) {
+      return '${account.imap.host} isn\'t a ${provider.name} mail server. '
+          'Remove this account and add it again.';
+    }
     final OAuthTokens tokens;
     try {
-      tokens = (await _oauthSignIn(
+      tokens = (await _browserSignIn.run(
         provider,
         account.email,
       )).issuedTo(provider.ownRegistration);
@@ -110,4 +158,11 @@ final class Reconnector {
     await _save(account, tokens.toJson());
     return null;
   }
+
+  static bool _providerServers(Account account, OAuthProvider provider) =>
+      account.imap.host.toLowerCase() == provider.imapHost &&
+      account.smtp.host.toLowerCase() == provider.smtpHost;
+
+  /// Stops waiting for the browser sign-in [signInAgain] opened.
+  void cancelSignIn() => _browserSignIn.cancel();
 }

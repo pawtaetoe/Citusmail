@@ -5,6 +5,7 @@
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/test_app.dart';
@@ -65,6 +66,55 @@ void main() {
     );
     await tester.pump();
     expect(long(tester), isEmpty);
+  });
+
+  testWidgets('Learn more: a screen reader action, and a 48dp target', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await show(tester);
+    final notifications = find.widgetWithText(
+      SwitchListTile,
+      'New mail notifications',
+    );
+    final before = app.services.settings.notifications;
+    // The tile is one node whose tap flips the switch; Learn more is one
+    // of its actions rather than a button merged into it.
+    final node = tester.getSemantics(notifications);
+    const learn = 'Learn more about New mail notifications';
+    final action = node
+        .getSemanticsData()
+        .customSemanticsActionIds!
+        .map(CustomSemanticsAction.getAction)
+        .singleWhere((a) => a?.label == learn)!;
+    expect(node.label, isNot(contains('Learn more')));
+    tester.semantics.performAction(
+      find.semantics.byLabel(node.label),
+      SemanticsAction.customAction,
+      args: CustomSemanticsAction.getIdentifier(action),
+    );
+    await tester.pump();
+    expect(
+      find.textContaining('with a Copy code button for codes'),
+      findsOneWidget,
+    );
+    expect(app.services.settings.notifications, before);
+    expect(
+      tester
+          .getSemantics(notifications)
+          .getSemanticsData()
+          .customSemanticsActionIds!
+          .map((id) => CustomSemanticsAction.getAction(id)?.label),
+      contains('Show less about New mail notifications'),
+    );
+
+    // On touch, a full-size target, so a near miss doesn't flip it.
+    final button = find.ancestor(
+      of: find.descendant(of: notifications, matching: find.text('Show less')),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+    );
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    semantics.dispose();
   });
 
   testWidgets('a line between groups', (tester) async {

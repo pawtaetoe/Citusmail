@@ -10,6 +10,7 @@ import 'package:citusmail/src/features/compose/ui/recipient_field.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_protocol/mail_protocol.dart';
@@ -63,7 +64,7 @@ void main() {
 
   testWidgets(
     'clicking a suggested address adds it',
-    variant: TargetPlatformVariant(const {
+    variant: const TargetPlatformVariant({
       TargetPlatform.android,
       TargetPlatform.linux,
     }),
@@ -184,6 +185,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved to Drafts.'), findsNothing);
     expect(app.store.outbox.all(accountIdOf()), isEmpty);
+  });
+
+  group('keys while writing', () {
+    Future<void> ctrlEnter(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    testWidgets('Ctrl+Enter sends once, as Send does', (tester) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('New message (C)'));
+      await tester.pumpAndSettle();
+      await tester.enterText(toField(), 'bob@x.example,');
+      await tester.enterText(field('Subject'), 'Plans');
+      await tester.enterText(field('Write your message'), 'See you at 7.');
+      await ctrlEnter(tester);
+      await ctrlEnter(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ComposePage), findsNothing);
+      expect(find.text('Sending…'), findsOneWidget);
+      final sent = const MimeParser().parse(
+        app.store.outbox.sends().single.data!,
+      );
+      expect(sent.subject, 'Plans');
+    });
+
+    testWidgets('Ctrl+Enter asks the same questions as Send', (tester) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('New message (C)'));
+      await tester.pumpAndSettle();
+      await ctrlEnter(tester);
+      expect(find.text('Add at least one recipient.'), findsOneWidget);
+
+      await tester.enterText(toField(), 'bob@x.example,');
+      await ctrlEnter(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Send without a subject?'), findsOneWidget);
+      await ctrlEnter(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Send without a subject?'),
+        findsOneWidget,
+        reason: 'keys do not reach the window under the question',
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ComposePage), findsOneWidget);
+      expect(app.store.outbox.sends(), isEmpty);
+      await tester.tap(find.byTooltip('Discard'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Esc closes open suggestions first, then the window', (
+      tester,
+    ) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('New message (C)'));
+      await settle(tester);
+      await tester.enterText(field('Subject'), 'Unfinished');
+      await tester.tap(toField());
+      await tester.enterText(toField(), 'car');
+      await tester.pump(RecipientField.pause);
+      await tester.pump();
+      expect(find.text('carol@x.example'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('carol@x.example'), findsNothing);
+      expect(find.byType(ComposePage), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ComposePage), findsNothing);
+      expect(find.text('Saved to Drafts.'), findsOneWidget);
+      final queued = app.store.outbox.all(accountIdOf()).single;
+      expect(queued.action, isA<AppendAction>());
+      expect(const MimeParser().parse(queued.data!).subject, 'Unfinished');
+    });
   });
 
   testWidgets('reply from the reader quotes and addresses the sender', (
@@ -341,7 +425,7 @@ void main() {
     });
 
     /// A draft opened from Alice's Drafts folder, then sent from work.
-    ComposeController fromAliceToWork() {
+    ComposeController fromAliceToWork({DraftCopy? copy}) {
       final c = ComposeController(
         app.services,
         Draft(
@@ -349,7 +433,8 @@ void main() {
           to: const [MailAddress(localPart: 'bob', domain: 'x.example')],
           subject: 'Plans',
           body: 'See you there.',
-          savedMessageId: 'older-copy@citusmail.test',
+          savedMessageId: copy == null ? 'older-copy@citusmail.test' : '',
+          savedCopy: copy,
         ),
       );
       addTearDown(c.dispose);
@@ -371,6 +456,24 @@ void main() {
       expect(fromAliceToWork().send(), isA<ComposeSent>());
       expect(removedFrom(), [aliceDrafts.id]);
       expect(removedFrom(), isNot(contains(workDrafts.id)));
+    });
+
+    test('a copy without a Message-ID leaves too, once the draft is on the '
+        'device', () {
+      app.store.mailboxes.saveSyncState(
+        aliceDrafts.id,
+        const MailboxSyncState(uidValidity: 7),
+      );
+      final c = fromAliceToWork(
+        copy: DraftCopy(mailboxId: aliceDrafts.id, uidValidity: 7, uid: 9),
+      );
+      expect(app.store.drafts.all().single.accountId, work.id);
+      final removed = app.store.outbox.all(alice.id).single.action;
+      expect((removed as DeleteAction).mailboxId, aliceDrafts.id);
+      expect(removed.uids, [9]);
+      c.close();
+      final kept = app.store.outbox.all(work.id).single.action;
+      expect((kept as AppendAction).replaces, isNull);
     });
 
     test('kept: the older copy leaves the first account\'s Drafts', () {

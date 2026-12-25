@@ -11,9 +11,12 @@ import 'package:mail_sync/mail_sync.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/motion/motion.dart';
+import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../security/ui/pin_dialogs.dart';
+import '../state/settings_data.dart';
 
 /// Settings > Sync between devices.
 final class DeviceSyncPage extends StatefulWidget {
@@ -53,8 +56,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
     if (mounted) setState(() => _enabled = enabled);
   }
 
-  void _notice(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _notice(String text) => ScaffoldMessenger.of(context).showNotice(text);
 
   Future<void> _start() async {
     final code = await widget.services.deviceSync.start();
@@ -122,7 +124,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Sync between devices')),
       body: enabled == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const SkeletonRows(count: 3, avatar: false)
           : ListView(
               // The last button scrolls above the phone's navigation bar.
               padding: EdgeInsets.only(
@@ -164,7 +166,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
   List<Widget> _on(BuildContext context) {
     final sync = widget.services.deviceSync;
     final status = sync.status;
-    final accounts = widget.services.store.accounts.all();
+    final accounts = SettingsData(widget.services).accounts;
     final theme = Theme.of(context);
     return [
       if (_shownCode case final code?) _CodeCard(code: code),
@@ -174,7 +176,10 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
           color: status?.problem == null ? null : theme.colorScheme.error,
         ),
         title: const Text('Sync is on'),
-        subtitle: Text(_statusText(context, status)),
+        subtitle: Text(switch (sync.waitingFor) {
+          final address? => 'Starts once you sign in to $address here.',
+          null => _statusText(context, status),
+        }),
         trailing: CitusButton(
           variant: CitusButtonVariant.link,
           onPressed: () {
@@ -184,7 +189,7 @@ final class _DeviceSyncPageState extends State<DeviceSyncPage> {
           child: const Text('Sync now'),
         ),
       ),
-      if (accounts.length > 1)
+      if (accounts.length > 1 || sync.waitingFor != null)
         ListTile(
           title: const Text('Stored in'),
           subtitle: const Text(
@@ -251,6 +256,7 @@ final class WhatSyncs extends StatelessWidget {
   const WhatSyncs({super.key});
 
   static const synced = [
+    'Accounts (without passwords): sign in once on each device',
     'Blocked and screened senders, unsubscribes, folder rules, image senders',
     'Snoozed emails and sign-offs',
     'The Screener on or off, New since you were away, the summary line',
@@ -331,7 +337,7 @@ final class _CodeCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text(
+          const Text(
             'On your other device, open $appName > Settings > Sync between '
             'devices > I have a sync code, and type it there. Keep it '
             'private: with it and access to your mail account, someone '

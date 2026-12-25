@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
+import '../state/settings_data.dart';
 
 /// Settings > Images: the senders whose images load without asking.
 final class ImageSendersPage extends StatefulWidget {
@@ -21,11 +23,35 @@ final class ImageSendersPage extends StatefulWidget {
 }
 
 final class _ImageSendersPageState extends State<ImageSendersPage> {
-  ImageSenderRepository get _senders => widget.services.store.imageSenders;
+  late final _data = SettingsData(widget.services);
+
+  /// Removed, but kept in the store while Undo is offered, so undoing
+  /// leaves nothing behind (no removal for the other devices to apply).
+  final _removing = <int>{};
+
+  void _remove(ImageSender sender) {
+    setState(() => _removing.add(sender.id));
+    ScaffoldMessenger.of(context)
+        .showUndo(
+          content: Text('Images from ${sender.address} will ask first.'),
+          onUndo: () {
+            if (mounted) setState(() => _removing.remove(sender.id));
+          },
+        )
+        .closed
+        .then((reason) {
+          if (reason == SnackBarClosedReason.action) return;
+          _data.removeImageSender(sender);
+          if (mounted) setState(() => _removing.remove(sender.id));
+        });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final senders = _senders.all();
+    final senders = [
+      for (final sender in _data.imageSenders)
+        if (!_removing.contains(sender.id)) sender,
+    ];
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return PageScaffold(
       title: 'Images',
@@ -56,11 +82,11 @@ final class _ImageSendersPageState extends State<ImageSendersPage> {
               title: Text(sender.address),
               trailing: CitusButton(
                 variant: CitusButtonVariant.link,
-                onPressed: () {
-                  _senders.remove(sender.id);
-                  setState(() {});
-                },
-                child: const Text('Remove'),
+                onPressed: () => _remove(sender),
+                child: Text(
+                  'Remove',
+                  semanticsLabel: 'Remove ${sender.address}',
+                ),
               ),
             ),
         ],

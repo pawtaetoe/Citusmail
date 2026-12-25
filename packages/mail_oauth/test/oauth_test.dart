@@ -503,5 +503,27 @@ void main() {
         throwsA(isA<TimeoutException>()),
       );
     });
+
+    test('closing while waiting ends the wait as cancelled', () async {
+      final receiver = await LoopbackReceiver.start();
+      final base = receiver.redirectUri;
+      final answer = receiver.answer((_) => true);
+      await receiver.close();
+      await expectLater(
+        answer.timeout(const Duration(seconds: 5)),
+        throwsA(
+          isA<OAuthException>().having(
+            (e) => e.problem,
+            'problem',
+            OAuthProblem.cancelled,
+          ),
+        ),
+      );
+      await expectLater(
+        get(base),
+        throwsA(isA<SocketException>()),
+        reason: 'closed',
+      );
+    });
   });
 }

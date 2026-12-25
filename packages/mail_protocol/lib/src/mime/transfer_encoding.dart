@@ -21,13 +21,16 @@ enum TransferEncoding {
 
   /// Parses a header value. Returns null for unknown values, which callers
   /// treat as 7bit (no decoding) plus a defect, as RFC 2045 suggests.
+  /// Anything after the name (a stray `;`, a comment) is ignored.
   static TransferEncoding? parse(String value) {
-    final normalized = value.trim().toLowerCase();
+    final normalized = value.trim().split(_afterName).first.toLowerCase();
     for (final encoding in values) {
       if (encoding.token == normalized) return encoding;
     }
     return null;
   }
+
+  static final _afterName = RegExp(r'[;(\s]');
 
   /// Decodes a body in this encoding. Never throws.
   DecodedBytes decode(List<int> bytes, [int start = 0, int? end]) =>

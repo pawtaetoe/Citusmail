@@ -134,4 +134,27 @@ void main() {
     expect(message().flags.flagged, isFalse);
     expect(message().section, SmartSection.general);
   });
+
+  test('a flag change names only the folders it touched', () {
+    store.messages.upsertSummaries(archive.id, [
+      MessageSummary(uid: 9, receivedAt: DateTime.utc(2026), subject: 'Old'),
+      MessageSummary(
+        uid: 10,
+        receivedAt: DateTime.utc(2026),
+        subject: 'Read already',
+        flags: const MessageFlags(MessageFlags.seenBit),
+      ),
+    ]);
+    final actions = MailActions(store);
+    final archived = store.messages.byUid(archive.id, 9)!;
+    final read = store.messages.byUid(archive.id, 10)!;
+
+    expect(actions.markRead([message()]).mailboxesByAccount, {
+      inbox.accountId: {inbox.id},
+    });
+    expect(actions.markFlagged([archived]).mailboxesByAccount, {
+      inbox.accountId: {archive.id},
+    });
+    expect(actions.markRead([read]).mailboxesByAccount, isEmpty);
+  });
 }

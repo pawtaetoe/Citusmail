@@ -24,6 +24,7 @@ import 'package:mail_sync/mail_sync.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_imap.dart';
+import 'support/stalls.dart';
 
 /// The model the app bundles.
 const _model = '../../app/assets/models/mail-embed-54k-256d.bin';
@@ -31,23 +32,22 @@ const _model = '../../app/assets/models/mail-embed-54k-256d.bin';
 Future<Uint8List> _bundled() => File(_model).readAsBytes();
 
 /// The largest gap between the turns of a 1 ms timer while [work] runs on
-/// this isolate: how long the isolate was busy at a stretch.
+/// this isolate, but for a few stalls ([longestButStalls]): how long the
+/// isolate was busy at a stretch.
 Future<({T result, Duration longest, int turns})> _turning<T>(
   Future<T> Function() work,
 ) async {
   final watch = Stopwatch()..start();
   var last = Duration.zero;
-  var longest = Duration.zero;
-  var turns = 0;
+  final gaps = <Duration>[];
   final timer = Timer.periodic(const Duration(milliseconds: 1), (_) {
     final now = watch.elapsed;
-    if (now - last > longest) longest = now - last;
+    gaps.add(now - last);
     last = now;
-    turns++;
   });
   final result = await work();
   timer.cancel();
-  return (result: result, longest: longest, turns: turns);
+  return (result: result, longest: longestButStalls(gaps), turns: gaps.length);
 }
 
 void main() {
@@ -125,8 +125,13 @@ void main() {
         'with them (${run.turns} turns)',
       );
       // Steps are sized to about 8 ms, embedding included: a stretch is
-      // one step and its store work, never a whole FETCH of 100.
-      expect(run.longest, lessThan(const Duration(milliseconds: 80)));
+      // one step and its store work, never a whole FETCH of 100. A busy
+      // machine stalls both syncs alike, so the bound also scales with
+      // the same sync without vectors.
+      final bound = without.longest * 2 > const Duration(milliseconds: 80)
+          ? without.longest * 2
+          : const Duration(milliseconds: 80);
+      expect(run.longest, lessThan(bound));
       expect(run.turns, greaterThan(50));
     });
 

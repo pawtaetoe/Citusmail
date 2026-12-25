@@ -327,37 +327,37 @@ void main() {
     test('everything first, then only new mail', () {
       receive(1, 'a@x.example');
       receive(2, 'b@x.example');
-      final first = InboxPass.start(store, 'test', inbox, 'v1');
+      final first = InboxPass.start(store, 'rules', inbox, 'v1');
       expect(first.everything, isTrue);
       expect(uids(first), [2, 1]);
       first.finish();
 
-      final second = InboxPass.start(store, 'test', inbox, 'v1');
+      final second = InboxPass.start(store, 'rules', inbox, 'v1');
       expect(second.everything, isFalse);
       expect(uids(second), isEmpty);
       second.finish();
 
       receive(3, 'c@x.example');
       receive(4, 'd@x.example', at: DateTime.utc(2025, 12, 31));
-      final third = InboxPass.start(store, 'test', inbox, 'v1');
+      final third = InboxPass.start(store, 'rules', inbox, 'v1');
       expect(uids(third), [3], reason: 'received before the start: no');
       third.finish();
-      expect(uids(InboxPass.start(store, 'test', inbox, 'v1')), isEmpty);
+      expect(uids(InboxPass.start(store, 'rules', inbox, 'v1')), isEmpty);
     });
 
     test('everything again when what it applies or the inbox changed', () {
       receive(1, 'a@x.example');
-      InboxPass.start(store, 'test', inbox, 'v1').finish();
-      expect(InboxPass.start(store, 'test', inbox, 'v2').everything, isTrue);
+      InboxPass.start(store, 'rules', inbox, 'v1').finish();
+      expect(InboxPass.start(store, 'rules', inbox, 'v2').everything, isTrue);
       expect(
-        InboxPass.start(store, 'other', inbox, 'v1').everything,
+        InboxPass.start(store, 'blocks', inbox, 'v1').everything,
         isTrue,
         reason: 'each kind of pass on its own',
       );
       expect(
         InboxPass.start(
           store,
-          'test',
+          'rules',
           inbox,
           'v1',
           everything: true,
@@ -369,7 +369,7 @@ void main() {
         const MailboxSyncState(uidValidity: 2),
       );
       inbox = store.mailboxes.byId(inbox.id)!;
-      expect(InboxPass.start(store, 'test', inbox, 'v1').everything, isTrue);
+      expect(InboxPass.start(store, 'rules', inbox, 'v1').everything, isTrue);
     });
   });
 }

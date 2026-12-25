@@ -55,7 +55,7 @@ final class CitusDialog extends StatelessWidget {
       ],
       if (title case final title?)
         DefaultTextStyle.merge(
-          style: theme.textTheme.titleMedium?.copyWith(fontSize: 18),
+          style: theme.dialogTheme.titleTextStyle,
           child: Semantics(header: true, child: title),
         ),
     ];

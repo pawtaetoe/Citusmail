@@ -2,6 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:citusmail/main.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/accounts/state/setup_controller.dart';
@@ -9,6 +12,7 @@ import 'package:citusmail/src/features/accounts/ui/setup_page.dart';
 import 'package:citusmail/src/services/app_services.dart';
 import 'package:citusmail/src/services/secret_store.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_setup/mail_setup.dart';
@@ -26,7 +30,7 @@ DiscoveredSettings found({
 );
 
 final account = Account(
-  id: AccountId(1),
+  id: const AccountId(1),
   email: 'me@foglane.cc',
   username: 'me@foglane.cc',
   imap: ServerSettings(
@@ -50,6 +54,9 @@ final class Script {
   final verified = <(DiscoveredSettings, String)>[];
   final saved = <(DiscoveredSettings, String, String?)>[];
 
+  /// Thrown by the save, when set.
+  Exception? saveError;
+
   /// What the hosting server lookup finds after a host name mismatch.
   String? hostingServer;
   final lookedUp = <(DiscoveredSettings, VerificationResult)>[];
@@ -66,6 +73,7 @@ final class Script {
           : verifications.removeAt(0);
     },
     save: (settings, password, {displayName}) async {
+      if (saveError case final error?) throw error;
       saved.add((settings, password, displayName));
       return account;
     },
@@ -259,10 +267,10 @@ void main() {
         password: 'abcd efgh ijkl mnop',
         askMozillaConsent: noMozilla,
       );
-      await s.controller.useSettings(
-        KnownProvider.gmail.settingsFor('me@gmail.com'),
-      );
+      // A code already typed is checked straight away, on Gmail's servers.
       expect(s.verified.single.$2, 'abcdefghijklmnop');
+      expect(s.verified.single.$1.imap.host, 'imap.gmail.com');
+      expect(s.controller.state, isA<SetupDone>());
 
       final other = Script();
       await other.controller.start(
@@ -305,6 +313,35 @@ void main() {
           found(),
         ),
         contains('user name or password'),
+      );
+    });
+
+    test('an address already added: back to the form, saying so', () async {
+      final s = Script()
+        ..saveError = DuplicateAccountException('me@foglane.cc');
+      await s.controller.start(
+        email: 'me@foglane.cc',
+        password: 'pw',
+        askMozillaConsent: noMozilla,
+      );
+      await s.controller.useSettings(found());
+      expect(
+        (s.controller.state as EnteringCredentials).error,
+        'This account is already added.',
+      );
+    });
+
+    test('any other save failure: back to the form, in plain words', () async {
+      final s = Script()..saveError = const FileSystemException('locked');
+      await s.controller.start(
+        email: 'me@foglane.cc',
+        password: 'pw',
+        askMozillaConsent: noMozilla,
+      );
+      await s.controller.useSettings(found());
+      expect(
+        (s.controller.state as EnteringCredentials).error,
+        'Couldn\'t save the account. It may have moved, or access was denied.',
       );
     });
 
@@ -449,25 +486,23 @@ void main() {
       expect(find.text('Edit settings'), findsOneWidget);
     });
 
-    testWidgets('a Gmail address asks for an app password and links to it', (
+    testWidgets('a Gmail address has no password field: the guide follows', (
       tester,
     ) async {
       await pump(tester);
-      expect(find.byKey(const Key('create-app-password')), findsNothing);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Email address'),
         'me@gmail.com',
       );
       await tester.pump();
-      expect(
-        find.widgetWithText(TextFormField, 'App password'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('needs an app password'), findsOneWidget);
-      expect(
-        find.text('Create an app password (myaccount.google.com)'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(TextFormField, 'Password'), findsNothing);
+      expect(find.byKey(const Key('gmail-hint')), findsOneWidget);
+      // No Google sign-in in this build.
+      expect(find.byKey(const Key('optional-sign-in')), findsNothing);
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Connect your Gmail'), findsOneWidget);
     });
 
     testWidgets('an app password refusal offers to enter one', (tester) async {
@@ -480,13 +515,11 @@ void main() {
         ),
       );
       await s.controller.start(
-        email: 'me@gmail.com',
-        password: 'my-google-password',
+        email: 'me@foglane.cc',
+        password: 'my-password',
         askMozillaConsent: noMozilla,
       );
-      await s.controller.useSettings(
-        KnownProvider.gmail.settingsFor('me@gmail.com'),
-      );
+      await s.controller.useSettings(found());
       await tester.pumpAndSettle();
       expect(find.text('Enter an app password'), findsOneWidget);
     });
@@ -574,8 +607,33 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('disk on fire'), findsOneWidget);
+      expect(
+        find.text('Something unexpected went wrong. Try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('disk on fire'), findsNothing);
       expect(reported.single.exception, isA<StateError>());
+
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.tap(find.text('Copy details'));
+      await tester.pump();
+      expect(copied, 'StateError: Bad state: disk on fire');
+      expect(find.text('Details copied'), findsOneWidget);
 
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
@@ -592,6 +650,58 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Start fresh'), findsOneWidget);
+    });
+
+    testWidgets('Start fresh can be tapped once, and a failure is shown', (
+      tester,
+    ) async {
+      final reported = <FlutterErrorDetails>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = previous);
+      final resets = <Completer<void>>[];
+      var startups = 0;
+
+      await tester.pumpWidget(
+        CitusmailApp(
+          startup: () async {
+            startups++;
+            return const StartupDataUnreadable('/tmp/x.db');
+          },
+          resetLocalData: (path) {
+            final reset = Completer<void>();
+            resets.add(reset);
+            return reset.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start fresh'));
+      await tester.pump();
+      await tester.tap(find.text('Start fresh'), warnIfMissed: false);
+      await tester.pump();
+      expect(resets, hasLength(1), reason: 'busy while deleting');
+
+      resets.single.completeError(
+        const FileSystemException('Cannot delete file', '/tmp/x.db'),
+      );
+      await tester.pump();
+      expect(
+        find.text(
+          'The local data couldn\'t be deleted. It may have moved, or access '
+          'was denied.',
+        ),
+        findsOneWidget,
+      );
+      expect(reported.single.exception, isA<FileSystemException>());
+      expect(startups, 1, reason: 'no fresh start after a failed reset');
+
+      await tester.tap(find.text('Start fresh'));
+      await tester.pump();
+      resets.last.complete();
+      await tester.pumpAndSettle();
+      expect(resets, hasLength(2));
+      expect(startups, 2);
     });
   });
 

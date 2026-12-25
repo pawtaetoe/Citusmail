@@ -8,14 +8,17 @@ import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_pairing/mail_pairing.dart';
 
 import '../../../app/app.dart' show appName;
+import '../../../core/text/problem_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../state/account_export.dart';
 import '../state/account_import.dart';
+import '../state/google_sign_in.dart';
 import '../state/new_setup.dart';
 import '../state/setup_controller.dart';
 import 'qr_code.dart';
@@ -117,9 +120,31 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
       _changes = host.changes.listen((state) {
         if (mounted) setState(() => _state = state);
       });
-    } on SocketException catch (e) {
+    } on SocketException catch (error) {
       if (mounted) {
-        setState(() => _startProblem = 'Couldn\'t start: ${e.message}');
+        setState(
+          () => _startProblem = problemText(
+            'Couldn\'t open a connection on this network.',
+            error,
+          ),
+        );
+      }
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'citusmail',
+          context: ErrorDescription('while starting to receive accounts'),
+        ),
+      );
+      if (mounted) {
+        setState(
+          () => _startProblem = problemText(
+            'Couldn\'t start receiving accounts.',
+            error,
+          ),
+        );
       }
     }
   }
@@ -416,17 +441,26 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
                 final need? => CitusButton(
                   variant: CitusButtonVariant.secondary,
                   onPressed: () => _signIn(need),
-                  child: Text('Sign in with ${need.provider.name}'),
+                  child: Text(
+                    need.provider.id == OAuthProvider.google.id &&
+                            !googleSignInEnabled
+                        ? 'Connect with an app password'
+                        : 'Sign in with ${need.provider.name}',
+                  ),
                 ),
                 null => null,
               },
             ),
         if (_import.syncTurnedOn) ...[
           const SizedBox(height: 8),
-          const Text(
-            'Sync between devices is on here too. Your blocked senders and '
-            'other choices arrive with the next check for mail.',
-          ),
+          Text(switch (widget.services.deviceSync.waitingFor) {
+            final address? =>
+              'Sync between devices is on here too. It starts once you sign '
+                  'in to $address here.',
+            null =>
+              'Sync between devices is on here too. Your blocked senders and '
+                  'other choices arrive with the next check for mail.',
+          }),
         ],
         const SizedBox(height: 20),
         Align(

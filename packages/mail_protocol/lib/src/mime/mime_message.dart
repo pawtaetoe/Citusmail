@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'address.dart';
+import 'content_type.dart';
 import 'encoded_word.dart';
 import 'header.dart';
 import 'mail_date.dart';
@@ -72,6 +73,30 @@ final class MimeMessage {
   /// The first text/html body that is not an attachment.
   late final MimePart? htmlBody = _firstBody('text/html');
 
+  /// The parts that make up the text to read, in order: every text part
+  /// that is not a file (a photo or an attachment may come between two,
+  /// and a mailing list adds its footer as one), of alternatives the HTML
+  /// one, and images without a name between them.
+  late final List<MimePart> bodyParts = _body('text/html');
+
+  /// The plain-text version of the whole body, or null when a part of it
+  /// is only there as HTML.
+  late final String? plainText = () {
+    final texts = _body('text/plain').where((p) => p.contentType.isText);
+    if (texts.isEmpty ||
+        texts.any((p) => p.contentType.mimeType != 'text/plain')) {
+      return null;
+    }
+    final out = StringBuffer();
+    for (final (i, part) in texts.indexed) {
+      final text = part.decodeText().text;
+      if (text.isEmpty) continue;
+      out.write(text);
+      if (i < texts.length - 1 && !text.endsWith('\n')) out.write('\n');
+    }
+    return out.toString();
+  }();
+
   /// Leaf parts meant to be saved as files.
   late final List<MimePart> attachments = root.allParts
       .where((p) => p.children.isEmpty && p.isAttachment)
@@ -103,6 +128,62 @@ final class MimeMessage {
     return value == null
         ? const []
         : List.unmodifiable(_messageIds.parseList(value));
+  }
+
+  /// [bodyParts], with the [preferred] type of alternatives.
+  List<MimePart> _body(String preferred) => List.unmodifiable(
+    _bodyOf(root, preferred, inRelated: false, afterText: false),
+  );
+
+  static List<MimePart> _bodyOf(
+    MimePart part,
+    String preferred, {
+    required bool inRelated,
+    required bool afterText,
+  }) {
+    final type = part.contentType;
+    if (part.isMultipart) {
+      final related = type.subtype == 'related';
+      if (type.subtype != 'alternative') {
+        final parts = <MimePart>[];
+        for (final child in part.children) {
+          parts.addAll(
+            _bodyOf(
+              child,
+              preferred,
+              inRelated: related,
+              afterText: afterText || parts.any((p) => p.contentType.isText),
+            ),
+          );
+        }
+        return parts;
+      }
+      final children = [
+        for (final child in part.children)
+          _bodyOf(child, preferred, inRelated: false, afterText: false),
+      ];
+      bool has(List<MimePart> parts, bool Function(ContentType type) test) =>
+          parts.any((p) => test(p.contentType));
+      return children
+              .where((c) => has(c, (t) => t.mimeType == preferred))
+              .firstOrNull ??
+          children.where((c) => has(c, (t) => t.isText)).firstOrNull ??
+          children.where((c) => c.isNotEmpty).firstOrNull ??
+          const [];
+    }
+    if (part.children.isNotEmpty ||
+        part.embeddedMessage != null ||
+        part.isAttachment ||
+        // Text with a file name is a file only after other text.
+        part.filename != null && (afterText || !type.isText)) {
+      return const [];
+    }
+    final shown = switch (type.mimeType) {
+      'text/plain' || 'text/html' => true,
+      // One in a multipart/related is there for the HTML to show, or not.
+      final other => other.startsWith('image/') && !inRelated,
+    };
+    return shown ? [part] : const [];
   }
 
   MimePart? _firstBody(String mimeType) {

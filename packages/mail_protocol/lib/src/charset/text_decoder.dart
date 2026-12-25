@@ -14,7 +14,8 @@ enum CharsetSource {
   /// A byte order mark overrode the declared charset.
   byteOrderMark,
 
-  /// No charset was declared, or it was unknown, so one was guessed:
+  /// No charset was declared, or it was unknown or US-ASCII (which says
+  /// nothing about bytes above 127), so one was guessed:
   /// UTF-8 if the bytes are valid UTF-8, otherwise Windows-1252.
   guessed,
 }
@@ -35,6 +36,10 @@ final class DecodedText {
 final class TextDecoder {
   const TextDecoder();
 
+  /// The names of US-ASCII in the WHATWG list, which counts it as
+  /// Windows-1252.
+  static const _asciiLabels = {'us-ascii', 'ascii', 'ansi_x3.4-1968'};
+
   DecodedText decode(
     List<int> bytes, {
     String? charsetLabel,
@@ -53,7 +58,9 @@ final class TextDecoder {
       );
     }
 
-    final declared = charsetLabel == null
+    final declared =
+        charsetLabel == null ||
+            _asciiLabels.contains(charsetLabel.trim().toLowerCase())
         ? null
         : Charsets.forLabel(charsetLabel);
     if (declared != null) {

@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math';
+
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
@@ -108,6 +110,13 @@ final class TextPrefetch {
   /// Messages whose structure is asked for at once.
   static const structureBatch = 25;
 
+  /// Emails the server describes in a way that can't be read, as `id:uid`
+  /// (ids are used again): not asked for again.
+  static const unreadableSetting = StringListSetting('offline.unreadable');
+
+  /// Most emails kept in [unreadableSetting], the latest found.
+  static const maxUnreadableKept = 500;
+
   /// Where an account's mail is downloaded from: its inbox, archive (and
   /// Gmail's All Mail) and Sent. Never Spam, Trash, Drafts or the app's
   /// own folder.
@@ -122,20 +131,22 @@ final class TextPrefetch {
 
   /// The next [limit] emails of [accountId] to download the text of:
   /// those without a body, received since [since] (all with null), the
-  /// newest first across its folders, leaving out [skip].
+  /// newest first across its folders, leaving out [skip] and those that
+  /// can't be read ([unreadableSetting]).
   List<StoredMessage> next(
     AccountId accountId, {
     DateTime? since,
     int limit = 10,
     Set<MessageId> skip = const {},
   }) {
+    final left = {...skip, ..._unreadable()};
     final all = [
       for (final mailbox in mailboxesOf(accountId))
         ..._store.messages.withoutBody(
           mailbox.id,
           since: since,
           limit: limit,
-          skip: skip,
+          skip: left,
         ),
     ]..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
     return all.take(limit).toList();
@@ -149,16 +160,21 @@ final class TextPrefetch {
 
   /// Downloads the text of [messages] (all of one account) with [imap],
   /// one email at a time, stopping before the next one when [stop] says
-  /// so (the user's work or a sync waits for the connection). Returns
-  /// the emails stored, and adds those that can't be downloaded (gone
-  /// from the server, no structure, a header too large) to [skipped].
-  Future<List<MessageId>> fetch(
+  /// so (the user's work or a sync waits for the connection). Adds the
+  /// emails stored to [stored], and those that can't be downloaded (gone
+  /// from the server, no structure, a header too large, an answer that
+  /// can't be read) to [skipped].
+  ///
+  /// Throws [MailProtocolException] on an answer that can't be read, which
+  /// breaks the connection. Unless the email at fault is in [skipped] by
+  /// then, it is one of several asked for at once: ask for each alone.
+  Future<void> fetch(
     ImapClient imap,
     List<StoredMessage> messages, {
+    required Set<MessageId> stored,
+    required Set<MessageId> skipped,
     bool Function()? stop,
-    Set<MessageId>? skipped,
   }) async {
-    final stored = <MessageId>[];
     final byFolder = <MailboxId, List<StoredMessage>>{};
     for (final m in messages) {
       byFolder.putIfAbsent(m.mailboxId, () => []).add(m);
@@ -172,34 +188,63 @@ final class TextPrefetch {
           : await imap.select(mailbox.encodedName, readOnly: true);
       if (selected.uidValidity != mailbox.syncState.uidValidity) {
         // The folder was reset: the next sync rebuilds it.
-        skipped?.addAll(list.map((m) => m.id));
+        skipped.addAll(list.map((m) => m.id));
         continue;
       }
       for (var i = 0; i < list.length; i += structureBatch) {
-        if (stop?.call() ?? false) return stored;
+        if (stop?.call() ?? false) return;
         final chunk = list.sublist(
           i,
           (i + structureBatch).clamp(0, list.length),
         );
-        final structures = await MessageLoader.structures(imap, [
-          for (final m in chunk) m.uid,
-        ]);
+        final Map<int, ImapBodyPart> structures;
+        try {
+          structures = await MessageLoader.structures(imap, [
+            for (final m in chunk) m.uid,
+          ]);
+        } on MailProtocolException {
+          if (chunk.length == 1) _skipUnreadable(chunk.single, skipped);
+          rethrow;
+        }
         for (final (j, message) in chunk.indexed) {
           // At least one email per batch, so it always moves on.
-          if (j > 0 && (stop?.call() ?? false)) return stored;
+          if (j > 0 && (stop?.call() ?? false)) return;
           final structure = structures[message.uid];
           if (structure == null) {
-            skipped?.add(message.id);
+            skipped.add(message.id);
             continue;
           }
-          if (await _loader.storeText(imap, message, structure) != null) {
-            stored.add(message.id);
-          } else {
-            skipped?.add(message.id);
+          try {
+            if (await _loader.storeText(imap, message, structure) != null) {
+              stored.add(message.id);
+            } else {
+              skipped.add(message.id);
+            }
+          } on MailProtocolException {
+            _skipUnreadable(message, skipped);
+            rethrow;
           }
         }
       }
     }
-    return stored;
   }
+
+  void _skipUnreadable(StoredMessage message, Set<MessageId> skipped) {
+    skipped.add(message.id);
+    final kept = unreadableSetting.read(_store.settings);
+    unreadableSetting.write(_store.settings, [
+      ...kept.skip(max(0, kept.length + 1 - maxUnreadableKept)),
+      '${message.id.value}:${message.uid}',
+    ]);
+  }
+
+  /// The emails of [unreadableSetting] still here.
+  Set<MessageId> _unreadable() => {
+    for (final entry in unreadableSetting.read(_store.settings))
+      if (entry.split(':') case [final id, final uid])
+        if (int.tryParse(id) case final id?)
+          if (_store.messages.byId(MessageId(id)) case final message?
+              when '${message.uid}' == uid)
+            message.id,
+  };
 }

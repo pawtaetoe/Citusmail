@@ -331,10 +331,10 @@ final class SubscriptionsModel
 
   /// Subscriptions charging within a week.
   List<Subscription> get renewingSoon {
-    final soon = now().add(const Duration(days: 7));
+    final today = now();
     return [
       for (final s in subscriptions)
-        if (s.nextCharge case final next? when next.isBefore(soon)) s,
+        if (s.daysToNextCharge(today) case final days? when days < 7) s,
     ];
   }
 

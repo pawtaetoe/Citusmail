@@ -12,7 +12,7 @@ void main() {
       all: ['a', 'b', 'c', 'd'],
       hidden: {'b'},
       learned: {'d'},
-      toRead: [MessageId(7)],
+      toRead: [const MessageId(7)],
     ), (item) => item);
     expect(page.listed, ['a', 'c']);
     expect(page.hiddenOnes, ['b', 'd']);

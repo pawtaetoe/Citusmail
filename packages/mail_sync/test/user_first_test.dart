@@ -696,7 +696,10 @@ void main() {
       expect(
         server.since(0, 'SELECT INBOX').length +
             server.since(0, 'SELECT "INBOX"').length,
-        greaterThan(10),
+        // At least once per back-fill batch (600 / 100): the inbox is
+        // never left waiting for the whole back-fill. A count of checks
+        // over time would depend on how fast this machine is.
+        greaterThanOrEqualTo(600 ~/ 100),
         reason: 'the inbox was checked again and again meanwhile',
       );
     });

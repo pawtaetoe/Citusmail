@@ -6,6 +6,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import '../app/app.dart' show appName;
+import 'notice_previews.dart';
 
 /// How the system shows several notifications of one app.
 enum NoticeLayout {
@@ -84,24 +85,24 @@ abstract final class MailNotices {
   /// Characters of preview at most (about two lines).
   static const previewLength = 140;
 
+  /// The same on Android, where swiping down shows about ten lines.
+  static const expandedPreviewLength = 450;
+
   /// The notifications for [mail], in the order to post them (oldest
   /// first, so the newest ends up on top; a summary last).
   ///
   /// With [hideContent] (the app lock is on) only that there is new mail:
   /// no sender, subject, preview or code. Without [previews], sender and
   /// subject only: a code is not shown, but keeps its Copy code button.
+  /// [texts]: the emails' own text, used before the server's preview.
   static List<MailNotice> build(
     Account account,
     NewMail mail, {
     required NoticeLayout layout,
     bool hideContent = false,
     bool previews = true,
+    Map<MessageId, String> texts = const {},
   }) {
-    // Mail waiting in the Screener, and snoozed mail, never notifies
-    // (NewMailTracker already leaves it out; this keeps it so for any
-    // other caller).
-    bool quiet(StoredMessage m) =>
-        m.section == SmartSection.screener || m.section == SmartSection.snoozed;
     final screened = mail.messages.where(quiet).length;
     if (screened > 0) {
       mail = NewMail(mail.accountId, [
@@ -110,23 +111,16 @@ abstract final class MailNotices {
       ], total: mail.total - screened);
     }
     if (mail.isEmpty) return const [];
-    if (hideContent) {
-      return [
-        MailNotice(
-          id: summaryId(account.id),
-          title: mail.total == 1 ? 'New mail' : '${mail.total} new emails',
-          body: 'Unlock $appName to read ${mail.total == 1 ? 'it' : 'them'}.',
-          isSummary: true,
-        ),
-      ];
-    }
+    if (hideContent) return [locked(account.id, mail.total)];
     final messages = mail.messages;
+    MailNotice notice(StoredMessage m) =>
+        _notice(m, previews: previews, text: texts[m.id], layout: layout);
     switch (layout) {
       case NoticeLayout.grouped:
         return [
-          for (final m in messages) _notice(m, previews: previews),
+          for (final m in messages) notice(m),
           if (messages.length > 1 || mail.total > messages.length)
-            _summary(account, mail, previews: previews),
+            summary(account, mail, previews: previews),
         ];
       case NoticeLayout.separate:
         final shown = messages.length > separateLimit
@@ -137,7 +131,7 @@ abstract final class MailNotices {
           messages.sublist(0, messages.length - shown.length).reversed,
         );
         return [
-          for (final m in shown) _notice(m, previews: previews),
+          for (final m in shown) notice(m),
           if (rest > 0)
             MailNotice(
               id: summaryId(account.id),
@@ -151,13 +145,29 @@ abstract final class MailNotices {
     }
   }
 
+  /// Mail waiting in the Screener, and snoozed mail, never notifies
+  /// (NewMailTracker already leaves it out; [build] keeps it so for any
+  /// other caller).
+  static bool quiet(StoredMessage m) =>
+      m.section == SmartSection.screener || m.section == SmartSection.snoozed;
+
+  /// With the app lock on: only that [total] new emails came.
+  static MailNotice locked(AccountId accountId, int total) => MailNotice(
+    id: summaryId(accountId),
+    title: total == 1 ? 'New mail' : '$total new emails',
+    body: 'Unlock $appName to read ${total == 1 ? 'it' : 'them'}.',
+    isSummary: true,
+  );
+
   /// The notification for [m], back from snooze: "Back from snooze:
   /// sender" over its subject (and a preview, when previews are on). With
   /// [hideContent] (the app lock is on), only that a snoozed email is back.
   static MailNotice backFromSnooze(
     StoredMessage m, {
+    required NoticeLayout layout,
     bool hideContent = false,
     bool previews = true,
+    String? text,
   }) {
     if (hideContent) {
       return MailNotice(
@@ -170,13 +180,18 @@ abstract final class MailNotices {
       id: idFor(m.id),
       title: 'Back from snooze: ${senderName(m)}',
       body: _subjectOf(m, previews: previews),
-      preview: previews ? _preview(m.snippet) : null,
+      preview: previews ? _preview(text ?? m.snippet, layout) : null,
       messageId: m.id,
       receivedAt: m.listedAt,
     );
   }
 
-  static MailNotice _notice(StoredMessage m, {required bool previews}) {
+  static MailNotice _notice(
+    StoredMessage m, {
+    required bool previews,
+    required NoticeLayout layout,
+    String? text,
+  }) {
     final sender = senderName(m);
     final subject = m.subject?.trim();
     final code = m.shownCode;
@@ -192,14 +207,16 @@ abstract final class MailNotices {
           : previews || code == null
           ? subject
           : hideCode(subject, code),
-      preview: previews ? _preview(m.snippet) : null,
+      preview: previews ? _preview(text ?? m.snippet, layout) : null,
       messageId: m.id,
       code: code,
       receivedAt: m.receivedAt,
     );
   }
 
-  static MailNotice _summary(
+  /// An account's summary ([NoticeLayout.grouped]): the newest senders
+  /// and subjects of [mail].
+  static MailNotice summary(
     Account account,
     NewMail mail, {
     required bool previews,
@@ -212,7 +229,7 @@ abstract final class MailNotices {
     final more = mail.total - lines.length;
     return MailNotice(
       id: summaryId(account.id),
-      title: '${mail.total} new emails',
+      title: mail.total == 1 ? '1 new email' : '${mail.total} new emails',
       body: _joinSenders(_senders(newest)),
       lines: lines,
       more: more > 0 ? 'and $more more' : null,
@@ -255,13 +272,17 @@ abstract final class MailNotices {
       ? senders.join(', ')
       : '${senders.take(3).join(', ')}, …';
 
-  static String? _preview(String? snippet) {
-    final text = snippet?.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (text == null || text.isEmpty) return null;
-    if (text.length <= previewLength) return text;
-    final cut = text.substring(0, previewLength);
+  static String? _preview(String? source, NoticeLayout layout) {
+    final text = NoticePreviews.clean(source ?? '');
+    if (text.isEmpty) return null;
+    final length = switch (layout) {
+      NoticeLayout.grouped => expandedPreviewLength,
+      NoticeLayout.separate => previewLength,
+    };
+    if (text.length <= length) return text;
+    final cut = text.substring(0, length);
     final space = cut.lastIndexOf(' ');
-    return '${(space > previewLength * 0.6 ? cut.substring(0, space) : cut).trimRight()}…';
+    return '${(space > length * 0.6 ? cut.substring(0, space) : cut).trimRight()}…';
   }
 
   /// A message's notification id: below the reminders' range

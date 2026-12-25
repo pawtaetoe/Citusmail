@@ -15,6 +15,7 @@ import '../../inbox/state/mail_controller.dart';
 import '../../inbox/ui/mail_shell.dart';
 import '../../reader/ui/email_page.dart';
 import '../../settings/ui/feature_settings.dart';
+import '../state/screened_senders.dart';
 
 /// What happens to screened-out mail, in words.
 String screenOutText(ScreenOutPlace place) => switch (place) {
@@ -80,7 +81,7 @@ final class _ScreenerPageState extends State<ScreenerPage> {
     final phone = MediaQuery.sizeOf(context).width < MailShell.mediumWidth;
     final current = _current;
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final place = _c.services.store.screener.outPlace;
+    final place = _c.screenOutPlace;
     return PageScaffold(
       title: 'Screener',
       actions: [
@@ -403,16 +404,16 @@ final class ScreenedSendersPage extends StatefulWidget {
 enum _Change { letIn, screenOut, forget }
 
 final class _ScreenedSendersPageState extends State<ScreenedSendersPage> {
-  ScreenerRepository get _screener => widget.services.store.screener;
+  late final _screener = ScreenedSenders(widget.services);
 
   void _change(ScreenedSender s, _Change change) {
     switch (change) {
       case _Change.letIn:
-        _screener.decide(s.kind, s.value, ScreenerDecision.letIn);
+        _screener.letIn(s);
       case _Change.screenOut:
-        _screener.decide(s.kind, s.value, ScreenerDecision.screenOut);
+        _screener.screenOut(s);
       case _Change.forget:
-        _screener.remove(s.id);
+        _screener.forget(s);
     }
     widget.controller?.refresh();
     setState(() {});

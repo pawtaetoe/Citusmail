@@ -9,17 +9,20 @@ import 'package:flutter/material.dart';
 import 'package:mail_trust/mail_trust.dart';
 import 'package:mail_view/mail_view.dart';
 
+import '../../../app/app.dart' show appName;
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
+import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/attachment_save_flow.dart';
 import '../../reader/ui/reader_pane.dart';
 import '../../reader/ui/trust_banner.dart';
 import '../state/attachments_model.dart';
+import 'how_found_dialog.dart';
 
 /// Every file people sent, in one list: "that PDF from last month"
 /// without remembering the email. Searchable by file name, sender or
@@ -108,14 +111,10 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
 
   void _hide(LibraryFile f) {
     _model.hide(f);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text('${f.file.name} won\'t be listed'),
-          onUndo: () => _model.unhide(f),
-        ),
-      );
+    ScaffoldMessenger.of(context).showUndo(
+      content: Text('${f.file.name} won\'t be listed'),
+      onUndo: () => _model.unhide(f),
+    );
   }
 
   /// Saves to Downloads, downloading the email first when it is not on
@@ -124,9 +123,7 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
     if (_saving.contains(f.key)) return;
     final messenger = ScaffoldMessenger.of(context);
     if (!f.downloaded && widget.controller.offline.value.offline) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text(NeedsConnection.attachment)),
-      );
+      messenger.showNotice(NeedsConnection.attachment);
       return;
     }
     setState(() => _saving.add(f.key));
@@ -134,21 +131,15 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
     try {
       bytes = await _model.content(f);
     } on Object {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Couldn\'t download this email. Check your connection and try again.',
-          ),
-        ),
+      messenger.showNotice(
+        'Couldn\'t download this email. Check your connection and try again.',
       );
       return;
     } finally {
       if (mounted) setState(() => _saving.remove(f.key));
     }
     if (bytes == null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('${f.file.name} is no longer in this email.')),
-      );
+      messenger.showNotice('${f.file.name} is no longer in this email.');
       return;
     }
     if (!context.mounted) return;
@@ -168,7 +159,7 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
     title: 'Attachments',
     help: (
       tooltip: 'How is this found?',
-      onPressed: () => _HowDialog.show(context),
+      onPressed: () => HowFoundDialog.show(context, text: _howText),
     ),
     maxWidth: 900,
     body: SafeArea(
@@ -234,13 +225,25 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
         _model.filter != FileFilter.all ||
         _model.peopleOnly;
     final head = [?offer];
-    final tail = _model.loading || _model.loadingMore
+    final tail = _model.loading && files.isEmpty
+        ? const SizedBox(
+            height: 320,
+            child: SkeletonRows(count: 4, label: 'Finding files…'),
+          )
+        : _model.loading || _model.loadingMore
         ? const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
           )
         : files.isEmpty
-        ? _Empty(searching: searching)
+        ? EmptyState(
+            icon: searching ? AppIcons.searchOff : AppIcons.attachment,
+            text: searching ? 'No matching files' : 'No files yet',
+            hint: searching
+                ? 'Try other words, or another filter.'
+                : 'Files people send you show here: PDFs, photos, documents '
+                      'and more, from every account.',
+          )
         : const SizedBox(height: 24);
     return ListView.builder(
       controller: _scroll,
@@ -402,7 +405,7 @@ final class _FileTile extends StatelessWidget {
       color: colors.onSurfaceVariant,
     );
     return InkWell(
-      borderRadius: BorderRadius.circular(CitusmailTheme.radiusCard),
+      borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       onTap: onOpen,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -518,7 +521,7 @@ final class _FileThumbnailState extends State<FileThumbnail> {
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: SizedBox.square(
         dimension: size,
@@ -532,7 +535,7 @@ final class _FileThumbnailState extends State<FileThumbnail> {
         if (bytes == null) return fallback;
         final pixels = (size * MediaQuery.devicePixelRatioOf(context)).round();
         return ClipRRect(
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
           child: Image.memory(
             bytes,
             width: size,
@@ -660,71 +663,15 @@ final class _LookingUp extends StatelessWidget {
   );
 }
 
-final class _Empty extends StatelessWidget {
-  const _Empty({required this.searching});
-
-  final bool searching;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
-      child: Column(
-        children: [
-          Icon(
-            searching ? AppIcons.searchOff : AppIcons.attachment,
-            size: 40,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            searching ? 'No matching files' : 'No files yet',
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            searching
-                ? 'Try other words, or another filter.'
-                : 'Files people send you show here: PDFs, photos, documents '
-                      'and more, from every account.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-final class _HowDialog extends StatelessWidget {
-  const _HowDialog();
-
-  static Future<void> show(BuildContext context) =>
-      showDialog<void>(context: context, builder: (_) => const _HowDialog());
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('How is this found?'),
-    description:
-        'Citusmail lists the attachments of the emails on this device, from '
-        'every account and folder except Trash, Junk and Drafts, newest first. '
-        'Their names and sizes come with each email when it arrives, so '
-        'nothing is downloaded to list them. Logos and pictures that are only '
-        'part of an email\'s design are left out.\n\n'
-        'Saving a file downloads its email if it isn\'t on this device yet (it '
-        'stays unread). Files are never opened for you, and programs and '
-        'other risky files ask first. Nothing is sent anywhere.',
-    actions: [
-      CitusButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('OK'),
-      ),
-    ],
-  );
-}
+const _howText =
+    '$appName lists the attachments of the emails on this device, from '
+    'every account and folder except Trash, Junk and Drafts, newest first. '
+    'Their names and sizes come with each email when it arrives, so '
+    'nothing is downloaded to list them. Logos and pictures that are only '
+    'part of an email\'s design are left out.\n\n'
+    'Saving a file downloads its email if it isn\'t on this device yet (it '
+    'stays unread). Files are never opened for you, and programs and '
+    'other risky files ask first. Nothing is sent anywhere.';
 
 /// A file's email, read in place, with the file at the top: Save, or
 /// "Don't list this file" (pops with true). Back returns to the list.

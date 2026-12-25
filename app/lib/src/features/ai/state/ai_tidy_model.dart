@@ -27,10 +27,11 @@ final class AiTidy {
 
   MailStore get _store => controller.services.store;
 
-  /// Whether the list at [location] can be tidied (not the Outbox or
-  /// "Waiting for a reply", whose rows aren't ordinary mail).
+  /// Whether the list at [location] can be tidied (not the Outbox,
+  /// "Waiting for a reply" or drafts on the device, whose rows aren't
+  /// ordinary mail).
   static bool worksIn(MailLocation location) => switch (location) {
-    OutboxLocation() || FollowUpsLocation() => false,
+    OutboxLocation() || FollowUpsLocation() || DeviceDraftsLocation() => false,
     _ => true,
   };
 
@@ -65,10 +66,12 @@ final class AiTidy {
         MessageQuery(mailboxIds: [mailboxId], limit: limit),
       ),
       PinsLocation() => _store.messages.list(
-        MessageQuery(flaggedOnly: true, limit: limit),
+        const MessageQuery(flaggedOnly: true, limit: limit),
       ),
       SearchLocation() || SnoozedLocation() => controller.list.messages,
-      OutboxLocation() || FollowUpsLocation() => const <StoredMessage>[],
+      OutboxLocation() ||
+      FollowUpsLocation() ||
+      DeviceDraftsLocation() => const <StoredMessage>[],
     };
     return TidyCandidates(messages);
   }

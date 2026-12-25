@@ -1,0 +1,201 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// Filters beside the search: sender, unread, attachments and date, alone
+// or with typed text.
+
+import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
+import 'package:citusmail/src/features/inbox/state/mail_location.dart';
+import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/test_app.dart';
+
+void main() {
+  group('choices', () {
+    final now = DateTime(2026, 12, 19, 15);
+
+    test('no choice filters nothing', () {
+      const none = SearchChoices();
+      expect(none.isEmpty, isTrue);
+      expect(none.filtersAt(now).isEmpty, isTrue);
+    });
+
+    test('each period counts back from now', () {
+      SearchChoices period(SearchPeriod p) =>
+          const SearchChoices().withPeriod(p);
+      expect(
+        period(SearchPeriod.week).filtersAt(now).after,
+        DateTime(2026, 12, 12, 15),
+      );
+      expect(
+        period(SearchPeriod.month).filtersAt(now).after,
+        DateTime(2026, 11, 19, 15),
+      );
+      expect(
+        period(SearchPeriod.year).filtersAt(now).after,
+        DateTime(2025, 12, 19),
+      );
+      final older = period(SearchPeriod.olderThanYear).filtersAt(now);
+      expect(older.after, isNull);
+      expect(older.before, DateTime(2025, 12, 19));
+    });
+
+    test('choices combine, and a search with them is another place', () {
+      final all = const SearchChoices()
+          .withFrom('carol')
+          .withUnread(true)
+          .withAttachment(true)
+          .withPeriod(SearchPeriod.week);
+      final filters = all.filtersAt(now);
+      expect(filters.from, 'carol');
+      expect(filters.unread, isTrue);
+      expect(filters.hasAttachment, isTrue);
+      expect(
+        SearchLocation('lunch', choices: all),
+        isNot(const SearchLocation('lunch')),
+      );
+      expect(all.withUnread(false).unread, isFalse);
+      expect(all.withFrom(null).from, isNull);
+    });
+  });
+
+  group('filter bar', () {
+    late TestApp app;
+    setUp(() async => app = await TestApp.create());
+    tearDown(() => app.dispose());
+
+    Future<MailController> show(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CitusmailTheme.light(),
+          home: MailShell(
+            notifications: false,
+            services: app.services,
+            onAddAccount: () {},
+            onAccountsChanged: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      return tester
+          .widget<MessageListPane>(find.byType(MessageListPane))
+          .controller;
+    }
+
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+    }
+
+    Future<void> tapText(WidgetTester tester, String text) async {
+      // The chip row scrolls sideways in a narrow pane.
+      await tester.ensureVisible(find.text(text));
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hidden until searching', (tester) async {
+      await show(tester);
+      expect(find.text('Unread'), findsNothing);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(find.text('Unread'), findsOneWidget);
+      expect(find.text('Has attachment'), findsOneWidget);
+    });
+
+    testWidgets('a filter alone searches, then joins typed text', (
+      tester,
+    ) async {
+      final controller = await show(tester);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tapText(tester, 'Unread');
+      expect(
+        controller.location.value,
+        SearchLocation('', choices: const SearchChoices().withUnread(true)),
+      );
+      expect(find.text('Lunch?'), findsOneWidget);
+      expect(find.text('Keep this', skipOffstage: false), findsNothing);
+
+      await search(tester, 'keep');
+      expect(find.text('No messages found.'), findsOneWidget);
+      await tapText(tester, 'Unread');
+      expect(find.text('Keep this'), findsOneWidget);
+    });
+
+    testWidgets('mail from a sender, by name', (tester) async {
+      final controller = await show(tester);
+      await search(tester, 'lunch');
+      await tapText(tester, 'From…');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(TextField),
+        ),
+        'Carol',
+      );
+      await tapText(tester, 'Show');
+      expect(find.text('From Carol'), findsOneWidget);
+      expect(find.text('Lunch?'), findsOneWidget);
+
+      controller.search('there');
+      await tester.pumpAndSettle();
+      expect(find.text('No messages found.'), findsOneWidget);
+
+      await tester.ensureVisible(find.byTooltip('Any sender'));
+      await tester.tap(find.byTooltip('Any sender'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hello there'), findsOneWidget);
+    });
+
+    testWidgets('has attachment combines with other filters', (tester) async {
+      final controller = await show(tester);
+      await search(tester, 'parcel');
+      expect(find.text('Your parcel'), findsOneWidget);
+      await tapText(tester, 'Has attachment');
+      expect(find.text('No messages found.'), findsOneWidget);
+      await tapText(tester, 'Unread');
+      final at = controller.location.value as SearchLocation;
+      expect(at.choices.hasAttachment && at.choices.unread, isTrue);
+      expect(at.text, 'parcel');
+    });
+
+    testWidgets('a date from the menu, and cleared', (tester) async {
+      final controller = await show(tester);
+      await search(tester, 'parcel');
+      await tapText(tester, 'Any time');
+      await tapText(tester, 'Older than a year');
+      expect(
+        (controller.location.value as SearchLocation).choices.period,
+        SearchPeriod.olderThanYear,
+      );
+      await tester.ensureVisible(find.byTooltip('Any time'));
+      await tester.tap(find.byTooltip('Any time'));
+      await tester.pumpAndSettle();
+      expect(
+        (controller.location.value as SearchLocation).choices.period,
+        isNull,
+      );
+    });
+
+    testWidgets('clearing the search drops the filters', (tester) async {
+      final controller = await show(tester);
+      await search(tester, 'parcel');
+      await tapText(tester, 'Unread');
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(controller.location.value, const InboxLocation());
+      await search(tester, 'parcel');
+      expect(controller.location.value, const SearchLocation('parcel'));
+    });
+  });
+}

@@ -9,7 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:mail_view/mail_view.dart' hide TableCell;
 import 'package:mail_view/mail_view.dart' as view show TableCell;
 
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/text/text_direction.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 
 /// Fetches a remote image the user chose to load; null if it can't be
 /// shown.
@@ -67,7 +68,16 @@ final class _BlockViewState extends State<BlockView> {
     for (final block in blocks) _block(context, block),
   ];
 
+  /// A block runs in its own direction (from `dir` or its first letter),
+  /// so Hebrew and Arabic read right to left in a left-to-right app.
   Widget _block(BuildContext context, Block block) {
+    final drawn = _content(context, block);
+    final direction = block.direction?.textDirection;
+    if (direction == null) return drawn;
+    return Directionality(textDirection: direction, child: drawn);
+  }
+
+  Widget _content(BuildContext context, Block block) {
     final theme = Theme.of(context);
     final base = theme.textTheme.bodyLarge!.copyWith(height: 1.45);
     return switch (block) {
@@ -80,23 +90,23 @@ final class _BlockViewState extends State<BlockView> {
         child: _rich(
           context,
           inlines,
-          base.copyWith(
-            fontSize: switch (level) {
-              1 => 24.0,
-              2 => 21.0,
-              3 => 18.0,
-              _ => 16.0,
-            },
-            fontWeight: FontWeight.w600,
-          ),
+          base.merge(switch (level) {
+            1 => theme.textTheme.headlineSmall,
+            2 => theme.textTheme.titleLarge,
+            3 => theme.textTheme.titleMedium,
+            _ => theme.textTheme.titleSmall,
+          }),
         ),
       ),
       QuoteBlock(:final children) => Container(
         margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.only(left: 12),
+        padding: const EdgeInsetsDirectional.only(start: 12),
         decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: theme.colorScheme.outlineVariant, width: 3),
+          border: BorderDirectional(
+            start: BorderSide(
+              color: theme.colorScheme.outlineVariant,
+              width: 3,
+            ),
           ),
         ),
         child: DefaultTextStyle.merge(
@@ -121,7 +131,7 @@ final class _BlockViewState extends State<BlockView> {
                     child: Text(
                       ordered ? '${i + 1}.' : '•',
                       style: base,
-                      textAlign: TextAlign.right,
+                      textAlign: TextAlign.end,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -141,13 +151,16 @@ final class _BlockViewState extends State<BlockView> {
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radiusBadge),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
         ),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Text(
             text,
-            style: base.copyWith(fontFamily: 'monospace', fontSize: 13),
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontFamily: 'monospace',
+              height: 1.45,
+            ),
           ),
         ),
       ),
@@ -277,6 +290,26 @@ final class _BlockViewState extends State<BlockView> {
                 ),
               ),
             );
+          } else if (inline.link case final link?) {
+            // Hidden, but its link still works (through the usual "Open
+            // this link?" question), without loading the image.
+            final recognizer = TapGestureRecognizer()
+              ..onTap = () => widget.onLink(link);
+            _recognizers.add(recognizer);
+            spans.add(
+              TextSpan(
+                text: inline.alt.isNotEmpty
+                    ? '[${inline.alt}]'
+                    : '[link: ${_where(link)}]',
+                recognizer: recognizer,
+                mouseCursor: SystemMouseCursors.click,
+                style: TextStyle(
+                  fontStyle: FontStyle.italic,
+                  color: theme.colorScheme.primary,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            );
           } else if (inline.alt.isNotEmpty) {
             // Hidden: its description stands in for it.
             spans.add(
@@ -319,14 +352,25 @@ final class _BlockViewState extends State<BlockView> {
       child: picture,
     );
     if (link == null) return constrained;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: () => widget.onLink(link),
-        child: constrained,
+    void open() => widget.onLink(link);
+    // One link node, named by the image (or where it goes), so a screen
+    // reader announces an image-only button as a link it can follow.
+    return Semantics(
+      container: true,
+      link: true,
+      label: alt.isNotEmpty ? alt : 'Link to ${_where(link)}',
+      onTap: open,
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(onTap: open, child: constrained),
       ),
     );
   }
+
+  /// Where a link goes, for a link with no text of its own.
+  static String _where(Uri link) =>
+      link.host.isNotEmpty ? link.host : link.path;
 }
 
 /// A remote image being fetched: a placeholder of its size while it

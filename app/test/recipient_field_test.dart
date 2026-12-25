@@ -7,6 +7,7 @@ import 'package:citusmail/src/features/compose/ui/recipient_field.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 
@@ -19,7 +20,10 @@ void main() {
 
   var looked = <String>[];
 
-  Future<RecipientList> show(WidgetTester tester) async {
+  Future<RecipientList> show(
+    WidgetTester tester, {
+    List<MailAddress> others = const [],
+  }) async {
     looked = [];
     final list = RecipientList(const []);
     await tester.pumpWidget(
@@ -38,6 +42,8 @@ void main() {
                       text.toLowerCase(),
                     ))
                       robin,
+                    for (final other in others)
+                      if ('$other'.contains(text.toLowerCase())) other,
                   ];
                 },
               ),
@@ -75,7 +81,7 @@ void main() {
       expect(list.invalid, isNull, reason: 'no "Not an email address"');
       expect(find.text('Not an email address'), findsNothing);
     },
-    variant: TargetPlatformVariant(const {
+    variant: const TargetPlatformVariant({
       TargetPlatform.android,
       TargetPlatform.linux,
       TargetPlatform.windows,
@@ -94,6 +100,76 @@ void main() {
     await tester.pump();
     expect(looked, ['robin']);
     expect(find.text('Robin Vale'), findsOneWidget);
+  });
+
+  group('keys in the suggestions', () {
+    const ash = MailAddress(localPart: 'robin.ash', domain: 'example.com');
+
+    Future<RecipientList> suggestRob(WidgetTester tester) async {
+      final list = await show(tester, others: const [ash]);
+      await tester.enterText(find.byType(TextField).first, 'rob');
+      await tester.pump(RecipientField.pause);
+      await tester.pump();
+      return list;
+    }
+
+    ListTile tile(WidgetTester tester, String text) =>
+        tester.widget<ListTile>(find.widgetWithText(ListTile, text).first);
+
+    testWidgets('Enter picks the highlighted one', (tester) async {
+      final list = await suggestRob(tester);
+      expect(tile(tester, 'Robin Vale').selected, isTrue);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(list.addresses, [robin]);
+      expect(find.text('Not an email address'), findsNothing);
+    });
+
+    testWidgets('the arrows move a highlight drawn in theme colours', (
+      tester,
+    ) async {
+      final list = await suggestRob(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      final highlighted = tile(tester, 'robin.ash@example.com');
+      final colors = Theme.of(tester.element(find.byType(RecipientField)))
+          .colorScheme;
+      expect(highlighted.selected, isTrue);
+      expect(highlighted.selectedTileColor, colors.primaryContainer);
+      expect(highlighted.selectedColor, colors.onPrimaryContainer);
+      expect(tile(tester, 'Robin Vale').selected, isFalse);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(list.addresses, [ash]);
+    });
+
+    testWidgets('an address already added is not offered again', (
+      tester,
+    ) async {
+      final list = await suggestRob(tester);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField).first);
+      await tester.enterText(find.byType(TextField).first, 'rob');
+      await tester.pump(RecipientField.pause);
+      await tester.pump();
+      expect(find.widgetWithText(ListTile, 'Robin Vale'), findsNothing);
+      expect(find.widgetWithText(ListTile, 'robin.ash@example.com'), findsOne);
+      expect(list.addresses, [robin]);
+    });
+
+    testWidgets('Esc hides the suggestions and keeps the text', (tester) async {
+      final list = await suggestRob(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byType(ListTile), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'rob',
+      );
+      expect(list.addresses, isEmpty);
+    });
   });
 
   group('pasted lists', () {

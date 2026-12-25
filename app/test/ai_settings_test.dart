@@ -436,7 +436,9 @@ void main() {
     expect(ai().prices.price(AiProviderKind.custom, 'llama3.2'), isNull);
   });
 
-  testWidgets('saved summaries can be forgotten', (tester) async {
+  testWidgets('saved summaries can be forgotten, once the user says so', (
+    tester,
+  ) async {
     await ai().saveProvider(
       AiProviderKind.claude,
       key: 'sk-ant-1234567890',
@@ -459,7 +461,22 @@ void main() {
       find.text('1 kept on this device, so they aren\'t sent again'),
       findsOne,
     );
+    // It asks first: making them again uses the AI provider again.
     await tapKey(tester, 'ai-forget-summaries');
+    expect(find.text('Forget 1 saved summary?'), findsOne);
+    expect(find.textContaining('uses your AI credit'), findsOne);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(app.services.summaries.savedCount, 1, reason: 'cancelled');
+
+    await tapKey(tester, 'ai-forget-summaries');
+    final forget = find.widgetWithText(CitusButton, 'Forget');
+    expect(
+      tester.widget<CitusButton>(forget).variant,
+      CitusButtonVariant.destructive,
+    );
+    await tester.tap(forget);
+    await tester.pumpAndSettle();
     expect(app.services.summaries.savedCount, 0);
     expect(find.byKey(const ValueKey('ai-forget-summaries')), findsNothing);
   });

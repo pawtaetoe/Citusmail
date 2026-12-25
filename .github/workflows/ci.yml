@@ -258,7 +258,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -283,6 +286,8 @@ jobs:
             build/packages/*.deb
             build/packages/*.flatpak
           if-no-files-found: error
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
 
   build-android:
     name: Build Android
@@ -307,7 +312,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -323,7 +331,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -364,6 +375,8 @@ jobs:
             build/packages/*.apk
             build/packages/*.aab
           if-no-files-found: error
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
 
   build-android-release:
     name: Build Android (release-signed)
@@ -402,7 +415,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -421,7 +437,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -468,9 +487,11 @@ jobs:
             build/packages/*.apk
             build/packages/*.aab
           if-no-files-found: error
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
 
   build-windows:
-    name: Build Windows (installer)
+    name: Build Windows (installer, MSIX)
     needs: checks
     runs-on: windows-2025
     steps:
@@ -483,7 +504,10 @@ jobs:
         env:
           # Public client IDs (repository variables) and keys (secrets). Empty
           # values leave the app asking users for their own (see
-          # packaging/README.md).
+          # packaging/README.md). CITUSMAIL_GOOGLE_SIGN_IN is deliberately
+          # not passed: public builds connect Gmail with an app password;
+          # the Google client ID is kept for accounts that signed in with
+          # Google before.
           CITUSMAIL_MS_CLIENT_ID: ${{ vars.CITUSMAIL_MS_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_ID: ${{ vars.CITUSMAIL_GOOGLE_CLIENT_ID }}
           CITUSMAIL_GOOGLE_CLIENT_SECRET: ${{ secrets.CITUSMAIL_GOOGLE_CLIENT_SECRET }}
@@ -502,11 +526,46 @@ jobs:
           $version = (Select-String -Path app/pubspec.yaml -Pattern '^version: *([0-9.]+)').Matches[0].Groups[1].Value
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging\windows\citusmail.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # The Microsoft Store package (docs/microsoft-store.md), unsigned: the
+      # Store signs it. Its identity is the Store product's (defaults in
+      # build-msix.ps1); a repository variable overrides any of them.
+      # Outside releases, also a copy signed with a throwaway certificate
+      # made in this run, for installing by hand (a separate artifact,
+      # never in a release). Until the MSIX build has proven itself on a
+      # release, a failure here doesn't hold back the installer or the
+      # GitHub release (the Store job then reports the missing package).
+      - name: MSIX package (Microsoft Store)
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
+          MSSTORE_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
+          MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME }}
+          TEST_SIGN: ${{ needs.checks.outputs.release != 'true' }}
+        run: |
+          $options = @{}
+          if ($env:MSSTORE_IDENTITY_NAME) { $options.IdentityName = $env:MSSTORE_IDENTITY_NAME }
+          if ($env:MSSTORE_PUBLISHER) { $options.Publisher = $env:MSSTORE_PUBLISHER }
+          if ($env:MSSTORE_PUBLISHER_DISPLAY_NAME) { $options.PublisherDisplayName = $env:MSSTORE_PUBLISHER_DISPLAY_NAME }
+          if ($env:TEST_SIGN -eq 'true') { $options.TestCertificateDir = 'build\msix-test' }
+          & ./packaging/windows/build-msix.ps1 @options
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-package
-          path: build/packages/*.exe
+          path: |
+            build/packages/*.exe
+            build/packages/*.msix
           if-no-files-found: error
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.checks.outputs.release != 'true'
+        with:
+          name: windows-msix-test-signed
+          path: build/msix-test/*
+          if-no-files-found: ignore
+          # Only this run's release jobs read it: keep it briefly (storage quota).
+          retention-days: 2
 
   release:
     name: Publish release
@@ -564,3 +623,103 @@ jobs:
             exit 0
           fi
           packaging/android/upload-play.py packages/*.aab
+
+  microsoft-store:
+    name: Publish to Microsoft Store
+    if: needs.checks.outputs.release == 'true'
+    # After the GitHub release, so a Store problem never holds that back.
+    needs: [checks, build-windows, release]
+    runs-on: windows-2025
+    # The Entra application's credentials may be saved in the "release"
+    # environment or as repository secrets; this job sees both. See
+    # docs/microsoft-store.md.
+    environment: release
+    steps:
+      - name: Store credentials set?
+        id: credentials
+        shell: bash
+        env:
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+        run: |
+          missing=()
+          for name in MSSTORE_TENANT_ID MSSTORE_CLIENT_ID MSSTORE_CLIENT_SECRET; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::notice::Not publishing to the Microsoft Store: ${missing[*]} not set (see docs/microsoft-store.md)"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.credentials.outputs.ready == 'true'
+        with:
+          name: windows-package
+          path: packages
+      - name: The MSIX package
+        id: package
+        if: steps.credentials.outputs.ready == 'true'
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem -Path packages -Filter 'citusmail-*.msix' | Select-Object -First 1
+          if (-not $msix) {
+            Write-Host "::error::This release has no citusmail-*.msix to publish"
+            exit 1
+          }
+          Write-Host "Publishing $($msix.Name)"
+          "ready=true" >> $env:GITHUB_OUTPUT
+          "path=$($msix.FullName)" >> $env:GITHUB_OUTPUT
+      # Microsoft's official action: installs the Microsoft Store Developer
+      # CLI (msstore, github.com/microsoft/msstore-cli) at a pinned version.
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        if: steps.package.outputs.ready == 'true'
+        with:
+          version: v0.4.5
+      # Uploads the package into a new draft submission (msstore makes it
+      # from the last published one, so the listing, screenshots and
+      # pricing stay), sets the release notes, then commits it for
+      # certification. The secrets reach msstore through the environment
+      # only; GitHub masks them in the log.
+      - name: Upload to the Store and submit
+        if: steps.package.outputs.ready == 'true'
+        shell: pwsh
+        env:
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          # The Partner Center seller ID (an account number, not a
+          # credential) and Citusmail's Store ID (public:
+          # apps.microsoft.com/detail/9P6JPZT6WF5X); a MSSTORE_SELLER_ID or
+          # MSSTORE_PRODUCT_ID variable or secret overrides them.
+          MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID || vars.MSSTORE_SELLER_ID || '97941490' }}
+          MSSTORE_PRODUCT_ID: ${{ secrets.MSSTORE_PRODUCT_ID || vars.MSSTORE_PRODUCT_ID || '9P6JPZT6WF5X' }}
+          MSIX: ${{ steps.package.outputs.path }}
+          TAG: ${{ needs.checks.outputs.tag }}
+        run: |
+          function Invoke-Store {
+            & msstore @args
+            if ($LASTEXITCODE -ne 0) { throw "msstore $($args[0]) failed with exit code $LASTEXITCODE" }
+          }
+          # No usage data to Microsoft from this run.
+          Invoke-Store settings --enableTelemetry false
+          Invoke-Store reconfigure --tenantId $env:MSSTORE_TENANT_ID --sellerId $env:MSSTORE_SELLER_ID `
+            --clientId $env:MSSTORE_CLIENT_ID --clientSecret $env:MSSTORE_CLIENT_SECRET
+          Invoke-Store publish $env:MSIX --appId $env:MSSTORE_PRODUCT_ID --noCommit
+          # Release notes in every listing language. Best effort: without
+          # them the submission still goes out.
+          $notes = "Citusmail $($env:TAG.TrimStart('v')). What's new: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$env:TAG"
+          try {
+            $submission = (msstore submission get $env:MSSTORE_PRODUCT_ID | Out-String) | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw "msstore submission get failed with exit code $LASTEXITCODE" }
+            foreach ($listing in $submission.Listings.PSObject.Properties) {
+              $listing.Value.BaseListing.ReleaseNotes = $notes
+            }
+            Invoke-Store submission update $env:MSSTORE_PRODUCT_ID ($submission | ConvertTo-Json -Depth 100 -Compress)
+          } catch {
+            Write-Host "::warning::Release notes not set: $($_.Exception.Message)"
+          }
+          Invoke-Store submission publish $env:MSSTORE_PRODUCT_ID
+          Invoke-Store submission status $env:MSSTORE_PRODUCT_ID
+          Write-Host "::notice::Submitted to the Microsoft Store; it goes live after certification (Partner Center shows its progress)."

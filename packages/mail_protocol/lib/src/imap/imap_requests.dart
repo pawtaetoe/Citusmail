@@ -132,10 +132,21 @@ final class SearchCriteria {
       ..atom(_searchDate(date)),
   );
 
+  /// Internal date before [date] (date only, as IMAP compares days).
+  static SearchCriteria before(DateTime date) => SearchCriteria._(
+    (c) => c
+      ..atom('BEFORE')
+      ..atom(_searchDate(date)),
+  );
+
   static SearchCriteria unseen() => SearchCriteria._((c) => c.atom('UNSEEN'));
 
   /// Messages with the `\Draft` flag.
   static SearchCriteria draft() => SearchCriteria._((c) => c.atom('DRAFT'));
+
+  /// Messages without the `\Deleted` flag.
+  static SearchCriteria undeleted() =>
+      SearchCriteria._((c) => c.atom('UNDELETED'));
 
   static SearchCriteria header(String field, String value) {
     if (!RegExp(r'^[!-9;-~]+$').hasMatch(field)) {

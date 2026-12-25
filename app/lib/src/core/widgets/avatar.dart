@@ -4,6 +4,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../theme/palette.dart';
+
 /// A sender's initials on a color picked from their address. Never a
 /// downloaded picture: services like Gravatar would learn who you read.
 final class Avatar extends StatelessWidget {
@@ -17,18 +19,6 @@ final class Avatar extends StatelessWidget {
   final String name;
   final String address;
   final double size;
-
-  /// Muted, distinct hues; white initials stay above 4.5:1 on each.
-  static const _palette = [
-    Color(0xFF2F6F8F),
-    Color(0xFF3D7A4A),
-    Color(0xFF9A5B13),
-    Color(0xFFB03A48),
-    Color(0xFF3E5C9A),
-    Color(0xFF0F7A69),
-    Color(0xFFA23E7C),
-    Color(0xFF55636E),
-  ];
 
   String get _initials {
     final words = name
@@ -54,7 +44,7 @@ final class Avatar extends StatelessWidget {
     }
     return CircleAvatar(
       radius: size / 2,
-      backgroundColor: _palette[hash % _palette.length],
+      backgroundColor: CitusPalette.avatars[hash % CitusPalette.avatars.length],
       child: Text(
         _initials,
         style: TextStyle(

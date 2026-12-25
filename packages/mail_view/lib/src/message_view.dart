@@ -23,6 +23,7 @@ final class MessageView {
     this.attachments,
     this.invite,
     this.shownImages,
+    this.structureFiles,
   );
 
   /// Parses [raw] (the full message). Never throws on malformed mail.
@@ -33,35 +34,46 @@ final class MessageView {
   }) {
     final message = const MimeParser().parse(raw);
     final images = _ContentIdImages(message);
-    final htmlPart = message.htmlBody;
-    final textPart = message.textBody;
-
-    final RichDocument body;
-    if (htmlPart != null) {
-      body = html.convert(
-        htmlPart.decodeText().text,
-        resolveContentId: images.resolve,
-      );
-    } else if (textPart != null) {
-      final type = textPart.contentType;
-      body = text.convert(
-        textPart.decodeText().text,
-        flowed: type.parameters['format']?.toLowerCase() == 'flowed',
-        delSp: type.parameters['delsp']?.toLowerCase() == 'yes',
-      );
-    } else {
-      body = RichDocument.empty;
-    }
+    final parts = message.bodyParts;
+    final texts = {
+      for (final part in parts)
+        if (part.contentType.mimeType == 'text/html')
+          part: html.convert(
+            part.decodeText().text,
+            resolveContentId: images.resolve,
+          )
+        else if (part.contentType.isText)
+          part: text.convert(
+            part.decodeText().text,
+            flowed:
+                part.contentType.parameters['format']?.toLowerCase() ==
+                'flowed',
+            delSp: part.contentType.parameters['delsp']?.toLowerCase() == 'yes',
+          ),
+    };
+    // Images between the texts, once it is known which the HTML shows.
+    final between = {
+      for (final part in parts)
+        if (!texts.containsKey(part) && !images.used.contains(part))
+          part: ?html.imageDocument((
+            bytes: part.decodeBody().bytes,
+            mimeType: part.contentType.mimeType,
+          )),
+    };
+    final body = RichDocument.joined([
+      for (final part in parts) ?texts[part] ?? between[part],
+    ]);
 
     // A named part meant to show inline, that the text does not show (a
     // photo Apple Mail puts after the text), is listed too: else it could
-    // be neither seen nor saved.
+    // be neither seen nor saved. So is an image between the texts that
+    // can't be shown there.
     bool unshownInline(MimePart part) =>
         part.embeddedMessage == null &&
-        (part.disposition?.isInline ?? false) &&
-        part.filename != null &&
-        part != htmlPart &&
-        part != textPart;
+        !texts.containsKey(part) &&
+        !between.containsKey(part) &&
+        ((part.disposition?.isInline ?? false) && part.filename != null ||
+            parts.contains(part));
     final attachments = [
       for (final part in message.root.allParts)
         if (part.children.isEmpty &&
@@ -74,13 +86,15 @@ final class MessageView {
     return MessageView._(
       message,
       body,
-      htmlPart != null,
+      texts.keys.any((p) => p.contentType.mimeType == 'text/html'),
       List.unmodifiable(attachments),
       _invite(message),
       List.unmodifiable([
         for (final part in message.root.allParts)
-          if (images.used.contains(part)) AttachmentView._(part),
+          if (images.used.contains(part) || between.containsKey(part))
+            AttachmentView._(part),
       ]),
+      List.unmodifiable(message.attachments.map(AttachmentView._)),
     );
   }
 
@@ -131,13 +145,17 @@ final class MessageView {
   final MimeMessage message;
   final RichDocument body;
 
-  /// Whether [body] came from the HTML version.
+  /// Whether [body] came from the HTML version, or a part of it did.
   final bool isHtml;
   final List<AttachmentView> attachments;
 
-  /// The images the text shows (by `cid:` links), which [attachments]
-  /// leaves out.
+  /// The images the text shows (by `cid:` links, or between two texts),
+  /// which [attachments] leaves out.
   final List<AttachmentView> shownImages;
+
+  /// The files as the server's BODYSTRUCTURE lists them, in order: also
+  /// images the text shows, but none sent inline.
+  final List<AttachmentView> structureFiles;
 
   /// The calendar event in the message, if it has one.
   final CalendarInvite? invite;

@@ -5,19 +5,19 @@
 /// Turns what the user typed into a safe search.
 ///
 /// Every term is matched as literal text: FTS5 operators, quotes and
-/// wildcards typed by the user have no special meaning. Terms are combined
-/// with AND.
+/// wildcards typed by the user have no special meaning. A quoted phrase
+/// is one term, matched as written. Terms are combined with AND.
 final class SearchQuery {
   SearchQuery._(this.terms, this.options);
 
-  /// Splits [input] on whitespace. Returns null if there is nothing to find.
+  /// Splits [input] into terms: words, and "quoted phrases" kept whole.
+  /// Quotes, brackets and punctuation around a term are dropped
+  /// ([normalizeTerm]), so `invoice?` finds "invoice". Returns null if
+  /// there is nothing to find.
   static SearchQuery? parse(String input, {int maxTerms = 10}) {
-    final terms = input
-        .split(RegExp(r'\s+'))
-        .map((t) => t.trim())
-        .where((t) => t.isNotEmpty)
-        .take(maxTerms)
-        .toList(growable: false);
+    final terms = [
+      for (final m in _token.allMatches(input)) normalizeTerm(m[1] ?? m[2]!),
+    ].where((t) => t.isNotEmpty).take(maxTerms).toList(growable: false);
     return terms.isEmpty
         ? null
         : SearchQuery._(terms, [
@@ -27,6 +27,18 @@ final class SearchQuery {
               ],
           ]);
   }
+
+  /// A quoted phrase (closing quote optional) or a run of non-space.
+  static final _token = RegExp(r'["“”„]([^"“”„]*)["“”„]?|(\S+)');
+
+  /// Quotes, brackets and sentence punctuation around a term.
+  static const _around = r'''\s"“”„‘’‚«»‹›`'()\[\]{}<>.,;:!?¡¿…*''';
+  static final _edges = RegExp('^[$_around]+|[$_around]+\$');
+
+  /// [term] without the quotes and punctuation around it, inner spaces
+  /// collapsed (`"Invoice."` is `Invoice`). Empty if nothing is left.
+  static String normalizeTerm(String term) =>
+      term.replaceAll(_edges, '').replaceAll(RegExp(r'\s+'), ' ');
 
   final List<String> terms;
 

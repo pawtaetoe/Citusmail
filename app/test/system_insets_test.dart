@@ -7,6 +7,7 @@ import 'package:citusmail/src/core/widgets/inset_sheet.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/peek.dart';
 import 'package:citusmail/src/features/organise/ui/snooze_sheet.dart';
+import 'package:citusmail/src/features/settings/ui/advanced_settings_page.dart';
 import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/material.dart';

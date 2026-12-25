@@ -529,6 +529,59 @@ void main() {
     expect(server.commands, contains(contains('BODY.PEEK[2]')));
   });
 
+  test('an email whose structure can\'t be read is left out for good, and '
+      'the others get their text', () async {
+    server.structures['Odd'] = '(("TEXT" "PLAIN" NIL NIL NIL "7BIT" 2 1) \x01)';
+    for (final (n, subject) in ['First', 'Odd', 'Third', 'Last'].indexed) {
+      server.folders['INBOX']!.add(
+        raw: plain(n, subject),
+        date: DateTime.utc(2026, 11, 1).add(Duration(hours: n)),
+      );
+    }
+    final sync = engine();
+    expect(await sync.syncAccount(account.id), isNotNull);
+    final result = await sync.prefetchText(pause: Duration.zero);
+    expect(result.fetched, 3);
+    expect(result.unreachable, 0);
+    for (final subject in ['First', 'Third', 'Last']) {
+      expect(store.messages.body(bySubject(subject).id), isNotNull);
+    }
+
+    // Also not by the next engine (each background run has its own).
+    final mark = server.commands.length;
+    final logins = server.logins;
+    final again = await engine().prefetchText(pause: Duration.zero);
+    expect((again.fetched, again.left), (0, 1));
+    expect(server.commands.skip(mark), isEmpty);
+    expect(server.logins, logins);
+  });
+
+  test('many emails that can\'t be read cost a few connections a run, and '
+      'each run gets further', () async {
+    server.structures['Odd'] = '(("TEXT" "PLAIN" NIL NIL NIL "7BIT" 2 1) \x01)';
+    server.folders['INBOX']!.add(
+      raw: plain(0, 'Oldest'),
+      date: DateTime.utc(2026, 11, 1),
+    );
+    for (var n = 1; n <= 6; n++) {
+      server.folders['INBOX']!.add(
+        raw: plain(n, 'Odd'),
+        date: DateTime.utc(2026, 11, 1).add(Duration(hours: n)),
+      );
+    }
+    // Synced while the server answered well: a sync gives up on that many.
+    final odd = server.structures.remove('Odd')!;
+    final sync = engine();
+    expect(await sync.syncAccount(account.id), isNotNull);
+    server.structures['Odd'] = odd;
+
+    final logins = server.logins;
+    expect((await sync.prefetchText(pause: Duration.zero)).fetched, 0);
+    expect(server.logins - logins, lessThanOrEqualTo(5));
+    expect((await sync.prefetchText(pause: Duration.zero)).fetched, 1);
+    expect(store.messages.body(bySubject('Oldest').id), isNotNull);
+  });
+
   test('offline, it stores nothing and says what is left', () async {
     server.folders['INBOX']!.add(raw: plain(1, 'Hello'));
     final sync = engine();

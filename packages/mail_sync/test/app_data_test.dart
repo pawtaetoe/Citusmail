@@ -370,4 +370,215 @@ void main() {
     expect(box('INBOX.Citusmail', '.').isAppData, isFalse);
     expect(box('Projects', '/').isAppData, isFalse);
   });
+
+  group('accounts', () {
+    final longAgo = DateTime.utc(2026, 1, 2, 8);
+    const email = 'alice@example.com';
+
+    Account addAlice() => phone.store.accounts.add(
+      NewAccount(
+        email: 'Alice@example.com',
+        displayName: 'Alice',
+        username: 'alice',
+        imap: ServerSettings(
+          host: 'imap.example.com',
+          port: 993,
+          security: ConnectionSecurity.implicitTls,
+        ),
+        smtp: ServerSettings(
+          host: 'smtp.example.com',
+          port: 587,
+          security: ConnectionSecurity.startTls,
+        ),
+        oauthProvider: 'google',
+      ),
+    );
+
+    Account? aliceOn(_Device d) => d.store.accounts
+        .all()
+        .where((a) => a.email.toLowerCase() == email)
+        .firstOrNull;
+
+    test('are published with their settings only', () {
+      addAlice();
+      final record = phone.snapshotter.localRecords().values.singleWhere(
+        (r) => r.kind == RecordKind.account && r.key.contains(email),
+      );
+      expect(record.data.keys.toSet(), {
+        'email',
+        'displayName',
+        'username',
+        'imap',
+        'smtp',
+        'oauthProvider',
+        'order',
+      });
+      final synced = SyncedAccount.fromJson(record.data);
+      expect(synced.imap.host, 'imap.example.com');
+      expect(synced.smtp.security, ConnectionSecurity.startTls.name);
+      expect(synced.oauthProvider, 'google');
+    });
+
+    test('arrive waiting for sign-in, with their settings', () {
+      final mine = addAlice();
+      final changes = _applied(phone, laptop);
+      expect(changes.accounts, isTrue);
+      final there = aliceOn(laptop)!;
+      expect(there.needsSignIn, isTrue);
+      expect(there.displayName, 'Alice');
+      expect(there.imap.host, 'imap.example.com');
+      expect(there.smtp.port, 587);
+      expect(there.oauthProvider, 'google');
+      expect(there.createdAt, mine.createdAt);
+      expect(mine.needsSignIn, isFalse);
+      // The existing account on both is left as it was.
+      expect(laptop.store.accounts.byId(laptop.account.id)!.needsSignIn, false);
+
+      // A second exchange adds nothing more.
+      _exchange(phone, laptop);
+      expect(laptop.store.accounts.all(), hasLength(2));
+    });
+
+    test('a removal takes away an account still waiting for sign-in', () {
+      final mine = addAlice();
+      _exchange(phone, laptop);
+      phone.store.accounts.removeAndRecord(
+        mine,
+        at: mine.createdAt.add(const Duration(minutes: 1)),
+      );
+      final changes = _applied(phone, laptop);
+      expect(changes.accounts, isTrue);
+      expect(aliceOn(laptop), isNull);
+      expect(aliceOn(phone), isNull);
+    });
+
+    test('a removal never takes an account signed in here', () {
+      final mine = addAlice();
+      _exchange(phone, laptop);
+      laptop.store.accounts.markSignedIn(aliceOn(laptop)!.id);
+      phone.store.accounts.removeAndRecord(
+        mine,
+        at: mine.createdAt.add(const Duration(minutes: 1)),
+      );
+      _exchange(phone, laptop);
+      final kept = aliceOn(laptop)!;
+      expect(kept.needsSignIn, isFalse);
+      expect(aliceOn(phone), isNull, reason: 'not brought back either');
+    });
+
+    test('changes on a device that keeps it never undo a removal', () {
+      final mine = addAlice();
+      _exchange(phone, laptop);
+      final there = aliceOn(laptop)!;
+      laptop.store.accounts.markSignedIn(there.id);
+      phone.store.accounts.removeAndRecord(
+        mine,
+        at: mine.createdAt.add(const Duration(minutes: 1)),
+      );
+      // Edited and moved on the laptop after the removal.
+      laptop.store.accounts.update(
+        Account(
+          id: there.id,
+          email: there.email,
+          displayName: 'Alice at work',
+          username: there.username,
+          imap: there.imap,
+          smtp: there.smtp,
+          sortOrder: there.sortOrder,
+          createdAt: there.createdAt,
+          oauthProvider: there.oauthProvider,
+        ),
+      );
+      laptop.store.accounts.reorder([there.id, laptop.account.id]);
+      for (var round = 0; round < 3; round++) {
+        _exchange(phone, laptop);
+      }
+      expect(aliceOn(phone), isNull);
+      final record = phone.snapshotter.localRecords().values.singleWhere(
+        (r) => r.kind == RecordKind.account && r.key.contains(email),
+      );
+      expect(record.deleted, isTrue);
+      final kept = aliceOn(laptop)!;
+      expect(kept.needsSignIn, isFalse);
+      expect(kept.displayName, 'Alice at work');
+    });
+
+    test('one added here again after a removal comes back', () {
+      final first = addAlice();
+      phone.store.accounts.removeAndRecord(first, at: longAgo);
+      addAlice();
+      _exchange(phone, laptop);
+      expect(aliceOn(laptop)?.needsSignIn, isTrue);
+    });
+
+    test('a chosen sync account waiting for sign-in pauses the exchange', () {
+      addAlice();
+      _exchange(phone, laptop);
+      final pending = aliceOn(laptop)!;
+      AppDataSync.chooseAccount(laptop.store, pending);
+      // Not the laptop's other account: that would split the data.
+      expect(AppDataSync.accountIn(laptop.store), isNull);
+      expect(AppDataSync.chosenIn(laptop.store)?.id, pending.id);
+      laptop.store.accounts.markSignedIn(pending.id);
+      expect(AppDataSync.accountIn(laptop.store)?.id, pending.id);
+    });
+
+    test('an awaited sync account carries the data once it is here', () {
+      AppDataSync.awaitAccount(laptop.store, 'Alice@example.com');
+      expect(AppDataSync.awaitedIn(laptop.store), 'Alice@example.com');
+      // Not the laptop's other account: that would split the data.
+      expect(AppDataSync.chosenIn(laptop.store), isNull);
+      addAlice();
+      _exchange(phone, laptop);
+      final arrived = aliceOn(laptop)!;
+      expect(AppDataSync.awaitedIn(laptop.store), isNull);
+      expect(AppDataSync.chosenIn(laptop.store)?.id, arrived.id);
+      expect(AppDataSync.accountIn(laptop.store), isNull);
+      laptop.store.accounts.markSignedIn(arrived.id);
+      expect(AppDataSync.accountIn(laptop.store)?.id, arrived.id);
+      // Choosing another one ends the wait.
+      AppDataSync.chooseAccount(laptop.store, laptop.account);
+      expect(AppDataSync.accountIn(laptop.store)?.id, laptop.account.id);
+    });
+
+    test('a pending account is refused before any connection', () async {
+      addAlice();
+      _exchange(phone, laptop);
+      final connector = DefaultMailConnector(const _NoSecrets());
+      final pending = aliceOn(laptop)!;
+      await expectLater(
+        connector.imap(pending),
+        throwsA(isA<ImapAuthenticationException>()),
+      );
+      await expectLater(
+        connector.smtp(pending),
+        throwsA(isA<ImapAuthenticationException>()),
+      );
+    });
+  });
+}
+
+AppliedChanges _applied(_Device from, _Device to) {
+  final merged = SyncSnapshot.merge([
+    SyncSnapshot(
+      device: from.snapshotter.device,
+      createdAt: 0,
+      records: from.snapshotter.localRecords().values.toList(),
+    ),
+    SyncSnapshot(
+      device: to.snapshotter.device,
+      createdAt: 0,
+      records: to.snapshotter.localRecords().values.toList(),
+    ),
+  ]);
+  from.snapshotter.apply(merged);
+  return to.snapshotter.apply(merged);
+}
+
+final class _NoSecrets implements CredentialProvider {
+  const _NoSecrets();
+
+  @override
+  Future<String> passwordFor(Account account) =>
+      throw StateError('never asked');
 }

@@ -33,7 +33,7 @@ final class ArchivedMail {
 
   /// The Message-IDs waiting to be looked up, per account.
   static JsonListSetting _waitingFor(AccountId accountId) =>
-      JsonListSetting('sync.archived.${accountId.value}');
+      JsonListSetting(OwnedSettings.ofAccount('sync.archived', accountId));
 
   /// Notes what [results] removed from the account's ordinary folders
   /// (not All Mail, Starred, Important, Trash or Junk), when it has an

@@ -7,7 +7,8 @@ import 'dart:io';
 import 'package:citusmail/src/background/background_mail.dart';
 import 'package:citusmail/src/core/theme/appearance.dart';
 import 'package:citusmail/src/features/accounts/state/accounts_model.dart';
-import 'package:citusmail/src/features/discover/ui/tips.dart';
+import 'package:citusmail/src/features/discover/state/tip_log.dart';
+import 'package:citusmail/src/features/discover/state/whats_new_seen.dart';
 import 'package:citusmail/src/features/discover/ui/whats_new.dart';
 import 'package:citusmail/src/features/found/state/appointments_model.dart';
 import 'package:citusmail/src/features/found/state/attachments_model.dart';
@@ -60,10 +61,10 @@ void main() {
       AppLock.elapsedAtSetting.key,
       AppLock.waitSetting.key,
       Appearance.setting.key,
-      Tips.offSetting.key,
-      Tips.seenSetting.key,
-      Tips.dismissedSetting.key,
-      WhatsNew.seenSetting.key,
+      TipLog.offSetting.key,
+      TipLog.seenSetting.key,
+      TipLog.dismissedSetting.key,
+      WhatsNewSeen.setting.key,
       CommandHistory.setting.key,
       ReminderState.dismissedSetting.key,
       ReminderState.notifiedSetting.key,
@@ -235,7 +236,7 @@ void main() {
   });
 
   test('tips, What\'s new and the command bar', () {
-    final tips = Tips(store);
+    final tips = TipLog(store);
     expect(tips.enabled, isTrue);
     settings().write('tips.off', 'on');
     expect(tips.enabled, isFalse);
@@ -382,9 +383,9 @@ void main() {
 
     settings().write('autoRead.failed', '12:1,13:3');
     final failures = ReadFailures(store);
-    expect(failures.times(MessageId(12)), 1);
+    expect(failures.times(const MessageId(12)), 1);
     expect(failures.givenUp, {13});
-    failures.failed(MessageId(12));
+    failures.failed(const MessageId(12));
     expect(settings().read('autoRead.failed'), '13:3,12:2');
   });
 }

@@ -69,7 +69,8 @@ final class AppDataSyncReport {
 ///
 /// When neither this device's data nor the folder (its STATUS counters)
 /// changed since the last exchange, there is nothing to exchange, and
-/// nothing is downloaded.
+/// nothing is downloaded. A new account or folder here counts as a
+/// change: there may be data for it that could not be used before.
 final class AppDataSync {
   AppDataSync(this._store, this._codes, {DateTime Function()? now})
     : _snapshotter = AppDataSnapshotter(_store),
@@ -90,6 +91,10 @@ final class AppDataSync {
   /// The account chosen to carry the data (its id).
   static const accountSetting = IntSetting('sync.account');
 
+  /// The address of the account to carry the data, when it wasn't here
+  /// yet as this device joined.
+  static const awaitedSetting = StringSetting('sync.awaitedAccount');
+
   /// What this device last stored in the folder, summed up.
   static const publishedSetting = StringSetting('sync.published');
 
@@ -101,8 +106,8 @@ final class AppDataSync {
     toJson: _statusToJson,
   );
 
-  /// What the last exchange left: the folder's counters and this
-  /// device's data, summed up.
+  /// What the last exchange left: the folder's counters, this device's
+  /// data and its accounts' folders, summed up.
   static const exchangedSetting = StringSetting('sync.exchanged');
 
   static AppDataSyncStatus _statusFromJson(Object? json) {
@@ -123,21 +128,52 @@ final class AppDataSync {
   };
 
   /// The account whose mailbox carries the data: the one chosen, else the
-  /// first account.
+  /// first account. Null while it isn't here or waits for sign-in, as it
+  /// can't reach the sync folder yet; another account's mailbox would split the
+  /// data.
   Account? get account => accountIn(_store);
 
-  /// [account], for code without an [AppDataSync] (the settings screen).
-  static Account? accountIn(MailStore store) {
+  /// [account], for code without an [AppDataSync].
+  static Account? accountIn(MailStore store) => switch (chosenIn(store)) {
+    final a? when !a.needsSignIn => a,
+    _ => null,
+  };
+
+  /// The chosen account even while it waits for sign-in (the settings
+  /// screen shows it): the one chosen, else the first signed-in account.
+  /// Null while the one it was set up with isn't here ([awaitedIn]).
+  static Account? chosenIn(MailStore store) {
     final all = store.accounts.all();
+    if (awaitedSetting.readOrNull(store.settings)?.toLowerCase()
+        case final address?) {
+      return all.where((a) => a.email.toLowerCase() == address).firstOrNull;
+    }
     final chosen = switch (accountSetting.readOrNull(store.settings)) {
       final id? => AccountId(id),
       null => null,
     };
-    return all.where((a) => a.id == chosen).firstOrNull ?? all.firstOrNull;
+    return all.where((a) => a.id == chosen).firstOrNull ??
+        all.where((a) => !a.needsSignIn).firstOrNull;
   }
 
   static void chooseAccount(MailStore store, Account account) =>
-      accountSetting.write(store.settings, account.id.value);
+      store.transaction(() {
+        accountSetting.write(store.settings, account.id.value);
+        awaitedSetting.clear(store.settings);
+      });
+
+  /// The account of [address] carries the data on the user's other
+  /// devices: exchanges wait until it is signed in to here.
+  static void awaitAccount(MailStore store, String address) =>
+      store.transaction(() {
+        awaitedSetting.write(store.settings, address);
+        accountSetting.clear(store.settings);
+      });
+
+  /// The address given to [awaitAccount] while no account here has it.
+  static String? awaitedIn(MailStore store) => chosenIn(store) == null
+      ? awaitedSetting.readOrNull(store.settings)
+      : null;
 
   /// How the last exchange went, or null if none happened yet.
   static AppDataSyncStatus? statusIn(MailStore store) =>
@@ -158,6 +194,11 @@ final class AppDataSync {
   /// Returns null when sync is off or this isn't the sync account.
   Future<AppDataSyncReport?> run(ImapClient imap, Account syncAccount) async {
     if (syncAccount.id != account?.id) return null;
+    // Here and signed in: from now on chosen like any other, so removing
+    // it later doesn't wait for it again.
+    if (awaitedSetting.readOrNull(_store.settings) != null) {
+      chooseAccount(_store, syncAccount);
+    }
     final text = await _codes.syncCode();
     final code = text == null ? null : SyncCode.parse(text);
     if (code == null) return null;
@@ -167,7 +208,14 @@ final class AppDataSync {
 
     // Nothing changed here or on the server since the last exchange?
     if (_existingFolder(syncAccount) case final existing?) {
-      final state = await _state(imap, existing, syncAccount, keys.syncId);
+      final state = await _state(
+        imap,
+        existing,
+        syncAccount,
+        keys.syncId,
+        records: _recordsHere(),
+        places: _places(),
+      );
       if (exchangedSetting.readOrNull(_store.settings) == state) {
         final last = statusIn(_store);
         final devices = last?.devices ?? 1;
@@ -186,9 +234,8 @@ final class AppDataSync {
     await imap.select(folder);
 
     // Everyone's snapshots for this code (ours included).
-    final found = (await imap.uidSearch(
-      SearchCriteria.header(syncHeader, keys.syncId),
-    )).matches.toList()..sort();
+    final found = await _find(imap, syncHeader, keys.syncId)
+      ..sort();
     final uids = found.length > maxMessages
         ? found.sublist(found.length - maxMessages)
         : found;
@@ -235,6 +282,10 @@ final class AppDataSync {
       ...remote.values,
     ]);
     final changes = _snapshotter.apply(merged);
+    // Now, not after the exchange: what changes here meanwhile (a setting,
+    // a folder found) is not in it.
+    final places = _places();
+    final here = _recordsHere();
 
     // Publish when what this device knows differs from what it last
     // stored, or its message is gone.
@@ -258,24 +309,34 @@ final class AppDataSync {
       publishedSetting.write(_store.settings, fingerprint);
       published = true;
     }
+    // The folder now, before the last look at it: what comes later changes
+    // its counters. Opened again for that look to see all they count.
+    final state = await _state(
+      imap,
+      folder,
+      syncAccount,
+      keys.syncId,
+      records: here,
+      places: places,
+    );
+    await imap.select(folder);
     // This device's messages from an earlier code are of no use now. (The
     // search runs again: the snapshot just stored is current, not stale.)
-    final current = (await imap.uidSearch(
-      SearchCriteria.header(syncHeader, keys.syncId),
-    )).matches.toList().toSet();
-    final mine = (await imap.uidSearch(SearchCriteria.header(deviceHeader, me)))
-        .matches
-        .toList();
+    final current = (await _find(imap, syncHeader, keys.syncId)).toSet();
+    final mine = await _find(imap, deviceHeader, me);
     await _remove(imap, [
       for (final uid in mine)
         if (!current.contains(uid)) uid,
     ]);
 
     _writeStatus(devices: remote.length + 1, unreadable: unreadable);
-    exchangedSetting.write(
-      _store.settings,
-      await _state(imap, folder, syncAccount, keys.syncId),
-    );
+    // Another device's snapshot came during the exchange: the next one
+    // reads it. (Told by the searches, as APPEND may not give our UID.)
+    if (current.difference({...found, ...mine}).isEmpty) {
+      exchangedSetting.write(_store.settings, state);
+    } else {
+      exchangedSetting.clear(_store.settings);
+    }
     return AppDataSyncReport(
       devices: remote.length + 1,
       changes: changes,
@@ -314,20 +375,41 @@ final class AppDataSync {
         ),
       );
 
-  /// The folder's counters (STATUS) and a digest of this device's data:
-  /// when both are as the last exchange left them, nothing changed.
+  /// The folder's counters (STATUS), this device's [records]
+  /// ([_recordsHere]) and [places]: when all are as the last exchange left
+  /// them, nothing changed.
   Future<String> _state(
     ImapClient imap,
     String folder,
     Account account,
-    String syncId,
-  ) async {
+    String syncId, {
+    required String records,
+    required String places,
+  }) async {
     final status = await imap.status(folder);
-    final records = _snapshotter.localRecords().values.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
     return '${account.id.value}:$syncId:${status.uidValidity}:${status.uidNext}:'
-        '${status.messages}:${_fingerprint(records)}';
+        '${status.messages}:$records:$places';
   }
+
+  /// A digest of this device's data.
+  String _recordsHere() => _fingerprint(
+    _snapshotter.localRecords().values.toList()
+      ..sort((a, b) => a.key.compareTo(b.key)),
+  );
+
+  /// A digest of the accounts and folders here, which other devices' data
+  /// is for: what can't be used without one is applied once it is there.
+  String _places() => _digest([
+    for (final account in _store.accounts.all())
+      [
+        account.email.toLowerCase(),
+        ..._store.mailboxes
+            .forAccount(account.id)
+            .map((m) => m.encodedName)
+            .toList()
+          ..sort(),
+      ],
+  ]);
 
   String? _existingFolder(Account account) => _store.mailboxes
       .forAccount(account.id)
@@ -348,12 +430,23 @@ final class AppDataSync {
     return encoded;
   }
 
+  /// The messages with [header] [value], but those [_remove] could only
+  /// mark as deleted.
+  Future<List<int>> _find(ImapClient imap, String header, String value) async =>
+      (await imap.uidSearch(
+        SearchCriteria.and([
+          SearchCriteria.header(header, value),
+          SearchCriteria.undeleted(),
+        ]),
+      )).matches.toList();
+
   Future<void> _remove(ImapClient imap, List<int> uids) async {
     if (uids.isEmpty) return;
     final set = SequenceSet.of(uids);
     await imap.uidStore(set, FlagChange.add, {r'\Deleted'});
-    // Only these messages: other devices' stay.
-    await imap.uidExpunge(set);
+    // Only these messages: other devices' stay. Without UIDPLUS they stay
+    // marked as deleted, and are not read again ([_find]).
+    if (imap.capabilities.has('UIDPLUS')) await imap.uidExpunge(set);
   }
 
   /// The device id and sealed bytes in a stored message, or null if it
@@ -411,7 +504,9 @@ final class AppDataSync {
     ]);
   }
 
-  static String _fingerprint(List<SyncRecord> records) => sha256
-      .convert(utf8.encode(jsonEncode([for (final r in records) r.toJson()])))
-      .toString();
+  static String _fingerprint(List<SyncRecord> records) =>
+      _digest([for (final r in records) r.toJson()]);
+
+  static String _digest(Object? json) =>
+      sha256.convert(utf8.encode(jsonEncode(json))).toString();
 }

@@ -56,6 +56,34 @@ void main() {
       );
     });
 
+    test('app password codes: any spacing and case, 16 letters only', () {
+      for (final typed in [
+        'abcd efgh ijkl mnop',
+        'ABCD EFGH IJKL MNOP',
+        'AbCdEfGhIjKlMnOp',
+        '  abcd\u00a0efgh\u2009ijkl mnop\n',
+        'abcd-efgh-ijkl-mnop',
+        'abcd  efgh\tijkl mnop',
+      ]) {
+        expect(AppPasswordCode.parse(typed), 'abcdefghijklmnop', reason: typed);
+      }
+      for (final typed in [
+        '',
+        'abcd efgh ijkl mno',
+        'abcd efgh ijkl mnopq',
+        'abcd efgh ijkl mno1',
+        'my password',
+        'äbcd efgh ijkl mnop',
+      ]) {
+        expect(AppPasswordCode.parse(typed), isNull, reason: typed);
+      }
+      expect(AppPasswordCode.lettersIn('abcd efgh'), 8);
+      expect(
+        KnownProvider.gmail.normalizePassword('ABCD EFGH IJKL MNOP'),
+        'abcdefghijklmnop',
+      );
+    });
+
     test('discovery answers Gmail without asking anyone', () async {
       final fetcher = _NoNetwork();
       final steps = <DiscoveryStep>[];
@@ -173,6 +201,95 @@ void main() {
       ).verify(settings(i.port, s.port), 'my-google-password');
       expect(result.role, ServerRole.smtp);
       expect(result.problem, VerificationProblem.appPasswordRequired);
+    });
+
+    // Gmail's other refusals, as it words them.
+    for (final (reply, problem) in [
+      (
+        'NO [ALERT] Your account is not enabled for IMAP use. Please visit '
+            'your Gmail settings page and enable your account for IMAP '
+            'access. (Failure)',
+        VerificationProblem.imapDisabled,
+      ),
+      (
+        'NO [ALERT] IMAP access is disabled for your domain. Please contact '
+            'your domain administrator for questions about this feature. '
+            '(Failure)',
+        VerificationProblem.imapDisabledByAdmin,
+      ),
+      (
+        'NO [ALERT] Please log in via your web browser: '
+            'https://support.google.com/mail/accounts/answer/78754 (Failure)',
+        VerificationProblem.webLoginRequired,
+      ),
+      (
+        'NO [WEBALERT https://accounts.google.com/x] Web login required.',
+        VerificationProblem.webLoginRequired,
+      ),
+      (
+        'NO [ALERT] Too many simultaneous connections. (Failure)',
+        VerificationProblem.busy,
+      ),
+      (
+        'NO [UNAVAILABLE] Temporary System Problem. Try again later (Failure)',
+        VerificationProblem.busy,
+      ),
+      // Reworded, in another case: still an app password refusal.
+      (
+        'NO [ALERT] APPLICATION SPECIFIC PASSWORD REQUIRED (Failure)',
+        VerificationProblem.appPasswordRequired,
+      ),
+    ]) {
+      test('IMAP: ${problem.name} from "${reply.substring(0, 24)}…"', () async {
+        final i = await imap(reply);
+        final result = await AccountVerifier(
+          tls: tls,
+          resolve: local,
+        ).verify(settings(i.port, 1), 'abcdefghijklmnop');
+        expect(result.role, ServerRole.imap);
+        expect(result.problem, problem);
+      });
+    }
+
+    test('SMTP: 534 5.7.14 wants a sign-in on the web first', () async {
+      final i = await imap('OK logged in');
+      final s = await smtp(
+        '534-5.7.14 <https://accounts.google.com/signin/continue?x> Please '
+        'log in via your web browser and\r\n'
+        '534 5.7.14 then try again.\r\n',
+      );
+      final result = await AccountVerifier(
+        tls: tls,
+        resolve: local,
+      ).verify(settings(i.port, s.port), 'abcdefghijklmnop');
+      expect(result.role, ServerRole.smtp);
+      expect(result.problem, VerificationProblem.webLoginRequired);
+    });
+
+    test('SMTP: 454 4.7.0 too many attempts is for later', () async {
+      final i = await imap('OK logged in');
+      final s = await smtp(
+        '454 4.7.0 Too many login attempts, please try again later.\r\n',
+      );
+      final result = await AccountVerifier(
+        tls: tls,
+        resolve: local,
+      ).verify(settings(i.port, s.port), 'abcdefghijklmnop');
+      expect(result.problem, VerificationProblem.busy);
+    });
+
+    test('SMTP: Gmail\'s 535 5.7.8 is a wrong or revoked password', () async {
+      final i = await imap('OK logged in');
+      final s = await smtp(
+        '535-5.7.8 Username and Password not accepted. For more '
+        'information, go to\r\n'
+        '535 5.7.8  https://support.google.com/mail/?p=BadCredentials\r\n',
+      );
+      final result = await AccountVerifier(
+        tls: tls,
+        resolve: local,
+      ).verify(settings(i.port, s.port), 'abcdefghijklmnop');
+      expect(result.problem, VerificationProblem.credentials);
     });
 
     test('SMTP: an ordinary refusal is a credentials problem', () async {

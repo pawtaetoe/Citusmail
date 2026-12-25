@@ -81,7 +81,7 @@ final class ArchivedBackfill {
   static const _chunk = 500;
 
   static JsonSetting<_FillState?> _setting(AccountId accountId) => JsonSetting(
-    'sync.archivedFill.${accountId.value}',
+    OwnedSettings.ofAccount('sync.archivedFill', accountId),
     fallback: null,
     fromJson: _FillState.fromJson,
     toJson: _FillState.toJson,

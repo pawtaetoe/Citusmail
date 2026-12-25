@@ -9,6 +9,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
+import '../state/blocked_senders.dart';
 
 /// Asks how to block a message's sender.
 final class BlockDialog extends StatefulWidget {
@@ -131,7 +132,7 @@ final class BlockedSendersPage extends StatefulWidget {
 }
 
 final class _BlockedSendersPageState extends State<BlockedSendersPage> {
-  BlockRepository get _blocks => widget.services.store.blocks;
+  late final _blocks = BlockedSenders(widget.services);
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +172,7 @@ final class _BlockedSendersPageState extends State<BlockedSendersPage> {
                     trailing: CitusButton(
                       variant: CitusButtonVariant.link,
                       onPressed: () {
-                        _blocks.unblock(block.id);
+                        _blocks.unblock(block);
                         setState(() {});
                       },
                       child: const Text('Unblock'),

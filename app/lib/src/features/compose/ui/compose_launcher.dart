@@ -6,9 +6,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mail_compose/mail_compose.dart';
+import 'package:mail_store/mail_store.dart' show Account;
 import 'package:mail_sync/mail_sync.dart';
 
-import '../../../core/theme/motion.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../services/app_services.dart';
 import '../../organise/ui/follow_up_sheet.dart';
 import '../state/compose_controller.dart';
@@ -22,15 +23,16 @@ abstract final class ComposeLauncher {
   static Future<void> open(
     BuildContext context,
     AppServices services,
-    Draft draft,
-  ) async {
+    Draft draft, {
+    Future<void> Function(Account account)? onSignIn,
+  }) async {
     final controller = ComposeController(services, draft);
     // A screen of its own, on phones and desktops alike: room to write,
     // and the inbox is one Close (or Back) away.
     final result = await Navigator.of(context).push<ComposeResult>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => ComposePage(controller: controller),
+        builder: (_) => ComposePage(controller: controller, onSignIn: onSignIn),
       ),
     );
     controller.dispose();
@@ -38,20 +40,17 @@ abstract final class ComposeLauncher {
     final messenger = ScaffoldMessenger.of(context);
     switch (result) {
       case ComposeSent(:final pending, :final followUp):
-        _offerUndo(context, services, pending, followUp);
+        _offerUndo(context, services, pending, followUp, onSignIn);
       case ComposeClosed(outcome: DraftOutcome.savedToServer):
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Saved to Drafts.')),
-        );
+        messenger.showNotice('Saved to Drafts.');
       case ComposeClosed(outcome: DraftOutcome.keptOnDevice):
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'This account has no Drafts folder; the draft is kept on this device.',
-            ),
-          ),
+        messenger.showNotice(
+          'This account has no Drafts folder; the draft is kept on this device.',
         );
-      case ComposeClosed(outcome: DraftOutcome.discarded) || null:
+      case ComposeClosed(
+            outcome: DraftOutcome.discarded || DraftOutcome.unchanged,
+          ) ||
+          null:
         break;
     }
   }
@@ -62,6 +61,7 @@ abstract final class ComposeLauncher {
     AppServices services,
     PendingSend pending,
     FollowUp? followUp,
+    Future<void> Function(Account account)? onSignIn,
   ) {
     final messenger = ScaffoldMessenger.of(context);
     final scheduled = pending.scheduledFor;
@@ -69,37 +69,30 @@ abstract final class ComposeLauncher {
     final left = pending.undoUntil.difference(
       scheduled == null ? DateTime.now() : SendLaterTimes.clock(),
     );
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        undoSnackBar(
-          content: Text(
-            [
-              scheduled == null
-                  ? 'Sending…'
-                  : '${SendLaterSheet.sendsAt(context, scheduled)}. '
-                        'It waits in your Outbox.',
-              if (followUp != null)
-                '${FollowUpSheet.remindsAt(context, followUp.due)}.',
-            ].join(' '),
-          ),
-          duration: left.isNegative ? Duration.zero : left,
-          onUndo: () {
-            final restored = services.sender.undo(pending);
-            if (restored != null && followUp != null) {
-              FollowUpReminders(services.store).cancel(followUp.messageId);
-            }
-            if (restored == null) {
-              messenger.showSnackBar(
-                const SnackBar(
-                  content: Text('Too late: the message is on its way.'),
-                ),
-              );
-            } else if (context.mounted) {
-              unawaited(open(context, services, restored));
-            }
-          },
-        ),
-      );
+    messenger.showUndo(
+      content: Text(
+        [
+          scheduled == null
+              ? 'Sending…'
+              : '${SendLaterSheet.sendsAt(context, scheduled)}. '
+                    'It waits in your Outbox.',
+          if (followUp != null)
+            '${FollowUpSheet.remindsAt(context, followUp.due)}.',
+        ].join(' '),
+      ),
+      duration: left.isNegative ? Duration.zero : left,
+      onUndo: () {
+        final restored = ComposeController.undoSend(
+          services,
+          pending,
+          followUp,
+        );
+        if (restored == null) {
+          messenger.showNotice('Too late: the message is on its way.');
+        } else if (context.mounted) {
+          unawaited(open(context, services, restored, onSignIn: onSignIn));
+        }
+      },
+    );
   }
 }

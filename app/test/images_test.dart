@@ -213,8 +213,28 @@ void main() {
     await tester.tap(find.text('Images'));
     await tester.pumpAndSettle();
     expect(find.text('news@shop.example'), findsOneWidget);
+    // Each Remove says whom it removes.
+    expect(find.bySemanticsLabel('Remove news@shop.example'), findsOneWidget);
+
+    // Undo puts it back as it was.
     await tester.tap(find.text('Remove'));
     await tester.pump();
+    expect(find.text('news@shop.example'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('news@shop.example'), findsOneWidget);
+    expect(app.store.imageSenders.all().single.address, 'news@shop.example');
+    expect(app.store.appDataSync.tombstones(), isEmpty);
+
+    // Without Undo, it is gone once the notice is.
+    await tester.tap(find.text('Remove'));
+    await tester.pump();
+    expect(find.text('news@shop.example'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     expect(app.store.imageSenders.all(), isEmpty);
+    expect(find.text('news@shop.example'), findsNothing);
   });
 }

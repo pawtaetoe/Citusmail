@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:mail_sort/mail_sort.dart';
+
 /// One ready-made snooze time.
 final class SnoozeChoice {
   const SnoozeChoice(this.kind, this.label, this.at);
@@ -133,9 +135,7 @@ abstract final class SnoozeTimes {
   }) {
     final at = when.toLocal();
     final local = now.toLocal();
-    final today = DateTime(local.year, local.month, local.day);
-    final day = DateTime(at.year, at.month, at.day);
-    final days = _calendarDays(today, day);
+    final days = DueDates.daysBetween(local, at);
     final clock = time(at);
     if (days == 0) return clock;
     if (days == 1 && tomorrowWord) return 'Tomorrow $clock';
@@ -143,11 +143,4 @@ abstract final class SnoozeTimes {
     final date = '${_months[at.month - 1]} ${at.day}';
     return at.year == local.year ? '$date, $clock' : '$date ${at.year}, $clock';
   }
-
-  /// Whole days from [from] to [to] (both midnights), DST-proof.
-  static int _calendarDays(DateTime from, DateTime to) => DateTime.utc(
-    to.year,
-    to.month,
-    to.day,
-  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 }

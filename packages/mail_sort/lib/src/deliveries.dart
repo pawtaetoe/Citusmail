@@ -760,33 +760,42 @@ abstract final class DeliveryFinder {
           final d = int.tryParse(m[i == 0 ? 2 : 3]!);
           final mo = _months[m[i == 0 ? 3 : 2]!.toLowerCase().substring(0, 3)];
           final y = m[4] == null ? null : int.tryParse(m[4]!);
-          if (d == null || mo == null || d < 1 || d > 31) continue;
-          date = DateTime(y ?? day.year, mo, d);
+          if (d == null || mo == null) continue;
+          date = _calendarDay(y ?? day.year, mo, d);
           // No year: the next such date, allowing for one a little late.
           if (y == null &&
+              date != null &&
               date.isBefore(day.subtract(const Duration(days: 60)))) {
-            date = DateTime(day.year + 1, mo, d);
+            date = _calendarDay(day.year + 1, mo, d);
           }
+          if (date == null) continue;
         case 2:
           final y = int.parse(m[2]!);
           final mo = int.parse(m[3]!);
           final d = int.parse(m[4]!);
-          if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
-          date = DateTime(y, mo, d);
+          date = _calendarDay(y, mo, d);
+          if (date == null) continue;
         default:
           final w = m[1]!.toLowerCase();
           if (w == 'today') {
             date = day;
           } else if (w == 'tomorrow') {
-            date = day.add(const Duration(days: 1));
+            date = DateTime(day.year, day.month, day.day + 1);
           } else {
             final weekday = _weekdays[w.substring(0, 3)]!;
-            date = day.add(Duration(days: (weekday - day.weekday) % 7));
+            final ahead = (weekday - day.weekday) % 7;
+            date = DateTime(day.year, day.month, day.day + ahead);
           }
       }
       return (date: date, length: m.end);
     }
     return null;
+  }
+
+  /// Local midnight of a real calendar day, or null ("31 Apr").
+  static DateTime? _calendarDay(int year, int month, int day) {
+    final date = DateTime(year, month, day);
+    return date.month == month && date.day == day ? date : null;
   }
 
   // ---------------------------------------------------------------- reading

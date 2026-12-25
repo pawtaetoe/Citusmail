@@ -360,4 +360,20 @@ void main() {
     expect(subjectsIn(mailbox(SpecialUse.all)), hasLength(5));
     expect(rows().values.toSet(), {1});
   });
+
+  test('an account removed and added again gets its archived mail', () async {
+    await start();
+    mail('Hotel in Lisbon', daysOld: 70);
+    mail('Receipt', daysOld: 40);
+    final sync = synchronizer();
+    await sync.sync(account);
+    await sync.sync(account);
+    expect(subjectsIn(mailbox(SpecialUse.all)), hasLength(2));
+
+    store.accounts.removeAndRecord(account);
+    account = server.addAccount(store);
+    await sync.sync(account);
+    await sync.sync(account);
+    expect(subjectsIn(mailbox(SpecialUse.all)), ['Receipt', 'Hotel in Lisbon']);
+  });
 }

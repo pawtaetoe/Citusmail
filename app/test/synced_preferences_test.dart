@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/appearance.dart';
-import 'package:citusmail/src/features/discover/ui/tips.dart';
+import 'package:citusmail/src/features/discover/state/tip_log.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/settings/ui/device_sync_page.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
@@ -43,7 +43,7 @@ void main() {
     expect(prefs().changedAt('reminders.on'), isNull);
     settings.reminders = false;
     settings.learnFromCorrections = false;
-    Tips(app.store).enabled = false;
+    TipLog(app.store).enabled = false;
     for (final key in ['reminders.on', 'learning.on', 'tips.off']) {
       expect(prefs().changedAt(key), isNotNull, reason: key);
     }

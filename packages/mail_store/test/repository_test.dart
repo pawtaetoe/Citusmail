@@ -116,6 +116,160 @@ void main() {
       );
     });
 
+    test('an account id is never used again', () {
+      final alice = temp.addAccount();
+      final bob = temp.addAccount('bob@citusmail.test');
+      store.accounts.remove(bob.id);
+      final carol = temp.addAccount('carol@citusmail.test');
+      expect(carol.id.value, greaterThan(bob.id.value));
+      store.accounts.remove(alice.id);
+      store.accounts.remove(carol.id);
+      temp.reopen();
+      store = temp.store;
+      expect(
+        temp.addAccount().id.value,
+        greaterThan(carol.id.value),
+        reason: 'none left, and after a restart',
+      );
+    });
+
+    group('settings about an account', () {
+      late Account alice;
+      late Account bob;
+
+      /// Everything kept about [account], under and inside its settings.
+      void fill(Account account) {
+        final id = account.id;
+        final box = store.mailboxes.replaceAll(id, [folder('INBOX')]).single;
+        store.messages.upsertSummaries(box.id, [summary(1)]);
+        for (final name in OwnedSettings.accountNames) {
+          store.settings.write(OwnedSettings.ofAccount(name, id), 'x');
+        }
+        for (final name in OwnedSettings.mailboxNames) {
+          store.settings.write(OwnedSettings.ofMailbox(name, box.id), 'x');
+        }
+      }
+
+      int messageOf(Account account) => store.messages
+          .list(
+            MessageQuery(mailboxIds: [store.mailboxes.inbox(account.id)!.id]),
+          )
+          .single
+          .id
+          .value;
+
+      setUp(() {
+        fill(alice = temp.addAccount());
+        fill(bob = temp.addAccount('bob@citusmail.test'));
+      });
+
+      Set<String> keys() => {
+        for (final row in store.database.select('SELECT key FROM settings'))
+          row.columnAt(0) as String,
+      };
+
+      test('go with it, the others stay', () {
+        final a = alice.id.value, b = bob.id.value;
+        final bobsBox = store.mailboxes.inbox(bob.id)!.id.value;
+        final ofBob = {
+          for (final key in keys())
+            if (key.endsWith('.$b') || key.endsWith('.$bobsBox')) key,
+        };
+        store.settings
+          ..write('sync.account', '$b')
+          ..write('app.notifications', 'off');
+        store.accounts.remove(bob.id);
+        expect(keys().intersection(ofBob), isEmpty);
+        expect(store.settings.read('sync.account'), isNull);
+        expect(store.settings.read('app.notifications'), 'off');
+        for (final name in OwnedSettings.accountNames) {
+          expect(store.settings.read('$name.$a'), 'x', reason: name);
+        }
+      });
+
+      test('inside shared values go with it, the others stay', () {
+        final a = alice.id.value, b = bob.id.value;
+        final aMail = messageOf(alice), bMail = messageOf(bob);
+        String unsubscribe(int id) => jsonEncode({'account': id, 'list': 'l'});
+        store.settings
+          ..write('sync.account', '$a')
+          ..write('ui.openAccounts', '$a,$b')
+          ..write('commandBar.recent', 'go.inbox,go.account.$b,go.account.$a')
+          ..write('autoRead.failed', '$aMail:2,$bMail:3')
+          ..write('offline.unreadable', '$aMail:2,$bMail:3')
+          ..write(
+            'followUps.list',
+            jsonEncode([
+              {'id': 'a@x.example', 'account': a},
+              {'id': 'b@x.example', 'account': b},
+            ]),
+          )
+          ..write(
+            'unsubscribe.queued',
+            jsonEncode([unsubscribe(b), unsubscribe(a)]),
+          )
+          ..write(
+            'ai.sorting.log',
+            jsonEncode([
+              {'id': bMail, 'category': 'codes'},
+              {'id': aMail, 'category': 'general'},
+            ]),
+          );
+        store.accounts.remove(bob.id);
+        expect(store.settings.read('sync.account'), '$a');
+        expect(store.settings.read('ui.openAccounts'), '$a');
+        expect(
+          store.settings.read('commandBar.recent'),
+          'go.inbox,go.account.$a',
+        );
+        expect(store.settings.read('autoRead.failed'), '$aMail:2');
+        expect(store.settings.read('offline.unreadable'), '$aMail:2');
+        expect(jsonDecode(store.settings.read('followUps.list')!), [
+          {'id': 'a@x.example', 'account': a},
+        ]);
+        expect(jsonDecode(store.settings.read('unsubscribe.queued')!), [
+          unsubscribe(a),
+        ]);
+        expect(jsonDecode(store.settings.read('ai.sorting.log')!), [
+          {'id': aMail, 'category': 'general'},
+        ]);
+      });
+
+      test('damaged shared values are left alone', () {
+        store.settings
+          ..write('followUps.list', '[{"account":')
+          ..write('unsubscribe.queued', '["not json"]');
+        store.accounts.remove(bob.id);
+        expect(store.settings.read('followUps.list'), '[{"account":');
+        expect(store.settings.read('unsubscribe.queued'), '["not json"]');
+      });
+
+      test('left by a version that kept them are not inherited', () {
+        // As before ids were kept: the highest id is free again, and what
+        // was stored for it is still there.
+        store.database
+          ..execute('DELETE FROM accounts WHERE id = ?', [bob.id.value])
+          ..execute("DELETE FROM settings WHERE key = 'accounts.nextId'");
+        final carol = temp.addAccount('carol@citusmail.test');
+        expect(
+          keys().where((key) => key.endsWith('.${carol.id.value}')),
+          isEmpty,
+        );
+      });
+
+      test('stay when removing it fails', () {
+        final before = keys();
+        expect(
+          () => store.transaction(() {
+            store.accounts.remove(bob.id);
+            throw StateError('stopped');
+          }),
+          throwsStateError,
+        );
+        expect(keys(), before);
+      });
+    });
+
     test('removing an account removes everything stored for it', () {
       final a = temp.addAccount();
       final inbox = store.mailboxes.replaceAll(a.id, [folder('INBOX')]).single;
@@ -148,6 +302,39 @@ void main() {
         );
       }
     });
+
+    test('one from another device waits for sign-in on this one', () {
+      final at = DateTime.utc(2026, 11, 2, 8);
+      final mine = temp.addAccount();
+      final synced = store.accounts.addFromSync(
+        NewAccount(
+          email: 'alice@example.com',
+          username: 'alice',
+          imap: mine.imap,
+          smtp: mine.smtp,
+        ),
+        createdAt: at,
+      );
+      expect(mine.needsSignIn, isFalse);
+      expect(synced.needsSignIn, isTrue);
+      expect(synced.createdAt, at);
+      store.accounts.markSignedIn(synced.id);
+      final signedIn = store.accounts.byId(synced.id)!;
+      expect(signedIn.needsSignIn, isFalse);
+      expect(signedIn.createdAt, at, reason: 'the sync time is kept');
+    });
+
+    test('removing one records it for the other devices', () {
+      final a = temp.addAccount('Alice@example.com');
+      final at = DateTime.utc(2026, 11, 2, 8);
+      store.accounts.removeAndRecord(a, at: at, device: 'phone');
+      expect(store.accounts.byId(a.id), isNull);
+      final gone = store.appDataSync.tombstones().single;
+      expect(gone.key, AppDataKeys.account('alice@example.com'));
+      expect(gone.kind, 'account');
+      expect(gone.deletedAt, at);
+      expect(gone.device, 'phone');
+    });
   });
 
   group('sign-in method', () {
@@ -173,6 +360,13 @@ void main() {
       );
       expect(outlook.oauthProvider, 'microsoft');
       expect(store.accounts.byId(outlook.id)!.usesOAuth, isTrue);
+
+      // Moved to a password (an app password in place of a sign-in), and
+      // back.
+      store.accounts.setSignIn(outlook.id);
+      expect(store.accounts.byId(outlook.id)!.usesOAuth, isFalse);
+      store.accounts.setSignIn(outlook.id, oauthProvider: 'google');
+      expect(store.accounts.byId(outlook.id)!.oauthProvider, 'google');
     });
   });
 
@@ -200,6 +394,37 @@ void main() {
         store.mailboxes.bySpecialUse(account.id, SpecialUse.trash),
         isNull,
       );
+    });
+
+    test('a server with no SPECIAL-USE flags gets the roles by name', () {
+      store.mailboxes.replaceAll(account.id, [
+        folder('INBOX'),
+        folder('INBOX.Drafts'),
+        folder('INBOX.Sent'),
+        folder('INBOX.Trash'),
+        folder('INBOX.Spam'),
+        folder('INBOX.Archive'),
+      ]);
+      String? named(SpecialUse use) =>
+          store.mailboxes.bySpecialUse(account.id, use)?.encodedName;
+      expect(named(SpecialUse.drafts), 'INBOX.Drafts');
+      expect(named(SpecialUse.sent), 'INBOX.Sent');
+      expect(named(SpecialUse.trash), 'INBOX.Trash');
+      expect(named(SpecialUse.junk), 'INBOX.Spam');
+      expect(named(SpecialUse.archive), 'INBOX.Archive');
+      final sent = store.mailboxes
+          .forAccount(account.id)
+          .firstWhere((m) => m.encodedName == 'INBOX.Sent');
+      expect(store.mailboxes.byId(sent.id)!.specialUse, SpecialUse.sent);
+
+      // The server starts flagging another folder: the flag takes over.
+      store.mailboxes.replaceAll(account.id, [
+        folder('INBOX'),
+        folder('INBOX.Sent'),
+        folder('INBOX.Outgoing', use: 'Sent'),
+      ]);
+      expect(named(SpecialUse.sent), 'INBOX.Outgoing');
+      expect(store.mailboxes.byId(sent.id)!.specialUse, isNull);
     });
 
     test('replaceAll adds, updates and removes, keeping sync state', () {
@@ -779,6 +1004,97 @@ void main() {
       expect(due.last.data, [3]);
     });
 
+    test('the draft copy an action replaces is kept, and read strictly', () {
+      const copy = DraftCopy(mailboxId: MailboxId(4), uidValidity: 9, uid: 7);
+      final send = SendAction(
+        from: 'alice@citusmail.test',
+        recipients: ['bob@citusmail.test'],
+        replaces: copy,
+      );
+      for (final action in [
+        AppendAction(mailboxId: MailboxId(4), replaces: copy),
+        send,
+        send.markAccepted(),
+      ]) {
+        final read = OutboxAction.decode(action.encode());
+        final replaces = switch (read) {
+          AppendAction(:final replaces) => replaces,
+          SendAction(:final replaces) => replaces,
+          _ => null,
+        };
+        expect(replaces?.toJson(), copy.toJson());
+      }
+      expect(
+        () => OutboxAction.decode(
+          '{"type":"append","mailboxId":4,"flags":[],'
+          '"replaces":{"mailboxId":4,"uidValidity":9,"uid":0}}',
+        ),
+        throwsFormatException,
+      );
+
+      AppendAction read(String action) =>
+          OutboxAction.decode(action) as AppendAction;
+      final named = AppendAction(mailboxId: MailboxId(4), replacesId: 'a@x');
+      expect(read(named.encode()).replacesId, 'a@x');
+      // As versions before it wrote them.
+      const older = '{"type":"append","mailboxId":4,"flags":[]}';
+      expect(read(older).replacesId, isNull);
+      expect(read(older).replaces, isNull);
+    });
+
+    test('the folders queued changes touch, per account', () {
+      final boxes = store.mailboxes.replaceAll(account.id, [
+        folder('INBOX'),
+        folder('Archive', use: 'Archive'),
+        folder('Trash', use: 'Trash'),
+      ]);
+      final [inbox, archive, trash] = [for (final b in boxes) b.id];
+      final other = temp.addAccount('bob@citusmail.test');
+      int queue(AccountId id, OutboxAction action) => store.outbox
+          .enqueue(id, action, data: action is SendAction ? Uint8List(1) : null)
+          .id;
+
+      final move = queue(
+        account.id,
+        MoveAction(
+          mailboxId: inbox,
+          uidValidity: 9,
+          uids: [1],
+          targetMailboxId: archive,
+        ),
+      );
+      final delete = queue(
+        account.id,
+        DeleteAction(mailboxId: archive, uidValidity: 9, uids: [2]),
+      );
+      // No Sent folder: the account is still named, so its queue goes.
+      final send = queue(
+        other.id,
+        SendAction(from: 'bob@citusmail.test', recipients: ['a@x.example']),
+      );
+      final flag = queue(
+        account.id,
+        SetFlagsAction(
+          mailboxId: inbox,
+          uidValidity: 9,
+          uids: [3],
+          add: [r'\Seen'],
+        ),
+      );
+
+      expect(store.foldersOfQueued([move]), {
+        account.id: {inbox, archive},
+      });
+      expect(store.foldersOfQueued([delete, send]), {
+        account.id: {archive, trash},
+        other.id: <MailboxId>{},
+      });
+      expect(store.foldersOfQueued([flag]), {
+        account.id: {inbox},
+      });
+      expect(store.foldersOfQueued(const []), isEmpty);
+    });
+
     test('retry later, give up, retry by hand, complete', () {
       final entry = store.outbox.enqueue(
         account.id,
@@ -885,7 +1201,7 @@ void main() {
 
     group('scheduled sends', () {
       final at = DateTime.utc(2026, 11, 5, 7); // Thu 8:00 in Berlin
-      SendAction scheduled({bool noticed = false}) => SendAction(
+      SendAction scheduled() => SendAction(
         from: 'alice@citusmail.test',
         recipients: ['bob@x.example'],
         sentMailboxId: MailboxId(3),
@@ -893,7 +1209,6 @@ void main() {
           at: at,
           draft: '{"v":1,"subject":"Quarterly numbers"}',
           followUps: const [7],
-          failureNoticed: noticed,
         ),
       );
 
@@ -908,19 +1223,38 @@ void main() {
         expect(action.schedule!.at, at);
         expect(action.schedule!.draft, contains('Quarterly numbers'));
         expect(action.schedule!.followUps, [7]);
-        expect(action.schedule!.failureNoticed, isFalse);
+        expect(action.failureNoticed, isFalse);
         expect(action.encode(), scheduled().encode());
 
         final accepted = action.markAccepted();
         expect(accepted.smtpAccepted, isTrue);
         expect(accepted.schedule!.at, at);
+        final noticed = accepted.withFailureNoticed(true);
         expect(
-          accepted
-              .withSchedule(action.schedule!.copyWith(failureNoticed: true))
-              .schedule!
-              .failureNoticed,
+          (OutboxAction.decode(noticed.encode()) as SendAction).failureNoticed,
           isTrue,
         );
+        expect(noticed.schedule!.followUps, [7]);
+      });
+
+      test('a failure noticed under the older layout stays noticed', () {
+        final old = OutboxAction.decode(
+          '{"type":"send","from":"a@x.example","recipients":["b@x"],'
+          '"schedule":{"at":1793862000000,"draft":"{}","followUps":[],'
+          '"failureNoticed":true}}',
+        );
+        expect((old as SendAction).failureNoticed, isTrue);
+      });
+
+      test('a plain send keeps its draft for editing after a failure', () {
+        final plain = SendAction(
+          from: 'a@x.example',
+          recipients: ['b@x'],
+          draft: '{"v":1,"subject":"Lunch"}',
+        ).withFailureNoticed(true).markAccepted();
+        final back = OutboxAction.decode(plain.encode()) as SendAction;
+        expect(back.draft, contains('Lunch'));
+        expect(back.failureNoticed, isTrue);
       });
 
       test('a plain send stays as it was stored before', () {
@@ -1467,6 +1801,44 @@ void main() {
       expect(store.outbox.sends(), isEmpty);
     });
 
+    test('only sent entries can be dismissed', () {
+      final entry = send();
+      expect(store.outbox.dismissSent(entry.id), isFalse);
+      store.outbox.markFailed(entry.id, 'rejected');
+      expect(store.outbox.dismissSent(entry.id), isFalse);
+      store.outbox.updateAction(
+        entry.id,
+        (entry.action as SendAction).markAccepted(),
+      );
+      expect(store.outbox.dismissSent(entry.id), isTrue);
+      expect(store.outbox.dismissSent(entry.id), isFalse, reason: 'gone');
+      expect(store.outbox.sends(), isEmpty);
+    });
+
+    test('a discarded entry comes back as it was', () {
+      final entry = send();
+      store.outbox.markFailed(entry.id, 'rejected');
+      final failed = store.outbox.byId(entry.id)!;
+      store.outbox.discardFailed(entry.id);
+
+      final back = store.outbox.restore(failed)!;
+      expect(back.id, entry.id);
+      expect(back.state, OutboxState.failed);
+      expect(back.lastError, 'rejected');
+      expect(back.attempts, failed.attempts);
+      expect(back.data, failed.data);
+      expect(back.createdAt, failed.createdAt);
+
+      // Its id was taken meanwhile: it comes back under another one.
+      store.outbox.discardFailed(entry.id);
+      final other = send();
+      expect(other.id, entry.id, reason: 'SQLite reuses the highest id');
+      final again = store.outbox.restore(failed);
+      expect(again!.id, isNot(other.id));
+      expect(again.lastError, 'rejected');
+      expect(store.outbox.sends(), hasLength(2));
+    });
+
     test('remove-draft actions need a real Message-ID', () {
       for (final bad in ['', 'a b@x', '<a@x>', 'a\r\n@x']) {
         expect(
@@ -1521,6 +1893,28 @@ void main() {
         ),
         throwsStateError,
       );
+    });
+
+    test('drafts are listed and counted per account', () {
+      final other = temp.addAccount('bob@citusmail.test');
+      expect(store.drafts.countsByAccount(), isEmpty);
+      int save(Account a, String content) => store.drafts.save(
+        accountId: a.id,
+        content: content,
+        attachments: const [],
+      );
+      final first = save(account, '{"subject":"one"}');
+      save(other, '{"subject":"other"}');
+      final second = save(account, '{"subject":"two"}');
+
+      expect(store.drafts.forAccount(account.id).map((d) => d.id), [
+        first,
+        second,
+      ]);
+      expect(store.drafts.countsByAccount(), {account.id: 2, other.id: 1});
+
+      store.drafts.delete(first);
+      expect(store.drafts.countsByAccount(), {account.id: 1, other.id: 1});
     });
 
     test('drafts go with their account', () {
@@ -1781,6 +2175,26 @@ void main() {
         [2, 1],
       );
       expect(store.messages.inboxFromDomain(account.id, '%'), isEmpty);
+    });
+
+    test('inbox mail from a domain is one range of an index', () {
+      final plan = [
+        for (final row in store.database.select(
+          'EXPLAIN QUERY PLAN SELECT m.id FROM messages m '
+          'WHERE m.mailbox_id = ? '
+          'AND m.from_domain_reversed >= ? AND m.from_domain_reversed < ? '
+          'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
+          [inbox.id.value, 'elpmaxe.pohs.', 'elpmaxe.pohs/', 2000],
+        ))
+          row['detail'] as String,
+      ];
+      expect(
+        plan.join('\n'),
+        contains(
+          'messages_by_mailbox_domain (mailbox_id=? AND '
+          'from_domain_reversed>? AND from_domain_reversed<?)',
+        ),
+      );
     });
   });
 

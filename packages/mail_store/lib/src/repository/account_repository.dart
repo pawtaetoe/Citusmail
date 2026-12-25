@@ -2,12 +2,18 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math';
+
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../database/mail_database.dart';
 import '../database/store_exception.dart';
 import '../model/account.dart';
+import 'app_data_sync_repository.dart';
+import 'owned_settings.dart';
+import 'setting.dart';
+import 'settings_repository.dart';
 
 /// Accounts. Removing an account removes all of its folders, messages and
 /// queued actions (foreign keys cascade, and secure_delete overwrites them).
@@ -18,9 +24,50 @@ final class AccountRepository {
 
   static const _columns =
       'id, email, display_name, username, imap_host, imap_port, imap_security, '
-      'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in';
+      'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in, needs_sign_in';
 
-  Account add(NewAccount account) => _db.transaction(() {
+  /// The id the next account gets. SQLite would give the highest one
+  /// again once its account is removed.
+  static const _nextId = IntSetting('accounts.nextId', fallback: 1);
+
+  /// Takes the next id, for good.
+  int _takeId() {
+    final id = _freeId();
+    _nextId.write(SettingsRepository(_db), id + 1);
+    return id;
+  }
+
+  /// An id no account ever had (as far as known: older versions did not
+  /// note them).
+  int _freeId() {
+    final highest =
+        _db
+                .select('SELECT coalesce(max(id), 0) FROM accounts')
+                .first
+                .columnAt(0)
+            as int;
+    return max(_nextId.read(SettingsRepository(_db)), highest + 1);
+  }
+
+  Account add(NewAccount account) => _insert(account);
+
+  /// Adds [account] as it came from another device by sync: it needs
+  /// sign-in here ([Account.needsSignIn]) and keeps the time it was added
+  /// there.
+  Account addFromSync(NewAccount account, {required DateTime createdAt}) =>
+      _insert(account, createdAt: createdAt, needsSignIn: true);
+
+  /// The user signed in to an account that came by sync.
+  void markSignedIn(AccountId id) => _db.execute(
+    'UPDATE accounts SET needs_sign_in = 0 WHERE id = ?',
+    [id.value],
+  );
+
+  Account _insert(
+    NewAccount account, {
+    DateTime? createdAt,
+    bool needsSignIn = false,
+  }) => _db.transaction(() {
     final next =
         _db
                 .select(
@@ -29,12 +76,16 @@ final class AccountRepository {
                 .first
                 .columnAt(0)
             as int;
+    // An older version may have left settings for the id.
+    OwnedSettings(_db).dropOrphans();
+    final id = _takeId();
     try {
       _db.execute(
-        'INSERT INTO accounts (email, display_name, username, imap_host, imap_port, imap_security, '
-        'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO accounts (id, email, display_name, username, imap_host, imap_port, imap_security, '
+        'smtp_host, smtp_port, smtp_security, sort_order, created_at, sign_in, needs_sign_in) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
+          id,
           account.email,
           account.displayName,
           account.username,
@@ -45,11 +96,12 @@ final class AccountRepository {
           account.smtp.port,
           account.smtp.security.name,
           next,
-          DateTime.now().toUtc().millisecondsSinceEpoch,
+          (createdAt ?? DateTime.now()).toUtc().millisecondsSinceEpoch,
           switch (account.oauthProvider) {
             final provider? => 'oauth:$provider',
             null => 'password',
           },
+          needsSignIn ? 1 : 0,
         ],
       );
     } on SqliteException catch (e) {
@@ -58,7 +110,7 @@ final class AccountRepository {
       }
       rethrow;
     }
-    return byId(AccountId(_db.lastInsertRowId))!;
+    return byId(AccountId(id))!;
   });
 
   List<Account> all() => _db
@@ -93,6 +145,18 @@ final class AccountRepository {
     );
   }
 
+  /// Changes how the account signs in: with [oauthProvider] (`google`),
+  /// or with a password when null. The caller writes the matching secret
+  /// to the keychain.
+  void setSignIn(AccountId id, {String? oauthProvider}) =>
+      _db.execute('UPDATE accounts SET sign_in = ? WHERE id = ?', [
+        switch (oauthProvider) {
+          final provider? => 'oauth:$provider',
+          null => 'password',
+        },
+        id.value,
+      ]);
+
   /// Puts the accounts in the order of [ids] (any others keep their order,
   /// after them). The first is the "top" account: new messages are sent
   /// from it unless another is chosen.
@@ -112,10 +176,27 @@ final class AccountRepository {
     }
   });
 
-  /// Removes the account and everything stored for it. The caller also
-  /// removes its keychain entry.
-  void remove(AccountId id) =>
-      _db.execute('DELETE FROM accounts WHERE id = ?', [id.value]);
+  /// Removes the account and everything stored for it, its settings too.
+  /// The caller also removes its keychain entry.
+  void remove(AccountId id) => _db.transaction(() {
+    _nextId.write(SettingsRepository(_db), _freeId());
+    _db.execute('DELETE FROM accounts WHERE id = ?', [id.value]);
+    OwnedSettings(_db).dropOrphans();
+  });
+
+  /// The user removed [account]: as [remove], and remembered for the
+  /// user's other devices (at [at] by [device]: when that removal came
+  /// from one of them).
+  void removeAndRecord(Account account, {DateTime? at, String? device}) =>
+      _db.transaction(() {
+        remove(account.id);
+        AppDataSyncRepository(_db).recordRemoval(
+          AppDataKeys.account(account.email),
+          'account',
+          at: at,
+          device: device,
+        );
+      });
 
   static Account _fromRow(Row row) => Account(
     id: AccountId(row['id'] as int),
@@ -145,5 +226,6 @@ final class AccountRepository {
       final s when s.startsWith('oauth:') => s.substring('oauth:'.length),
       _ => null,
     },
+    needsSignIn: row['needs_sign_in'] == 1,
   );
 }

@@ -335,6 +335,196 @@ void main() {
         d.plainText,
         'This is a long line that was wrapped.\nNew line.\nquoted more\n',
       );
+      expect(
+        converter
+            .convert('Bye\n-- \nBob\nlong \nword', flowed: true, delSp: true)
+            .plainText,
+        'Bye\n--\nBob\nlongword\n',
+      );
+    });
+
+    test('quotes are nested to a limit, however many marks a line has', () {
+      int depthOf(String text) {
+        var depth = 0;
+        var blocks = converter.convert(text).blocks;
+        while (blocks.single is QuoteBlock) {
+          depth++;
+          blocks = (blocks.single as QuoteBlock).children;
+        }
+        return depth;
+      }
+
+      expect(depthOf('${'>' * 49} hi'), 49);
+      expect(depthOf('${'>' * 50} hi'), 50);
+      expect(depthOf('${'>' * 51} hi'), 50);
+      expect(converter.convert('${'>' * 100000} hi').plainText, 'hi\n');
+    });
+
+    // Most took far longer when their size counted squared.
+    for (final (name, text) in [
+      ('one long word', 'a' * 30000),
+      ('a long word before an @', '${'a' * 30000}@'),
+      ('a long word after an @', 'a@${'b' * 30000}'),
+      ('many @', 'a@' * 100000),
+      ('punctuation after a link', 'https://${'.' * 200000}'),
+      ('soft-broken lines', 'a \n' * 200000),
+      ('changing quote depths', 'a\n${'>' * 60}b\n' * 3000),
+    ]) {
+      test('hostile text is read in linear time: $name', () {
+        final watch = Stopwatch()..start();
+        converter.convert(text, flowed: true);
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      }, timeout: const Timeout(Duration(minutes: 2)));
+    }
+  });
+
+  group('text in several parts', () {
+    /// A message whose multipart/[kind] has [parts] (headers, an empty
+    /// line, content).
+    MessageView multipart(String kind, List<String> parts) => MessageView.parse(
+      utf8.encode(
+        [
+          'From: Ana <ana@x.example>',
+          'Subject: Our new kitchen',
+          'Content-Type: multipart/$kind; boundary="b1"',
+          '',
+          for (final part in parts) ...['--b1', part],
+          '--b1--',
+          '',
+        ].join('\r\n'),
+      ),
+    );
+    String plain(String text) => 'Content-Type: text/plain\r\n\r\n$text';
+    String html(String text) => 'Content-Type: text/html\r\n\r\n<p>$text</p>';
+    String photo([String headers = 'Content-Disposition: inline']) =>
+        'Content-Type: image/png\r\n$headers\r\n'
+        'Content-Transfer-Encoding: base64\r\n\r\n${base64.encode(_png)}';
+    const named = 'Content-Disposition: inline; filename=IMG_0001.png';
+
+    for (final (name, text) in [('plain', plain), ('HTML', html)]) {
+      test('$name text after a photo is shown, the photo listed', () {
+        final view = multipart('mixed', [
+          text('Before'),
+          photo(named),
+          text('After'),
+        ]);
+        expect(view.body.plainText, 'Before\nAfter\n');
+        expect(view.searchableText, contains('After'));
+        expect(view.isHtml, name == 'HTML');
+        expect(view.attachments.single.fileName, 'IMG_0001.png');
+      });
+    }
+
+    test('a photo without a name is shown between the texts', () {
+      final view = multipart('mixed', [
+        plain('Before'),
+        photo(),
+        plain('After'),
+      ]);
+      expect(view.body.blocks, hasLength(3));
+      final image =
+          (view.body.blocks[1] as ParagraphBlock).inlines.single as ImageInline;
+      expect(image.bytes, _png);
+      expect(view.attachments, isEmpty);
+      expect(view.shownImages, hasLength(1));
+    });
+
+    test('one that can\'t be shown is listed', () {
+      final view = multipart('mixed', [
+        plain('Before'),
+        'Content-Type: image/heic\r\n\r\nnot shown',
+      ]);
+      expect(view.attachments.single.mimeType, 'image/heic');
+    });
+
+    test('of alternatives only one, with the footer after them', () {
+      final alternative = [
+        'Content-Type: multipart/alternative; boundary="b2"',
+        '',
+        '--b2',
+        plain('Hello, plainly'),
+        '--b2',
+        html('Hello'),
+        '--b2--',
+      ].join('\r\n');
+      final view = multipart('mixed', [alternative, plain('List footer')]);
+      expect(view.body.plainText, 'Hello\nList footer\n');
+      expect(view.attachments, isEmpty);
+      expect(view.message.plainText, 'Hello, plainly\nList footer');
+
+      final mixed = multipart('mixed', [html('Hello'), plain('List footer')]);
+      expect(mixed.message.plainText, isNull, reason: 'some is only HTML');
+    });
+
+    for (final (where, texts) in [
+      ('first', ['', 'Hello', 'Footer']),
+      ('between two', ['Hello', '', 'Footer']),
+    ]) {
+      test('an empty text $where adds no blank line', () {
+        final view = multipart('mixed', [...texts.map(plain)]);
+        expect(view.message.plainText, 'Hello\nFooter');
+      });
+    }
+
+    test('a text file shown inline stays a file', () {
+      final view = multipart('mixed', [
+        plain('See the notes'),
+        'Content-Disposition: inline; filename=notes.txt\r\n\r\nNotes',
+      ]);
+      expect(view.body.plainText, 'See the notes\n');
+      expect(view.attachments.single.fileName, 'notes.txt');
+    });
+
+    const message = 'Content-Disposition: inline; filename="message.html"';
+
+    test('a main text with a file name is shown before the footer', () {
+      final view = multipart('mixed', [
+        '$message\r\n${html('Hello')}',
+        plain('List footer'),
+      ]);
+      expect(view.body.plainText, 'Hello\nList footer\n');
+      expect(view.attachments, isEmpty);
+    });
+
+    test('of alternatives the HTML one, also with a file name', () {
+      final alternative = [
+        'Content-Type: multipart/alternative; boundary="b2"',
+        '',
+        '--b2',
+        plain('Hello, plainly'),
+        '--b2',
+        '$message\r\n${html('Hello')}',
+        '--b2--',
+      ].join('\r\n');
+      for (final before in [
+        <String>[],
+        [plain('Before')],
+      ]) {
+        final view = multipart('mixed', [...before, alternative]);
+        expect(view.isHtml, isTrue);
+        expect(view.body.plainText, endsWith('Hello\n'));
+        expect(view.message.plainText, endsWith('Hello, plainly'));
+        expect(view.attachments, isEmpty);
+      }
+    });
+
+    test('an HTML file after the text stays a file', () {
+      final view = multipart('mixed', [
+        plain('See the report'),
+        '$message\r\n${html('Report')}',
+      ]);
+      expect(view.body.plainText, 'See the report\n');
+      expect(view.attachments.single.fileName, 'message.html');
+    });
+
+    test('an image the HTML shows appears once; one it does not use, not', () {
+      final view = multipart('related', [
+        html('Hi <img src="cid:a">'),
+        photo('Content-ID: <a>'),
+        photo('Content-ID: <unused>'),
+      ]);
+      expect(inlines(view.body.blocks).whereType<ImageInline>(), hasLength(1));
+      expect(view.attachments, isEmpty);
     });
   });
 

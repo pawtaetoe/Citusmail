@@ -14,53 +14,39 @@ import '../../../background/background_mail.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/appearance.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
-import '../../../services/ai_assistant.dart';
 import '../../../services/app_services.dart';
 import '../../../services/latest_code.dart';
-import '../../../services/link_safety.dart';
-import '../../../services/virus_total_checks.dart';
 import '../../accounts/ui/receive_accounts_page.dart';
 import '../../accounts/ui/send_accounts_page.dart';
 import '../../ai/ui/ai_feature_tiles.dart';
 import '../../ai/ui/ai_settings_page.dart';
+import '../../ai/ui/ai_usage_tiles.dart';
 import '../../compose/ui/sign_offs_page.dart';
 import '../../discover/state/feature_id.dart';
 import '../../discover/ui/discover_page.dart';
 import '../../discover/ui/features.dart';
-import '../../discover/ui/tips.dart';
 import '../../discover/ui/whats_new.dart';
-import '../../inbox/state/corrections.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/ui/command_bar.dart';
 import '../../organise/ui/block_dialog.dart';
 import '../../organise/ui/code_cleanup_banner.dart';
 import '../../organise/ui/privacy_report_page.dart';
-import '../../reader/ui/link_opener.dart';
 import '../../security/state/app_lock.dart';
 import '../../security/ui/pin_dialogs.dart';
+import '../state/settings_data.dart';
+import 'advanced_settings_page.dart';
+import 'background_checks.dart';
 import 'device_sync_page.dart';
 import 'feature_settings.dart';
 import 'image_senders_page.dart';
 import 'offline_settings.dart';
+import 'setting_group.dart';
 import 'settings_catalog.dart';
-
-/// One account's server rules, in words.
-String serverRulesText(ServerRulesStatus? status) => switch (status?.state) {
-  null => 'Set up with the next check for mail.',
-  ServerRulesState.active => 'Running on the server.',
-  ServerRulesState.nothingToRun =>
-    'Nothing to run yet: no blocked senders or folder rules.',
-  ServerRulesState.otherScriptActive =>
-    'The server already runs another filter ("${status!.detail}"), so the rules '
-        'run in $appName only.',
-  ServerRulesState.notSupported =>
-    'This server doesn\'t support rules on the server.',
-  ServerRulesState.failed =>
-    'Couldn\'t update the server: ${status!.detail ?? 'unknown problem'}. '
-        'Tried again later.',
-};
+import 'settings_nav.dart';
+import 'vacation_page.dart';
 
 /// App settings, grouped by what people want to do ([SettingsCatalog]),
 /// with a search that knows other words for them ("dark mode", "PIN").
@@ -145,6 +131,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   bool get _android => widget.isAndroid ?? Platform.isAndroid;
 
   AppLock get _lock => widget.services.lock;
+  late final _data = SettingsData(widget.services);
   bool _biometricsAvailable = false;
 
   /// Where each setting and group is, to scroll to it.
@@ -235,7 +222,7 @@ final class _SettingsPageState extends State<SettingsPage> {
               child: SizedBox(
                 width: 560,
                 height: 480,
-                child: _SettingsSearch(
+                child: SettingsSearch(
                   android: _android,
                   canDiscover: widget.controller != null,
                 ),
@@ -246,7 +233,7 @@ final class _SettingsPageState extends State<SettingsPage> {
             fullscreenDialog: true,
             builder: (_) => Scaffold(
               appBar: AppBar(title: const Text('Search settings')),
-              body: _SettingsSearch(
+              body: SettingsSearch(
                 android: _android,
                 canDiscover: widget.controller != null,
               ),
@@ -254,7 +241,7 @@ final class _SettingsPageState extends State<SettingsPage> {
           );
     final id = await Navigator.of(context).push(route);
     if (id == null || !mounted) return;
-    if (id == _SettingsSearch.discover) {
+    if (id == SettingsSearch.discover) {
       _openDiscover();
     } else {
       _reveal(id);
@@ -401,8 +388,7 @@ final class _SettingsPageState extends State<SettingsPage> {
     if (pin == null) return;
     await _lock.setPin(pin);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('PIN changed')));
+    ScaffoldMessenger.of(context).showNotice('PIN changed');
   }
 
   Future<void> _setBiometrics(bool on) async {
@@ -438,35 +424,45 @@ final class _SettingsPageState extends State<SettingsPage> {
   /// messages when opened). Going further back fills in over the next
   /// checks for mail.
   Future<void> _chooseKeepMail() async {
-    final store = widget.services.store;
-    final current = KeepMail.read(store);
+    final current = _data.keepMail;
     final chosen = await showDialog<KeepMail>(
       context: context,
-      builder: (context) => SimpleDialog(
+      builder: (context) => CitusDialog(
         title: const Text('Keep mail from'),
-        children: [
-          RadioGroup<KeepMail>(
-            groupValue: current,
-            onChanged: (k) => Navigator.pop(context, k),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final k in KeepMail.values)
-                  RadioListTile<KeepMail>(
-                    value: k,
-                    title: Text(_keepLabel(k)),
-                    subtitle: k == KeepMail.everything
-                        ? const Text('Uses more space on large mailboxes')
-                        : null,
+        width: 440,
+        // The rows run to the dialog's edges; their own padding aligns them.
+        contentPadding: const EdgeInsets.only(top: CitusSpace.s),
+        content: RadioGroup<KeepMail>(
+          groupValue: current,
+          onChanged: (k) => Navigator.pop(context, k),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final k in KeepMail.values)
+                RadioListTile<KeepMail>(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: CitusSpace.l,
                   ),
-              ],
-            ),
+                  value: k,
+                  title: Text(_keepLabel(k)),
+                  subtitle: k == KeepMail.everything
+                      ? const Text('Uses more space on large mailboxes')
+                      : null,
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          CitusButton(
+            variant: CitusButtonVariant.outline,
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
           ),
         ],
       ),
     );
     if (chosen == null || chosen == current) return;
-    KeepMail.setting.write(store.settings, chosen);
+    _data.keepMail = chosen;
     setState(() {});
     try {
       await widget.services.worker.syncNow();
@@ -597,8 +593,15 @@ final class _SettingsPageState extends State<SettingsPage> {
           subtitle: const Text(
             'Subscriptions you pay every month, not just yearly ones.',
           ),
-          value: settings.monthlyRenewals,
-          onChanged: (on) => setState(() => settings.monthlyRenewals = on),
+          // Shown off, and greyed, while reminders are off; the stored
+          // choice comes back when they are turned on again.
+          value:
+              settings.notifications &&
+              settings.reminders &&
+              settings.monthlyRenewals,
+          onChanged: settings.notifications && settings.reminders
+              ? (on) => setState(() => settings.monthlyRenewals = on)
+              : null,
         ),
       ),
       _find(
@@ -640,10 +643,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       if (_android && !settings.instantMail)
         _find(
           SettingId.backgroundChecks,
-          _BackgroundChecks(
-            store: widget.services.store,
-            batteryLimited: widget.batteryLimited,
-          ),
+          BackgroundChecks(data: _data, batteryLimited: widget.batteryLimited),
         ),
       if (_android)
         _find(
@@ -677,7 +677,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       TileRequest.unsupported => null,
     };
     if (done != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      ScaffoldMessenger.of(context).showNotice(done);
       return;
     }
     if (answer != TileRequest.unsupported) return;
@@ -770,7 +770,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   /// Old codes leave the inbox. Choosing an age here is the user's OK
   /// (otherwise the Verification section asks first).
   Widget _codeCleanupTile() {
-    final cleanup = CodeCleanupSettings(widget.services.store);
+    final cleanup = _data.codeCleanup;
     final age = cleanup.age;
     final choice = age == CodeCleanupAge.off
         ? CodeCleanupText.age(age)
@@ -790,7 +790,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       onTap: () async {
         await showDialog<void>(
           context: context,
-          builder: (_) => _CodeCleanupDialog(settings: cleanup),
+          builder: (_) => CodeCleanupDialog(settings: cleanup),
         );
         if (mounted) setState(() {});
       },
@@ -844,7 +844,7 @@ final class _SettingsPageState extends State<SettingsPage> {
   ];
 
   List<Widget> _accountSettings() {
-    final accounts = widget.services.store.accounts.all();
+    final accounts = _data.accounts;
     Widget tile(int i, Account account) => _find(
       i == 0 ? SettingId.accounts : SettingId.account(account.id),
       ListTile(
@@ -895,7 +895,7 @@ final class _SettingsPageState extends State<SettingsPage> {
             if (controller != null) {
               controller.reorderAccounts(ids);
             } else {
-              widget.services.store.accounts.reorder(ids);
+              _data.reorderAccounts(ids);
             }
             setState(() {});
           },
@@ -922,6 +922,21 @@ final class _SettingsPageState extends State<SettingsPage> {
             },
           ),
         ),
+      if (accounts.isNotEmpty)
+        _find(
+          SettingId.outOfOffice,
+          ListTile(
+            leading: const Icon(AppIcons.outOfOffice),
+            title: const Text('Out-of-office reply'),
+            subtitle: const Text('Answer new mail for you while you are away'),
+            trailing: const Icon(AppIcons.chevron),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => VacationPage(services: widget.services),
+              ),
+            ),
+          ),
+        ),
       _find(
         SettingId.keepMail,
         ListTile(
@@ -929,7 +944,7 @@ final class _SettingsPageState extends State<SettingsPage> {
           title: const Text('Keep mail from'),
           subtitle: SettingExplained(
             about: 'Keep mail from',
-            '${_keepLabel(KeepMail.read(widget.services.store))}.',
+            '${_keepLabel(_data.keepMail)}.',
             more:
                 'Older mail still loads when you scroll down. Search and '
                 'Subscriptions see what is on this device.',
@@ -1089,7 +1104,7 @@ final class _SettingsPageState extends State<SettingsPage> {
         ListTile(
           leading: const Icon(AppIcons.assistant),
           title: const Text('AI assistant'),
-          subtitle: _AiStatus(ai: ai),
+          subtitle: AiStatus(ai: ai),
           trailing: const Icon(AppIcons.chevron),
           onTap: _openAi,
         ),
@@ -1108,7 +1123,6 @@ final class _SettingsPageState extends State<SettingsPage> {
   }
 
   List<Widget> _appearanceSettings() {
-    final store = widget.services.store;
     return [
       _find(
         SettingId.theme,
@@ -1117,7 +1131,7 @@ final class _SettingsPageState extends State<SettingsPage> {
           title: const Text('Theme'),
           subtitle: const Text('Light, dark, or as your device is set'),
           trailing: CitusSelect<ThemeMode>(
-            value: Appearance.read(store),
+            value: Appearance.read(widget.services.store),
             options: [
               for (final mode in [
                 ThemeMode.system,
@@ -1126,7 +1140,8 @@ final class _SettingsPageState extends State<SettingsPage> {
               ])
                 CitusSelectOption(mode, Appearance.label(mode)),
             ],
-            onChanged: (mode) => setState(() => Appearance.choose(store, mode)),
+            onChanged: (mode) =>
+                setState(() => Appearance.choose(widget.services.store, mode)),
           ),
         ),
       ),
@@ -1135,7 +1150,6 @@ final class _SettingsPageState extends State<SettingsPage> {
 
   List<Widget> _aboutSettings() {
     final theme = Theme.of(context);
-    final tips = Tips(widget.services.store);
     return [
       if (widget.controller != null)
         _find(
@@ -1178,8 +1192,8 @@ final class _SettingsPageState extends State<SettingsPage> {
           secondary: const Icon(AppIcons.tip),
           title: const Text('Show tips'),
           subtitle: const Text('A short tip when a feature could help'),
-          value: tips.enabled,
-          onChanged: (on) => setState(() => tips.enabled = on),
+          value: _data.tipsOn,
+          onChanged: (on) => setState(() => _data.tipsOn = on),
         ),
       ),
       _find(
@@ -1202,7 +1216,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       ),
       _find(
         SettingId.privacyPolicy,
-        _WebPageTile(
+        WebPageTile(
           icon: AppIcons.privacyPolicy,
           title: 'Privacy policy',
           page: privacyPolicyUrl,
@@ -1210,7 +1224,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       ),
       _find(
         SettingId.terms,
-        _WebPageTile(
+        WebPageTile(
           icon: AppIcons.document,
           title: 'Terms of service',
           page: termsOfServiceUrl,
@@ -1262,7 +1276,7 @@ final class _SettingsPageState extends State<SettingsPage> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: _SearchButton(onTap: _search),
+          child: SettingsSearchButton(onTap: _search),
         ),
         for (final s in SettingsCatalog.sections)
           ListTile(
@@ -1287,7 +1301,11 @@ final class _SettingsPageState extends State<SettingsPage> {
       children: [
         SizedBox(
           width: 256,
-          child: _Rail(current: _current, onSearch: _search, onSelect: _jump),
+          child: SettingsRail(
+            current: _current,
+            onSearch: _search,
+            onSelect: _jump,
+          ),
         ),
         const VerticalDivider(width: 1),
         Expanded(
@@ -1303,7 +1321,7 @@ final class _SettingsPageState extends State<SettingsPage> {
                   for (final (i, s) in SettingsCatalog.sections.indexed) ...[
                     KeyedSubtree(
                       key: _key('section:${s.id}'),
-                      child: _Group(
+                      child: SettingGroup(
                         s.title,
                         description: s.description,
                         first: i == 0,
@@ -1377,986 +1395,5 @@ final class _SectionPageState extends State<_SectionPage> {
         ),
       ),
     );
-  }
-}
-
-/// Looks like a search field; opens the settings search.
-final class _SearchButton extends StatelessWidget {
-  const _SearchButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: 'Search settings',
-      excludeSemantics: true,
-      child: Material(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
-        child: InkWell(
-          key: const ValueKey('settings-search'),
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Icon(AppIcons.search, size: 20, color: colors.onSurfaceVariant),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    'Search settings',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.onSurfaceVariant),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The groups, beside the settings (wider screens).
-final class _Rail extends StatelessWidget {
-  const _Rail({
-    required this.current,
-    required this.onSearch,
-    required this.onSelect,
-  });
-
-  final String current;
-  final VoidCallback onSearch;
-  final void Function(String section) onSelect;
-
-  static const _row = 44.0;
-
-  /// Rows on a short window, before the groups become a list.
-  static const _compactRow = 36.0;
-
-  @override
-  Widget build(BuildContext context) {
-    // A list only when it doesn't fit even with shorter rows (a short
-    // window), so the page has one scrolling part.
-    double height(double row) =>
-        64 + (SettingsCatalog.sections.length + 1) * (row + 2);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final room = constraints.maxHeight;
-        final row = room >= height(_row) ? _row : _compactRow;
-        final children = _children(context, row);
-        return room >= height(row)
-            ? Column(children: children)
-            : ListView(children: children);
-      },
-    );
-  }
-
-  List<Widget> _children(BuildContext context, double row) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-        child: _SearchButton(onTap: onSearch),
-      ),
-      for (final s in SettingsCatalog.sections)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 2),
-          child: Material(
-            color: s.id == current
-                ? colors.secondaryContainer
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(row / 2),
-            child: InkWell(
-              key: ValueKey('settings-rail-${s.id}'),
-              borderRadius: BorderRadius.circular(row / 2),
-              onTap: () => onSelect(s.id),
-              child: SizedBox(
-                height: row,
-                child: Row(
-                  children: [
-                    const SizedBox(width: 14),
-                    Icon(s.icon, size: 20, color: colors.onSurfaceVariant),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        s.shortTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: s.id == current
-                              ? colors.onSecondaryContainer
-                              : colors.onSurface,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-    ];
-  }
-}
-
-/// The settings search: names, and other words for them.
-final class _SettingsSearch extends StatefulWidget {
-  const _SettingsSearch({required this.android, required this.canDiscover});
-
-  final bool android;
-
-  /// Offers "All features" when nothing matches.
-  final bool canDiscover;
-
-  /// Returned to open "All features".
-  static const discover = SettingId.seeAllFeatures;
-
-  @override
-  State<_SettingsSearch> createState() => _SettingsSearchState();
-}
-
-final class _SettingsSearchState extends State<_SettingsSearch> {
-  final _text = TextEditingController();
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant);
-    final query = _text.text.trim();
-    final found = SettingsCatalog.search(query, android: widget.android);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            controller: _text,
-            autofocus: true,
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              hintText: 'Search settings',
-              prefixIcon: Icon(AppIcons.search, size: 20),
-            ),
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) {
-              if (found.isNotEmpty) Navigator.pop(context, found.first.id);
-            },
-          ),
-        ),
-        Expanded(
-          child: query.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Text(
-                    'Type what you are looking for, in your own words: '
-                    '"dark mode", "PIN", "spam", "signature"…',
-                    style: muted,
-                  ),
-                )
-              : found.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('No setting matches "$query".', style: muted),
-                      if (widget.canDiscover)
-                        CitusButton(
-                          variant: CitusButtonVariant.link,
-                          onPressed: () =>
-                              Navigator.pop(context, _SettingsSearch.discover),
-                          child: const Text('See all features'),
-                        ),
-                    ],
-                  ),
-                )
-              : ListView(
-                  children: [
-                    for (final e in found)
-                      ListTile(
-                        title: Text(e.title),
-                        subtitle: Text(
-                          e.advanced
-                              ? 'Help & about › Advanced'
-                              : SettingsCatalog.section(e.section).title,
-                        ),
-                        onTap: () => Navigator.pop(context, e.id),
-                      ),
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-/// A setting found by the search: tinted, so the eye lands on it.
-final class SettingHighlight extends StatelessWidget {
-  const SettingHighlight({super.key, required this.on, required this.child});
-
-  final bool on;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    // A Material of its own, so the tile's ink still shows on it.
-    return Material(
-      type: on ? MaterialType.canvas : MaterialType.transparency,
-      color: on ? colors.primaryContainer : null,
-      shape: on
-          ? Border(left: BorderSide(color: colors.primary, width: 3))
-          : null,
-      child: child,
-    );
-  }
-}
-
-/// Settings for people who want more: checks by outside services (with
-/// their own API keys) and rules on the mail server. Kept off the main
-/// Settings page so it stays simple.
-final class AdvancedSettingsPage extends StatefulWidget {
-  const AdvancedSettingsPage({
-    super.key,
-    required this.services,
-    this.highlight,
-  });
-
-  final AppServices services;
-
-  /// The setting found by the Settings search, marked.
-  final SettingId? highlight;
-
-  @override
-  State<AdvancedSettingsPage> createState() => _AdvancedSettingsPageState();
-}
-
-final class _AdvancedSettingsPageState extends State<AdvancedSettingsPage> {
-  Future<void> _setSafeBrowsing(bool on) async {
-    final safety = widget.services.linkSafety;
-    if (!on) {
-      await safety.disable();
-    } else {
-      await showDialog<void>(
-        context: context,
-        builder: (_) => SafeBrowsingDialog(safety: safety),
-      );
-    }
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _setVirusTotal(bool on) async {
-    if (!on) {
-      await widget.services.virusTotal.disable();
-    } else {
-      await showDialog<void>(
-        context: context,
-        builder: (_) => VirusTotalDialog(checks: widget.services.virusTotal),
-      );
-    }
-    if (mounted) setState(() {});
-  }
-
-  /// "Forget what it learned", after asking.
-  Future<void> _forget() async {
-    final forget = await showDialog<bool>(
-      context: context,
-      builder: (context) => CitusDialog(
-        title: const Text('Forget what it learned?'),
-        description:
-            'Things that were left out because they looked like ones you '
-            'corrected are listed again. The ones you marked yourself stay '
-            'hidden.',
-        actions: [
-          CitusButton(
-            variant: CitusButtonVariant.outline,
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          CitusButton(
-            variant: CitusButtonVariant.outline,
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Forget'),
-          ),
-        ],
-      ),
-    );
-    if (forget != true || !mounted) return;
-    setState(() => Corrections(widget.services.store).forget());
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Forgot what it learned'), persist: false),
-      );
-  }
-
-  Future<void> _setServerRules(bool on) async {
-    setState(() => widget.services.settings.serverRules = on);
-    try {
-      await widget.services.worker.syncNow();
-    } on SyncWorkerException {
-      // Tried again with the next sync.
-    }
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = widget.services.settings;
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Advanced')),
-      body: ListView(
-        // The last setting scrolls above the phone's navigation bar.
-        padding: EdgeInsets.only(
-          bottom: 24 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text(
-              'Outside services and rules on the server are off unless you '
-              'turn them on, and $appName works fully without them.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const _Group('Checks by outside services'),
-          SettingHighlight(
-            on: widget.highlight == SettingId.safeBrowsing,
-            child: SwitchListTile(
-              secondary: const Icon(AppIcons.safeBrowsing),
-              title: const Text('Check links with Google Safe Browsing'),
-              subtitle: Text(
-                widget.services.linkSafety.enabled
-                    ? (widget.services.linkSafety.status ??
-                          'Downloading Google\'s lists…')
-                    : 'Off. Links are checked on this device only.',
-              ),
-              value: widget.services.linkSafety.enabled,
-              onChanged: _setSafeBrowsing,
-            ),
-          ),
-          SettingHighlight(
-            on: widget.highlight == SettingId.virusTotal,
-            child: SwitchListTile(
-              secondary: const Icon(AppIcons.virusTotal),
-              title: const Text('Ask VirusTotal about flagged files and links'),
-              subtitle: Text(
-                widget.services.virusTotal.enabled
-                    ? 'On, with your API key. Offered for risky attachments and suspicious '
-                          'links, only when you tap "Check with VirusTotal".'
-                    : 'Off.',
-              ),
-              value: widget.services.virusTotal.enabled,
-              onChanged: _setVirusTotal,
-            ),
-          ),
-          const _Group('Mail server'),
-          SettingHighlight(
-            on: widget.highlight == SettingId.serverRules,
-            child: SwitchListTile(
-              secondary: const Icon(AppIcons.server),
-              title: const Text('Rules on the mail server'),
-              subtitle: const Text(
-                'Blocked senders and folder rules also run on your mail server, so mail is sorted '
-                'even when $appName isn\'t open. Only where the server supports it (Sieve); a '
-                'filter you already use there is never replaced.',
-              ),
-              value: settings.serverRules,
-              onChanged: _setServerRules,
-            ),
-          ),
-          if (settings.serverRules)
-            for (final account in widget.services.store.accounts.all())
-              ListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.only(left: 72, right: 16),
-                title: Text(account.email),
-                subtitle: Text(
-                  serverRulesText(
-                    ServerRules.statusOf(widget.services.store, account.id),
-                  ),
-                ),
-              ),
-          const _Group('Subscriptions, deliveries, trips and accounts'),
-          SettingHighlight(
-            on: widget.highlight == SettingId.learning,
-            child: SwitchListTile(
-              secondary: const Icon(AppIcons.learning),
-              title: const Text('Learn from my corrections'),
-              subtitle: const Text(
-                'When you say something isn\'t a subscription, delivery, '
-                'booking or account, similar ones are left out too. Learned on '
-                'this device, only from your own choices.',
-              ),
-              value: settings.learnFromCorrections,
-              onChanged: (on) =>
-                  setState(() => settings.learnFromCorrections = on),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(AppIcons.reset),
-            title: const Text('Forget what it learned'),
-            subtitle: const Text(
-              'Lists everything as it was found again. What you marked '
-              'yourself stays hidden.',
-            ),
-            enabled: Corrections(widget.services.store).learnedAnything,
-            onTap: _forget,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// How old codes get before they are cleaned up, and where they go.
-final class _CodeCleanupDialog extends StatefulWidget {
-  const _CodeCleanupDialog({required this.settings});
-
-  final CodeCleanupSettings settings;
-
-  @override
-  State<_CodeCleanupDialog> createState() => _CodeCleanupDialogState();
-}
-
-final class _CodeCleanupDialogState extends State<_CodeCleanupDialog> {
-  CodeCleanupSettings get _settings => widget.settings;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final age = _settings.age;
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-      child: Text(
-        text,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      ),
-    );
-    return CitusDialog(
-      title: const Text('Clean up old codes'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              CodeCleanupText.explanation,
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ),
-          heading('When'),
-          RadioGroup<CodeCleanupAge>(
-            groupValue: age,
-            onChanged: (a) {
-              if (a == null) return;
-              setState(() {
-                _settings.age = a;
-                if (a != CodeCleanupAge.off) _settings.agree();
-              });
-            },
-            child: Column(
-              children: [
-                for (final a in CodeCleanupAge.values)
-                  RadioListTile<CodeCleanupAge>(
-                    value: a,
-                    title: Text(CodeCleanupText.age(a)),
-                  ),
-              ],
-            ),
-          ),
-          if (age != CodeCleanupAge.off) ...[
-            heading('What happens'),
-            RadioGroup<CodeCleanupAction>(
-              groupValue: _settings.action,
-              onChanged: (a) {
-                if (a != null) setState(() => _settings.action = a);
-              },
-              child: Column(
-                children: [
-                  for (final a in CodeCleanupAction.values)
-                    RadioListTile<CodeCleanupAction>(
-                      value: a,
-                      title: Text(CodeCleanupText.action(a)),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-      contentPadding: const EdgeInsets.only(top: 12, bottom: 8),
-      actions: [
-        CitusButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
-        ),
-      ],
-    );
-  }
-}
-
-/// How the AI assistant is set up, in one line.
-final class _AiStatus extends StatelessWidget {
-  const _AiStatus({required this.ai});
-
-  final AiAssistant ai;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: ai.changes,
-    builder: (context, _, _) => Text(switch (ai.features.defaultChoice) {
-      final c? when ai.providerSettings.isConfigured(c.provider) =>
-        'With ${c.provider.label}, ${c.model}',
-      _ => 'Off. Your own key for Claude, GPT, Gemini, Meta Muse, or a local model',
-    }),
-  );
-}
-
-/// A heading that names a group of settings, and says what is in it.
-final class _Group extends StatelessWidget {
-  const _Group(this.text, {this.description, this.first = false});
-
-  final String text;
-  final String? description;
-
-  /// The first group has no line above it.
-  final bool first;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!first) const Divider(height: 1, indent: 16, endIndent: 16),
-        Semantics(
-          header: true,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, first ? 8 : 20, 16, 6),
-            child: Text(
-              text,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-        ),
-        if (description case final description?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-            child: Text(
-              description,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// A setting's explanation: one short line, and the rest folded behind
-/// "Learn more", so the page reads as a list of settings rather than a
-/// wall of text.
-final class SettingExplained extends StatefulWidget {
-  const SettingExplained(this.summary, {super.key, this.more, this.about});
-
-  final String summary;
-  final String? more;
-
-  /// The setting's name, so "Learn more" says what it is about to a
-  /// screen reader (a page can hold several).
-  final String? about;
-
-  @override
-  State<SettingExplained> createState() => _ExplainedState();
-}
-
-final class _ExplainedState extends State<SettingExplained> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final more = widget.more;
-    if (more == null) return Text(widget.summary);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(widget.summary),
-        if (_open)
-          Padding(padding: const EdgeInsets.only(top: 4), child: Text(more)),
-        CitusButton(
-          variant: CitusButtonVariant.link,
-          size: CitusSize.sm,
-          flush: true,
-          compact: true,
-          onPressed: () => setState(() => _open = !_open),
-          child: Text(
-            _open ? 'Show less' : 'Learn more',
-            semanticsLabel: switch (widget.about) {
-              final about? =>
-                _open ? 'Show less about $about' : 'Learn more about $about',
-              null => null,
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The privacy policy on the app's website (also in docs/privacy-policy.md).
-final privacyPolicyUrl = Uri.parse(
-  'https://citusmail.fluminaris.com/privacy-policy',
-);
-
-/// The terms of service on the app's website (docs/terms-of-service.md).
-final termsOfServiceUrl = Uri.parse(
-  'https://citusmail.fluminaris.com/terms-of-service',
-);
-
-/// A page on the app's website, opened in the browser after the usual
-/// "Open this link?" question.
-final class _WebPageTile extends StatelessWidget {
-  const _WebPageTile({
-    required this.icon,
-    required this.title,
-    required this.page,
-  });
-
-  final IconData icon;
-  final String title;
-  final Uri page;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon),
-    title: Text(title),
-    subtitle: Text(
-      '${page.host}${page.path}',
-      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-    trailing: const Icon(AppIcons.openExternal),
-    onTap: () => LinkOpener.open(context, page, onMailto: (_) {}),
-  );
-}
-
-/// Asks before Google Safe Browsing is turned on: what it does, what is
-/// sent, and (for builds without one) the user's own API key.
-final class SafeBrowsingDialog extends StatefulWidget {
-  const SafeBrowsingDialog({super.key, required this.safety});
-
-  final LinkSafety safety;
-
-  @override
-  State<SafeBrowsingDialog> createState() => _SafeBrowsingDialogState();
-}
-
-final class _SafeBrowsingDialogState extends State<SafeBrowsingDialog> {
-  final _key = TextEditingController();
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _key.dispose();
-    super.dispose();
-  }
-
-  Future<void> _turnOn() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final problem = await widget.safety.enable(ownKey: _key.text);
-    if (!mounted) return;
-    if (problem == null) {
-      Navigator.pop(context);
-    } else {
-      setState(() {
-        _busy = false;
-        _error = problem;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('Check links with Google Safe Browsing?'),
-    width: 420,
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '$appName downloads Google\'s lists of dangerous sites and checks links you open '
-          'against them on this device. Only when a link looks like one on the lists is a '
-          'short piece of its fingerprint sent to Google to confirm; the link itself never is. '
-          'Google sees your IP address when the lists are downloaded.',
-        ),
-        if (!widget.safety.hasBuiltInKey) ...[
-          const SizedBox(height: 16),
-          const Text(
-            'This copy of $appName needs your own Google API key with the Safe Browsing API '
-            'turned on (free, from Google Cloud). It stays in this device\'s keychain.',
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _key,
-            enabled: !_busy,
-            autocorrect: false,
-            enableSuggestions: false,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'API key',
-              errorText: _key.text.trim().isEmpty
-                  ? null
-                  : LinkSafety.keyRule(_key.text).reason,
-            ),
-          ),
-        ],
-        if (_busy) ...[
-          const SizedBox(height: 16),
-          const LinearProgressIndicator(),
-          const SizedBox(height: 8),
-          const Text('Downloading the lists…'),
-        ],
-        if (_error != null) ...[
-          const SizedBox(height: 16),
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ],
-      ],
-    ),
-    actions: [
-      CitusButton(
-        variant: CitusButtonVariant.outline,
-        onPressed: _busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      CitusButton(
-        onPressed:
-            _busy ||
-                (!widget.safety.hasBuiltInKey &&
-                    !LinkSafety.keyRule(_key.text).isValid)
-            ? null
-            : _turnOn,
-        child: const Text('Turn on'),
-      ),
-    ],
-  );
-}
-
-/// Asks before VirusTotal is turned on: what is sent, and the user's key.
-final class VirusTotalDialog extends StatefulWidget {
-  const VirusTotalDialog({super.key, required this.checks});
-
-  final VirusTotalChecks checks;
-
-  @override
-  State<VirusTotalDialog> createState() => _VirusTotalDialogState();
-}
-
-final class _VirusTotalDialogState extends State<VirusTotalDialog> {
-  final _key = TextEditingController();
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _key.dispose();
-    super.dispose();
-  }
-
-  Future<void> _turnOn() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final problem = await widget.checks.enable(_key.text);
-    if (!mounted) return;
-    if (problem == null) {
-      Navigator.pop(context);
-    } else {
-      setState(() {
-        _busy = false;
-        _error = problem;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => CitusDialog(
-    title: const Text('Ask VirusTotal?'),
-    width: 420,
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'When $appName flags an attachment or a link as risky, it can ask VirusTotal what '
-          'dozens of security vendors think of it, only when you tap "Check with VirusTotal".',
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'For a file, only its fingerprint (SHA-256) is sent; the file never is. For a link, '
-          'the address itself is sent. VirusTotal (Google) keeps what it is asked and sees your '
-          'IP address.',
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Use your own free API key from virustotal.com (your profile, "API key"). It stays in '
-          'this device\'s keychain.',
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _key,
-          enabled: !_busy,
-          autocorrect: false,
-          enableSuggestions: false,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            labelText: 'API key',
-            errorText: _key.text.trim().isEmpty
-                ? null
-                : VirusTotalChecks.keyRule(_key.text).reason,
-            errorMaxLines: 2,
-          ),
-        ),
-        if (_busy) ...[
-          const SizedBox(height: 16),
-          const LinearProgressIndicator(),
-        ],
-        if (_error != null) ...[
-          const SizedBox(height: 16),
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ],
-      ],
-    ),
-    actions: [
-      CitusButton(
-        variant: CitusButtonVariant.outline,
-        onPressed: _busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      CitusButton(
-        onPressed: _busy || !VirusTotalChecks.keyRule(_key.text).isValid
-            ? null
-            : _turnOn,
-        child: const Text('Turn on'),
-      ),
-    ],
-  );
-}
-
-/// When the background check last ran, and, if Android holds it back to
-/// save battery, a way to allow it (the app's page in Android's settings).
-final class _BackgroundChecks extends StatefulWidget {
-  const _BackgroundChecks({required this.store, required this.batteryLimited});
-
-  final MailStore store;
-  final Future<bool> Function() batteryLimited;
-
-  @override
-  State<_BackgroundChecks> createState() => _BackgroundChecksState();
-}
-
-final class _BackgroundChecksState extends State<_BackgroundChecks> {
-  bool _limited = false;
-  late final AppLifecycleListener _lifecycle;
-
-  @override
-  void initState() {
-    super.initState();
-    _check();
-    // Back from Android's settings: look again.
-    _lifecycle = AppLifecycleListener(onResume: _check);
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
-  Future<void> _check() async {
-    final limited = await widget.batteryLimited();
-    if (mounted) setState(() => _limited = limited);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final last = BackgroundMail.lastCheck(widget.store);
-    final lastText = switch (last) {
-      null => 'No background check has run yet.',
-      (:final at, ok: true) => 'Last background check: ${_ago(at)}.',
-      (:final at, ok: false) =>
-        'Last background check: ${_ago(at)}, but not every account could be '
-            'reached.',
-    };
-    return ListTile(
-      leading: const Icon(AppIcons.backgroundChecks),
-      title: const Text('Background checks'),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _limited
-                ? '$lastText Android is saving battery for $appName, so '
-                      'checks can wait until you open the app.'
-                : lastText,
-            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-          ),
-          if (_limited)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: CitusButton(
-                variant: CitusButtonVariant.link,
-                onPressed: BackgroundMail.askToRunInBackground,
-                child: const Text('Allow in background'),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  static String _ago(DateTime at) {
-    final minutes = DateTime.now().difference(at).inMinutes;
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return '$minutes min ago';
-    final hours = minutes ~/ 60;
-    if (hours < 24) return hours == 1 ? '1 hour ago' : '$hours hours ago';
-    final days = hours ~/ 24;
-    return days == 1 ? 'yesterday' : '$days days ago';
   }
 }

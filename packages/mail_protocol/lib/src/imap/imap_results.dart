@@ -35,9 +35,10 @@ final class ImapCapabilities {
   String toString() => names.join(' ');
 }
 
-/// Special folders (RFC 6154). Choose folders by this, never by name:
+/// Special folders (RFC 6154). The server's flag wins over the name:
 /// Namecheap, for example, has a plain "INBOX.Junk" next to the real
-/// \Junk folder "INBOX.spam".
+/// \Junk folder "INBOX.spam". Names count only for a use no folder is
+/// flagged with ([resolveSpecialUses]).
 enum SpecialUse { all, archive, drafts, flagged, junk, sent, trash, important }
 
 /// One folder from LIST.

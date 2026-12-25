@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:zxing2/qrcode.dart';
 
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 
 /// A QR code's modules: true for dark.
 final class QrModules {
@@ -47,7 +47,7 @@ final class QrCodeView extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
       child: CustomPaint(painter: _QrPainter(_modules)),
     ),

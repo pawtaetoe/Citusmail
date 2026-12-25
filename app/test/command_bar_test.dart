@@ -8,9 +8,12 @@ import 'package:citusmail/src/features/discover/state/feature_id.dart';
 import 'package:citusmail/src/features/discover/ui/discover_page.dart';
 import 'package:citusmail/src/features/discover/ui/features.dart';
 import 'package:citusmail/src/features/inbox/state/commands.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/command_bar.dart';
+import 'package:citusmail/src/features/inbox/ui/command_catalog.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
+import 'package:citusmail/src/features/settings/ui/settings_nav.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -129,6 +132,23 @@ void main() {
     );
   });
 
+  test('the controller hands out the command bar data', () {
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    expect(controller.commandHistory.ids, isEmpty);
+    controller.commandHistory.used(const PlaceCommand(CommandPlace.pins));
+    expect(controller.commandHistory.ids, [
+      const PlaceCommand(CommandPlace.pins),
+    ]);
+    expect(controller.searchMessages('zzqx', limit: 5), isEmpty);
+    for (final account in controller.accounts) {
+      expect(
+        controller.mailboxesOf(account).map((m) => m.id),
+        app.store.mailboxes.forAccount(account.id).map((m) => m.id),
+      );
+    }
+  });
+
   test('recent commands: the last 8, newest first, ids only', () {
     final history = CommandHistory(app.store);
     expect(history.ids, isEmpty);
@@ -212,6 +232,8 @@ void main() {
       ),
       text,
     );
+    // Emails come once typing pauses.
+    await tester.pump(CommandBarDialog.debounce);
     await tester.pumpAndSettle();
   }
 
@@ -294,6 +316,32 @@ void main() {
       tester.getTopLeft(row('Search all mail')).dy,
       greaterThan(tester.getTopLeft(row('Lunch?')).dy),
     );
+  });
+
+  testWidgets('fast typing searches emails once, short text not at all', (
+    tester,
+  ) async {
+    await shell(tester);
+    await ctrlK(tester);
+    final field = find.descendant(of: bar, matching: find.byType(TextField));
+    final before = CommandCatalog.emailSearches;
+
+    await tester.enterText(field, 'lu');
+    await tester.pump(CommandBarDialog.debounce * 2);
+    expect(CommandCatalog.emailSearches, before, reason: 'two letters');
+    expect(row('Search all mail for “lu”'), findsOneWidget);
+
+    for (final text in ['l', 'lu', 'lun', 'lunc', 'lunch']) {
+      await tester.enterText(field, text);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    // Commands and the search row follow each key at once.
+    expect(row('Search all mail for “lunch”'), findsOneWidget);
+    expect(row('Lunch?, Carol'), findsNothing, reason: 'not yet');
+    await tester.pump(CommandBarDialog.debounce);
+    await tester.pumpAndSettle();
+    expect(CommandCatalog.emailSearches, before + 1);
+    expect(row('Lunch?, Carol'), findsOneWidget);
   });
 
   testWidgets('Enter archives, with Undo', (tester) async {
@@ -547,11 +595,11 @@ void main() {
     test('in the settings search, desktop only', () {
       expect(
         SettingsCatalog.search('command bar', android: false).first.id,
-        CommandBar.settingId,
+        SettingId.commandBar,
       );
       expect(
         SettingsCatalog.search('command', android: true).map((e) => e.id),
-        isNot(contains(CommandBar.settingId)),
+        isNot(contains(SettingId.commandBar)),
       );
     });
 

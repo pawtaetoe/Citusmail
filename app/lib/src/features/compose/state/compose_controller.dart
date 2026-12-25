@@ -19,6 +19,7 @@ import '../../organise/state/follow_up_times.dart';
 import 'address_book.dart';
 import 'compose_fields.dart';
 import 'send_later_times.dart';
+import 'send_warnings.dart';
 import 'writing_help.dart';
 import 'writing_hints.dart';
 
@@ -244,7 +245,12 @@ final class ComposeController extends ChangeNotifier {
 
   static const autosaveDelay = Duration(seconds: 2);
 
-  List<Account> get accounts => services.store.accounts.all();
+  /// The accounts to send from: those signed in here, and the one the
+  /// draft is from.
+  List<Account> get accounts => [
+    for (final a in services.store.accounts.all())
+      if (!a.needsSignIn || a.id == _draft.accountId) a,
+  ];
 
   Account? get account => services.store.accounts.byId(_draft.accountId);
 
@@ -252,15 +258,19 @@ final class ComposeController extends ChangeNotifier {
   /// unless the user chose one for this message.
   void setAccount(AccountId accountId) {
     if (accountId == _draft.accountId) return;
-    var next = _draft.copyWith(accountId: accountId);
-    if (_draft.savedMessageId != null) {
-      // The copy in the first account's Drafts folder goes now: saving
-      // or sending only replaces copies in the account it goes from.
-      services.drafts.discard(_draft.copyWith(clearId: true));
-      services.worker.requestSync(_draft.accountId);
-      next = next.copyWith(clearSaved: true);
-    }
+    final before = _draft;
+    final next = before.copyWith(accountId: accountId, clearSaved: true);
     _update(signOffChosen ? next : _withDefaultSignOff(next));
+    if (before.savedMessageId != null || before.savedCopy != null) {
+      // The copy in the first account's Drafts folder goes now: saving
+      // or sending only replaces copies in the account it goes from. The
+      // draft is on the device before that.
+      flush();
+      services.drafts.discard(before.copyWith(clearId: true));
+      services.worker.requestFolderSync(
+        services.drafts.foldersOf(before.accountId),
+      );
+    }
   }
 
   // ----------------------------------------------------------- sign-offs
@@ -546,6 +556,19 @@ final class ComposeController extends ChangeNotifier {
     _draft = services.drafts.save(_draft);
   }
 
+  /// Saves a change still waiting for autosave now (the app was hidden or
+  /// the window went away). Nothing waiting: nothing saved.
+  void flush() {
+    final pending = _autosave;
+    if (pending == null || !pending.isActive) return;
+    pending.cancel();
+    _saveNow();
+  }
+
+  /// Likely slips (no subject, a file mentioned but none attached) to ask
+  /// about before sending.
+  Set<SendWarning> get sendWarnings => SendWarnings.of(_draft);
+
   /// Sends, after turning typed text into recipients; with [at], at that
   /// time ("Send later"; it waits in the Outbox until then). Returns null
   /// (and sets [problems]) if the message cannot be sent yet.
@@ -560,9 +583,12 @@ final class ComposeController extends ChangeNotifier {
     try {
       final pending = _sendOrSchedule(at);
       _finish();
-      services.worker.syncAt(pending.accountId, pending.undoUntil);
+      services.worker.syncFoldersAt(
+        pending.mailboxesByAccount,
+        pending.undoUntil,
+      );
       if (pending.scheduledFor case final due?) {
-        services.worker.syncAt(pending.accountId, due);
+        services.worker.syncFoldersAt(pending.mailboxesByAccount, due);
         unawaited(BackgroundMail.checkWhenDue(services.store));
       }
       final followUp = _remind(pending);
@@ -576,6 +602,20 @@ final class ComposeController extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+  }
+
+  /// Takes back a send, with its follow-up: the draft to edit again, or
+  /// null when too late.
+  static Draft? undoSend(
+    AppServices services,
+    PendingSend pending,
+    FollowUp? followUp,
+  ) {
+    final restored = services.sender.undo(pending);
+    if (restored != null && followUp != null) {
+      FollowUpReminders(services.store).cancel(followUp.messageId);
+    }
+    return restored;
   }
 
   /// Sets the follow-up chosen for [pending]: relative times count from
@@ -617,6 +657,14 @@ final class ComposeController extends ChangeNotifier {
     return problems.isEmpty;
   }
 
+  /// The account was signed in here meanwhile: what stopped Send because
+  /// of it goes. Nothing is sent.
+  void recheckSignIn() {
+    if (_finished || (account?.needsSignIn ?? true)) return;
+    problems = problems.difference(const {ComposeProblem.accountNeedsSignIn});
+    notifyListeners();
+  }
+
   /// A time only seconds away (picked for the current minute) is just a
   /// send.
   PendingSend _sendOrSchedule(DateTime? at) {
@@ -641,18 +689,20 @@ final class ComposeController extends ChangeNotifier {
       list.commit();
     }
     _draft = _withRecipients(_draft);
-    // A reply or forward opened and closed without writing anything is
-    // not kept: only its recipients and quote are in it, made by the app.
-    final untouched =
-        !_edited &&
-        _draft.id == null &&
-        _draft.savedMessageId == null &&
-        _draft.body.trim().isEmpty;
-    final outcome = untouched
-        ? DraftOutcome.discarded
-        : services.drafts.close(_draft);
+    final asOpened = !_edited && _draft.id == null;
+    final outcome = switch (_draft) {
+      // Saving it again would cost it its formatting.
+      Draft(savedMessageId: _?) when asOpened => DraftOutcome.unchanged,
+      // A reply or forward opened and closed without writing anything is
+      // not kept: only its recipients and quote are in it, made by the app.
+      Draft(:final body) when asOpened && body.trim().isEmpty =>
+        DraftOutcome.discarded,
+      _ => services.drafts.close(_draft),
+    };
     _finish();
-    services.worker.requestSync(_draft.accountId);
+    services.worker.requestFolderSync(
+      services.drafts.foldersOf(_draft.accountId),
+    );
     return ComposeClosed(outcome);
   }
 
@@ -660,7 +710,9 @@ final class ComposeController extends ChangeNotifier {
   ComposeResult discard() {
     services.drafts.discard(_draft);
     _finish();
-    services.worker.requestSync(_draft.accountId);
+    services.worker.requestFolderSync(
+      services.drafts.foldersOf(_draft.accountId),
+    );
     return const ComposeClosed(DraftOutcome.discarded);
   }
 
@@ -671,7 +723,7 @@ final class ComposeController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _autosave?.cancel();
+    flush();
     _hints?.dispose();
     for (final list in [to, cc, bcc]) {
       list.dispose();

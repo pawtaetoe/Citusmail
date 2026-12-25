@@ -26,12 +26,32 @@ final class DeviceSync {
 
   Future<bool> get enabled async => await code() != null;
 
-  /// The account whose mailbox carries the data.
-  Account? get account => AppDataSync.accountIn(_store);
+  /// The account whose mailbox carries the data, even while it waits
+  /// for sign-in here (exchanges wait for it).
+  Account? get account => AppDataSync.chosenIn(_store);
 
   set account(Account? value) {
     if (value != null) AppDataSync.chooseAccount(_store, value);
   }
+
+  /// Uses the account of [address], here or once it is.
+  void useAddress(String address) {
+    final here = _store.accounts
+        .all()
+        .where((a) => a.email.toLowerCase() == address.toLowerCase())
+        .firstOrNull;
+    if (here != null) {
+      account = here;
+    } else {
+      AppDataSync.awaitAccount(_store, address);
+    }
+  }
+
+  /// The address of [account], also while it isn't here yet.
+  String? get address => account?.email ?? AppDataSync.awaitedIn(_store);
+
+  /// The [address] to sign in to here before anything is exchanged.
+  String? get waitingFor => account?.needsSignIn ?? true ? address : null;
 
   /// How the last exchange went.
   AppDataSyncStatus? get status => AppDataSync.statusIn(_store);
@@ -73,6 +93,7 @@ final class DeviceSync {
       reached = false;
     }
     await _secrets.delete(KeychainSyncCodes.key);
+    AppDataSync.awaitedSetting.clear(_store.settings);
     _store.appDataSync.reset();
     return reached;
   }

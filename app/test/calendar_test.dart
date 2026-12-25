@@ -168,7 +168,7 @@ void main() {
       tester,
     ) async {
       final now = DateTime.now();
-      seedAll(now.toUtc());
+      seedAll(now);
       await open(tester);
       expect(tester.takeException(), isNull);
       // The month, with today in it.
@@ -234,7 +234,7 @@ void main() {
       tester,
     ) async {
       final now = DateTime.now();
-      seedEvents(app.store, now: now.toUtc());
+      seedEvents(app.store, now: now);
       await open(tester);
       expect(find.text('Starlight Odyssey'), findsNothing);
       await tester.scrollUntilVisible(
@@ -281,7 +281,7 @@ void main() {
 
     testWidgets('a phone shows one week; the month on request', (tester) async {
       final now = DateTime.now();
-      seedEvents(app.store, now: now.toUtc());
+      seedEvents(app.store, now: now);
       await open(tester);
       Finder cells() => find.byWidgetPredicate(
         (w) =>
@@ -294,6 +294,17 @@ void main() {
         find.byKey(ValueKey('calendar-cell-${today.toIso8601String()}')),
         findsOneWidget,
       );
+      // Screen readers hear which day is today, and only that one.
+      final semantics = tester.ensureSemantics();
+      final material = MaterialLocalizations.of(tester.element(cells().first));
+      expect(
+        find.bySemanticsLabel(
+          RegExp('^${RegExp.escape(material.formatFullDate(today))}, today'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp(', today')), findsOneWidget);
+      semantics.dispose();
       // The next week, then the whole month.
       await tester.tap(find.byTooltip('Next week'));
       await tester.pumpAndSettle();
@@ -346,11 +357,13 @@ void main() {
     testWidgets('a phone: the week, then what is on, in one column', (
       tester,
     ) async {
-      seedEvents(app.store, now: DateTime.now().toUtc());
+      seedEvents(app.store, now: DateTime.now());
       await open(tester, size: const Size(400, 844));
       expect(find.byKey(const ValueKey('calendar-panes')), findsNothing);
       expect(monthPane, findsNothing);
       expect(cells(), findsNWidgets(7));
+      // Days a finger can hit: 48dp tall.
+      expect(tester.getSize(cell(_today())).height, greaterThanOrEqualTo(48));
       expect(chips(), findsNothing);
       expect(find.byKey(const ValueKey('calendar-fold')), findsOneWidget);
       // The week sits in the list, above what is coming up.
@@ -367,7 +380,7 @@ void main() {
 
     testWidgets('1400 wide: the month beside what is on', (tester) async {
       final now = DateTime.now();
-      seedEvents(app.store, now: now.toUtc());
+      seedEvents(app.store, now: now);
       await open(tester, size: const Size(1400, 900));
       expect(tester.takeException(), isNull);
       final month = tester.getRect(monthPane);
@@ -405,7 +418,11 @@ void main() {
         find.descendant(of: list, matching: find.text('Design review')),
         findsOneWidget,
       );
-      expect(find.text('Guided Factory Tour'), findsNothing);
+      // (Its chip may still be in the month, on its own day.)
+      expect(
+        find.descendant(of: list, matching: find.text('Guided Factory Tour')),
+        findsNothing,
+      );
       expect(find.byTooltip('Show every day'), findsOneWidget);
 
       // Arrow keys go from day to day.
@@ -433,7 +450,7 @@ void main() {
       tester,
     ) async {
       final now = DateTime.now();
-      seedEvents(app.store, now: now.toUtc());
+      seedEvents(app.store, now: now);
       await open(tester, size: const Size(1600, 1000));
       expect(tester.takeException(), isNull);
       // The whole thing to 1400, centred.
@@ -472,7 +489,7 @@ void main() {
     ) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.5;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      seedAll(DateTime.now().toUtc());
+      seedAll(DateTime.now());
       for (final size in const [Size(900, 700), Size(1300, 800)]) {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -501,7 +518,7 @@ void main() {
     testWidgets('fits 360 wide with larger text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      seedAll(DateTime.now().toUtc());
+      seedAll(DateTime.now());
       await open(tester, size: const Size(360, 740));
       expect(tester.takeException(), isNull);
     });

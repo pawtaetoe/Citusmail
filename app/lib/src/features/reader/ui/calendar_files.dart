@@ -11,6 +11,7 @@ import 'package:mail_view/mail_view.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../services/windows_package.dart';
 import 'attachment_saver.dart';
 
 /// Hands an event to the user's own calendar app, the app having no
@@ -27,9 +28,15 @@ abstract final class CalendarFiles {
   /// which the store keeps readable by the user only (mode 700 on Linux
   /// and macOS; private under the profile on Windows), never the shared
   /// temporary folder, where everyone on the machine could read who is
-  /// meeting whom. Tests point it elsewhere.
-  static Future<Directory> Function() dataDirectory =
-      getApplicationSupportDirectory;
+  /// meeting whom. In the Microsoft Store (MSIX) build, the package's own
+  /// data folder instead: new files under AppData are hidden from other
+  /// apps there, so the calendar app would find no file
+  /// ([WindowsPackage]). Tests point it elsewhere.
+  static Future<Directory> Function() dataDirectory = _dataDirectory;
+
+  static Future<Directory> _dataDirectory() async =>
+      WindowsPackage.folderForOtherApps() ??
+      await getApplicationSupportDirectory();
 
   /// Opens a file with the system; tests replace it.
   static Future<bool> Function(Uri file) launcher = (uri) =>

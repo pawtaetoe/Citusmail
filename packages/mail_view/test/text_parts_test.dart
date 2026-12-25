@@ -229,6 +229,97 @@ void main() {
     expect(latin1.decode(raw), isNot(contains('never downloaded')));
   });
 
+  group('a text part with a file name', () {
+    List<String> text(String content, [String disposition = '']) => [
+      'Content-Type: text/plain; charset=utf-8; name="body.txt"',
+      if (disposition.isNotEmpty) 'Content-Disposition: $disposition',
+      '',
+      content,
+    ];
+    const inline = 'inline; filename="body.txt"';
+    Uint8List mixed(List<List<String>> parts, {String kind = 'mixed'}) =>
+        message([
+          'From: Ana <ana@x.example>',
+          'Subject: Plans',
+          'MIME-Version: 1.0',
+          'Content-Type: multipart/$kind; boundary="m"',
+          '',
+          for (final part in parts) ...['--m', ...part],
+          '--m--',
+          '',
+        ]);
+    const unnamed = ['Content-Type: text/plain', '', 'See the notes.'];
+
+    // What is downloaded of [raw], which reads like the whole email.
+    List<String> downloaded(Uint8List raw) {
+      final parsed = const MimeParser().parse(raw);
+      final root = structureOf(parsed.root);
+      final sections = [for (final p in TextParts.wanted(root)) p.section];
+      final view = MessageView.fromParts(
+        headerOf(raw),
+        root,
+        sectionsOf(parsed, sections),
+      );
+      expect(
+        view.body.plainText.trim(),
+        MessageView.parse(raw).body.plainText.trim(),
+      );
+      return sections;
+    }
+
+    test('sent inline before any other text is the body', () {
+      expect(downloaded(mixed([text('The body.', inline)])), ['1']);
+      expect(
+        downloaded(
+          message([
+            'From: Ana <ana@x.example>',
+            'Subject: Plans',
+            ...text('The body.', inline),
+            '',
+          ]),
+        ),
+        ['1'],
+      );
+    });
+
+    test('in each of the alternatives is a version of the body', () {
+      final raw = mixed([
+        text('The body.', inline),
+        [
+          'Content-Type: text/html; charset=utf-8; name="body.html"',
+          'Content-Disposition: inline',
+          '',
+          '<p>The body.</p>',
+        ],
+      ], kind: 'alternative');
+      expect(downloaded(raw), ['1', '2']);
+    });
+
+    test('sent inline after other text is a file', () {
+      expect(downloaded(mixed([unnamed, text('A file.', inline)])), ['1']);
+      expect(
+        downloaded(mixed([text('The body.', inline), text('A file.', inline)])),
+        ['1'],
+      );
+    });
+
+    test('after text too large to download is still a file', () {
+      final parsed = const MimeParser().parse(
+        mixed([
+          ['Content-Type: text/plain', '', 'Long. ' * 20],
+          text('A file.', inline),
+        ]),
+      );
+      expect(TextParts.wanted(structureOf(parsed.root), maxBytes: 50), isEmpty);
+    });
+
+    test('attached, or not said to be inline, is a file', () {
+      const attached = 'attachment; filename="body.txt"';
+      expect(downloaded(mixed([text('A file.', attached)])), isEmpty);
+      expect(downloaded(mixed([text('A file.')])), isEmpty);
+    });
+  });
+
   test('a plain email is its one part', () {
     final latin = Uint8List.fromList(
       latin1.encode(

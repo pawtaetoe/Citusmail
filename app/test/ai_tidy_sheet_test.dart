@@ -204,6 +204,13 @@ void main() {
     expect(find.text('Pin 1 email'), findsOneWidget);
     expect(find.text('Mark 1 email as read'), findsOneWidget);
     expect(find.textContaining('Nothing has changed yet'), findsOneWidget);
+    // Each box says which step it ticks (the tile itself opens the step).
+    expect(
+      tester
+          .widget<Checkbox>(find.byKey(const ValueKey('tidy-step-0')))
+          .semanticLabel,
+      'Include Archive 2 emails',
+    );
 
     // Asking changed nothing.
     expect(inInbox('Weekly deals'), isTrue);

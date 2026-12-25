@@ -6,6 +6,7 @@ import 'package:citusmail/src/background/background_mail.dart';
 import 'package:citusmail/src/features/inbox/state/corrections.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/organise/ui/privacy_report_page.dart';
+import 'package:citusmail/src/features/settings/ui/advanced_settings_page.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:citusmail/src/services/latest_code.dart';
 import 'package:flutter/material.dart';
@@ -92,6 +93,15 @@ void main() {
     await tester.tap(find.text('Bill and trial reminders'));
     await tester.pump();
     expect(settings.reminders, isFalse);
+    // Monthly ones go with them: shown off and greyed, but remembered.
+    SwitchListTile monthly() => tester.widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, 'Also remind me of monthly renewals'),
+    );
+    expect(monthly().value, isFalse);
+    expect(monthly().onChanged, isNull);
+    await tester.tap(find.text('Also remind me of monthly renewals'));
+    await tester.pump();
+    expect(settings.monthlyRenewals, isTrue);
     // Only with notifications: off with them.
     await tester.tap(find.text('Bill and trial reminders'));
     await tester.tap(find.text('New mail notifications'));
@@ -105,6 +115,13 @@ void main() {
           .value,
       isFalse,
     );
+    expect(monthly().value, isFalse);
+    expect(monthly().onChanged, isNull);
+    // Back on: the monthly choice is as it was.
+    await tester.tap(find.text('New mail notifications'));
+    await tester.pump();
+    expect(monthly().value, isTrue);
+    expect(monthly().onChanged, isNotNull);
   });
 
   testWidgets('reading receipts and bookings automatically: on by default', (

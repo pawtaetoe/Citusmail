@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/ai_assistant.dart';
 import '../../ai/state/ai_task.dart';
@@ -208,7 +207,7 @@ final class _SummaryPanelState extends State<SummaryPanel> {
         padding: const EdgeInsets.fromLTRB(14, 8, 4, 12),
         decoration: BoxDecoration(
           color: colors.surfaceContainer,
-          borderRadius: BorderRadius.circular(CitusmailTheme.radius),
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
           border: Border.all(color: colors.outlineVariant),
         ),
         child: Column(

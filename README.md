@@ -234,6 +234,29 @@ Put together from your emails, on your device:
 </tr>
 </table>
 
+## Adding Gmail
+
+Gmail (and Google Workspace) connects with an **app password**: a
+16-letter code that only works for email. Your Google password stays
+private, and you can remove the code any time in your Google Account.
+Type your Gmail address and Citusmail guides you, in about 2 minutes:
+
+1. **Turn on 2-Step Verification.** Google only offers app passwords when
+   it is on. "Open Google settings" takes you there; if it is already on,
+   just continue.
+2. **Create the app password.** "Create app password" opens Google's
+   page. Sign in if asked, type **Citusmail** as the app name and tap
+   **Create**. Google shows a 16-letter code: copy it.
+3. **Paste it** in Citusmail (with or without the spaces). Coming back
+   from the browser, the app offers the code you copied.
+4. **Connect.** Citusmail checks it with Gmail and adds the account. The
+   server settings are filled in for you (under "Advanced" if you want to
+   see them).
+
+Don't see app passwords on Google's page? 2-Step Verification is off,
+your account uses only security keys or Advanced Protection, or it is a
+work or school account whose administrator turned them off (ask them).
+
 ## Download
 
 Free, with no account to create. Every file, its checksum and the
@@ -248,6 +271,7 @@ directly.
 | **Linux** | `.deb` | Ubuntu, Debian, Mint and more |
 | **Linux** | `.flatpak` | Any Linux with Flatpak |
 | **Windows** | Installer (`.exe`) | Windows 10 and 11 |
+| **Windows** | Microsoft Store package (`.msix`) | Windows 10 and 11, through the Store ([publishing](docs/microsoft-store.md)) |
 
 ## Privacy
 
@@ -275,8 +299,10 @@ open source under the Mozilla Public License 2.0.
 <details>
 <summary><b>Which mail providers work?</b></summary>
 
-Gmail, Outlook / Hotmail and Microsoft 365 (with their own sign-in), and
-any provider with IMAP and SMTP. Connections are always encrypted.
+Gmail and Google Workspace (with an app password; the app shows you how,
+see [Adding Gmail](#adding-gmail)), Outlook / Hotmail and Microsoft 365
+(with Microsoft's own sign-in), and any provider with IMAP and SMTP.
+Connections are always encrypted.
 
 </details>
 
@@ -354,9 +380,10 @@ flutter analyze                               # static analysis
 ```
 
 Windows builds need a Windows machine; CI builds them on every push.
-Packages (.apk, Google Play .aab, .deb, Flatpak, Windows installer) and
-release signing:
-see [packaging/README.md](packaging/README.md).
+Packages (.apk, Google Play .aab, .deb, Flatpak, Windows installer and
+MSIX) and release signing:
+see [packaging/README.md](packaging/README.md); publishing to the
+Microsoft Store: [docs/microsoft-store.md](docs/microsoft-store.md).
 
 Integration tests use local test mail servers; see
 [test-server/README.md](test-server/README.md):
@@ -448,7 +475,7 @@ run opens the browser to sign in; the tokens are then kept in the keychain
 ├── assets/icon/              App icon (SVG and PNG sizes)
 ├── docs/                     Privacy policy and terms (the website shows them)
 │   └── screenshots/          Demo screens for this README and the website
-├── packaging/                Linux .deb and Flatpak, Windows installer, signing
+├── packaging/                Linux .deb and Flatpak, Windows installer and MSIX, signing
 ├── test-data/mail/           Sample emails shared by tests and the test server
 ├── test-server/              Local Dovecot + Postfix test servers (Podman/Docker)
 ├── site/                     The website (citusmail.fluminaris.com), on Vercel

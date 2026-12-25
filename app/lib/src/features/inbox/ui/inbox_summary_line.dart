@@ -11,7 +11,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/ui/ui_tokens.dart';
 import '../../found/state/appointments_model.dart';
 import '../../found/state/trips_model.dart';
 import '../../found/ui/appointment_detail_page.dart';
@@ -72,7 +72,7 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
         builder: (_) => AppointmentDetailPage(
           appointment: a,
           controller: _c,
-          messageById: _c.services.store.messages.byId,
+          messageById: _c.messageById,
         ),
       ),
     );
@@ -94,7 +94,7 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
         builder: (_) => BookingDetailPage(
           booking: b,
           controller: _c,
-          messageById: _c.services.store.messages.byId,
+          messageById: _c.messageById,
         ),
       ),
     );
@@ -109,7 +109,7 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
   }
 
   void _openMessage(MessageId id) {
-    final message = _c.services.store.messages.byId(id);
+    final message = _c.messageById(id);
     if (message != null) unawaited(_c.open(message));
   }
 
@@ -194,7 +194,6 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
       final theme = Theme.of(context);
       final colors = theme.colorScheme;
       final style = theme.textTheme.bodySmall?.copyWith(
-        fontSize: 13,
         color: colors.onSurfaceVariant,
         height: 1.3,
       );
@@ -247,7 +246,7 @@ final class _Piece extends StatelessWidget {
       excludeSemantics: true,
       onTap: shown.onTap,
       child: InkWell(
-        borderRadius: BorderRadius.circular(CitusmailTheme.radiusSmall),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
         onTap: shown.onTap,
         child: ConstrainedBox(
           // 48 to tap on touch screens; compact for a mouse.

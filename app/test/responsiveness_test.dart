@@ -178,7 +178,7 @@ void main() {
             AccountSyncReport(
               replay: const ReplayResult(),
               mailboxes: {
-                inbox.id: MailboxSyncResult(method: SyncMethod.qresync),
+                inbox.id: const MailboxSyncResult(method: SyncMethod.qresync),
               },
             ),
           ),

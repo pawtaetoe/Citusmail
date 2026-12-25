@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'mailbox_synchronizer.dart';
 import 'message_loader.dart';
 import 'sync_lease.dart';
 
@@ -47,7 +48,7 @@ final class ReceiptCollector {
 
   /// The [matcherVersion] the account's reports were last read with.
   static IntSetting _readWith(AccountId accountId) =>
-      IntSetting('receipts.matcher.${accountId.value}');
+      IntSetting(OwnedSettings.ofAccount('receipts.matcher', accountId));
 
   /// Reports downloaded per FETCH; between two, a sync's connection may go
   /// to the user's work ([SyncLease]).
@@ -84,20 +85,43 @@ final class ReceiptCollector {
     if (selected.uidValidity != inbox.syncState.uidValidity) return recorded;
     final on = lease ?? SyncLease.fixed(imap);
     final uids = byUid.keys.toList()..sort();
+    // A report the server gives in a way that can't be read is not tried on
+    // every sync. After many of them, the rest wait for the next one.
+    var odd = 0;
+    void unreadable(int uid) {
+      odd++;
+      _store.receipts.markReportRead(byUid[uid]!.id);
+    }
+
     for (var i = 0; i < uids.length; i += perFetch) {
       final part = uids.sublist(
         i,
         i + perFetch > uids.length ? uids.length : i + perFetch,
       );
-      final imap = await on.resume(inbox.encodedName, selected.uidValidity);
-      final structures = await MessageLoader.structures(imap, part);
+      if (odd > MailboxSynchronizer.maxUnreadable) break;
+      final structures = await MessageLoader.readableStructures(
+        on,
+        inbox.encodedName,
+        selected.uidValidity,
+        part,
+        unreadable: unreadable,
+      );
       for (final uid in part) {
         final message = byUid[uid];
         final structure = structures[uid];
         if (message == null || structure == null) continue;
-        final raw = await _loader.storeText(imap, message, structure);
-        if (raw == null) continue;
-        if (read(account, message, raw) != null) recorded++;
+        try {
+          final imap = await on.resume(inbox.encodedName, selected.uidValidity);
+          final raw = await _loader.storeText(imap, message, structure);
+          if (raw == null) continue;
+          if (read(account, message, raw) != null) recorded++;
+        } on MailProtocolException {
+          if (!await on.renew()) rethrow;
+          unreadable(uid);
+        } on Error {
+          // A report that can't be read is not tried on every sync.
+          _store.receipts.markReportRead(message.id);
+        }
       }
       on.advanced();
     }

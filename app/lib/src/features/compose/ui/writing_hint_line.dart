@@ -116,11 +116,11 @@ final class WritingHintLine extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
+          CitusButton.icon(
             key: const ValueKey('writing-hint-close'),
             tooltip: 'Hide this hint',
-            visualDensity: VisualDensity.compact,
-            icon: Icon(AppIcons.close, size: 18, color: muted),
+            size: CitusSize.sm,
+            icon: AppIcons.close,
             onPressed: onClose,
           ),
         ],

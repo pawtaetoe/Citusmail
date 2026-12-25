@@ -6,8 +6,12 @@ import 'dart:io';
 
 import 'package:citusmail/src/features/security/state/app_lock.dart';
 import 'package:citusmail/src/features/security/state/pin_hasher.dart';
+import 'package:citusmail/src/services/link_safety.dart';
+import 'package:citusmail/src/services/secret_store.dart';
+import 'package:citusmail/src/services/virus_total_checks.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mail_oauth/mail_oauth.dart';
 
 import 'support/test_app.dart';
 
@@ -280,6 +284,13 @@ void main() {
     await services.secrets.write(account.keychainKey, 'secret');
     await services.lock.setPin('482910');
     await services.deviceSync.start();
+    final registration = OAuthRegistration('my-client');
+    final clients = OwnOAuthClients(services.secrets);
+    await services.secrets.write(VirusTotalChecks.keychainKey, 'vt-key');
+    await services.secrets.write(LinkSafety.keychainKey, 'sb-key');
+    for (final provider in OAuthProvider.all) {
+      await clients.save(provider.id, registration);
+    }
     final database = File('${app.directory.path}/mail.db');
     expect(database.existsSync(), isTrue);
 
@@ -289,6 +300,11 @@ void main() {
     expect(await services.secrets.read(AppLock.pinKey), isNull);
     expect(await services.secrets.read('database-key'), isNull);
     expect(await services.secrets.read('sync-code'), isNull);
+    expect(await services.secrets.read(VirusTotalChecks.keychainKey), isNull);
+    expect(await services.secrets.read(LinkSafety.keychainKey), isNull);
+    for (final provider in OAuthProvider.all) {
+      expect(await clients.read(provider.id), isNull, reason: provider.id);
+    }
   });
 
   test('PIN hashing for real uses the full strength', () {
