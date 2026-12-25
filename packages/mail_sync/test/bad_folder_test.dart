@@ -205,6 +205,32 @@ void main() {
     });
   });
 
+  test('a connection lost while a code email downloads: its code is read '
+      'on the next sync', () async {
+    server.folders['INBOX']!.add(
+      raw: Uint8List.fromList(
+        ascii.encode(
+          'From: robin@x.example\r\n'
+          'Subject: Your verification code\r\n'
+          '\r\n'
+          'Your code is 482913\r\n',
+        ),
+      ),
+    );
+    final uid = server.folders['INBOX']!.messages.single.uid;
+    String? code() => store.messages.byUid(folder('INBOX').id, uid)!.code;
+
+    var drops = 0;
+    server.dropOn = (command) =>
+        command.contains('BODY.PEEK[HEADER]') && drops++ == 0;
+    await engine.syncAccount(account.id);
+    expect(drops, greaterThan(0), reason: 'lost during the download');
+    expect(code(), isNull, reason: 'not marked as read');
+
+    expect(await engine.syncAccount(account.id), isNotNull);
+    expect(code(), '482913');
+  });
+
   test('a code email with thousands of quote marks: the sync goes on, and '
       'it is read once', () async {
     server.folders['INBOX']!.add(
