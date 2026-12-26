@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:mail_protocol/mail_protocol.dart';
@@ -123,11 +124,15 @@ abstract final class TextParts {
       out.add(field);
     }
     line('MIME-Version: 1.0');
-    var boundaries = 0;
+    final random = Random.secure();
     String boundary() {
-      // Never in a part: the parts are checked for it.
+      // Random, and checked against the parts.
       while (true) {
-        final candidate = '=_citusmail_text_${boundaries++}_${parts.length}';
+        final candidate = [
+          '=_citusmail_text_',
+          for (var i = 0; i < 16; i++)
+            random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+        ].join();
         final bytes = latin1.encode(candidate);
         if (!parts.values.any((p) => _contains(p, bytes))) return candidate;
       }
@@ -212,14 +217,15 @@ abstract final class TextParts {
     }
     return [
       for (final field in fields)
-        if (!dropped.contains(_name(field.toString()))) latin1.encode('$field'),
+        // A damaged line would end the headers for the parser.
+        if (_fieldName.firstMatch('$field')?.group(1) case final name?
+            when !dropped.contains(name.toLowerCase()))
+          latin1.encode('$field'),
     ];
   }
 
-  static String _name(String field) {
-    final colon = field.indexOf(':');
-    return colon < 0 ? '' : field.substring(0, colon).trim().toLowerCase();
-  }
+  // A field's name and colon, as [MimeParser] accepts them.
+  static final _fieldName = RegExp(r'^([!-9;-~]+)[ \t]*:');
 
   /// [value] with only the characters a MIME token or quoted parameter
   /// needs (letters, digits and `-_.+:`), so nothing from the server can

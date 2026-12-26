@@ -20,6 +20,7 @@ abstract final class SafeFileName {
     // Only the last path component.
     final slash = name.lastIndexOf(RegExp(r'[/\\]'));
     if (slash >= 0) name = name.substring(slash + 1);
+    name = _ends(name);
 
     final cleaned = StringBuffer();
     for (final rune in name.runes) {
@@ -30,17 +31,43 @@ abstract final class SafeFileName {
       if (_isInvisibleOrControl(rune)) continue;
       cleaned.writeCharCode(_reserved.contains(rune) ? 0x5F : rune); // _
     }
-    name = cleaned
-        .toString()
-        .replaceAll(RegExp(r'\s+'), ' ')
-        // No hidden files, no trailing dots or spaces (Windows drops them).
-        .replaceAll(RegExp(r'^[\s.]+|[\s.]+$'), '');
+    name = _trim(cleaned.toString().replaceAll(RegExp(r'\s+'), ' '));
 
     if (name.isEmpty) name = fallback;
     final base = name.split('.').first.trim().toUpperCase();
     if (_windowsDevices.hasMatch(base)) name = '_$name';
     return _shorten(name);
   }
+
+  // Code units kept of a long name's start and end.
+  static const _headLength = 900;
+  static const _tailLength = 100;
+
+  // Bounds the work on a name; the end holds the extension.
+  static String _ends(String name) {
+    if (name.length <= _headLength + _tailLength) return name;
+    var head = _headLength;
+    var tail = name.length - _tailLength;
+    // Never split a surrogate pair.
+    if (name.codeUnitAt(head - 1) & 0xFC00 == 0xD800) head--;
+    if (name.codeUnitAt(tail) & 0xFC00 == 0xDC00) tail++;
+    return name.substring(0, head) + name.substring(tail);
+  }
+
+  // No hidden files, no trailing dots or spaces (Windows drops them).
+  static String _trim(String name) {
+    var start = 0;
+    var end = name.length;
+    while (start < end && _isTrimmed(name.codeUnitAt(start))) {
+      start++;
+    }
+    while (end > start && _isTrimmed(name.codeUnitAt(end - 1))) {
+      end--;
+    }
+    return name.substring(start, end);
+  }
+
+  static bool _isTrimmed(int unit) => unit == 0x20 || unit == 0x2E; // space .
 
   /// Unicode characters that change how text is displayed without being
   /// visible, plus control characters.

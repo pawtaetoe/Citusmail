@@ -617,5 +617,21 @@ void main() {
       expect(utf8.encode(name).length, lessThanOrEqualTo(200));
       expect(name, endsWith('.pdf'));
     });
+
+    test('a name of very many dots is read quickly', () {
+      final watch = Stopwatch()..start();
+      expect(SafeFileName.from('a${'.' * 40000}b'), endsWith('.b'));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('only the ends of a very long name are read, whole characters', () {
+      // The first 900 code units end inside the emoji.
+      expect(
+        SafeFileName.from('${'.' * 899}😀${'x' * 500}.pdf'),
+        '${'x' * 96}.pdf',
+      );
+      // The last 100 code units start inside the emoji.
+      expect(SafeFileName.from('${'.' * 1000}a😀${'x' * 99}'), 'x' * 99);
+    });
   });
 }

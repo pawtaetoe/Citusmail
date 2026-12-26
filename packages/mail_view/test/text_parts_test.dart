@@ -345,6 +345,66 @@ void main() {
     expect(view.body.plainText.trim(), 'Grüße');
   });
 
+  test('the boundary cannot be listed in a part beforehand', () {
+    final listed = [for (var i = 0; i < 100; i++) '=_citusmail_text_${i}_1']
+        .join('\r\n');
+    final raw = message([
+      'From: Ana <ana@x.example>',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/mixed; boundary="m"',
+      '',
+      '--m',
+      'Content-Type: text/plain',
+      '',
+      listed,
+      '--m--',
+      '',
+    ]);
+    final parsed = const MimeParser().parse(raw);
+    final root = structureOf(parsed.root);
+    String boundary() {
+      final assembled = TextParts.assemble(
+        headerOf(raw),
+        root,
+        sectionsOf(parsed, ['1']),
+      );
+      expect(
+        const MimeParser().parse(assembled).plainText?.trim(),
+        listed.replaceAll('\r\n', '\n'),
+      );
+      return RegExp('boundary="([^"]+)"')
+          .allMatches(latin1.decode(assembled))
+          .single
+          .group(1)!;
+    }
+
+    expect(boundary(), isNot(boundary()));
+  });
+
+  test('a damaged header line is left out with its folded lines', () {
+    final raw = message([
+      'From: Ana <ana@x.example>',
+      'Content-Type: text/plain',
+      'X broken line',
+      ' folded on',
+      'broken name: value',
+      'Subject: Plans',
+      '',
+      'See you.',
+    ]);
+    final parsed = const MimeParser().parse(raw);
+    final assembled = TextParts.assemble(
+      headerOf(raw),
+      structureOf(parsed.root),
+      {'1': latin1.encode('See you.')},
+    );
+    expect(latin1.decode(assembled), isNot(contains('broken')));
+    expect(latin1.decode(assembled), isNot(contains('folded on')));
+    final view = MessageView.parse(assembled);
+    expect(view.body.plainText.trim(), 'See you.');
+    expect(view.message.subject, 'Plans');
+  });
+
   test('a text part too large is left out; no text at all reads as empty', () {
     final parsed = const MimeParser().parse(_mixed);
     final root = structureOf(parsed.root);
