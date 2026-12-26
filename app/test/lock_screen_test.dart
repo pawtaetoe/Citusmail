@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:citusmail/src/app/app.dart';
+import 'package:citusmail/src/features/security/state/app_lock.dart';
 import 'package:citusmail/src/features/security/ui/lock_screen.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:citusmail/src/services/app_services.dart';
@@ -114,6 +115,43 @@ void main() {
           .onPressed,
       isNull,
     );
+    await closeApp(tester);
+  });
+
+  testWidgets('a clock corrected after the wait leaves the PIN usable', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2030);
+    var uptime = 1000 * 1000;
+    AppLock newLock() => AppLock(
+      app.store,
+      app.services.secrets,
+      now: () => now,
+      elapsedMillis: () async => uptime,
+      desktop: false,
+      pinRounds: 1000,
+    );
+    final before = newLock();
+    await tester.runAsync(() async {
+      await before.setPin('482910');
+      for (var i = 0; i < AppLock.freeTries; i++) {
+        await before.unlock('000000');
+      }
+    });
+    now = DateTime.utc(2026, 12, 27);
+    uptime += const Duration(minutes: 1).inMilliseconds;
+    final lock = newLock();
+    addTearDown(lock.dispose);
+    await tester.runAsync(lock.start);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LockScreen(lock: lock, host: LockHost()),
+      ),
+    );
+
+    expect(find.textContaining('Too many wrong PINs'), findsNothing);
+    await enterPin(tester, '482910');
+    await until(tester, () => !lock.locked.value);
     await closeApp(tester);
   });
 

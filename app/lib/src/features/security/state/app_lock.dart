@@ -117,7 +117,8 @@ final class MustWait extends UnlockResult {
 /// sleeps and which nobody can set), so moving the date forward does not
 /// shorten it. After a restart the uptime starts over, and so does the
 /// wait: a restart never makes it shorter. Where no uptime is available
-/// (desktops), the wall clock is used.
+/// (desktops), the wall clock is used; a date set back then costs one more
+/// full wait with the app open, not the whole time it was set back by.
 ///
 /// The time away is measured on both: the app locks when either says it
 /// was long enough, or when the date was set back to before it was left.
@@ -128,11 +129,13 @@ final class AppLock with WidgetsBindingObserver {
     Biometrics? biometrics,
     DateTime Function()? now,
     Future<int?> Function()? elapsedMillis,
+    Duration Function()? running,
     bool? desktop,
     this.pinRounds = PinHasher.iterations,
   }) : biometrics = biometrics ?? SystemBiometrics(),
        _now = now ?? DateTime.now,
        _elapsed = elapsedMillis ?? _systemElapsedMillis,
+       _running = running ?? (() => _stopwatch.elapsed),
        _desktop = desktop ?? (Platform.isLinux || Platform.isWindows);
 
   final MailStore _store;
@@ -143,6 +146,10 @@ final class AppLock with WidgetsBindingObserver {
   /// Milliseconds since the device started, or null where the platform
   /// has no such clock.
   final Future<int?> Function() _elapsed;
+
+  /// Time this process has been running, whatever the date does.
+  final Duration Function() _running;
+  static final _stopwatch = Stopwatch()..start();
   final bool _desktop;
 
   /// PBKDF2 rounds for new PINs (lower only in tests).
@@ -195,6 +202,10 @@ final class AppLock with WidgetsBindingObserver {
   /// When the app was left, by the wall clock and by the uptime.
   DateTime? _leftAt;
   Future<int?>? _leftElapsed;
+
+  /// When the date was found set back during the current wait, by
+  /// [_running]. Not stored: a restart serves the wait from the start.
+  Duration? _setBackAt;
 
   /// Whether there is an uptime clock, as found by [start].
   bool _hasUptime = false;
@@ -252,6 +263,8 @@ final class AppLock with WidgetsBindingObserver {
     locked.value = enabled;
     isOn.value = enabled;
     _hasUptime = await _elapsed() != null;
+    // Corrects the countdown if the date changed while the app was closed.
+    if (enabled) await currentWait();
     await _applyPrivacy();
     if (!_observing) {
       WidgetsBinding.instance.addObserver(this);
@@ -280,6 +293,8 @@ final class AppLock with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.resumed:
         _returned();
+        // Corrects the countdown if the date changed while away.
+        unawaited(currentWait());
       case AppLifecycleState.inactive:
         // On desktops this only means another window has the focus.
         if (!_desktop) covered.value = true;
@@ -394,11 +409,23 @@ final class AppLock with WidgetsBindingObserver {
   /// How long until another PIN may be tried, by the wall clock: what the
   /// lock screen counts down. The gate itself asks [currentWait], which
   /// prefers the device's uptime and corrects this value from it.
+  ///
+  /// More left than the whole wait means the date was set back: the wait
+  /// is then served once more in full, on a clock nobody can set.
   Duration get waitRemaining {
     final until = untilSetting.read(_store.settings);
     if (until == null) return Duration.zero;
     final left = until.difference(_now().toUtc());
-    return left.isNegative ? Duration.zero : left;
+    if (left.isNegative) return Duration.zero;
+    final wait = Duration(milliseconds: waitSetting.read(_store.settings));
+    // Older versions stored no length.
+    if (wait <= Duration.zero) return left;
+    if (left > wait) _setBackAt ??= _running();
+    final setBackAt = _setBackAt;
+    if (setBackAt == null) return left;
+    final unserved = wait - (_running() - setBackAt);
+    if (unserved.isNegative) return Duration.zero;
+    return unserved < left ? unserved : left;
   }
 
   /// How long until another PIN may be tried, measured on the device's
@@ -420,7 +447,11 @@ final class AppLock with WidgetsBindingObserver {
       return wait;
     }
     final left = Duration(milliseconds: untilElapsed - elapsed);
-    if (left <= Duration.zero) return Duration.zero;
+    if (left <= Duration.zero) {
+      // The date may still say otherwise.
+      untilSetting.clear(_store.settings);
+      return Duration.zero;
+    }
     if (left != byClock) {
       // The date was changed: keep the countdown shown in step with the
       // real wait.
@@ -448,6 +479,7 @@ final class AppLock with WidgetsBindingObserver {
   /// device's uptime now) is known.
   void _startWait(Duration delay, int? elapsed) {
     final settings = _store.settings;
+    _setBackAt = null;
     untilSetting.write(settings, _now().toUtc().add(delay));
     waitSetting.write(settings, delay.inMilliseconds);
     if (elapsed == null) {

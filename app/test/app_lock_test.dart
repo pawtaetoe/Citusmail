@@ -39,8 +39,17 @@ void main() {
   late DateTime now;
   // The device's uptime, as Android reports it; null for a desktop.
   int? uptime;
+  // What the app's own stopwatch says.
+  late Duration running;
   late _FakeBiometrics biometrics;
   late AppLock lock;
+
+  /// Real time going by, which every clock counts.
+  void pass(Duration time) {
+    now = now.add(time);
+    running += time;
+    if (uptime case final before?) uptime = before + time.inMilliseconds;
+  }
 
   AppLock newLock({bool desktop = false}) => AppLock(
     app.store,
@@ -48,14 +57,32 @@ void main() {
     biometrics: biometrics,
     now: () => now,
     elapsedMillis: () async => uptime,
+    running: () => running,
     desktop: desktop,
     pinRounds: 1000,
   );
+
+  /// Turns the lock on and starts the first wait (30 seconds).
+  Future<void> useUpTries() async {
+    await lock.setPin('482910');
+    await lock.start();
+    for (var i = 0; i < AppLock.freeTries; i++) {
+      await lock.unlock('000000');
+    }
+  }
+
+  /// The app closed and opened again.
+  Future<void> restart({bool desktop = false}) async {
+    lock.dispose();
+    lock = newLock(desktop: desktop);
+    await lock.start();
+  }
 
   setUp(() async {
     app = await TestApp.create();
     now = DateTime.utc(2026, 10, 23, 12);
     uptime = null;
+    running = const Duration(minutes: 3);
     biometrics = _FakeBiometrics();
     lock = newLock();
   });
@@ -186,6 +213,131 @@ void main() {
     expect(biometrics.asked, 0);
     uptime = 40 * 1000;
     expect(await lock.unlockWithBiometrics('x'), isTrue);
+  });
+
+  group('a clock that was ahead during the wrong PINs, then corrected:', () {
+    final real = DateTime.utc(2026, 12, 27);
+    setUp(() => now = DateTime.utc(2030));
+
+    test('Android, app restarted after the wait: no wait is shown', () async {
+      uptime = 1000 * 1000;
+      await useUpTries();
+      pass(const Duration(hours: 5));
+      now = real;
+      await restart();
+      expect(lock.waitRemaining, Duration.zero);
+      expect(await lock.unlock('482910'), isA<Unlocked>());
+    });
+
+    test('Android, app restarted during the wait: the rest is shown', () async {
+      uptime = 1000 * 1000;
+      await useUpTries();
+      pass(const Duration(seconds: 10));
+      now = real;
+      await restart();
+      expect(lock.waitRemaining, const Duration(seconds: 20));
+      expect(await lock.unlock('482910'), isA<MustWait>());
+    });
+
+    test('Android, back from the settings: no wait is shown', () async {
+      uptime = 1000 * 1000;
+      await useUpTries();
+      lock.lifecycleChanged(AppLifecycleState.hidden);
+      pass(const Duration(minutes: 2));
+      now = real;
+      lock.lifecycleChanged(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      expect(lock.waitRemaining, Duration.zero);
+      expect(lock.locked.value, isTrue);
+    });
+
+    test('desktop: one full wait, then the PIN works', () async {
+      lock = newLock(desktop: true);
+      await useUpTries();
+      now = real;
+      await restart(desktop: true);
+      expect(lock.waitRemaining, const Duration(seconds: 30));
+      pass(const Duration(seconds: 29));
+      expect(
+        (await lock.unlock('482910') as MustWait).wait,
+        const Duration(seconds: 1),
+      );
+      pass(const Duration(seconds: 1));
+      expect(lock.waitRemaining, Duration.zero);
+      expect(await lock.unlock('482910'), isA<Unlocked>());
+    });
+
+    test('desktop: the next wrong PIN brings the next full wait', () async {
+      lock = newLock(desktop: true);
+      await useUpTries();
+      now = real;
+      expect(lock.waitRemaining, const Duration(seconds: 30));
+      pass(const Duration(seconds: 30));
+      expect(
+        (await lock.unlock('000000') as WrongPin).wait,
+        const Duration(minutes: 1),
+      );
+      pass(const Duration(seconds: 59));
+      expect(await lock.unlock('482910'), isA<MustWait>());
+      // Set back again: one minute from here, not from the first time.
+      now = now.subtract(const Duration(days: 1));
+      expect(lock.waitRemaining, const Duration(minutes: 1));
+    });
+
+    test('a wait stored without its length is left as it was', () async {
+      lock = newLock(desktop: true);
+      await useUpTries();
+      AppLock.waitSetting.clear(app.store.settings);
+      now = DateTime.utc(2029, 12, 31);
+      expect(lock.waitRemaining, const Duration(days: 1, seconds: 30));
+    });
+  });
+
+  group('moving the date back and forth with restarts gains nothing:', () {
+    test('Android', () async {
+      uptime = 1000 * 1000;
+      await useUpTries();
+      for (var second = 0; second < 30; second++) {
+        final days = Duration(days: second.isEven ? 400 : 1);
+        now = second % 4 < 2 ? now.add(days) : now.subtract(days);
+        await restart();
+        expect(
+          (await lock.unlock('482910') as MustWait).wait,
+          Duration(seconds: 30 - second),
+        );
+        pass(const Duration(seconds: 1));
+      }
+      expect(await lock.unlock('482910'), isA<Unlocked>());
+    });
+
+    test('desktop, set back and then to the real date again', () async {
+      lock = newLock(desktop: true);
+      await useUpTries();
+      for (var second = 0; second < 30; second++) {
+        now = now.subtract(const Duration(days: 1));
+        await restart(desktop: true);
+        expect(await lock.unlock('482910'), isA<MustWait>());
+        now = now.add(const Duration(days: 1));
+        await restart(desktop: true);
+        expect(
+          (await lock.unlock('482910') as MustWait).wait,
+          Duration(seconds: 30 - second),
+        );
+        pass(const Duration(seconds: 1));
+      }
+      expect(await lock.unlock('482910'), isA<Unlocked>());
+    });
+
+    test('desktop, left set back: each restart serves it all again', () async {
+      lock = newLock(desktop: true);
+      await useUpTries();
+      now = now.subtract(const Duration(days: 1));
+      for (var i = 0; i < 3; i++) {
+        await restart(desktop: true);
+        pass(const Duration(seconds: 29));
+        expect(await lock.unlock('482910'), isA<MustWait>());
+      }
+    });
   });
 
   test('the waits grow to an hour', () {
