@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:mail_protocol/mail_protocol.dart' show tryDecodeComponent;
+
 /// Removes tracking parameters from links before they open: the ones
 /// that only tell the sender (or an ad network) which email, campaign or
 /// person a click came from. The page itself still works without them.
@@ -72,12 +74,7 @@ abstract final class LinkCleaner {
       if (part.isEmpty) continue;
       final eq = part.indexOf('=');
       final rawName = eq < 0 ? part : part.substring(0, eq);
-      String name;
-      try {
-        name = Uri.decodeQueryComponent(rawName);
-      } on ArgumentError {
-        name = rawName;
-      }
+      final name = tryDecodeComponent(rawName.replaceAll('+', ' ')) ?? rawName;
       if (isTracking(name)) {
         removed.add(name);
       } else {

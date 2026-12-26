@@ -223,6 +223,11 @@ final class TextPrefetch {
           } on MailProtocolException {
             _skipUnreadable(message, skipped);
             rethrow;
+          } on FormatException {
+            // Parsing failed, the connection is fine: go on.
+            _skipUnreadable(message, skipped);
+          } on Error {
+            _skipUnreadable(message, skipped);
           }
         }
       }

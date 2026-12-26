@@ -112,6 +112,7 @@ void main() {
         'mailto:not-an-address',
         'mailto:a b@x.example',
         'https://x.example',
+        'mailto:d%E9part@x.example', // not UTF-8
       ]) {
         expect(MailtoRequest.parse(Uri.parse(s)), isNull, reason: s);
       }

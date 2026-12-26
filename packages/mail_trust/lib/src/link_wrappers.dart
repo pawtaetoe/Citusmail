@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:mail_protocol/mail_protocol.dart' show tryDecodeComponent;
+
 /// Link protection services rewrite every link in a message so a click
 /// passes their check first: Outlook and Hotmail (Safe Links), Proofpoint,
 /// Google and Barracuda. The real destination is inside the rewritten
@@ -25,23 +27,23 @@ abstract final class LinkWrappers {
     final host = link.host.toLowerCase();
     final String? target;
     if (host.endsWith('.safelinks.protection.outlook.com')) {
-      target = link.queryParameters['url'];
+      target = _parameter(link, 'url');
     } else if (host == 'urldefense.proofpoint.com' &&
         link.path.startsWith('/v2/url')) {
       // u=https-3A__example.com_path : "-" is "%", "_" is "/".
-      final u = link.queryParameters['u'];
+      final u = _parameter(link, 'u');
       target = u == null
           ? null
-          : _decode(u.replaceAll('-', '%').replaceAll('_', '/'));
+          : tryDecodeComponent(u.replaceAll('-', '%').replaceAll('_', '/'));
     } else if (host == 'urldefense.com' && link.path.startsWith('/v3/__')) {
       final path = link.path.substring('/v3/__'.length);
       final end = path.indexOf('__;');
       target = end < 0 ? null : path.substring(0, end);
     } else if ((host == 'www.google.com' || host == 'google.com') &&
         link.path == '/url') {
-      target = link.queryParameters['q'] ?? link.queryParameters['url'];
+      target = _parameter(link, 'q') ?? _parameter(link, 'url');
     } else if (host == 'linkprotect.cudasvc.com' && link.path == '/url') {
-      target = link.queryParameters['a'];
+      target = _parameter(link, 'a');
     } else {
       return null;
     }
@@ -55,11 +57,10 @@ abstract final class LinkWrappers {
     return inner;
   }
 
-  static String? _decode(String s) {
+  // Null if the query isn't UTF-8: the link then counts as not wrapped.
+  static String? _parameter(Uri link, String name) {
     try {
-      return Uri.decodeComponent(s);
-    } on ArgumentError {
-      return null;
+      return link.queryParameters[name];
     } on FormatException {
       return null;
     }

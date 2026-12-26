@@ -118,6 +118,8 @@ final class ReceiptCollector {
         } on MailProtocolException {
           if (!await on.renew()) rethrow;
           unreadable(uid);
+        } on FormatException {
+          _store.receipts.markReportRead(message.id);
         } on Error {
           // A report that can't be read is not tried on every sync.
           _store.receipts.markReportRead(message.id);

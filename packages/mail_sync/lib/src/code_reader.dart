@@ -113,6 +113,8 @@ final class CodeReader {
         } on MailProtocolException {
           // The connection broke on it: marked as read below, too.
           if (!await on.renew()) rethrow;
+        } on FormatException {
+          // As for an Error below.
         } on Error {
           // An email that can't be read: marked as read below, so it is
           // not tried on every sync.

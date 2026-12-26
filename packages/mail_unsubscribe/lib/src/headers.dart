@@ -103,12 +103,8 @@ final class MailtoRequest {
   /// The request in [uri], or null if it has no usable address.
   static MailtoRequest? parse(Uri uri) {
     if (uri.scheme != 'mailto') return null;
-    final String path;
-    try {
-      path = Uri.decodeComponent(uri.path);
-    } on ArgumentError {
-      return null;
-    }
+    final path = tryDecodeComponent(uri.path);
+    if (path == null) return null;
     final first = path.split(',').first.trim();
     if (!RegExp(r'^[^\s@<>(),;:"\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
         .hasMatch(first)) {

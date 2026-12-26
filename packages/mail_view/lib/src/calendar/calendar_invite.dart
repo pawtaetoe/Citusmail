@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:mail_protocol/mail_protocol.dart' show tryDecodeComponent;
+
 import 'calendar_time.dart';
 import 'ical.dart';
 import 'time_zones.dart';
@@ -65,9 +67,11 @@ final class CalendarPerson {
     final m = RegExp(r'^mailto:(.+)$', caseSensitive: false).firstMatch(value);
     String? email;
     if (m != null) {
-      email = Uri.decodeComponent(m.group(1)!.trim())
-          .replaceAll(RegExp(r'[\s<>"]'), '');
-      if (!RegExp(r'^[^@]+@[^@]+$').hasMatch(email)) email = null;
+      email = tryDecodeComponent(m.group(1)!.trim())
+          ?.replaceAll(RegExp(r'[\s<>"]'), '');
+      if (email != null && !RegExp(r'^[^@]+@[^@]+$').hasMatch(email)) {
+        email = null;
+      }
     }
     final name = property.parameter('CN')?.trim();
     if (email == null && (name == null || name.isEmpty)) return null;
@@ -219,7 +223,9 @@ final class CalendarInvite {
 
   /// The description, shortened and without the long separators and
   /// joining instructions meeting services add.
-  String? get description {
+  late final String? description = _readDescription();
+
+  String? _readDescription() {
     final raw = _text('DESCRIPTION');
     if (raw == null) return null;
     bool separator(String line) =>
@@ -237,7 +243,7 @@ final class CalendarInvite {
             ]
             .join('\n')
             // Teams writes its links in angle brackets after the words.
-            .replaceAll(RegExp(r'<https?://[^>\s]*>'), '')
+            .replaceAll(RegExp(r'<https?://[^<>\s]*>'), '')
             .replaceAll(RegExp(r'\n{3,}'), '\n\n')
             .trim();
     if (text.isEmpty) return null;
@@ -310,9 +316,9 @@ final class CalendarInvite {
     ];
     for (final (name, text) in sources) {
       for (final match in _url.allMatches(text).take(50)) {
-        final candidate = match
-            .group(0)!
-            .replaceAll(RegExp(r'[).,;:!?\]]+$'), '');
+        final link = match.group(0)!;
+        if (link.length > _maxLinkLength) continue;
+        final candidate = _trimPunctuation(link);
         final uri = Uri.tryParse(candidate);
         if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) continue;
         if (MeetingLinks.service(uri) != null) return uri;
@@ -322,6 +328,17 @@ final class CalendarInvite {
     }
     return null;
   }
+
+  // Drops the sentence punctuation after a link. Linear, unlike a `$` regex.
+  static String _trimPunctuation(String link) {
+    var end = link.length;
+    while (end > 0 && ').,;:!?]'.contains(link[end - 1])) {
+      end--;
+    }
+    return link.substring(0, end);
+  }
+
+  static const _maxLinkLength = 4096;
 
   static final _url = RegExp(r'''https://[^\s<>"'\\]+''', caseSensitive: false);
 }

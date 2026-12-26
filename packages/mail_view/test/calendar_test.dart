@@ -444,6 +444,39 @@ void main() {
       expect(CalendarInvite.parse(deep.toString())!.uid, '1');
     });
 
+    test('an address that is not UTF-8 or badly escaped is left out', () {
+      for (final address in ['ren%E9@x.test', '50%off@x.test']) {
+        final i = invite(
+          'ORGANIZER;CN=Ana:mailto:$address\r\nATTENDEE:mailto:$address',
+        )!;
+        expect(i.organizer!.email, isNull, reason: address);
+        expect(i.organizer!.name, 'Ana', reason: address);
+        expect(i.attendees, isEmpty, reason: address);
+      }
+    });
+
+    test('a link longer than 4,096 characters is skipped', () {
+      // 'https://zoom.us/j/' is 18 characters.
+      Uri? link(int length) =>
+          invite('LOCATION:https://zoom.us/j/${'1' * (length - 18)}')!
+              .meetingLink;
+      expect(link(4096), isNotNull);
+      expect(link(4097), isNull);
+    });
+
+    test('all punctuation after a link is dropped', () {
+      expect(
+        invite('DESCRIPTION:(https://zoom.us/j/1).\\,;:!?]')!.meetingLink,
+        Uri.parse('https://zoom.us/j/1'),
+      );
+    });
+
+    test('an unclosed link bracket does not swallow the next one', () {
+      final i = invite('DESCRIPTION:Join <http://a<https://b.example> now')!;
+      expect(i.description, 'Join <http://a now');
+      expect(identical(i.description, i.description), isTrue, reason: 'once');
+    });
+
     test('links: only https, and only meeting services or a bare location', () {
       expect(
         invite(

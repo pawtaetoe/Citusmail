@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:mail_trust/mail_trust.dart';
+import 'package:mail_trust/src/link_wrappers.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -44,5 +45,24 @@ void main() {
 
   test('broken encoding in a name does not throw', () {
     expect(clean('https://shop.example/p?a=%E0%A4&utm_id=2').$2, 'utm_id');
+  });
+
+  test('a name that is not UTF-8 is kept as written', () {
+    expect(clean('https://shop.example/p?caf%E9=1&utm_id=2'), (
+      'https://shop.example/p?caf%E9=1',
+      'utm_id',
+    ));
+  });
+
+  test('a wrapper whose query is not UTF-8 counts as not wrapped', () {
+    for (final url in [
+      'https://eu.safelinks.protection.outlook.com/?url=https://a.example/caf%E9',
+      'https://urldefense.proofpoint.com/v2/url?u=https-3A__a.example&x=%E9',
+      'https://www.google.com/url?q=https://a.example/caf%E9',
+      'https://linkprotect.cudasvc.com/url?a=https://a.example/caf%E9',
+    ]) {
+      final link = Uri.parse(url);
+      expect(LinkWrappers.unwrap(link), link, reason: url);
+    }
   });
 }

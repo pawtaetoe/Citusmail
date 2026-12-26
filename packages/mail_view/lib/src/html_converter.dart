@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:html/dom.dart' as dom;
+import 'package:mail_protocol/mail_protocol.dart' show tryDecodeComponent;
 
 import 'document.dart';
 import 'html_tree.dart';
@@ -718,12 +719,8 @@ final class _Conversion {
     final lower = src.toLowerCase();
     ContentIdImage? image;
     if (lower.startsWith('cid:')) {
-      final String id;
-      try {
-        id = Uri.decodeComponent(src.substring(4).trim());
-      } on ArgumentError {
-        return null; // broken percent-encoding
-      }
+      final id = tryDecodeComponent(src.substring(4).trim());
+      if (id == null) return null; // broken percent-encoding
       image = resolveContentId?.call(id.replaceAll(RegExp(r'^<|>$'), ''));
     } else if (lower.startsWith('data:')) {
       image = _dataUri(src);

@@ -257,6 +257,12 @@ void main() {
       expect(inlines(big.blocks).whereType<ImageInline>(), isEmpty);
     });
 
+    test('a cid that is not UTF-8 leaves its image out', () {
+      final d = convert('<p>Hi</p><img src="cid:logo%E9.png" alt="logo">');
+      expect(inlines(d.blocks).whereType<ImageInline>(), isEmpty);
+      expect(d.plainText, contains('[logo]'));
+    });
+
     test('links around embedded images are kept', () {
       final png = _png;
       final d = convert(
