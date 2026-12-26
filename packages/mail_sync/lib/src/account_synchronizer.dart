@@ -64,7 +64,9 @@ final class SyncFailure {
       SyncFailureKind.security,
       (error as MailException).message,
     ),
-    MailConnectionException() || MailTimeoutException() => SyncFailure(
+    MailConnectionException() ||
+    MailTimeoutException() ||
+    SmtpUnconfirmedException() => SyncFailure(
       SyncFailureKind.network,
       (error as MailException).message,
     ),

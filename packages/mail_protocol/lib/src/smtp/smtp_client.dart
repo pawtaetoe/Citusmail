@@ -53,6 +53,9 @@ final class SmtpClient {
 
   bool get isAuthenticated => _authenticated;
 
+  /// Whether it can still be used: nothing failed or closed it.
+  bool get isOpen => _broken == null;
+
   /// Largest accepted message (SIZE extension), or null if not announced.
   int? get maxMessageSize {
     final value = int.tryParse(_extensions['SIZE'] ?? '');
@@ -182,7 +185,9 @@ final class SmtpClient {
 
   /// Sends [message] from [from]. If any recipient is refused, nothing is
   /// sent (the transaction is reset) and [SmtpRecipientsRejectedException]
-  /// lists who was refused, so the user decides what to do.
+  /// lists who was refused, so the user decides what to do. When the
+  /// connection fails once the whole message was handed over, it may have
+  /// been sent: [SmtpUnconfirmedException].
   Future<void> send(BuiltMessage message, {required MailAddress from}) async {
     const encoder = HeaderEncoder();
     final sender = encoder.validateAddress(from);
@@ -218,8 +223,16 @@ final class SmtpClient {
 
     await _command('DATA', expect: 354);
     await _socket.write(data);
-    await _socket.write(ascii.encode('.\r\n'));
-    final reply = await _read(timeout: timeouts.dataEnd);
+    final SmtpReply reply;
+    try {
+      await _socket.write(ascii.encode('.\r\n'));
+      reply = await _receive(timeouts.dataEnd);
+    } on MailException catch (e) {
+      _broken ??= e;
+      await _socket.close();
+      throw SmtpUnconfirmedException(e);
+    }
+    await _checkStaysOpen(reply);
     if (reply.code != 250) throw SmtpReplyException('DATA', reply);
   }
 
@@ -298,26 +311,31 @@ final class SmtpClient {
     }
   }
 
-  Future<SmtpReply> _read({Duration? timeout}) async {
+  Future<SmtpReply> _read() async {
+    final reply = await _receive(timeouts.command);
+    await _checkStaysOpen(reply);
+    return reply;
+  }
+
+  /// Reads one reply, whatever its code.
+  Future<SmtpReply> _receive(Duration timeout) async {
     try {
-      final reply = await SmtpReply.read(
-        _socket,
-        timeout: timeout ?? timeouts.command,
-      );
-      // 421: the server is closing the connection.
-      if (reply.code == 421) {
-        _broken = MailConnectionException(
-          'the server closed the session: $reply',
-        );
-        await _socket.close();
-        throw _broken!;
-      }
-      return reply;
+      return await SmtpReply.read(_socket, timeout: timeout);
     } on MailException catch (e) {
       _broken ??= e;
       await _socket.close();
       rethrow;
     }
+  }
+
+  /// 421: the server is closing the connection.
+  Future<void> _checkStaysOpen(SmtpReply reply) async {
+    if (reply.code != 421) return;
+    final closed = _broken = MailConnectionException(
+      'the server closed the session: $reply',
+    );
+    await _socket.close();
+    throw closed;
   }
 
   void _checkUsable() {

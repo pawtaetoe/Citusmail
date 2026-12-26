@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mail_protocol/mail_protocol.dart';
@@ -10,6 +11,9 @@ import 'package:test/test.dart';
 
 import '../imap/imap_parsing_test.dart' show MemorySource;
 import '../support/fake_server.dart';
+
+final _certs = Directory('../../test-server/.generated/certs');
+final _haveCerts = File('${_certs.path}/mail.crt').existsSync();
 
 const alice = MailAddress(localPart: 'alice', domain: 'citusmail.test');
 const bob = MailAddress(localPart: 'bob', domain: 'citusmail.test');
@@ -128,4 +132,86 @@ void main() {
       );
     });
   });
+
+  group('after the whole message', () {
+    late FakeServer server;
+    tearDown(() => server.close());
+
+    /// Sends a message to a server that answers its end with [reply]
+    /// (null: not at all).
+    Future<SmtpClient> send(String? reply, {required Matcher throwing}) async {
+      server = await FakeServer.start(
+        tls: SecurityContext()
+          ..useCertificateChain('${_certs.path}/mail.crt')
+          ..usePrivateKey('${_certs.path}/mail.key'),
+        greeting: '220 fake ESMTP\r\n',
+        onLine: (line) => switch (line) {
+          'DATA' => '354 go ahead\r\n',
+          '.' => reply,
+          _ when RegExp('^(EHLO|MAIL|RCPT) ?').hasMatch(line) => '250 ok\r\n',
+          _ => null,
+        },
+      );
+      final client = await SmtpClient.connect(
+        ServerEndpoint(
+          'mail.citusmail.test',
+          server.port,
+          ConnectionSecurity.implicitTls,
+          connectAddress: '127.0.0.1',
+        ),
+        tls: TlsSettings.trustOnly(
+          File('${_certs.path}/ca.crt').readAsBytesSync(),
+        ),
+        timeouts: const SmtpTimeouts(dataEnd: Duration(milliseconds: 200)),
+      );
+      await expectLater(client.send(message(), from: alice), throwsA(throwing));
+      expect(server.received.last, '.', reason: 'handed over');
+      return client;
+    }
+
+    test('no answer: it may have been sent', () async {
+      final client = await send(
+        null,
+        throwing: isA<SmtpUnconfirmedException>()
+            .having((e) => e.cause, 'cause', isA<MailTimeoutException>())
+            .having(
+              (e) => e.message,
+              'message',
+              contains('may have been sent'),
+            ),
+      );
+      expect(client.isOpen, isFalse);
+    });
+
+    test('an answer that makes no sense: it may have been sent', () async {
+      final client = await send(
+        'what?\r\n',
+        throwing: isA<SmtpUnconfirmedException>(),
+      );
+      expect(client.isOpen, isFalse);
+    });
+
+    test('421 is a refusal, and the connection is closed', () async {
+      final client = await send(
+        '421 4.3.2 shutting down\r\n',
+        throwing: isA<MailConnectionException>(),
+      );
+      expect(client.isOpen, isFalse);
+    });
+
+    for (final code in [451, 554]) {
+      test('$code is a refusal, and the connection stays open', () async {
+        final client = await send(
+          '$code no\r\n',
+          throwing: isA<SmtpReplyException>().having(
+            (e) => e.reply.code,
+            'code',
+            code,
+          ),
+        );
+        expect(client.isOpen, isTrue);
+        await client.close();
+      });
+    }
+  }, skip: _haveCerts ? null : 'needs test-server certificates');
 }

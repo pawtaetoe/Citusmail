@@ -86,6 +86,18 @@ final class SmtpAuthenticationException extends MailException {
   final SmtpReply? reply;
 }
 
+/// The connection failed once the whole message was handed over, before
+/// the server's answer: it may or may not have been sent.
+final class SmtpUnconfirmedException extends MailException {
+  SmtpUnconfirmedException(this.cause)
+    : super(
+        'the connection failed before the server confirmed the message, so '
+        'it may have been sent (${cause.message})',
+      );
+
+  final MailException cause;
+}
+
 /// One or more recipients were refused, so nothing was sent.
 final class SmtpRecipientsRejectedException extends MailException {
   SmtpRecipientsRejectedException(Map<MailAddress, SmtpReply> rejected)
