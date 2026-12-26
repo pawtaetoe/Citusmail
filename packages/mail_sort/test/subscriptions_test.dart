@@ -143,24 +143,25 @@ void main() {
 
     test('a bill sent twice is one charge, due on the same day next month', () {
       // MyRepublic: the e-Bill with the amount, then a second email about
-      // the same bill a day later without it.
+      // the same bill a day later without it. Local times: a charge is due
+      // on the user's own day.
       List<Subscription> find(DateTime at) => SubscriptionFinder.find([
         mail(
           'myrepublic.net',
           'Your MyRepublic e-Bill is ready',
-          DateTime.utc(2026, 10, 29, 9),
+          DateTime(2026, 10, 29, 9),
           name: 'MyRepublic',
           text: 'Your monthly bill. Amount due S\$6.00',
         ),
         mail(
           'myrepublic.net',
           'Your MyRepublic e-Bill',
-          DateTime.utc(2026, 10, 30, 9),
+          DateTime(2026, 10, 30, 9),
           name: 'MyRepublic',
           text: 'Your monthly e-Bill is attached.',
         ),
       ], now: at);
-      final s = find(DateTime.utc(2026, 11, 27, 12)).single;
+      final s = find(DateTime(2026, 11, 27, 12)).single;
       expect(
         s.records.where((r) => r.event == SubscriptionEvent.charge),
         hasLength(1),
@@ -169,14 +170,8 @@ void main() {
       expect(s.nextCharge, day(11, 29));
       // On the day it is due it is still due, all day; it does not move
       // on to another "tomorrow".
-      expect(
-        find(DateTime.utc(2026, 11, 29, 20)).single.nextCharge,
-        day(11, 29),
-      );
-      expect(
-        find(DateTime.utc(2026, 11, 30, 8)).single.nextCharge,
-        day(12, 29),
-      );
+      expect(find(DateTime(2026, 11, 29, 20)).single.nextCharge, day(11, 29));
+      expect(find(DateTime(2026, 11, 30, 8)).single.nextCharge, day(12, 29));
     });
 
     test('the 31st comes again on the month\'s last day', () {

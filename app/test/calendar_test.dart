@@ -90,12 +90,7 @@ void main() {
       );
       expect(renewal.start.hasTime, isFalse);
       final last = now.subtract(const Duration(days: 5));
-      expect(
-        renewal.day
-            .difference(DateTime(last.year, last.month, last.day))
-            .inDays,
-        inInclusiveRange(28, 31),
-      );
+      expect(DueDates.daysBetween(last, renewal.day), inInclusiveRange(28, 31));
       // Days in order, each day's items by time.
       final upcoming = model.upcoming;
       for (var i = 1; i < upcoming.length; i++) {
