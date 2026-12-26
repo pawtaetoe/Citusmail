@@ -136,7 +136,7 @@ final class MailtoRequest {
           )
           .trim();
       if (cleaned.isEmpty) return null;
-      return cleaned.length > max ? cleaned.substring(0, max) : cleaned;
+      return cutText(cleaned, max);
     }
 
     return MailtoRequest(

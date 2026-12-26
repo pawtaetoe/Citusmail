@@ -27,7 +27,7 @@ final class UnsubscribeRepository {
     DateTime? now,
   }) => _db.transaction(() {
     final at = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
-    final name = listName.length > 200 ? listName.substring(0, 200) : listName;
+    final name = cutText(listName, 200);
     _db.execute(
       'INSERT INTO unsubscriptions (account_id, list_key, list_name, kind, at) '
       'VALUES (?, ?, ?, ?, ?) '

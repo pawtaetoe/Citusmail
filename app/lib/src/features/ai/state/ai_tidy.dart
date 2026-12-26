@@ -6,7 +6,6 @@ import 'dart:convert';
 
 import 'package:mail_ai/mail_ai.dart';
 import 'package:mail_protocol/mail_protocol.dart';
-import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 

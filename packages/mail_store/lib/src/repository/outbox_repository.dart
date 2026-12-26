@@ -384,8 +384,7 @@ final class OutboxRepository {
   Row? _byIdRow(int id) =>
       _db.select('SELECT $_columns FROM outbox WHERE id = ?', [id]).firstOrNull;
 
-  static String _shorten(String text) =>
-      text.length > _maxErrorLength ? text.substring(0, _maxErrorLength) : text;
+  static String _shorten(String text) => cutText(text, _maxErrorLength);
 
   static OutboxEntry? _tryFromRow(Row row) {
     final OutboxAction action;

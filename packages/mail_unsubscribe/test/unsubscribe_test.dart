@@ -106,6 +106,17 @@ void main() {
       expect(r.body, 'please');
     });
 
+    test('a long subject or body is never cut inside an emoji', () {
+      final r = MailtoRequest.parse(
+        Uri.parse(
+          'mailto:u@list.example?subject=${'x' * 199}%F0%9F%98%80'
+          '&body=${'y' * 1999}%F0%9F%98%80',
+        ),
+      )!;
+      expect(r.subject, 'x' * 199);
+      expect(r.body, 'y' * 1999);
+    });
+
     test('junk is refused', () {
       for (final s in [
         'mailto:',

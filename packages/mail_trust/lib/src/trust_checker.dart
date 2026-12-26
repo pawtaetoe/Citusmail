@@ -214,7 +214,7 @@ final class _Check {
     // Only the start: matching a very long name takes seconds.
     final full = address.displayName;
     final name = full != null && full.length > _maxNameLength
-        ? full.substring(0, _maxNameLength)
+        ? cutText(full, _maxNameLength)
         : full;
 
     final claimed = Brands.claimedBy(name);

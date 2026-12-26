@@ -4,7 +4,7 @@
 
 import 'dart:math';
 
-import 'package:mail_protocol/mail_protocol.dart' show MessageId;
+import 'package:mail_protocol/mail_protocol.dart' show MessageId, cutText;
 
 import 'ai_errors.dart';
 import 'ai_types.dart';
@@ -381,7 +381,7 @@ abstract final class AskMail {
     );
     text = MailPrompt.neutralise(text).trim();
     if (text.length > maxAnswerChars) {
-      text = '${text.substring(0, maxAnswerChars).trimRight()}…';
+      text = '${cutText(text, maxAnswerChars).trimRight()}…';
     }
     if (!found) {
       return AskAnswer(

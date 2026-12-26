@@ -333,7 +333,7 @@ final class ComposeController extends ChangeNotifier {
   static String defaultName(String text) {
     final first = text.trim().split('\n').first.trim();
     if (first.isEmpty) return 'Sign-off';
-    return first.length <= 30 ? first : '${first.substring(0, 29)}…';
+    return first.length <= 30 ? first : '${cutText(first, 29)}…';
   }
 
   /// After the list was managed: the sign-off in use follows its edits;

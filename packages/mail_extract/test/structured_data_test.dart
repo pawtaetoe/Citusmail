@@ -222,6 +222,15 @@ void main() {
       }, timeout: const Timeout(Duration(minutes: 2)));
     }
 
+    test('half an emoji written in a value reads as U+FFFD', () {
+      expect(number(order.replaceFirst('A-1', r'A\ud83d-1')), 'A\uFFFD-1');
+    });
+
+    test('a long value is never cut inside an emoji', () {
+      final long = '${'9' * 1999}😀';
+      expect(number(order.replaceFirst('A-1', long)), '9' * 1999);
+    });
+
     test('ordinary scripts and plain HTML give nothing', () {
       expect(
         StructuredData.extract(

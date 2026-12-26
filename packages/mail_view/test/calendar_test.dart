@@ -30,6 +30,25 @@ CalendarInvite? invite(String event, {String extra = ''}) =>
     );
 
 void main() {
+  test('a long description is never cut inside an emoji', () {
+    final i = invite('DESCRIPTION:${'x' * 399}😀 and more')!;
+    expect(i.description, '${'x' * 399}…');
+  });
+
+  group('cuts for size keep emoji whole', () {
+    test('in HTML source', () {
+      const converter = HtmlConverter(
+        limits: HtmlConverterLimits(maxSourceLength: 3),
+      );
+      expect(converter.convert('ab😀').plainText, startsWith('ab\n'));
+    });
+
+    test('in plain text', () {
+      const converter = PlainTextConverter(maxLength: 3);
+      expect(converter.convert('ab😀').plainText, startsWith('ab\n'));
+    });
+  });
+
   group('real-world invitations', () {
     test('Outlook / Teams: VTIMEZONE, folded lines, base64 part', () {
       final i = fixture('outlook-teams-request.eml');

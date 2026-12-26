@@ -4,6 +4,7 @@
 
 import 'dart:typed_data';
 
+import '../cut_text.dart';
 import '../mime/address.dart';
 import '../mime/attachment_rule.dart';
 import '../mime/content_type.dart';
@@ -598,8 +599,7 @@ final class ImapCommandException extends MailException {
         '${code == null ? '' : ' $code'} ${_shorten(serverText)}',
       );
 
-  static String _shorten(String text) =>
-      text.length > 300 ? text.substring(0, 300) : text;
+  static String _shorten(String text) => cutText(text, 300);
 
   /// The command name only (never its arguments, which may be secret).
   final String command;

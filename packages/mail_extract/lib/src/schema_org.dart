@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:html/dom.dart' as dom;
+import 'package:mail_protocol/mail_protocol.dart' show cutText, wellFormedText;
 import 'package:mail_view/mail_view.dart';
 
 /// One schema.org item read from an email: its types and properties.
@@ -471,7 +472,5 @@ final class _Budget {
 
   bool take() => _left-- > 0;
 
-  String cut(String s) => s.length > limits.maxTextLength
-      ? s.substring(0, limits.maxTextLength)
-      : s;
+  String cut(String s) => wellFormedText(cutText(s, limits.maxTextLength));
 }

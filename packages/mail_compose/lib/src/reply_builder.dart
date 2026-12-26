@@ -143,9 +143,7 @@ final class ReplyBuilder {
   /// written when there is one, else the text of the (safe) HTML view.
   static String _text(MessageView view) {
     final text = (view.message.plainText ?? view.body.plainText).trimRight();
-    return text.length > maxQuoteLength
-        ? text.substring(0, maxQuoteLength)
-        : text;
+    return text.length > maxQuoteLength ? cutText(text, maxQuoteLength) : text;
   }
 
   static String _quote(String text) =>

@@ -133,6 +133,6 @@ final class SummaryMapper {
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (clean.isEmpty) return null;
-    return clean.length > _maxSnippet ? clean.substring(0, _maxSnippet) : clean;
+    return cutText(clean, _maxSnippet);
   }
 }

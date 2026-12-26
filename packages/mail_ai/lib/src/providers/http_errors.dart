@@ -4,6 +4,8 @@
 
 import 'dart:convert';
 
+import 'package:mail_protocol/mail_protocol.dart' show cutText;
+
 import '../ai_errors.dart';
 import '../transport/ai_http.dart';
 
@@ -118,7 +120,7 @@ Duration? retryAfter(Map<String, String> headers, {DateTime? now}) {
 
 String _short(String text) {
   final one = text.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return one.length > 300 ? '${one.substring(0, 300)}…' : one;
+  return one.length > 300 ? '${cutText(one, 300)}…' : one;
 }
 
 /// Parses an HTTP date (`Wed, 21 Oct 2026 07:28:00 GMT`).

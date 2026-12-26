@@ -163,9 +163,7 @@ final class MessageView {
   /// Text for the search index: the body text, capped.
   String get searchableText {
     final text = body.plainText;
-    return text.length > maxSearchableLength
-        ? text.substring(0, maxSearchableLength)
-        : text;
+    return cutText(text, maxSearchableLength);
   }
 
   static const maxSearchableLength = 200000;

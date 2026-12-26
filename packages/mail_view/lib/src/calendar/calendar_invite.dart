@@ -2,7 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import 'package:mail_protocol/mail_protocol.dart' show tryDecodeComponent;
+import 'package:mail_protocol/mail_protocol.dart'
+    show cutText, tryDecodeComponent;
 
 import 'calendar_time.dart';
 import 'ical.dart';
@@ -248,7 +249,7 @@ final class CalendarInvite {
             .trim();
     if (text.isEmpty) return null;
     if (text.length <= maxDescription) return text;
-    final cut = text.substring(0, maxDescription);
+    final cut = cutText(text, maxDescription);
     final space = cut.lastIndexOf(RegExp(r'\s'));
     return '${(space > maxDescription * 0.6 ? cut.substring(0, space) : cut).trimRight()}…';
   }

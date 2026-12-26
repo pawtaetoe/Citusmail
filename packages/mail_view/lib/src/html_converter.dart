@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:html/dom.dart' as dom;
+import 'package:mail_protocol/mail_protocol.dart' show cutText;
 
 import 'document.dart';
 import 'html_images.dart';
@@ -73,7 +74,7 @@ final class HtmlConverter {
   RichDocument convert(String source, {ContentIdResolver? resolveContentId}) {
     final tooLong = source.length > limits.maxSourceLength;
     final tree = HtmlTree.parse(
-      tooLong ? source.substring(0, limits.maxSourceLength) : source,
+      tooLong ? cutText(source, limits.maxSourceLength) : source,
       limits: _treeLimits,
     );
     final converter = _Conversion(limits, resolveContentId)

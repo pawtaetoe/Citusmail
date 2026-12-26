@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../cut_text.dart';
 import '../net/mail_exception.dart';
 import '../net/mail_socket.dart';
 import '../net/server_endpoint.dart';
@@ -64,7 +65,7 @@ final class SieveScriptInfo {
 /// The server answered NO (or BYE).
 final class ManageSieveException extends MailException {
   ManageSieveException(this.command, this.code, String text)
-    : text = text.length > 300 ? text.substring(0, 300) : text,
+    : text = cutText(text, 300),
       super('$command refused${code == null ? '' : ' ($code)'}: $text');
 
   final String command;

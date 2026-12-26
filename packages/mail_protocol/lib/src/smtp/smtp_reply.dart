@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 
+import '../cut_text.dart';
 import '../mime/address.dart';
 import '../net/line_source.dart';
 import '../net/mail_exception.dart';
@@ -25,7 +26,7 @@ final class SmtpReply {
   /// The text, shortened, for error messages.
   String get text {
     final joined = lines.join(' ');
-    return joined.length > 300 ? joined.substring(0, 300) : joined;
+    return cutText(joined, 300);
   }
 
   @override

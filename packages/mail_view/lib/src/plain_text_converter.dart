@@ -4,6 +4,8 @@
 
 import 'dart:math';
 
+import 'package:mail_protocol/mail_protocol.dart' show cutText;
+
 import 'document.dart';
 
 /// Converts a plain-text body into a [RichDocument]: paragraphs, `>`
@@ -23,7 +25,7 @@ final class PlainTextConverter {
   /// Content-Type parameters (RFC 3676).
   RichDocument convert(String text, {bool flowed = false, bool delSp = false}) {
     final truncated = text.length > maxLength;
-    final body = (truncated ? text.substring(0, maxLength) : text)
+    final body = (truncated ? cutText(text, maxLength) : text)
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n');
     final lines = _QuotedLine.split(body);
