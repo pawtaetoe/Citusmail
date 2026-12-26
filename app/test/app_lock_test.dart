@@ -180,6 +180,16 @@ void main() {
     expect(await lock.currentWait(), Duration.zero);
   });
 
+  test('a refused try always shows a wait, however short', () async {
+    uptime = 1000 * 1000;
+    await useUpTries();
+    pass(const Duration(milliseconds: 29500));
+    // The date runs half a second ahead: by it, the wait is over.
+    now = now.add(const Duration(milliseconds: 500));
+    expect(await lock.unlock('482910'), isA<MustWait>());
+    expect(lock.waitRemaining, const Duration(milliseconds: 500));
+  });
+
   test('a restart starts the wait over instead of ending it', () async {
     uptime = 60 * 60 * 1000;
     await lock.setPin('482910');

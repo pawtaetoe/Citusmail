@@ -209,6 +209,108 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
   });
 
+  group('Android, the date changing on the open lock screen:', () {
+    late DateTime now;
+    late int uptime;
+    late AppLock lock;
+    // Holds the uptime's answers back while set.
+    Completer<int?>? held;
+    late int asked;
+
+    setUp(() {
+      now = DateTime.utc(2026, 12, 27);
+      uptime = 1000 * 1000;
+      held = null;
+      asked = 0;
+      lock = AppLock(
+        app.store,
+        app.services.secrets,
+        now: () => now,
+        elapsedMillis: () {
+          asked++;
+          return held?.future ?? Future.value(uptime);
+        },
+        desktop: false,
+        pinRounds: 1000,
+      );
+    });
+    tearDown(() => lock.dispose());
+
+    Future<void> pass(WidgetTester tester, int seconds) async {
+      for (var i = 0; i < seconds; i++) {
+        now = now.add(const Duration(seconds: 1));
+        uptime += 1000;
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    /// The lock screen at the start of the first wait (30 seconds).
+    Future<void> showWait(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await lock.setPin('482910');
+        await lock.start();
+        for (var i = 0; i < AppLock.freeTries; i++) {
+          await lock.unlock('000000');
+        }
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LockScreen(lock: lock, host: LockHost()),
+        ),
+      );
+    }
+
+    bool canType(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).enabled!;
+
+    testWidgets('ahead on the return, then corrected', (tester) async {
+      await showWait(tester);
+      await pass(tester, 20);
+      lock.lifecycleChanged(AppLifecycleState.hidden);
+      now = now.add(const Duration(days: 1));
+      lock.lifecycleChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      now = now.subtract(const Duration(days: 1));
+      await pass(tester, 1);
+      await tester.pump();
+      expect(find.textContaining('Try again in 0:09'), findsOneWidget);
+      await pass(tester, 8);
+      expect(canType(tester), isFalse);
+      await pass(tester, 1);
+      await tester.pump();
+      expect(canType(tester), isTrue);
+    });
+
+    testWidgets('set ahead: the wait stays on the screen', (tester) async {
+      await showWait(tester);
+      await pass(tester, 5);
+      now = now.add(const Duration(days: 1));
+      await pass(tester, 1);
+      await tester.pump();
+      expect(find.textContaining('Try again in 0:24'), findsOneWidget);
+    });
+
+    testWidgets('a late uptime is asked for once, and not used after closing', (
+      tester,
+    ) async {
+      await showWait(tester);
+      asked = 0;
+      final answer = held = Completer<int?>();
+      await pass(tester, 5);
+      expect(asked, 1);
+      expect(find.textContaining('Try again in 0:25'), findsOneWidget);
+
+      now = now.add(const Duration(days: 1));
+      final until = AppLock.untilSetting.read(app.store.settings);
+      await tester.pumpWidget(const SizedBox.shrink());
+      lock.dispose();
+      answer.complete(uptime);
+      await tester.pump();
+      expect(AppLock.untilSetting.read(app.store.settings), until);
+    });
+  });
+
   testWidgets('Forgot PIN: a clear warning, then everything stays covered', (
     tester,
   ) async {

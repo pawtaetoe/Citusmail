@@ -156,6 +156,9 @@ final class _LockScreenState extends State<LockScreen> {
   bool _biometricsReady = false;
   Timer? _tick;
 
+  /// Whether [_correctCountdown] still waits for an answer.
+  bool _correcting = false;
+
   AppLock get _lock => widget.lock;
 
   @override
@@ -196,7 +199,21 @@ final class _LockScreenState extends State<LockScreen> {
       if (!mounted) return timer.cancel();
       setState(() {});
       if (_lock.waitRemaining == Duration.zero) timer.cancel();
+      unawaited(_correctCountdown());
     });
+  }
+
+  /// Puts the countdown right if the date changed, one check at a time.
+  /// Apart from the tick, so a slow answer never holds the countdown up.
+  Future<void> _correctCountdown() async {
+    if (_correcting) return;
+    _correcting = true;
+    try {
+      await _lock.currentWait();
+    } finally {
+      _correcting = false;
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _submit() async {

@@ -461,9 +461,11 @@ final class AppLock with WidgetsBindingObserver {
       untilSetting.clear(_store.settings);
       return Duration.zero;
     }
-    if (left != byClock) {
-      // The date was changed: keep the countdown shown in step with the
-      // real wait.
+    // The date was changed: keep the countdown shown in step with the real
+    // wait. Not for less than a second (the lock screen asks every second),
+    // unless no wait would be shown at all.
+    if (byClock == Duration.zero ||
+        (left - byClock).abs() >= const Duration(seconds: 1)) {
       untilSetting.write(_store.settings, _now().toUtc().add(left));
     }
     return left;
