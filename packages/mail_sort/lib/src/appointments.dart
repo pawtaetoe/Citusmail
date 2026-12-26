@@ -8,6 +8,7 @@ import 'package:mail_store/mail_store.dart';
 import 'due_dates.dart';
 import 'forwards.dart';
 import 'subscriptions.dart' show SubscriptionFinder;
+import 'trailing_run.dart';
 import 'trips.dart';
 
 /// What an appointment is for, to pick an icon and a word for it.
@@ -878,11 +879,14 @@ abstract final class AppointmentText {
   }
 
   /// A link's words left after an address: "(view map", "Get
-  /// directions".
+  /// directions". Tried once for each run of spaces, however long.
   static final linkWords = _re(
-    r'\s*[(\[|]?\s*(?:view|open|see|show)(?: on| in)? (?:the )?(?:map|'
-    r'google maps|directions)\b.*$|\s*[(\[|]?\s*get directions\b.*$',
+    r'(?<!\s)\s*(?:[(\[|]\s*)?(?:(?:view|open|see|show)(?: on| in)? '
+    r'(?:the )?(?:map|google maps|directions)|get directions)\b.*$',
   );
+
+  /// Punctuation after a title or a place.
+  static final endMarks = trailingRun(r'.,;:\s');
 
   /// Where it is: a labelled address, else a line that reads like one.
   static String? placeIn(String text) {
@@ -945,7 +949,7 @@ abstract final class AppointmentText {
   static String? _clean(String? value, {int max = 80}) {
     final v = value
         ?.replaceAll(RegExp(r'\s+'), ' ')
-        .replaceFirst(RegExp(r'[.,;:\s]+$'), '')
+        .replaceFirst(endMarks, '')
         .trim();
     if (v == null || v.length < 2 || v.length > max) return null;
     if (!RegExp('[A-Za-z]{2}').hasMatch(v)) return null;
@@ -1414,7 +1418,8 @@ abstract final class AppointmentFinder {
           ),
           '',
         )
-        .replaceAll(RegExp(r'^[\s\-–|:,]+|[\s\-–|:,]+$'), '')
+        .replaceFirst(RegExp(r'^[\s\-–|:,]+'), '')
+        .replaceFirst(trailingRun(r'\s\-–|:,'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (name == null || name.length < 2) return null;

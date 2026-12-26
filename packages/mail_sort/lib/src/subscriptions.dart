@@ -2595,13 +2595,15 @@ abstract final class SubscriptionFinder {
     caseSensitive: false,
   );
 
+  static const _maxNameLength = 200;
+
   /// [senderName] as the company's name: without a department ("Support
   /// Dept.", "Client Services", "Team"), a trailing note in brackets
   /// ("(Do not reply)") or decoration ("【Airline】"). Null when nothing
-  /// is left, or the name is an address.
+  /// is left, or the name is an address or far too long for a name.
   static String? companyName(String? senderName) {
     var n = senderName?.trim() ?? '';
-    if (n.isEmpty || n.contains('@')) return null;
+    if (n.isEmpty || n.length > _maxNameLength || n.contains('@')) return null;
     String strip(String s, RegExp re) {
       final t = s.replaceFirst(re, '').trim();
       return t.length >= 2 ? t : s;

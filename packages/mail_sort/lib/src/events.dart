@@ -766,10 +766,11 @@ abstract final class EventText {
     r'new event|accepted|declined)\b\s*[:\-–|]*\s*)+',
   );
 
-  /// [subject] without "Your booking is confirmed –", "Invitation:",
+  /// [fullSubject] without "Your booking is confirmed –", "Invitation:",
   /// " @ Thu 12 Nov 3pm", " is in 2 days". Null when nothing is left
   /// that names it.
-  static String? titleOfSubject(String subject) {
+  static String? titleOfSubject(String fullSubject) {
+    final subject = _cap(fullSubject, 500);
     final quoted =
         RegExp('[«“"]([^»”"]{3,80})[»”"]').firstMatch(subject) ??
         RegExp("(?:^|(?<=[\\s:–-]))['‘]([^'’\\n]{3,80})['’](?=\\s|\$|[.,!:])")
@@ -819,7 +820,7 @@ abstract final class EventText {
     final v = value
         ?.replaceAll('*', '')
         .replaceAll(RegExp(r'\s+'), ' ')
-        .replaceFirst(RegExp(r'[.,;:\s]+$'), '')
+        .replaceFirst(AppointmentText.endMarks, '')
         .trim();
     if (v == null || v.length < 3 || v.length > 90) return null;
     if (!RegExp(r'\p{L}{2}', unicode: true).hasMatch(v)) return null;
@@ -857,7 +858,7 @@ abstract final class EventText {
           .replaceAll(RegExp(r'<https?://[^>]*>|https?://\S+'), '')
           .replaceFirst(AppointmentText.linkWords, '')
           .replaceAll(RegExp(r'\s+'), ' ')
-          .replaceFirst(RegExp(r'[.,;:\s]+$'), '')
+          .replaceFirst(AppointmentText.endMarks, '')
           .trim();
       if (v.length >= 3 &&
           v.length <= 140 &&
