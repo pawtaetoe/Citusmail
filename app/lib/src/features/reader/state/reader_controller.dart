@@ -14,6 +14,7 @@ import 'package:mail_unsubscribe/mail_unsubscribe.dart';
 import 'package:mail_view/mail_view.dart';
 
 import '../../../services/app_services.dart';
+import '../../../services/trust_context.dart';
 import '../../compose/state/compose_starter.dart';
 import '../../discover/state/tip_log.dart';
 import '../../inbox/state/mail_counts.dart';
@@ -230,32 +231,12 @@ final class ReaderController {
         : _store.unsubscriptions.find(message.accountId, key);
   }
 
-  /// What the message checks need besides the message: which server's
-  /// verification results to believe, learned from the account's recent
-  /// inbox mail, and the user's own domains. Null for the user's own
-  /// mail (Sent, Drafts), which needs no checking.
+  /// What the message checks need besides the message. Null for the
+  /// user's own mail (Sent, Drafts), which needs no checking.
   TrustContext? _trustContext(StoredMessage message) {
     final use = _store.mailboxes.byId(message.mailboxId)?.specialUse;
     if (use == SpecialUse.sent || use == SpecialUse.drafts) return null;
-    final inbox = _store.mailboxes.inbox(message.accountId);
-    final account = _store.accounts.byId(message.accountId);
-    return TrustContext(
-      trustedAuthServId: inbox == null
-          ? null
-          : AuthServIds.learn(
-              _store.messages.firstHeaderValues(
-                inbox.id,
-                'authentication-results',
-              ),
-              serverHosts: {?account?.imap.host},
-            ),
-      ownDomains: {
-        for (final account in _store.accounts.all())
-          ?Domains.registrable(
-            account.email.substring(account.email.lastIndexOf('@') + 1),
-          ),
-      },
-    );
+    return trustContext(_store, message.accountId);
   }
 
   void close() => reader.value = const ReaderEmpty();

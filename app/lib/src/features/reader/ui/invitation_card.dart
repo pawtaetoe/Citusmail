@@ -89,122 +89,188 @@ final class InvitationCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(kindIcon, size: 18, color: kindColor),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    kind,
-                    style: text.labelLarge?.copyWith(color: kindColor),
-                  ),
-                ),
-              ],
+            ..._header(
+              text,
+              icon: kindIcon,
+              kind: kind,
+              color: kindColor,
+              cancelled: cancelled,
+            ),
+            ..._details(
+              theme,
+              when: when,
+              me: me,
+              isReply: isReply,
+              location: location,
+              link: link,
+              description: description,
+            ),
+            ..._answerPart(
+              context,
+              answered: answered,
+              cancelled: cancelled,
+              isReply: isReply,
+              canAnswer: canAnswer,
+              scam: scam,
             ),
             const SizedBox(height: 8),
-            Text(
-              invite.summary ?? '(no title)',
-              style: text.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                decoration: cancelled ? TextDecoration.lineThrough : null,
-              ),
-            ),
-            const SizedBox(height: 10),
-            _Line(
-              icon: AppIcons.time,
-              text: when.when(invite),
-              notes: [?when.recurrence(invite), ?when.zoneNote(invite)],
-            ),
-            if (location != null && location != link?.toString())
-              _Line(icon: AppIcons.place, text: location),
-            if (!isReply)
-              if (_people(me) case final people?)
-                _Line(icon: AppIcons.people, text: people),
-            if (isReply)
-              for (final guest in invite.attendees.take(5))
-                _Line(
-                  icon: _answerIcon(guest.answer),
-                  text: _theirAnswer(guest),
-                  notes: [?_comment()],
-                ),
-            // Only when the message has no text of its own (it says the same).
-            if (description != null &&
-                !isReply &&
-                reader.view.body.blocks.isEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                description,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-              ),
-            ],
-            if (answered != null && !cancelled && !isReply) ...[
-              const SizedBox(height: 10),
-              _YourAnswer(answer: answered),
-            ],
-            if (canAnswer && !cancelled) ...[
-              const SizedBox(height: 12),
-              if (scam)
-                Text(
-                  'Answering is off: this message may be a scam, and an '
-                  'answer would tell the sender your address is read.',
-                  style: text.bodySmall?.copyWith(color: colors.error),
-                )
-              else
-                _AnswerButtons(
-                  chosen: answered,
-                  onAnswer: (answer) => _answer(context, answer),
-                  onNote: () => _answerWithNote(context),
-                ),
-            ],
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                if (link != null && !cancelled)
-                  CitusButton(
-                    variant: CitusButtonVariant.link,
-                    icon: AppIcons.videoCall,
-                    onPressed: () => LinkOpener.open(
-                      context,
-                      link,
-                      onMailto: controller.composeTo,
-                      trust: reader.trust,
-                      safety: controller.services.linkSafety.check,
-                      offline: controller.offline.value.offline,
-                    ),
-                    child: Text(switch (MeetingLinks.service(link)) {
-                      final name? => 'Join on $name',
-                      null => 'Join online meeting',
-                    }),
-                  ),
-                if (!isReply && CalendarFiles.canOpen)
-                  CitusButton(
-                    variant: CitusButtonVariant.link,
-                    icon: AppIcons.openInCalendar,
-                    onPressed: () => addToCalendar(context, invite),
-                    child: Text(
-                      cancelled
-                          ? 'Remove in calendar app'
-                          : 'Open in calendar app',
-                    ),
-                  ),
-                if (!isReply)
-                  CitusButton(
-                    variant: CitusButtonVariant.link,
-                    icon: AppIcons.save,
-                    onPressed: () => _save(context),
-                    child: const Text('Save .ics'),
-                  ),
-              ],
+            _openButtons(
+              context,
+              link: link,
+              cancelled: cancelled,
+              isReply: isReply,
             ),
           ],
         ),
       ),
     );
   }
+
+  /// What kind of invitation it is, and its title.
+  List<Widget> _header(
+    TextTheme text, {
+    required IconData icon,
+    required String kind,
+    required Color color,
+    required bool cancelled,
+  }) => [
+    Row(
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(kind, style: text.labelLarge?.copyWith(color: color)),
+        ),
+      ],
+    ),
+    const SizedBox(height: 8),
+    Text(
+      invite.summary ?? '(no title)',
+      style: text.titleMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        decoration: cancelled ? TextDecoration.lineThrough : null,
+      ),
+    ),
+    const SizedBox(height: 10),
+  ];
+
+  /// When, where, who and, at times, the description.
+  List<Widget> _details(
+    ThemeData theme, {
+    required CalendarText when,
+    required CalendarPerson? me,
+    required bool isReply,
+    required String? location,
+    required Uri? link,
+    required String? description,
+  }) => [
+    _Line(
+      icon: AppIcons.time,
+      text: when.when(invite),
+      notes: [?when.recurrence(invite), ?when.zoneNote(invite)],
+    ),
+    if (location != null && location != link?.toString())
+      _Line(icon: AppIcons.place, text: location),
+    if (!isReply)
+      if (_people(me) case final people?)
+        _Line(icon: AppIcons.people, text: people),
+    if (isReply)
+      for (final guest in invite.attendees.take(5))
+        _Line(
+          icon: _answerIcon(guest.answer),
+          text: _theirAnswer(guest),
+          notes: [?_comment()],
+        ),
+    // Only when the message has no text of its own (it says the same).
+    if (description != null && !isReply && reader.view.body.blocks.isEmpty) ...[
+      const SizedBox(height: 4),
+      Text(
+        description,
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    ],
+  ];
+
+  /// The user's answer, and the answer buttons when invited.
+  List<Widget> _answerPart(
+    BuildContext context, {
+    required CalendarAnswer? answered,
+    required bool cancelled,
+    required bool isReply,
+    required bool canAnswer,
+    required bool scam,
+  }) => [
+    if (answered != null && !cancelled && !isReply) ...[
+      const SizedBox(height: 10),
+      _YourAnswer(answer: answered),
+    ],
+    if (canAnswer && !cancelled) ...[
+      const SizedBox(height: 12),
+      if (scam)
+        Text(
+          'Answering is off: this message may be a scam, and an '
+          'answer would tell the sender your address is read.',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.error),
+        )
+      else
+        _AnswerButtons(
+          chosen: answered,
+          onAnswer: (answer) => _answer(context, answer),
+          onNote: () => _answerWithNote(context),
+        ),
+    ],
+  ];
+
+  /// Join the meeting, open in the calendar app, save the file.
+  Widget _openButtons(
+    BuildContext context, {
+    required Uri? link,
+    required bool cancelled,
+    required bool isReply,
+  }) => Wrap(
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      if (link != null && !cancelled)
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.videoCall,
+          onPressed: () => LinkOpener.open(
+            context,
+            link,
+            onMailto: controller.composeTo,
+            trust: reader.trust,
+            safety: controller.services.linkSafety.check,
+            offline: controller.offline.value.offline,
+          ),
+          child: Text(switch (MeetingLinks.service(link)) {
+            final name? => 'Join on $name',
+            null => 'Join online meeting',
+          }),
+        ),
+      if (!isReply && CalendarFiles.canOpen)
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.openInCalendar,
+          onPressed: () => addToCalendar(context, invite),
+          child: Text(
+            cancelled ? 'Remove in calendar app' : 'Open in calendar app',
+          ),
+        ),
+      if (!isReply)
+        CitusButton(
+          variant: CitusButtonVariant.link,
+          icon: AppIcons.save,
+          onPressed: () => _save(context),
+          child: const Text('Save .ics'),
+        ),
+    ],
+  );
 
   /// "Ana Lima invited you and 2 others", "Organized by Ana Lima · 3
   /// guests"...

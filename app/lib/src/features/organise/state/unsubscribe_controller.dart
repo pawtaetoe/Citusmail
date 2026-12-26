@@ -119,13 +119,22 @@ final class UnsubscribeController {
       UnsubscribeKind.email => 'Unsubscribe email to $name is on its way',
       UnsubscribeKind.oneClick => 'Unsubscribed from $name',
     };
+    _archiveOrNotify(r, done, archiveList: archiveList);
+    return null;
+  }
+
+  /// Says [done]; with [archiveList], also archives the list's earlier mail.
+  void _archiveOrNotify(
+    ReaderReady r,
+    String done, {
+    required bool archiveList,
+  }) {
     final earlier = archiveList ? sameList(r) : const <StoredMessage>[];
     if (earlier.isNotEmpty) {
       _actions.archive(earlier, done: '$done. Archived ${earlier.length}.');
     } else {
       _notify(done);
     }
-    return null;
   }
 
   /// Offline: the one-click request waits for a connection; the list's
@@ -153,12 +162,7 @@ final class UnsubscribeController {
     final done =
         'You\'re offline: you\'ll be unsubscribed from $name once '
         'you\'re back online';
-    final earlier = archiveList ? sameList(r) : const <StoredMessage>[];
-    if (earlier.isNotEmpty) {
-      _actions.archive(earlier, done: '$done. Archived ${earlier.length}.');
-    } else {
-      _notify(done);
-    }
+    _archiveOrNotify(r, done, archiveList: archiveList);
     return null;
   }
 

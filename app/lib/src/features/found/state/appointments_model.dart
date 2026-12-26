@@ -13,6 +13,7 @@ import '../../../services/store_reader.dart';
 import '../../inbox/state/corrections.dart';
 import '../../inbox/state/message_reads.dart';
 import 'found_model.dart';
+import 'found_reads.dart';
 
 /// What [findAppointments] found: every appointment the rules found
 /// ([hidden] and [learned] ones too, by key), and the emails worth
@@ -226,7 +227,8 @@ final class AppointmentsModel
   }
 }
 
-typedef _Read = ({
+/// What the Appointments and Events pages read of a message.
+typedef BookingRead = ({
   String text,
   List<AppointmentInfo> appointments,
   List<ReservationInfo> reservations,
@@ -235,48 +237,30 @@ typedef _Read = ({
 });
 
 /// What the Appointments page has read of each message.
-final _reads = MessageReads<_Read>(_read, size: (r) => r.text.length);
-
-/// Each message's text (the downloaded body, capped, else its preview),
-/// the schema.org data in its raw HTML part (read before the HTML is made
-/// safe to show, which drops the scripts holding JSON-LD), its calendar
-/// file and its links. Nothing in it is run.
-List<_Read> _read(List<(Uint8List?, String?)> messages) => [
-  for (final (raw, snippet) in messages)
-    if (raw != null)
-      () {
-        try {
-          final view = MessageView.parse(raw);
-          final text = view.body.plainText;
-          final html = view.message.htmlBody?.decodeText().text;
-          final things = html == null
-              ? const <SchemaThing>[]
-              : StructuredData.extract(html);
-          return (
-            text: text.length > 20000 ? text.substring(0, 20000) : text,
-            appointments: AppointmentInfo.allIn(things),
-            reservations: ReservationInfo.allIn(things),
-            invite: switch (view.invite) {
-              final i? => appointmentInvite(i),
-              null => null,
-            },
-            links: linksIn(view.body),
-          );
-        } on Object {
-          return _preview(snippet);
-        }
-      }()
-    else
-      _preview(snippet),
-];
-
-_Read _preview(String? snippet) => (
-  text: snippet ?? '',
-  appointments: const <AppointmentInfo>[],
-  reservations: const <ReservationInfo>[],
-  invite: null,
-  links: const <MailLink>[],
+final _reads = MessageReads<BookingRead>(
+  readBookingMail,
+  size: (r) => r.text.length,
 );
+
+/// Each message's text, schema.org data (see [readFoundMessage]), calendar
+/// file and links.
+List<BookingRead> readBookingMail(List<(Uint8List?, String?)> messages) => [
+  for (final (raw, snippet) in messages)
+    readFoundMessage(
+      raw,
+      snippet,
+      (text, things, view) => (
+        text: text,
+        appointments: AppointmentInfo.allIn(things),
+        reservations: ReservationInfo.allIn(things),
+        invite: switch (view?.invite) {
+          final i? => appointmentInvite(i),
+          null => null,
+        },
+        links: view == null ? const <MailLink>[] : linksIn(view.body),
+      ),
+    ),
+];
 
 /// [invite] as the appointments finder reads it (the events finder too).
 AppointmentInvite appointmentInvite(CalendarInvite invite) {

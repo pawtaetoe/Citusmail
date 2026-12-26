@@ -219,6 +219,40 @@ void main() {
     expect(notices.last, 'Unsubscribed from Shop Weekly');
   });
 
+  test('offline, the list is archived while the request waits', () async {
+    final message = app.seedFixture(
+      'newsletters/one-click-unsubscribe.eml',
+      subject: '50% off everything this week',
+      uid: 70,
+    );
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    final notices = <String>[];
+    controller.onNotice = (text, {undo}) => notices.add(text);
+    controller.syncStatusController.debugEvent(
+      AccountSyncFailed(
+        accountId(),
+        const SyncFailure(SyncFailureKind.network, 'offline'),
+      ),
+    );
+    final ready = await controller.readerFor(message);
+
+    server.down = true;
+    expect(
+      await controller.unsubscribe(
+        ready,
+        ready.unsubscribe.methods.whereType<OneClickMethod>().first,
+        archiveList: true,
+      ),
+      isNull,
+    );
+    expect(
+      notices.last,
+      'You\'re offline: you\'ll be unsubscribed from Shop Weekly once '
+      'you\'re back online. Archived 1.',
+    );
+  });
+
   testWidgets('when one-click fails, an unsubscribe email is offered', (
     tester,
   ) async {

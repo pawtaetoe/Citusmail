@@ -2,17 +2,14 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import 'package:flutter/foundation.dart';
-import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
-import 'package:mail_view/mail_view.dart';
 
 import '../../../services/store_reader.dart';
 import '../../inbox/state/corrections.dart';
 import '../../inbox/state/message_reads.dart';
-import 'appointments_model.dart' show appointmentInvite, linksIn;
+import 'appointments_model.dart' show BookingRead, readBookingMail;
 import 'found_model.dart';
 
 /// What [findEvents] found: every event the rules found ([hidden] and
@@ -184,53 +181,8 @@ final class EventsModel extends FoundModel<Event, EventsFound> {
   }
 }
 
-typedef _Read = ({
-  String text,
-  List<AppointmentInfo> appointments,
-  List<ReservationInfo> reservations,
-  AppointmentInvite? invite,
-  List<MailLink> links,
-});
-
 /// What the Events page has read of each message.
-final _reads = MessageReads<_Read>(_read, size: (r) => r.text.length);
-
-/// Each message's text (the downloaded body, capped, else its preview),
-/// the schema.org data in its raw HTML part, its calendar file and its
-/// links. Nothing in it is run.
-List<_Read> _read(List<(Uint8List?, String?)> messages) => [
-  for (final (raw, snippet) in messages)
-    if (raw != null)
-      () {
-        try {
-          final view = MessageView.parse(raw);
-          final text = view.body.plainText;
-          final html = view.message.htmlBody?.decodeText().text;
-          final things = html == null
-              ? const <SchemaThing>[]
-              : StructuredData.extract(html);
-          return (
-            text: text.length > 20000 ? text.substring(0, 20000) : text,
-            appointments: AppointmentInfo.allIn(things),
-            reservations: ReservationInfo.allIn(things),
-            invite: switch (view.invite) {
-              final i? => appointmentInvite(i),
-              null => null,
-            },
-            links: linksIn(view.body),
-          );
-        } on Object {
-          return _preview(snippet);
-        }
-      }()
-    else
-      _preview(snippet),
-];
-
-_Read _preview(String? snippet) => (
-  text: snippet ?? '',
-  appointments: const <AppointmentInfo>[],
-  reservations: const <ReservationInfo>[],
-  invite: null,
-  links: const <MailLink>[],
+final _reads = MessageReads<BookingRead>(
+  readBookingMail,
+  size: (r) => r.text.length,
 );

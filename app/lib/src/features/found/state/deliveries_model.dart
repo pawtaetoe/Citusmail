@@ -7,12 +7,12 @@ import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
-import 'package:mail_view/mail_view.dart';
 
 import '../../../services/store_reader.dart';
 import '../../inbox/state/corrections.dart';
 import '../../inbox/state/message_reads.dart';
 import 'found_model.dart';
+import 'found_reads.dart';
 
 /// What [findDeliveries] found: every delivery the rules found ([hidden]
 /// and [learned] ones too, by key), those the user [marked] delivered,
@@ -358,38 +358,16 @@ typedef _Read = ({
 /// What the Deliveries page has read of each message.
 final _reads = MessageReads<_Read>(_read, size: (r) => r.text.length);
 
-/// Each message's text (the downloaded body, capped, else its preview)
-/// and the schema.org data in its raw HTML part, read before the HTML is
-/// made safe to show (that drops the scripts holding JSON-LD). Nothing in
-/// it is run.
+/// Each message's text and schema.org data (see [readFoundMessage]).
 List<_Read> _read(List<(Uint8List?, String?)> messages) => [
   for (final (raw, snippet) in messages)
-    if (raw != null)
-      () {
-        try {
-          final view = MessageView.parse(raw);
-          final text = view.body.plainText;
-          final html = view.message.htmlBody?.decodeText().text;
-          final things = html == null
-              ? const <SchemaThing>[]
-              : StructuredData.extract(html);
-          return (
-            text: text.length > 20000 ? text.substring(0, 20000) : text,
-            parcels: ParcelDeliveryInfo.allIn(things),
-            orders: OrderInfo.allIn(things),
-          );
-        } on Object {
-          return (
-            text: snippet ?? '',
-            parcels: const <ParcelDeliveryInfo>[],
-            orders: const <OrderInfo>[],
-          );
-        }
-      }()
-    else
-      (
-        text: snippet ?? '',
-        parcels: const <ParcelDeliveryInfo>[],
-        orders: const <OrderInfo>[],
+    readFoundMessage(
+      raw,
+      snippet,
+      (text, things, _) => (
+        text: text,
+        parcels: ParcelDeliveryInfo.allIn(things),
+        orders: OrderInfo.allIn(things),
       ),
+    ),
 ];

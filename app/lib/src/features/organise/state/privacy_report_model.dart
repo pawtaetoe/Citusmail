@@ -10,6 +10,7 @@ import 'package:mail_view/mail_view.dart';
 import '../../../core/state/page_model.dart';
 import '../../../services/app_services.dart';
 import '../../../services/store_reader.dart';
+import '../../../services/trust_context.dart';
 
 /// The periods the report covers.
 enum PrivacyPeriod {
@@ -43,8 +44,6 @@ final class PrivacyReportModel extends PageModel<PrivacyReports> {
 
   final AppServices _services;
   final DateTime Function() _now;
-
-  MailStore get _store => _services.store;
 
   /// Messages read for the report at most (the newest).
   static const maxMessages = 3000;
@@ -87,12 +86,6 @@ final class PrivacyReportModel extends PageModel<PrivacyReports> {
     // trusted verification server and the user's domains, and whether
     // the sender's images are always loaded) is looked up with the
     // message's body where the bodies are read: off the UI isolate.
-    final ownDomains = {
-      for (final account in _store.accounts.all())
-        ?Domains.registrable(
-          account.email.substring(account.email.lastIndexOf('@') + 1),
-        ),
-    };
     final messages = found.downloaded;
     final emails = <PrivacyEmail>[];
     progress = (done: 0, total: messages.length);
@@ -100,7 +93,7 @@ final class PrivacyReportModel extends PageModel<PrivacyReports> {
     for (var start = 0; start < messages.length; start += _batch) {
       final batch = messages.skip(start).take(_batch).toList();
       final results = await _services.reads.run(
-        _batchTask([for (final m in batch) m.id], ownDomains),
+        _batchTask([for (final m in batch) m.id]),
       );
       // Gone: what was counted is dropped.
       if (isDisposed) return _none;
@@ -169,51 +162,34 @@ _countTask(Map<PrivacyPeriod, DateTime> since) => (store) {
 /// couldn't be read), as a [StoreTask]: their bodies and what the reader
 /// would know besides are read from the store it runs with, then counted
 /// off the store's isolate.
-StoreTask<List<MessagePrivacy?>> _batchTask(
-  List<MessageId> ids,
-  Set<String> ownDomains,
-) => (store) async {
-  final contexts = <AccountId, TrustContext>{};
-  TrustContext context(AccountId accountId) =>
-      contexts.putIfAbsent(accountId, () {
-        final inbox = store.mailboxes.inbox(accountId);
-        final account = store.accounts.byId(accountId);
-        return TrustContext(
-          trustedAuthServId: inbox == null
-              ? null
-              : AuthServIds.learn(
-                  store.messages.firstHeaderValues(
-                    inbox.id,
-                    'authentication-results',
-                  ),
-                  serverHosts: {?account?.imap.host},
-                ),
-          ownDomains: ownDomains,
-        );
-      });
-  final allowed = <String, bool>{};
-  bool imagesAllowed(String? address) => address == null
-      ? false
-      : allowed.putIfAbsent(
-          address.toLowerCase(),
-          () => store.imageSenders.isAllowed(address),
-        );
-  final inputs = <_Input>[];
-  final kept = <int>[];
-  for (final (i, id) in ids.indexed) {
-    final m = store.messages.byId(id);
-    final raw = m == null ? null : store.messages.body(id);
-    if (m == null || raw == null) continue; // removed meanwhile
-    kept.add(i);
-    inputs.add((raw, context(m.accountId), imagesAllowed(m.from?.address)));
-  }
-  final counted = await compute(_count, inputs);
-  final results = List<MessagePrivacy?>.filled(ids.length, null);
-  for (final (j, i) in kept.indexed) {
-    results[i] = counted[j];
-  }
-  return results;
-};
+StoreTask<List<MessagePrivacy?>> _batchTask(List<MessageId> ids) =>
+    (store) async {
+      final contexts = <AccountId, TrustContext>{};
+      TrustContext context(AccountId accountId) =>
+          contexts.putIfAbsent(accountId, () => trustContext(store, accountId));
+      final allowed = <String, bool>{};
+      bool imagesAllowed(String? address) => address == null
+          ? false
+          : allowed.putIfAbsent(
+              address.toLowerCase(),
+              () => store.imageSenders.isAllowed(address),
+            );
+      final inputs = <_Input>[];
+      final kept = <int>[];
+      for (final (i, id) in ids.indexed) {
+        final m = store.messages.byId(id);
+        final raw = m == null ? null : store.messages.body(id);
+        if (m == null || raw == null) continue; // removed meanwhile
+        kept.add(i);
+        inputs.add((raw, context(m.accountId), imagesAllowed(m.from?.address)));
+      }
+      final counted = await compute(_count, inputs);
+      final results = List<MessagePrivacy?>.filled(ids.length, null);
+      for (final (j, i) in kept.indexed) {
+        results[i] = counted[j];
+      }
+      return results;
+    };
 
 typedef _Input = (Uint8List raw, TrustContext context, bool imagesAllowed);
 
