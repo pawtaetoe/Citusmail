@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../chunks.dart';
 import '../database/mail_database.dart';
 import '../model/outbox.dart';
 
@@ -69,8 +70,8 @@ final class OutboxRepository {
         .millisecondsSinceEpoch;
     for (final id in ids) {
       final rows = _db.select(
-        "SELECT 1 FROM outbox WHERE id = ? AND state = 'pending' AND attempts = 0 AND not_before > ?",
-        [id, limit],
+        'SELECT 1 FROM outbox WHERE id = ? AND state = ? AND attempts = 0 AND not_before > ?',
+        [id, OutboxState.pending.name, limit],
       );
       if (rows.isEmpty) return false;
     }
@@ -91,12 +92,11 @@ final class OutboxRepository {
     }
     final at = notBefore?.toUtc().millisecondsSinceEpoch ?? 0;
     _db.transaction(() {
-      for (var i = 0; i < list.length; i += 500) {
-        final chunk = list.sublist(i, (i + 500).clamp(0, list.length));
+      for (final chunk in chunks(list, maxBoundValues)) {
         _db.execute(
-          "UPDATE outbox SET not_before = ? WHERE state = 'pending' "
+          'UPDATE outbox SET not_before = ? WHERE state = ? '
           'AND id IN (${List.filled(chunk.length, '?').join(', ')})',
-          [at, ...chunk],
+          [at, OutboxState.pending.name, ...chunk],
         );
       }
     });
@@ -104,7 +104,10 @@ final class OutboxRepository {
 
   /// Removes an entry that has given up (the user chose to discard it).
   bool discardFailed(int id) {
-    _db.execute("DELETE FROM outbox WHERE id = ? AND state = 'failed'", [id]);
+    _db.execute('DELETE FROM outbox WHERE id = ? AND state = ?', [
+      id,
+      OutboxState.failed.name,
+    ]);
     return _db.updatedRows > 0;
   }
 
@@ -175,8 +178,8 @@ final class OutboxRepository {
   List<OutboxEntry> due(AccountId accountId, {DateTime? now}) {
     final at = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
     final rows = _db.select(
-      "SELECT $_columns FROM outbox WHERE account_id = ? AND state = 'pending' AND not_before <= ? ORDER BY id",
-      [accountId.value, at],
+      'SELECT $_columns FROM outbox WHERE account_id = ? AND state = ? AND not_before <= ? ORDER BY id',
+      [accountId.value, OutboxState.pending.name, at],
     );
     final result = <OutboxEntry>[];
     for (final row in rows) {
@@ -194,9 +197,10 @@ final class OutboxRepository {
   /// retry time, oldest first.
   List<OutboxEntry> putOff(AccountId accountId, {DateTime? now}) => _db
       .select(
-        "SELECT $_columns FROM outbox WHERE account_id = ? AND state = 'pending' AND attempts > 0 AND not_before > ? ORDER BY id",
+        'SELECT $_columns FROM outbox WHERE account_id = ? AND state = ? AND attempts > 0 AND not_before > ? ORDER BY id',
         [
           accountId.value,
+          OutboxState.pending.name,
           (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch,
         ],
       )
@@ -249,10 +253,11 @@ final class OutboxRepository {
   /// lost: it ran out and another engine claimed the send, or it is gone.
   bool renewClaim(int id, {required DateTime held, required DateTime until}) {
     _db.execute(
-      "UPDATE outbox SET not_before = ? WHERE id = ? AND state = 'pending' AND not_before = ?",
+      'UPDATE outbox SET not_before = ? WHERE id = ? AND state = ? AND not_before = ?',
       [
         until.toUtc().millisecondsSinceEpoch,
         id,
+        OutboxState.pending.name,
         held.toUtc().millisecondsSinceEpoch,
       ],
     );
@@ -263,11 +268,12 @@ final class OutboxRepository {
   /// [before], not tried. False if the claim was lost.
   bool releaseClaim(OutboxEntry before, {required DateTime held}) {
     _db.execute(
-      "UPDATE outbox SET attempts = ?, not_before = ? WHERE id = ? AND state = 'pending' AND not_before = ?",
+      'UPDATE outbox SET attempts = ?, not_before = ? WHERE id = ? AND state = ? AND not_before = ?',
       [
         before.attempts,
         before.notBefore.millisecondsSinceEpoch,
         before.id,
+        OutboxState.pending.name,
         held.toUtc().millisecondsSinceEpoch,
       ],
     );
@@ -309,21 +315,21 @@ final class OutboxRepository {
 
   /// A permanent problem: stop retrying and show it to the user.
   void markFailed(int id, String error) => _db.execute(
-    "UPDATE outbox SET state = 'failed', attempts = attempts + 1, last_error = ? WHERE id = ?",
-    [_shorten(error), id],
+    'UPDATE outbox SET state = ?, attempts = attempts + 1, last_error = ? WHERE id = ?',
+    [OutboxState.failed.name, _shorten(error), id],
   );
 
   /// Put a failed entry back in the queue (the user chose "retry").
   void retryFailed(int id) => _db.execute(
-    "UPDATE outbox SET state = 'pending', not_before = 0 WHERE id = ? AND state = 'failed'",
-    [id],
+    'UPDATE outbox SET state = ?, not_before = 0 WHERE id = ? AND state = ?',
+    [OutboxState.pending.name, id, OutboxState.failed.name],
   );
 
   int pendingCount(AccountId accountId) =>
       _db
               .select(
-                "SELECT count(*) FROM outbox WHERE account_id = ? AND state = 'pending'",
-                [accountId.value],
+                'SELECT count(*) FROM outbox WHERE account_id = ? AND state = ?',
+                [accountId.value, OutboxState.pending.name],
               )
               .first
               .columnAt(0)
@@ -336,9 +342,12 @@ final class OutboxRepository {
   int waitingCount({DateTime? now}) =>
       _db
               .select(
-                "SELECT count(*) FROM outbox WHERE state = 'pending' "
+                'SELECT count(*) FROM outbox WHERE state = ? '
                 'AND (not_before <= ? OR attempts > 0)',
-                [(now ?? DateTime.now()).toUtc().millisecondsSinceEpoch],
+                [
+                  OutboxState.pending.name,
+                  (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch,
+                ],
               )
               .first
               .columnAt(0)

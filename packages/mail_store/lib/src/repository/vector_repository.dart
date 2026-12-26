@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:mail_protocol/mail_protocol.dart';
 
+import '../chunks.dart';
 import '../database/mail_database.dart';
 
 /// What an email's vector is made from: the sender's name, the subject,
@@ -113,11 +114,7 @@ final class VectorRepository {
     final list = ids.toList();
     if (list.isEmpty) return const [];
     final out = <VectorText>[];
-    for (var i = 0; i < list.length; i += 500) {
-      final part = list.sublist(
-        i,
-        i + 500 > list.length ? list.length : i + 500,
-      );
+    for (final part in chunks(list, maxBoundValues)) {
       out.addAll([
         for (final r in _db.select(
           'SELECT $_text $_join WHERE m.id IN (${_marks(part.length)})',
@@ -178,11 +175,7 @@ final class VectorRepository {
   }) {
     final list = ids.toSet().toList();
     final out = <MessageId, Int8List>{};
-    for (var i = 0; i < list.length; i += 500) {
-      final part = list.sublist(
-        i,
-        i + 500 > list.length ? list.length : i + 500,
-      );
+    for (final part in chunks(list, maxBoundValues)) {
       for (final r in _db.select(
         'SELECT message_id, vector FROM message_vectors '
         'WHERE model = ? AND message_id IN (${_marks(part.length)})',

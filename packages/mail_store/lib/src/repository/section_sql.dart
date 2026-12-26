@@ -4,6 +4,7 @@
 
 import 'package:mail_protocol/mail_protocol.dart';
 
+import '../chunks.dart';
 import '../database/mail_database.dart';
 
 /// The Smart Inbox section of a message, kept in `messages.section` so
@@ -228,8 +229,7 @@ abstract final class SectionSql {
 
   /// Recomputes the rows [ids], in chunks (SQLite limits bound values).
   static void refreshIds(MailDatabase db, List<MessageId> ids) {
-    for (var i = 0; i < ids.length; i += 500) {
-      final chunk = ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
+    for (final chunk in chunks(ids, maxBoundValues)) {
       refresh(db, 'id IN (${List.filled(chunk.length, '?').join(', ')})', [
         for (final id in chunk) id.value,
       ]);
@@ -242,11 +242,7 @@ abstract final class SectionSql {
     MailboxId mailboxId,
     List<int> uids,
   ) {
-    for (var i = 0; i < uids.length; i += 500) {
-      final chunk = uids.sublist(
-        i,
-        i + 500 > uids.length ? uids.length : i + 500,
-      );
+    for (final chunk in chunks(uids, maxBoundValues)) {
       refresh(
         db,
         'mailbox_id = ? AND uid IN (${List.filled(chunk.length, '?').join(', ')})',

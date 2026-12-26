@@ -9,6 +9,7 @@ library;
 export 'package:mail_protocol/mail_protocol.dart'
     show AccountId, MailboxId, MessageId;
 
+export 'src/chunks.dart' show chunks;
 export 'src/database/database_key.dart';
 export 'src/database/mail_database.dart';
 export 'src/database/schema.dart';

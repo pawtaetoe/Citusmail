@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../chunks.dart';
 import '../database/mail_database.dart';
 import '../model/mailbox.dart';
 import '../model/message.dart';
@@ -274,7 +275,7 @@ final class MessageRepository {
     final list = uids.toList(growable: false);
     if (list.isEmpty) return;
     _db.transaction(() {
-      for (final chunk in _chunks(list, 500)) {
+      for (final chunk in chunks(list, maxBoundValues)) {
         _db.execute(
           'DELETE FROM messages WHERE mailbox_id = ? '
           'AND uid IN (${_placeholders(chunk.length)})',
@@ -1165,7 +1166,7 @@ final class MessageRepository {
     final uses = StoredMailbox.copyUses.map((u) => "'$u'").join(', ');
     return [
       for (final MapEntry(key: accountId, value: headers) in byAccount.entries)
-        for (final chunk in _chunks(headers.toList(), 500))
+        for (final chunk in chunks(headers.toList(), maxBoundValues))
           for (final row in _db.select(
             'SELECT $_columns $_from WHERE b.account_id = ? '
             'AND b.special_use IN ($uses) '
@@ -1174,12 +1175,6 @@ final class MessageRepository {
           ))
             if (_fromRow(row) case final copy when !ids.contains(copy.id)) copy,
     ];
-  }
-
-  static Iterable<List<T>> _chunks<T>(List<T> list, int size) sync* {
-    for (var i = 0; i < list.length; i += size) {
-      yield list.sublist(i, (i + size).clamp(0, list.length));
-    }
   }
 
   /// The mail [receivedSince] lists, without pinned mail (the user keeps
@@ -1324,10 +1319,10 @@ final class MessageRepository {
       List<int> keys, [
       String columns = '*',
     ]) => [
-      for (var i = 0; i < keys.length; i += 500)
+      for (final chunk in chunks(keys, maxBoundValues))
         for (final row in _db.select(
-          'SELECT $columns FROM $table WHERE $key IN (${_placeholders((keys.length - i).clamp(0, 500))})',
-          keys.sublist(i, (i + 500).clamp(0, keys.length)),
+          'SELECT $columns FROM $table WHERE $key IN (${_placeholders(chunk.length)})',
+          chunk,
         ))
           {for (final column in row.keys) column: row[column]},
     ];
@@ -1391,7 +1386,7 @@ final class MessageRepository {
     // Which folders still exist, which UIDs are back already, and which
     // ids are taken.
     List<int> found(String sql, List<Object?> before, List<int> keys) => [
-      for (final chunk in _chunks(keys, 500))
+      for (final chunk in chunks(keys, maxBoundValues))
         for (final r in _db.select('$sql (${_placeholders(chunk.length)})', [
           ...before,
           ...chunk,
@@ -1485,7 +1480,7 @@ final class MessageRepository {
         if (newIds[row['id']] case final id?)
           [id, row['subject'], row['participants'], row['body']],
     ];
-    for (final chunk in _chunks(search, 500)) {
+    for (final chunk in chunks(search, maxBoundValues)) {
       _db.execute(
         'DELETE FROM message_search WHERE rowid IN (${_placeholders(chunk.length)})',
         [for (final row in chunk) row.first],
@@ -1676,8 +1671,7 @@ final class MessageRepository {
   /// Values of header [name] of [ids], by message, in order.
   Map<MessageId, List<String>> _headerValues(List<MessageId> ids, String name) {
     final result = <MessageId, List<String>>{};
-    for (var i = 0; i < ids.length; i += 500) {
-      final chunk = ids.sublist(i, (i + 500).clamp(0, ids.length));
+    for (final chunk in chunks(ids, maxBoundValues)) {
       for (final row in _db.select(
         'SELECT message_id, value FROM message_headers '
         'WHERE name = ? AND message_id IN (${_placeholders(chunk.length)}) '
