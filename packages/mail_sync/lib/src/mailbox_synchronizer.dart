@@ -7,154 +7,18 @@ import 'dart:math';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'keep_mail.dart';
 import 'mail_vectors.dart';
 import 'open_folder.dart';
 import 'summary_mapper.dart';
 import 'sync_lease.dart';
+import 'sync_settings.dart';
 import 'write_steps.dart';
 
-/// Tuning for message sync.
-final class SyncSettings {
-  const SyncSettings({
-    this.initialWindow = 500,
-    this.fetchBatch = 100,
-    this.checkBatch = 1000,
-    this.backfillBatch = 500,
-    this.connections = 3,
-    this.writeBatch = 25,
-  });
+export 'keep_mail.dart';
+export 'sync_settings.dart';
 
-  /// Newest messages downloaded on a folder's first sync. Older ones
-  /// follow on later syncs, [backfillBatch] at a time, back to what
-  /// [KeepMail] says; and on demand with [MailboxSynchronizer.fetchOlder].
-  final int initialWindow;
-
-  /// Messages per FETCH of summaries. Between two, the sync hands its
-  /// connection to the user's work waiting for one ([SyncLease]), so it
-  /// waits for one FETCH at most.
-  final int fetchBatch;
-
-  /// Stored messages whose flags (without change tracking) or presence on
-  /// the server are compared per command, the user's work going first
-  /// between two as between FETCHes.
-  final int checkBatch;
-
-  /// Summaries in the first stored transaction. Later ones are sized by
-  /// time ([WriteSteps]): while the sync writes, a write from the screen
-  /// (marking read, archiving) waits for one short transaction at most,
-  /// on any device.
-  final int writeBatch;
-
-  /// Older messages downloaded per folder per sync, until the folder
-  /// reaches back to [KeepMail]'s date.
-  final int backfillBatch;
-
-  /// Connections per account during a sync: folders are synced side by
-  /// side, the inbox first. Servers allow a handful per account (Gmail
-  /// 15, Outlook about 16, shared by all devices), so the extra ones are
-  /// opened only while the account's `ConnectionBudget` has room (IDLE
-  /// and opening messages count in it too).
-  final int connections;
-}
-
-/// How far back mail is kept on the device (summaries: headers and a
-/// preview; whole messages download when opened). The user's choice, in
-/// the settings under [key].
-enum KeepMail {
-  threeMonths('3m', 91),
-  year('1y', 366),
-  twoYears('2y', 731),
-  everything('all', null);
-
-  const KeepMail(this.storageName, this._days);
-
-  final String storageName;
-  final int? _days;
-
-  static const standard = KeepMail.twoYears;
-
-  /// The user's choice, by [storageName].
-  static const setting = EnumSetting(
-    'sync.keepMail',
-    values,
-    fallback: standard,
-    storedAs: _storageNameOf,
-  );
-
-  static String _storageNameOf(KeepMail keep) => keep.storageName;
-
-  static KeepMail read(MailStore store) => setting.read(store.settings);
-
-  /// The oldest date kept, or null for everything.
-  DateTime? since(DateTime now) =>
-      _days == null ? null : now.subtract(Duration(days: _days));
-}
-
-/// How a folder was synchronised.
-enum SyncMethod {
-  /// First sync, or after the server reset the folder (UIDVALIDITY).
-  full,
-
-  /// QRESYNC (RFC 7162): removals and changes come with SELECT.
-  qresync,
-
-  /// CONDSTORE: changed flags by mod-sequence, removals by UID search.
-  condstore,
-
-  /// Plain IMAP: all flags in the cached range, removals by UID search.
-  plain,
-
-  /// Not opened: the folder's counters on the server (LIST-STATUS) showed
-  /// nothing changed since the last sync.
-  unchanged,
-}
-
-/// What a folder sync changed.
-final class MailboxSyncResult {
-  const MailboxSyncResult({
-    required this.method,
-    this.added = 0,
-    this.updated = 0,
-    this.removed = 0,
-    this.wasReset = false,
-    this.backfilled = 0,
-    this.removedMessageIds = const [],
-  });
-
-  final SyncMethod method;
-
-  /// New messages.
-  final int added;
-
-  /// Older messages downloaded to reach back to [KeepMail]'s date.
-  final int backfilled;
-  final int updated;
-  final int removed;
-
-  /// The server's UIDVALIDITY changed and the cache was rebuilt.
-  final bool wasReset;
-
-  /// Message-IDs of the [removed] messages that had one (up to
-  /// [MailboxSynchronizer.maxNotedRemovals]).
-  final List<String> removedMessageIds;
-
-  bool get hasChanges => added + updated + removed + backfilled > 0 || wasReset;
-
-  MailboxSyncResult _reset() => MailboxSyncResult(
-    method: method,
-    added: added,
-    updated: updated,
-    removed: removed,
-    wasReset: true,
-    backfilled: backfilled,
-    removedMessageIds: removedMessageIds,
-  );
-
-  @override
-  String toString() =>
-      'MailboxSyncResult(${method.name}, +$added ~$updated -$removed'
-      '${backfilled > 0 ? ' <$backfilled' : ''}${wasReset ? ', reset' : ''})';
-}
+part 'mailbox_sync_result.dart';
 
 /// Brings one cached folder in line with the server.
 ///
