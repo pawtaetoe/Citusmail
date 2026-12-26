@@ -170,6 +170,27 @@ void main() {
       expect(document.plainText.trim(), 'first');
     });
 
+    test('shows an answer below a deep thread', () {
+      for (final levels in [75, 240]) {
+        final document = convert(
+          '${'<div><blockquote><div><div>q<br>' * levels}'
+          '${'</div></div></blockquote></div>' * levels}<p>answer</p>',
+        );
+        expect(document.plainText, contains('answer'), reason: '$levels');
+        // The innermost quotes are left out.
+        expect(document.truncated, isTrue);
+      }
+    });
+
+    test('reads past 1000 open elements, not 1001', () {
+      String after(int divs) =>
+          convert('<p>first</p>${'<div>' * divs}${'</div>' * divs}<p>after</p>')
+              .plainText;
+      // With html and body around them.
+      expect(after(998), contains('after'));
+      expect(after(999), isNot(contains('after')));
+    });
+
     test('keeps what comes before an endless name', () {
       final document = convert('<p>first</p><title></${'a' * 20000}');
       expect(document.truncated, isTrue);

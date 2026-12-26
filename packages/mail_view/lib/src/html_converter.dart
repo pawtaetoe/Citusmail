@@ -57,6 +57,9 @@ final class HtmlConverter {
 
   final HtmlConverterLimits limits;
 
+  // Enough to reach an answer below a deep thread.
+  static const _treeLimits = HtmlTreeLimits(maxOpenElements: 1000);
+
   /// [image] by itself, under the rules for images in HTML, or null if it
   /// is not one to show.
   RichDocument? imageDocument(ContentIdImage image) =>
@@ -71,6 +74,7 @@ final class HtmlConverter {
     final tooLong = source.length > limits.maxSourceLength;
     final tree = HtmlTree.parse(
       tooLong ? source.substring(0, limits.maxSourceLength) : source,
+      limits: _treeLimits,
     );
     final converter = _Conversion(limits, resolveContentId)
       ..truncated = tooLong || tree.truncated;
