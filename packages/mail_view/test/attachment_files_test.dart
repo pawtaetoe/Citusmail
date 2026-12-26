@@ -86,6 +86,59 @@ void main() {
     });
   });
 
+  group('files without a name', () {
+    // As scanners and fax gateways send them.
+    const types = [
+      'application/pdf',
+      'application/octet-stream',
+      'audio/wav',
+      'application/pgp-signature',
+    ];
+    const names = ['attachment.pdf', 'attachment', 'attachment.wav'];
+    final message = raw([
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/mixed; boundary="m"',
+      '',
+      '--m',
+      'Content-Type: text/plain',
+      '',
+      'Scanned.',
+      for (final type in types) ...['--m', 'Content-Type: $type', '', 'x'],
+      '--m--',
+      '',
+    ]);
+    final view = MessageView.parse(Uint8List.fromList(message));
+
+    test('are listed alike by the reader and the BODYSTRUCTURE', () {
+      expect(view.attachments.map((a) => a.fileName), names);
+      final structure = part(
+        '',
+        'multipart/mixed',
+        children: [
+          part('1', 'text/plain'),
+          for (final (i, type) in types.indexed) part('${i + 2}', type),
+        ],
+      );
+      expect(FilePart.listFromImap(structure).map((f) => f.name), names);
+    });
+
+    test('are the whole of a message that is only that file', () {
+      final only = MessageView.parse(
+        Uint8List.fromList(raw(['Content-Type: application/pdf', '', 'x'])),
+      );
+      expect(only.attachments.single.fileName, 'attachment.pdf');
+      expect(only.body.plainText.trim(), isEmpty);
+    });
+
+    test('are found by the plain name an older list kept', () {
+      AttachmentView? find(int index, int count) =>
+          FilePart.find(view, 'attachment', (index: index, count: count));
+      expect(find(0, 1)?.fileName, 'attachment');
+      expect(find(0, 3)?.fileName, 'attachment.pdf');
+      expect(find(2, 3)?.fileName, 'attachment.wav');
+    });
+  });
+
   group('from the BODYSTRUCTURE', () {
     // An Outlook-style message: text and HTML with a signature logo, a
     // tiny spacer, a pasted screenshot, and two real attachments.

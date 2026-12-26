@@ -5,6 +5,7 @@
 import 'dart:typed_data';
 
 import '../mime/address.dart';
+import '../mime/attachment_rule.dart';
 import '../mime/content_type.dart';
 import '../mime/encoded_word.dart';
 import '../mime/mail_date.dart';
@@ -283,17 +284,12 @@ final class ImapBodyPart {
 
   bool get isMultipart => contentType.isMultipart;
 
-  String? get filename {
-    final raw = disposition?.filename ?? contentType.parameters['name'];
-    return raw == null ? null : MimeFieldParser.decodeFilename(raw);
-  }
+  String? get filename => senderFilename(contentType, disposition);
 
-  bool get isAttachment {
-    if (isMultipart || embeddedBody != null) return false;
-    final d = disposition;
-    if (d != null) return d.isAttachment;
-    return filename != null;
-  }
+  bool get isAttachment =>
+      !isMultipart &&
+      embeddedBody == null &&
+      isFileLeaf(contentType, disposition, filename);
 
   Iterable<ImapBodyPart> get allParts sync* {
     yield this;

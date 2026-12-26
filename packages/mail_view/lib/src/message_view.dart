@@ -6,11 +6,11 @@ import 'dart:typed_data';
 
 import 'package:mail_protocol/mail_protocol.dart';
 
+import 'attachment_files.dart';
 import 'calendar/calendar_invite.dart';
 import 'document.dart';
 import 'html_converter.dart';
 import 'plain_text_converter.dart';
-import 'safe_file_name.dart';
 import 'text_parts.dart';
 
 /// A downloaded message, ready to show: its body as a safe document and
@@ -175,10 +175,11 @@ final class MessageView {
 /// for saving and [displayName] for showing.
 final class AttachmentView {
   AttachmentView._(this._part, {MimeMessage? forwarded})
-    : fileName = SafeFileName.from(
+    : fileName = FilePart.safeName(
         forwarded == null
             ? _part.filename
             : '${forwarded.subject?.trim().isNotEmpty == true ? forwarded.subject : 'message'}.eml',
+        _part.contentType.mimeType,
       ),
       mimeType = forwarded == null
           ? _part.contentType.mimeType

@@ -114,9 +114,52 @@ final class FilePart {
     this.hasContentId = false,
   });
 
+  // The sender's name made safe, else one from the type.
+  static String safeName(String? original, String mimeType) =>
+      SafeFileName.from(
+        original,
+        fallback: '$_unnamed${_extensions[mimeType] ?? ''}',
+      );
+
+  static const _unnamed = 'attachment';
+
+  static const _extensions = {
+    'application/pdf': '.pdf',
+    'application/zip': '.zip',
+    'application/x-zip-compressed': '.zip',
+    'application/gzip': '.gz',
+    'application/x-7z-compressed': '.7z',
+    'application/x-rar-compressed': '.rar',
+    'application/vnd.rar': '.rar',
+    'application/rtf': '.rtf',
+    'application/msword': '.doc',
+    'application/vnd.ms-excel': '.xls',
+    'application/vnd.ms-powerpoint': '.ppt',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+        '.docx',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+        '.xlsx',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+        '.pptx',
+    'application/vnd.oasis.opendocument.text': '.odt',
+    'application/vnd.oasis.opendocument.spreadsheet': '.ods',
+    'application/vnd.oasis.opendocument.presentation': '.odp',
+    'application/epub+zip': '.epub',
+    'application/json': '.json',
+    'application/xml': '.xml',
+    'audio/mpeg': '.mp3',
+    'audio/mp4': '.m4a',
+    'audio/ogg': '.ogg',
+    'audio/wav': '.wav',
+    'audio/x-wav': '.wav',
+    'video/mp4': '.mp4',
+    'video/quicktime': '.mov',
+    'video/webm': '.webm',
+  };
+
   /// From a BODYSTRUCTURE node.
   factory FilePart.fromImap(ImapBodyPart part) => FilePart(
-    name: SafeFileName.from(part.filename),
+    name: safeName(part.filename, part.contentType.mimeType),
     mimeType: part.contentType.mimeType,
     size: part.encoding?.toLowerCase() == 'base64'
         ? part.size * 3 ~/ 4
@@ -173,10 +216,19 @@ final class FilePart {
     String name,
     FileNumber number,
   ) {
-    List<AttachmentView> named(List<AttachmentView> files) => [
-      for (final a in files)
-        if (a.fileName == name) a,
-    ];
+    List<AttachmentView> named(List<AttachmentView> files) {
+      final exact = [
+        for (final a in files)
+          if (a.fileName == name) a,
+      ];
+      // Older stored lists name unnamed files without an extension.
+      if (name != _unnamed || exact.length >= number.count) return exact;
+      return [
+        for (final a in files)
+          if (a.fileName == safeName(null, a.mimeType)) a,
+      ];
+    }
+
     // Numbered from the BODYSTRUCTURE, or from the downloaded message
     // (without images its text shows): the count tells which.
     final listed = named(view.structureFiles);

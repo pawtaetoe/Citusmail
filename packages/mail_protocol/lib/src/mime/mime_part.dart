@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import '../charset/charsets.dart';
 import '../charset/text_decoder.dart';
+import 'attachment_rule.dart';
 import 'content_type.dart';
 import 'header.dart';
 import 'mime_defect.dart';
@@ -111,11 +112,7 @@ final class MimePart {
   ///
   /// This is the name as the sender wrote it. It is untrusted: never use
   /// it as a path without sanitising it first.
-  String? get filename {
-    final raw = disposition?.filename ?? contentType.parameters['name'];
-    if (raw == null || raw.trim().isEmpty) return null;
-    return MimeFieldParser.decodeFilename(raw.trim());
-  }
+  String? get filename => senderFilename(contentType, disposition);
 
   /// Content-ID without angle brackets, used by `cid:` links in HTML.
   String? get contentId {
@@ -127,12 +124,10 @@ final class MimePart {
 
   /// Whether this part is meant to be saved as a file rather than shown
   /// as the message body.
-  bool get isAttachment {
-    if (isMultipart || embeddedMessage != null) return false;
-    if (disposition?.isAttachment ?? false) return true;
-    if (disposition?.isInline ?? false) return false;
-    return filename != null;
-  }
+  bool get isAttachment =>
+      !isMultipart &&
+      embeddedMessage == null &&
+      isFileLeaf(contentType, disposition, filename);
 
   /// This part and every part below it, depth first, not entering
   /// embedded messages.
