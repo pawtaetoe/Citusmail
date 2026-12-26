@@ -495,14 +495,14 @@ final class AppServices {
   /// "Forgot PIN": removes everything on this device: every account and
   /// its password, the user's own keys and app registrations, the local
   /// mail, the database key and the PIN. Mail on the servers is
-  /// untouched; the user adds their accounts again.
+  /// untouched; the user adds their accounts again. The PIN goes last,
+  /// so a wipe stopped part-way leaves the mail locked or gone.
   Future<void> resetEverything() async {
     final accounts = store.accounts.all();
     await dispose();
     for (final account in accounts) {
       await secrets.delete(account.keychainKey);
     }
-    await secrets.delete(AppLock.pinKey);
     await secrets.delete(KeychainSyncCodes.key);
     await secrets.delete(VirusTotalChecks.keychainKey);
     await secrets.delete(LinkSafety.keychainKey);
@@ -513,6 +513,7 @@ final class AppServices {
     await ai.forgetKeys();
     final path = _databasePath;
     if (path != null) await AppStartup.resetLocalData(path, secrets: secrets);
+    await secrets.delete(AppLock.pinKey);
   }
 }
 

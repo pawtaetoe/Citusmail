@@ -218,6 +218,49 @@ void main() {
     expect(lock.locked.value, isTrue, reason: 'locked before leaving');
   });
 
+  test('setting the date back locks', () async {
+    await lock.setPin('482910');
+    await lock.start();
+    await lock.unlock('482910');
+
+    lock.lifecycleChanged(AppLifecycleState.paused);
+    now = now.subtract(const Duration(seconds: 1));
+    lock.lifecycleChanged(AppLifecycleState.resumed);
+    expect(lock.locked.value, isTrue);
+  });
+
+  test('the time away follows the uptime, not the date', () async {
+    uptime = 1000;
+    await lock.setPin('482910');
+    await lock.start();
+    await lock.unlock('482910');
+
+    lock.lifecycleChanged(AppLifecycleState.paused);
+    await pumpEventQueue();
+    uptime = uptime! + 59 * 1000;
+    lock.lifecycleChanged(AppLifecycleState.resumed);
+    expect(lock.covered.value, isTrue, reason: 'until the uptime answers');
+    await pumpEventQueue();
+    expect(lock.covered.value, isFalse);
+    expect(lock.locked.value, isFalse, reason: 'back within a minute');
+
+    // Hours later, with the date set back to just after leaving.
+    lock.lifecycleChanged(AppLifecycleState.paused);
+    await pumpEventQueue();
+    uptime = uptime! + 3 * 60 * 60 * 1000;
+    now = now.add(const Duration(seconds: 10));
+    lock.lifecycleChanged(AppLifecycleState.resumed);
+    // Gone again before the answer: still covered, still judged later.
+    lock.lifecycleChanged(AppLifecycleState.inactive);
+    await pumpEventQueue();
+    expect(lock.covered.value, isTrue);
+    lock.lifecycleChanged(AppLifecycleState.resumed);
+    expect(lock.covered.value, isTrue);
+    await pumpEventQueue();
+    expect(lock.locked.value, isTrue);
+    expect(lock.covered.value, isFalse);
+  });
+
   test('on desktops, another window taking the focus covers nothing', () async {
     lock.lifecycleChanged(AppLifecycleState.inactive);
     expect(lock.covered.value, isFalse, reason: 'the lock is off');
@@ -305,6 +348,23 @@ void main() {
     for (final provider in OAuthProvider.all) {
       expect(await clients.read(provider.id), isNull, reason: provider.id);
     }
+  });
+
+  test('"Forgot PIN" stopped part-way never leaves mail unlocked', () async {
+    final services = app.services;
+    final secrets = services.secrets as MemorySecrets;
+    await services.lock.setPin('482910');
+    final database = File(app.path);
+    final removed = <String>[];
+    secrets.onDelete = (key) {
+      removed.add(key);
+      // Stopping here: the mail is gone, or the PIN still guards it.
+      if (database.existsSync()) {
+        expect(removed, isNot(contains(AppLock.pinKey)));
+      }
+    };
+    await services.resetEverything();
+    expect(removed, contains(AppLock.pinKey));
   });
 
   test('PIN hashing for real uses the full strength', () {

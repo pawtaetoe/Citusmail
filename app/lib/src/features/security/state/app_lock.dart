@@ -118,6 +118,9 @@ final class MustWait extends UnlockResult {
 /// shorten it. After a restart the uptime starts over, and so does the
 /// wait: a restart never makes it shorter. Where no uptime is available
 /// (desktops), the wall clock is used.
+///
+/// The time away is measured on both: the app locks when either says it
+/// was long enough, or when the date was set back to before it was left.
 final class AppLock with WidgetsBindingObserver {
   AppLock(
     this._store,
@@ -189,7 +192,13 @@ final class AppLock with WidgetsBindingObserver {
   /// switched): its content is covered so the app switcher shows nothing.
   final covered = ValueNotifier<bool>(false);
 
+  /// When the app was left, by the wall clock and by the uptime.
   DateTime? _leftAt;
+  Future<int?>? _leftElapsed;
+
+  /// Whether there is an uptime clock, as found by [start].
+  bool _hasUptime = false;
+  AppLifecycleState? _state;
   bool _observing = false;
 
   /// The Android side (see MainActivity.kt).
@@ -242,6 +251,7 @@ final class AppLock with WidgetsBindingObserver {
     }
     locked.value = enabled;
     isOn.value = enabled;
+    _hasUptime = await _elapsed() != null;
     await _applyPrivacy();
     if (!_observing) {
       WidgetsBinding.instance.addObserver(this);
@@ -262,28 +272,66 @@ final class AppLock with WidgetsBindingObserver {
 
   /// Reacts to the app leaving or coming back (public for tests).
   void lifecycleChanged(AppLifecycleState state) {
+    _state = state;
     if (!enabled) {
       covered.value = false;
       return;
     }
     switch (state) {
       case AppLifecycleState.resumed:
-        final left = _leftAt;
-        _leftAt = null;
-        if (left != null && !_now().isBefore(left.add(timeout.duration))) {
-          locked.value = true;
-        }
-        covered.value = false;
+        _returned();
       case AppLifecycleState.inactive:
         // On desktops this only means another window has the focus.
         if (!_desktop) covered.value = true;
       case AppLifecycleState.hidden || AppLifecycleState.paused:
-        _leftAt ??= _now();
+        if (_leftAt == null) {
+          _leftAt = _now();
+          _leftElapsed = _hasUptime ? _elapsed() : null;
+        }
         covered.value = true;
         if (timeout == LockTimeout.immediately) locked.value = true;
       case AppLifecycleState.detached:
         break;
     }
+  }
+
+  /// Locks if the app was away too long, and uncovers it once that is
+  /// known: at once by the date, else when the uptime answers.
+  void _returned() {
+    final left = _leftAt;
+    if (left != null) {
+      final now = _now();
+      if (now.isBefore(left) || !now.isBefore(left.add(timeout.duration))) {
+        locked.value = true;
+      }
+      final leftElapsed = _leftElapsed;
+      if (leftElapsed != null && !locked.value) {
+        unawaited(_judgeByUptime(leftElapsed));
+        return;
+      }
+    }
+    _uncover();
+  }
+
+  Future<void> _judgeByUptime(Future<int?> leftElapsed) async {
+    final then = await leftElapsed;
+    final now = await _elapsed();
+    // Left again, or already judged: the next return decides.
+    if (_state != AppLifecycleState.resumed || leftElapsed != _leftElapsed) {
+      return;
+    }
+    if (then == null ||
+        now == null ||
+        now - then >= timeout.duration.inMilliseconds) {
+      locked.value = true;
+    }
+    _uncover();
+  }
+
+  void _uncover() {
+    _leftAt = null;
+    _leftElapsed = null;
+    covered.value = false;
   }
 
   /// Locks now (the "Lock" button).

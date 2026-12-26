@@ -36,7 +36,10 @@ final class _OfflineConnector implements MailConnector {
 
 MailConnector _offline(CredentialProvider _) => const _OfflineConnector();
 
-final class _MemorySecrets implements SecretStore {
+final class MemorySecrets implements SecretStore {
+  // Runs after each removal; a test throws here to stop a wipe.
+  void Function(String key)? onDelete;
+
   final _values = <String, String>{};
 
   @override
@@ -46,7 +49,10 @@ final class _MemorySecrets implements SecretStore {
   Future<void> write(String key, String value) async => _values[key] = value;
 
   @override
-  Future<void> delete(String key) async => _values.remove(key);
+  Future<void> delete(String key) async {
+    _values.remove(key);
+    onDelete?.call(key);
+  }
 }
 
 MailAddress _address(String a, [String? name]) => MailAddress(
@@ -228,7 +234,7 @@ final class TestApp {
       store,
       AppServices(
         store,
-        _MemorySecrets(),
+        MemorySecrets(),
         worker,
         web: web ?? offlineWeb,
         databasePath: path,
@@ -310,7 +316,8 @@ final class TestApp {
   }
 
   Future<void> dispose() async {
-    await services.dispose();
+    // Closed by the app itself: its future belongs to a finished test zone.
+    if (!services.closed) await services.dispose();
     directory.deleteSync(recursive: true);
   }
 }

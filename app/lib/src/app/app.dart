@@ -98,6 +98,9 @@ class _StartupGate extends StatefulWidget {
 class _StartupGateState extends State<_StartupGate> {
   late Future<StartupResult> _result = _start();
 
+  /// "Forgot PIN" runs so far: after one, nothing of the last result stays.
+  int _resets = 0;
+
   /// Starts up, reporting an unexpected failure to the console (and the
   /// screen) instead of losing it. The lock is handed to the gate before
   /// the mail screen is ever built, so mail never shows unlocked.
@@ -109,14 +112,24 @@ class _StartupGateState extends State<_StartupGate> {
           widget.lockHost.attach(
             services.lock,
             reset: () async {
-              // The mail screen goes first (nothing may read the store
-              // while it is wiped), then everything is removed, then a
-              // fresh start.
+              // Open pages and the mail screen go first (nothing may read
+              // the store while it is wiped), then everything is removed,
+              // then a fresh start.
               final restarted = Completer<StartupResult>();
+              _closePages();
               setState(() {
+                _resets++;
                 _result = restarted.future;
               });
-              await services.resetEverything();
+              await WidgetsBinding.instance.endOfFrame;
+              try {
+                await services.resetEverything();
+              } on Object catch (error, stack) {
+                _report(error, stack, 'while resetting');
+                widget.lockHost.clear();
+                restarted.completeError(error, stack);
+                return;
+              }
               restarted.complete(_start());
             },
           );
@@ -127,16 +140,35 @@ class _StartupGateState extends State<_StartupGate> {
       })
       .catchError((Object error, StackTrace stack) {
         widget.lockHost.clear();
-        FlutterError.reportError(
-          FlutterErrorDetails(
-            exception: error,
-            stack: stack,
-            library: 'citusmail',
-            context: ErrorDescription('while starting up'),
-          ),
-        );
+        _report(error, stack, 'while starting up');
         Error.throwWithStackTrace(error, stack);
       });
+
+  void _report(Object error, StackTrace stack, String during) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'citusmail',
+        context: ErrorDescription(during),
+      ),
+    );
+  }
+
+  /// Removes every page and dialog above this one, without animation: none
+  /// may show again once the lock is gone.
+  void _closePages() {
+    final navigator = Navigator.of(context);
+    late Route<dynamic> top;
+    bool isTop(Route<dynamic> route) {
+      top = route;
+      return true;
+    }
+
+    for (navigator.popUntil(isTop); !top.isFirst; navigator.popUntil(isTop)) {
+      navigator.removeRoute(top);
+    }
+  }
 
   void _retry() {
     final next = _start();
@@ -159,14 +191,7 @@ class _StartupGateState extends State<_StartupGate> {
     try {
       await widget.resetLocalData(databasePath);
     } on Object catch (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'citusmail',
-          context: ErrorDescription('while deleting the local data'),
-        ),
-      );
+      _report(error, stack, 'while deleting the local data');
       if (mounted) {
         setState(() {
           _resetting = false;
@@ -185,6 +210,7 @@ class _StartupGateState extends State<_StartupGate> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<StartupResult>(
+    key: ValueKey(_resets),
     future: _result,
     builder: (context, snapshot) => switch (snapshot.data) {
       null when snapshot.hasError => _Problem(

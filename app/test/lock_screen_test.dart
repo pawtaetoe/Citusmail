@@ -165,6 +165,35 @@ void main() {
     expect(find.text('Secret mail'), findsOneWidget);
   });
 
+  testWidgets(
+    'a failed reset shows the problem, not the pages under the lock',
+    (tester) async {
+      await tester.runAsync(() => app.services.lock.setPin('482910'));
+      await tester.runAsync(app.services.lock.start);
+      await showApp(tester);
+      await enterPin(tester, '482910');
+      await until(tester, () => lockedTitle().evaluate().isEmpty);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      app.services.lock.lockNow();
+      await tester.pump();
+
+      (app.services.secrets as MemorySecrets).onDelete = (_) =>
+          throw StateError('keychain');
+      await tester.tap(find.text('Forgot PIN?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset'));
+      final problem = find.text('$appName couldn\'t start');
+      await until(tester, () => problem.evaluate().isNotEmpty);
+      expect(tester.takeException(), isStateError);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(find.text('Hello there'), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+      await closeApp(tester);
+    },
+  );
+
   testWidgets('Settings: turn on with a PIN, choose when, turn off with it', (
     tester,
   ) async {
