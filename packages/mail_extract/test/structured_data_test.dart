@@ -279,6 +279,49 @@ void main() {
       expect(order.orderNumber, 'A-1');
     }, timeout: const Timeout(Duration(minutes: 2)));
 
+    test('nested properties share text, each trimmed and collapsed', () {
+      const source =
+          '<div itemscope>'
+          '<p itemprop="a"> one <b itemprop="b"> two\n<i itemprop="c"> </i> '
+          '</b> <span itemscope itemprop="d">three</span></p></div>';
+      final item = StructuredData.extract(source).single;
+      expect(item.values('a'), ['one two three']);
+      expect(item.values('b'), ['two']);
+      expect(item.values('c'), isEmpty);
+    });
+
+    test('a long text is cut to 2000 characters', () {
+      List<Object> name(String text) => StructuredData.extract(
+        '<div itemscope><p itemprop="name"> $text </p></div>',
+      ).single.values('name');
+      expect(name('x' * 1999), ['x' * 1999]);
+      expect(name('x' * 2000), ['x' * 2000]);
+      expect(name('x' * 2001), ['x' * 2000]);
+      expect(name('${'x' * 1999} y'), ['${'x' * 1999} ']);
+    });
+
+    // Took hundreds of times longer when each level read the text again.
+    test('a long text inside many properties is read once', () {
+      final text = 'word ' * 100000;
+      Duration time(String opening) {
+        final source = '<div itemscope>${opening * 190}$text';
+        final watch = Stopwatch()..start();
+        expect(StructuredData.extract(source), hasLength(1));
+        return watch.elapsed;
+      }
+
+      // The best of a few runs of each, so other load doesn't count.
+      var plain = time('<div>');
+      var nested = time('<div itemprop="name">');
+      for (var i = 0; i < 4; i++) {
+        final p = time('<div>');
+        final n = time('<div itemprop="name">');
+        if (p < plain) plain = p;
+        if (n < nested) nested = n;
+      }
+      expect(nested, lessThan(plain * 30));
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
     test('scripts in the HTML are never run, only read', () {
       const source = '''
 <div itemscope itemtype="https://schema.org/Order">

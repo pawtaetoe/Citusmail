@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:html/dom.dart' as dom;
 import 'package:mail_view/mail_view.dart';
@@ -330,11 +331,12 @@ abstract final class StructuredData {
 
   static List<SchemaThing> _microdata(String source, _Budget budget) {
     final document = HtmlTree.parse(source).document;
+    final texts = _PropertyTexts(document, budget.limits.maxTextLength);
     final top = <SchemaThing>[];
     void walk(dom.Element e, int depth) {
       if (depth > 200) return;
       if (_isScope(e) && !e.attributes.containsKey('itemprop')) {
-        if (_scope(e, budget, 0) case final t?) top.add(t);
+        if (_scope(e, texts, budget, 0) case final t?) top.add(t);
         return;
       }
       for (final child in e.children) {
@@ -348,7 +350,12 @@ abstract final class StructuredData {
 
   static bool _isScope(dom.Element e) => e.attributes.containsKey('itemscope');
 
-  static SchemaThing? _scope(dom.Element scope, _Budget budget, int depth) {
+  static SchemaThing? _scope(
+    dom.Element scope,
+    _PropertyTexts texts,
+    _Budget budget,
+    int depth,
+  ) {
     if (depth > budget.limits.maxDepth || !budget.take()) return null;
     final types = [
       for (final t in (scope.attributes['itemtype'] ?? '').split(
@@ -373,13 +380,14 @@ abstract final class StructuredData {
         final isProp = child.attributes.containsKey('itemprop');
         if (_isScope(child)) {
           if (isProp) {
-            if (_scope(child, budget, depth + 1) case final t?) add(child, t);
+            final t = _scope(child, texts, budget, depth + 1);
+            if (t != null) add(child, t);
           }
           // Its own properties belong to it, not to this item.
           continue;
         }
         if (isProp) {
-          if (_value(child, budget) case final v?) add(child, v);
+          if (_value(child, texts, budget) case final v?) add(child, v);
         }
         walk(child, level + 1);
       }
@@ -391,20 +399,66 @@ abstract final class StructuredData {
   }
 
   /// A property element's value, as the microdata rules read it.
-  static String? _value(dom.Element e, _Budget budget) {
+  static String? _value(dom.Element e, _PropertyTexts texts, _Budget budget) {
     final a = e.attributes;
     final raw = switch (e.localName) {
       'meta' => a['content'],
       'a' || 'link' || 'area' => a['href'],
       'img' || 'audio' || 'video' || 'source' || 'embed' => a['src'],
       'object' => a['data'],
-      'time' => a['datetime'] ?? e.text,
+      'time' => a['datetime'] ?? texts.of(e),
       'data' || 'meter' => a['value'],
-      _ => a['content'] ?? e.text,
+      _ => a['content'] ?? texts.of(e),
     };
     if (raw == null) return null;
-    final text = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final text = raw.replaceAll(_whitespace, ' ').trim();
     return text.isEmpty ? null : budget.cut(text);
+  }
+}
+
+final _whitespace = RegExp(r'\s+');
+
+/// The text inside each property element, its whitespace collapsed.
+/// Read in one pass: nested properties share the same text.
+final class _PropertyTexts {
+  _PropertyTexts(dom.Node root, this._maxLength) {
+    _read(root);
+    _text = _buffer.toString();
+  }
+
+  final int _maxLength;
+  final _buffer = StringBuffer();
+  final _ranges = Map<dom.Element, (int, int)>.identity();
+  late final String _text;
+  bool _afterSpace = false;
+
+  void _read(dom.Node node) {
+    if (node is dom.Text) {
+      _write(node.data);
+      return;
+    }
+    final start = _buffer.length;
+    node.nodes.forEach(_read);
+    if (node is dom.Element && node.attributes.containsKey('itemprop')) {
+      _ranges[node] = (start, _buffer.length);
+    }
+  }
+
+  void _write(String data) {
+    var text = data.replaceAll(_whitespace, ' ');
+    if (_afterSpace && text.startsWith(' ')) text = text.substring(1);
+    if (text.isEmpty) return;
+    _buffer.write(text);
+    _afterSpace = text.endsWith(' ');
+  }
+
+  /// The start of [e]'s text, enough for a value of the longest length.
+  String? of(dom.Element e) {
+    final range = _ranges[e];
+    if (range == null) return null;
+    final (start, end) = range;
+    // One more for a leading space, one to keep a space at the cut.
+    return _text.substring(start, min(end, start + _maxLength + 2));
   }
 }
 
