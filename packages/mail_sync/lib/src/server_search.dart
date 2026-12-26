@@ -8,6 +8,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'mailbox_synchronizer.dart';
+import 'open_folder.dart';
 
 /// Searches an account's mail on its server, for what search on the
 /// device does not find (mail older than [KeepMail] keeps, or archived
@@ -28,6 +29,9 @@ final class ServerSearch {
 
   /// Most messages a search returns per account, newest first.
   static const maxResults = 50;
+
+  /// Messages described per FETCH.
+  static const _describeBatch = 100;
 
   /// Searches [account] for [text] (read as [SearchQuery] reads it),
   /// narrowed by [filters], over [imap]. Returns the stored messages it
@@ -86,8 +90,7 @@ final class ServerSearch {
         }
       }
       // The date and Message-ID of the rest: a few bytes each.
-      for (var i = 0; i < unknown.length; i += 100) {
-        final part = unknown.sublist(i, (i + 100).clamp(0, unknown.length));
+      for (final part in chunks(unknown, _describeBatch)) {
         final fetched = await imap.uidFetch(
           SequenceSet.of(part),
           FetchItems(internalDate: true, headerFields: const ['Message-ID']),
@@ -123,9 +126,7 @@ final class ServerSearch {
       }
     }
     for (final MapEntry(key: folder, value: uids) in byFolder.entries) {
-      if (imap.selected?.name != folder.encodedName) {
-        await imap.select(folder.encodedName, readOnly: true);
-      }
+      await imap.openFolder(folder.encodedName, readOnly: true);
       await _mailboxSync.fetchUids(imap, folder, uids..sort());
     }
     final ids = <MessageId>{};

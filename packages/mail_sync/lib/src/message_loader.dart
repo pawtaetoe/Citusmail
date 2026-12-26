@@ -10,6 +10,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
 
 import 'mail_vectors.dart';
+import 'open_folder.dart';
 import 'sync_lease.dart';
 
 /// Why a message body could not be downloaded.
@@ -62,20 +63,11 @@ final class MessageLoader {
       return cached;
     }
 
-    final message = _store.messages.byId(messageId);
-    if (message == null) throw const BodyUnavailableException(BodyProblem.gone);
+    final message = _message(messageId);
     if (message.size > maxMessageBytes) {
       throw const BodyUnavailableException(BodyProblem.tooLarge);
     }
-    final mailbox = _store.mailboxes.byId(message.mailboxId);
-    if (mailbox == null) throw const BodyUnavailableException(BodyProblem.gone);
-
-    final selected = imap.selected?.name == mailbox.encodedName
-        ? imap.selected!
-        : await imap.select(mailbox.encodedName, readOnly: true);
-    if (selected.uidValidity != mailbox.syncState.uidValidity) {
-      throw const BodyUnavailableException(BodyProblem.folderChanged);
-    }
+    await _openFolderOf(imap, message);
 
     final fetched = await imap.uidFetch(
       SequenceSet.of([message.uid]),
@@ -123,16 +115,8 @@ final class MessageLoader {
       findCode(messageId, cached);
       return cached;
     }
-    final message = _store.messages.byId(messageId);
-    if (message == null) throw const BodyUnavailableException(BodyProblem.gone);
-    final mailbox = _store.mailboxes.byId(message.mailboxId);
-    if (mailbox == null) throw const BodyUnavailableException(BodyProblem.gone);
-    final selected = imap.selected?.name == mailbox.encodedName
-        ? imap.selected!
-        : await imap.select(mailbox.encodedName, readOnly: true);
-    if (selected.uidValidity != mailbox.syncState.uidValidity) {
-      throw const BodyUnavailableException(BodyProblem.folderChanged);
-    }
+    final message = _message(messageId);
+    await _openFolderOf(imap, message);
     final structure = (await structures(imap, [message.uid]))[message.uid];
     if (structure == null) {
       throw const BodyUnavailableException(BodyProblem.gone);
@@ -140,6 +124,24 @@ final class MessageLoader {
     final raw = await storeText(imap, message, structure);
     if (raw == null) throw const BodyUnavailableException(BodyProblem.gone);
     return raw;
+  }
+
+  StoredMessage _message(MessageId id) =>
+      _store.messages.byId(id) ??
+      (throw const BodyUnavailableException(BodyProblem.gone));
+
+  /// Opens the folder of [message] read-only; throws if gone or reset.
+  Future<void> _openFolderOf(ImapClient imap, StoredMessage message) async {
+    final mailbox = _store.mailboxes.byId(message.mailboxId);
+    if (mailbox == null) throw const BodyUnavailableException(BodyProblem.gone);
+    final selected = await imap.openFolderAt(
+      mailbox.encodedName,
+      mailbox.syncState.uidValidity,
+      readOnly: true,
+    );
+    if (selected == null) {
+      throw const BodyUnavailableException(BodyProblem.folderChanged);
+    }
   }
 
   /// The BODYSTRUCTURE of [uids] in the folder selected on [imap] (a few
@@ -286,14 +288,15 @@ final class FileLookup {
     for (final MapEntry(key: mailboxId, value: byUid) in byFolder.entries) {
       final mailbox = _store.mailboxes.byId(mailboxId);
       if (mailbox == null) continue;
-      final selected = imap.selected?.name == mailbox.encodedName
-          ? imap.selected!
-          : await imap.select(mailbox.encodedName, readOnly: true);
-      if (selected.uidValidity != mailbox.syncState.uidValidity) continue;
-      final uids = byUid.keys.toList();
-      for (var i = 0; i < uids.length; i += _batch) {
+      final selected = await imap.openFolderAt(
+        mailbox.encodedName,
+        mailbox.syncState.uidValidity,
+        readOnly: true,
+      );
+      if (selected == null) continue;
+      for (final part in chunks(byUid.keys.toList(), _batch)) {
         final fetched = await imap.uidFetch(
-          SequenceSet.of(uids.sublist(i, (i + _batch).clamp(0, uids.length))),
+          SequenceSet.of(part),
           FetchItems(bodyStructure: true),
         );
         for (final f in fetched.messages) {

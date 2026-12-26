@@ -244,11 +244,7 @@ final class ArchivedBackfill {
     ];
     final batch = _mailboxSync.settings.fetchBatch;
     final wanted = <int>[];
-    for (var i = 0; i < uids.length; i += batch) {
-      final part = uids.sublist(
-        i,
-        i + batch > uids.length ? uids.length : i + batch,
-      );
+    for (final part in chunks(uids, batch)) {
       final imap = await on.resume(allMail.encodedName, validity);
       final fetched = await imap.uidFetch(
         SequenceSet.of(part),
@@ -318,7 +314,7 @@ final class ArchivedBackfill {
           now.isBefore(checkedAt)) {
         checkedAt = now;
         final there = <int>{};
-        for (final chunk in _chunks(uids)) {
+        for (final chunk in chunks(uids, _chunk)) {
           final imap = await resume();
           there.addAll(
             (await imap.uidSearch(SearchCriteria.uids(SequenceSet.of(chunk))))
@@ -337,7 +333,7 @@ final class ArchivedBackfill {
       // flags, which also shows what is gone.
       checkedAt = now;
       final there = <int>{};
-      for (final chunk in _chunks(uids)) {
+      for (final chunk in chunks(uids, _chunk)) {
         final part = await (await resume()).uidFetch(
           SequenceSet.of(chunk),
           FetchItems.flagsOnly(modSeq: selected.highestModSeq != null),
@@ -366,15 +362,6 @@ final class ArchivedBackfill {
       }
     });
     return (changes.length, removed.length, checkedAt);
-  }
-
-  static Iterable<List<int>> _chunks(List<int> uids) sync* {
-    for (var i = 0; i < uids.length; i += _chunk) {
-      yield uids.sublist(
-        i,
-        i + _chunk > uids.length ? uids.length : i + _chunk,
-      );
-    }
   }
 }
 

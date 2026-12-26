@@ -8,6 +8,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
 
 import 'message_loader.dart';
+import 'open_folder.dart';
 import 'sync_lease.dart';
 
 /// Finds the code in new verification mail, so the list can show it
@@ -73,19 +74,17 @@ final class CodeReader {
     ];
     if (waiting.isEmpty) return 0;
     final byUid = {for (final m in waiting) m.uid: m};
-    final selected = imap.selected?.name == inbox.encodedName
-        ? imap.selected!
-        : await imap.select(inbox.encodedName, readOnly: true);
-    if (selected.uidValidity != inbox.syncState.uidValidity) return 0;
+    final selected = await imap.openFolderAt(
+      inbox.encodedName,
+      inbox.syncState.uidValidity,
+      readOnly: true,
+    );
+    if (selected == null) return 0;
     final on = lease ?? SyncLease.fixed(imap);
     final uids = byUid.keys.toList()..sort();
     var found = 0;
     final seen = <MessageId>{};
-    for (var i = 0; i < uids.length; i += perFetch) {
-      final part = uids.sublist(
-        i,
-        i + perFetch > uids.length ? uids.length : i + perFetch,
-      );
+    for (final part in chunks(uids, perFetch)) {
       final structures = await MessageLoader.readableStructures(
         on,
         inbox.encodedName,

@@ -10,6 +10,7 @@ import 'package:mail_view/mail_view.dart';
 
 import 'mail_vectors.dart';
 import 'message_loader.dart';
+import 'open_folder.dart';
 
 /// "Available offline": how far back the text of mail is downloaded
 /// ahead of time ([TextPrefetch]). The last 90 days unless the user
@@ -183,20 +184,18 @@ final class TextPrefetch {
       if (stop?.call() ?? false) break;
       final mailbox = _store.mailboxes.byId(mailboxId);
       if (mailbox == null) continue;
-      final selected = imap.selected?.name == mailbox.encodedName
-          ? imap.selected!
-          : await imap.select(mailbox.encodedName, readOnly: true);
-      if (selected.uidValidity != mailbox.syncState.uidValidity) {
+      final selected = await imap.openFolderAt(
+        mailbox.encodedName,
+        mailbox.syncState.uidValidity,
+        readOnly: true,
+      );
+      if (selected == null) {
         // The folder was reset: the next sync rebuilds it.
         skipped.addAll(list.map((m) => m.id));
         continue;
       }
-      for (var i = 0; i < list.length; i += structureBatch) {
+      for (final chunk in chunks(list, structureBatch)) {
         if (stop?.call() ?? false) return;
-        final chunk = list.sublist(
-          i,
-          (i + structureBatch).clamp(0, list.length),
-        );
         final Map<int, ImapBodyPart> structures;
         try {
           structures = await MessageLoader.structures(imap, [

@@ -9,6 +9,7 @@ import 'package:mail_store/mail_store.dart';
 
 import 'mailbox_synchronizer.dart';
 import 'message_loader.dart';
+import 'open_folder.dart';
 import 'sync_lease.dart';
 
 /// Reads read receipts (RFC 8098 reports) that arrived in the inbox and
@@ -79,10 +80,12 @@ final class ReceiptCollector {
       }
     }
     if (byUid.isEmpty) return recorded;
-    final selected = imap.selected?.name == inbox.encodedName
-        ? imap.selected!
-        : await imap.select(inbox.encodedName, readOnly: true);
-    if (selected.uidValidity != inbox.syncState.uidValidity) return recorded;
+    final selected = await imap.openFolderAt(
+      inbox.encodedName,
+      inbox.syncState.uidValidity,
+      readOnly: true,
+    );
+    if (selected == null) return recorded;
     final on = lease ?? SyncLease.fixed(imap);
     final uids = byUid.keys.toList()..sort();
     // A report the server gives in a way that can't be read is not tried on
@@ -93,11 +96,7 @@ final class ReceiptCollector {
       _store.receipts.markReportRead(byUid[uid]!.id);
     }
 
-    for (var i = 0; i < uids.length; i += perFetch) {
-      final part = uids.sublist(
-        i,
-        i + perFetch > uids.length ? uids.length : i + perFetch,
-      );
+    for (final part in chunks(uids, perFetch)) {
       if (odd > MailboxSynchronizer.maxUnreadable) break;
       final structures = await MessageLoader.readableStructures(
         on,

@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'open_folder.dart';
 import 'send_claim.dart';
 import 'sync_lease.dart';
 
@@ -650,11 +651,12 @@ final class OutboxReplayer {
   /// action was taken in (same UIDVALIDITY).
   Future<StoredMailbox> _selectFor(ImapClient imap, UidAction action) async {
     final mailbox = _mailbox(action.mailboxId);
-    final selected =
-        imap.selected?.name == mailbox.encodedName && !imap.selected!.readOnly
-        ? imap.selected!
-        : await imap.select(mailbox.encodedName);
-    if (selected.uidValidity != action.uidValidity) {
+    final selected = await imap.openFolderAt(
+      mailbox.encodedName,
+      action.uidValidity,
+      readOnly: false,
+    );
+    if (selected == null) {
       throw const _PermanentFailure(
         'the folder was reset on the server; the action no longer applies',
       );
@@ -671,9 +673,7 @@ final class OutboxReplayer {
     StoredMailbox drafts,
     String messageId,
   ) async {
-    if (imap.selected?.name != drafts.encodedName || imap.selected!.readOnly) {
-      await imap.select(drafts.encodedName);
-    }
+    await imap.openFolder(drafts.encodedName, readOnly: false);
     await _deleteDrafts(imap, SearchCriteria.header('Message-ID', messageId));
   }
 
@@ -685,11 +685,12 @@ final class OutboxReplayer {
     final drafts = copy == null ? null : _store.mailboxes.byId(copy.mailboxId);
     if (copy == null || drafts == null) return;
     try {
-      final selected =
-          imap.selected?.name == drafts.encodedName && !imap.selected!.readOnly
-          ? imap.selected!
-          : await imap.select(drafts.encodedName);
-      if (selected.uidValidity != copy.uidValidity) return;
+      final selected = await imap.openFolderAt(
+        drafts.encodedName,
+        copy.uidValidity,
+        readOnly: false,
+      );
+      if (selected == null) return;
       final uid = SearchCriteria.uids(SequenceSet.of([copy.uid]));
       if (!await _deleteDrafts(imap, uid)) return;
     } on ImapCommandException {
@@ -719,9 +720,7 @@ final class OutboxReplayer {
   ) async {
     final messageId = const MimeParser().parse(data).messageId;
     if (messageId != null) {
-      if (imap.selected?.name != target.encodedName) {
-        await imap.select(target.encodedName, readOnly: true);
-      }
+      await imap.openFolder(target.encodedName, readOnly: true);
       final existing = await imap.uidSearch(
         SearchCriteria.header('Message-ID', messageId),
       );

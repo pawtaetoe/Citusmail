@@ -8,6 +8,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'mail_vectors.dart';
+import 'open_folder.dart';
 import 'summary_mapper.dart';
 import 'sync_lease.dart';
 import 'write_steps.dart';
@@ -470,9 +471,7 @@ final class MailboxSynchronizer {
         ? _store.messages.lowestUid(mailbox.id)
         : memo.low;
     if (lowest == null || lowest <= 1) return 0;
-    if (imap.selected?.name != mailbox.encodedName) {
-      await imap.select(mailbox.encodedName, readOnly: true);
-    }
+    await imap.openFolder(mailbox.encodedName, readOnly: true);
     final older = (await imap.uidSearch(
       SearchCriteria.uids(SequenceSet.range(1, lowest - 1)),
     )).matches;
@@ -921,11 +920,7 @@ final class MailboxSynchronizer {
             ? first.selected!.uidValidity
             : null);
     final size = settings.fetchBatch < 1 ? 1 : settings.fetchBatch;
-    for (var i = 0; i < uids.length; i += size) {
-      final batch = uids.sublist(
-        i,
-        i + size > uids.length ? uids.length : i + size,
-      );
+    for (final batch in chunks(uids, size)) {
       final fetched = await _fetchBatch(lease, mailbox, batch, validity);
       final summaries = [
         for (final m in fetched)

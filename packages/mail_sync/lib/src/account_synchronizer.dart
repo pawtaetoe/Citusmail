@@ -15,6 +15,7 @@ import 'code_reader.dart';
 import 'connector.dart';
 import 'folder_rules.dart';
 import 'mailbox_synchronizer.dart';
+import 'open_folder.dart';
 import 'outbox_replayer.dart';
 import 'receipt_collector.dart';
 import 'screener_archiver.dart';
@@ -372,10 +373,12 @@ final class AccountSynchronizer {
     final mailbox = _store.mailboxes.byId(action.mailboxId);
     if (mailbox == null) return;
     final imap = await _step(lease);
-    final selected = imap.selected?.name == mailbox.encodedName
-        ? imap.selected!
-        : await imap.select(mailbox.encodedName, readOnly: true);
-    if (selected.uidValidity != action.uidValidity) return;
+    final selected = await imap.openFolderAt(
+      mailbox.encodedName,
+      action.uidValidity,
+      readOnly: true,
+    );
+    if (selected == null) return;
     // Newer changes still queued stay as they show here. A queued flag
     // doesn't keep a message away that a refused move took from the list.
     final waiting = pendingUids(
