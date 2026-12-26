@@ -63,7 +63,12 @@ abstract final class LinkCleaner {
   /// [link] without tracking parameters, and the names removed. Links that
   /// aren't http(s), or have none, come back unchanged.
   static ({Uri link, List<String> removed}) clean(Uri link) {
-    if ((link.scheme != 'http' && link.scheme != 'https') || !link.hasQuery) {
+    // Proofpoint v3 writes its end mark and signature after the query.
+    final signed =
+        link.host == 'urldefense.com' && link.path.startsWith('/v3/');
+    if (signed ||
+        (link.scheme != 'http' && link.scheme != 'https') ||
+        !link.hasQuery) {
       return (link: link, removed: const []);
     }
     final removed = <String>[];

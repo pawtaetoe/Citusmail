@@ -56,6 +56,25 @@ void main() {
     ));
   });
 
+  test('a Proofpoint v3 link stays whole: tracking is inside it', () {
+    for (final url in [
+      r'https://urldefense.com/v3/__https://www.example.com/a?id=7&utm_source=news__;!!Org!sig$',
+      r'https://URLDEFENSE.com/v3/__https://www.example.com/a?utm_source=news__;!!Org!sig$',
+    ]) {
+      final link = Uri.parse(url);
+      final r = LinkCleaner.clean(link);
+      expect(r.link, link, reason: url);
+      expect(r.removed, isEmpty, reason: url);
+    }
+  });
+
+  test('only Proofpoint itself is left alone', () {
+    expect(clean('https://urldefense.com.evil.example/v3/__a?utm_id=2'), (
+      'https://urldefense.com.evil.example/v3/__a',
+      'utm_id',
+    ));
+  });
+
   group('a wrapped link with bad encoding', () {
     String unwrap(String url) =>
         LinkWrappers.unwrap(Uri.parse(url)).single.toString();
