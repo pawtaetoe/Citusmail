@@ -273,7 +273,10 @@ final class _Check {
           : LinkVerdict(
               shown.link,
               previous.level.max(verdict.level),
-              {...previous.reasons, ...verdict.reasons}.toList(),
+              // The first reason is quoted: the worse verdict's leads.
+              verdict.level.index > previous.level.index
+                  ? {...verdict.reasons, ...previous.reasons}.toList()
+                  : {...previous.reasons, ...verdict.reasons}.toList(),
             );
     }
     final dangerous = _links.values.where((v) => v.level == TrustLevel.danger);
@@ -288,10 +291,14 @@ final class _Check {
 
   static LinkVerdict? _checkLink(Uri wrapped, String? shownText) {
     var level = TrustLevel.ok;
-    final reasons = <String>{};
+    final reasons = <String>[];
     void flag(TrustLevel l, String reason) {
+      // The reason that raises the level goes first.
+      final raises = l.index > level.index;
       level = level.max(l);
-      reasons.add(reason);
+      if (!reasons.contains(reason)) {
+        reasons.insert(raises ? 0 : reasons.length, reason);
+      }
     }
 
     // Where it really goes, under any link protection the provider added.
@@ -305,9 +312,7 @@ final class _Check {
     for (final link in destinations.take(_maxDestinations)) {
       _checkDestination(link, shownText, flag);
     }
-    return reasons.isEmpty
-        ? null
-        : LinkVerdict(wrapped, level, reasons.toList());
+    return reasons.isEmpty ? null : LinkVerdict(wrapped, level, reasons);
   }
 
   // Ordinary links name one, hostile ones could name thousands.

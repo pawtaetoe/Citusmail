@@ -680,6 +680,29 @@ void main() {
     TrustReport links(String html) =>
         checker.check(mail('From: Shop <news@shop.example>', html: html));
 
+    test('the red finding quotes the reason that made it red', () {
+      String quoted(String html) =>
+          links(html).findings
+              .firstWhere((f) => f.kind == FindingKind.deceptiveLink)
+              .message;
+      // One link: the numeric address is named first.
+      expect(
+        quoted(
+          '<a href="https://www.google.com/url?q=https://10.1.2.3'
+          '&url=https://paypa1.com">Open</a>',
+        ),
+        contains('imitates PayPal'),
+      );
+      // One address under two texts: the milder text comes first.
+      expect(
+        quoted(
+          '<a href="https://a.example">www.wikipedia.org</a><p>or</p>'
+          '<a href="https://a.example">www.paypal.com</a>',
+        ),
+        contains('shows www.paypal.com'),
+      );
+    });
+
     test('a tracking redirect is only flagged when tapped', () {
       final r = links(
         '<a href="https://click.mailer.example/abc">www.example.com</a>',
