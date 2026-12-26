@@ -582,6 +582,49 @@ void main() {
     expect(store.messages.body(bySubject('Oldest').id), isNotNull);
   });
 
+  Future<SyncEngine> syncedWithThree() async {
+    for (var n = 1; n <= 3; n++) {
+      server.folders['INBOX']!.add(raw: plain(n, 'Letter $n'));
+    }
+    final sync = engine();
+    await sync.syncAccount(account.id);
+    return sync;
+  }
+
+  test('stopped within a batch: what is stored stays and counts', () async {
+    final sync = await syncedWithThree();
+    final result = await sync.prefetchText(
+      pause: Duration.zero,
+      stopped: () => store.messages.textOnlySpace().count >= 1,
+    );
+    expect((result.fetched, result.left), (1, 2));
+    expect(result.stoppedEarly, isTrue);
+    expect(result.unreachable, 0);
+  });
+
+  test('a policy that says stop after a round ends the run there', () async {
+    final sync = await syncedWithThree();
+    var rounds = 0;
+    final result = await sync.prefetchText(
+      batch: 1,
+      pause: Duration.zero,
+      policy: () => rounds++ == 0 ? Duration.zero : null,
+    );
+    expect((result.fetched, result.left), (1, 2));
+    expect(result.stoppedEarly, isTrue);
+  });
+
+  test('a connection lost within a batch: what is stored counts', () async {
+    final sync = await syncedWithThree();
+    var texts = 0;
+    server.dropOn = (command) =>
+        command.contains('BODY.PEEK[HEADER]') && ++texts > 1;
+    final result = await sync.prefetchText(pause: Duration.zero);
+    expect((result.fetched, result.left), (1, 2));
+    expect(result.stoppedEarly, isFalse);
+    expect(result.unreachable, 1);
+  });
+
   test('offline, it stores nothing and says what is left', () async {
     server.folders['INBOX']!.add(raw: plain(1, 'Hello'));
     final sync = engine();

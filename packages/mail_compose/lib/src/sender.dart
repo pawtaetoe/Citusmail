@@ -94,55 +94,18 @@ final class Sender {
     );
 
     return _store.transaction(() {
-      final send = SendAction(
-        from: account.email,
-        recipients: [for (final r in built.recipients) r.address],
-        sentMailboxId: sentFolder?.id,
-        schedule: at == null
-            ? null
-            : SendSchedule(at: at, draft: draft.encodeContent()),
-        // Brought back for editing if it fails.
-        draft: at == null ? draft.encodeContent() : null,
-        replaces: _drafts.copyToReplace(draft),
-      );
+      final send = _sendAction(account, draft, built, sentFolder, at);
       final sendId = _store.outbox
           .enqueue(account.id, send, data: built.bytes, notBefore: sendAt)
           .id;
       final ids = <int>[sendId];
-      // The older copy in the Drafts folder goes once the undo delay is
-      // over, also for a scheduled message: until it is sent, it waits in
-      // the Outbox (and comes back to Drafts if cancelled).
-      if (draft.savedMessageId case final saved? when draftsFolder != null) {
-        try {
-          ids.add(
-            _store.outbox
-                .enqueue(
-                  account.id,
-                  RemoveDraftAction(
-                    mailboxId: draftsFolder.id,
-                    messageId: saved,
-                  ),
-                  notBefore: undoUntil,
-                )
-                .id,
-          );
-        } on ArgumentError {
-          // Not an id we wrote: leave that copy alone.
-        }
+      if (draftsFolder != null) {
+        _queueOldCopyRemoval(draft, draftsFolder, undoUntil, ids);
       }
       if (draft.requestReceipt) {
         _store.receipts.requested(account.id, built.messageId);
       }
-      // Marked answered when it goes out.
-      final before = ids.length;
-      final answered = _markAnswered(draft.answeredMessageId, sendAt, ids);
-      if (send.schedule case final schedule? when ids.length > before) {
-        // Taken back with the message, if it is cancelled.
-        _store.outbox.updateAction(
-          sendId,
-          send.withSchedule(schedule.copyWith(followUps: ids.sublist(before))),
-        );
-      }
+      final answered = _queueAnswered(draft, send, sendAt, ids);
       if (draft.id case final id?) _store.drafts.delete(id);
       return PendingSend._(
         accountId: account.id,
@@ -155,6 +118,69 @@ final class Sender {
         scheduledFor: at,
       );
     });
+  }
+
+  SendAction _sendAction(
+    Account account,
+    Draft draft,
+    BuiltMessage built,
+    StoredMailbox? sentFolder,
+    DateTime? at,
+  ) => SendAction(
+    from: account.email,
+    recipients: [for (final r in built.recipients) r.address],
+    sentMailboxId: sentFolder?.id,
+    schedule: at == null
+        ? null
+        : SendSchedule(at: at, draft: draft.encodeContent()),
+    // Brought back for editing if it fails.
+    draft: at == null ? draft.encodeContent() : null,
+    replaces: _drafts.copyToReplace(draft),
+  );
+
+  // The older copy in the Drafts folder goes once the undo delay is over,
+  // also for a scheduled message: until it is sent, it waits in the Outbox
+  // (and comes back to Drafts if cancelled).
+  void _queueOldCopyRemoval(
+    Draft draft,
+    StoredMailbox draftsFolder,
+    DateTime undoUntil,
+    List<int> ids,
+  ) {
+    final saved = draft.savedMessageId;
+    if (saved == null) return;
+    try {
+      ids.add(
+        _store.outbox
+            .enqueue(
+              draft.accountId,
+              RemoveDraftAction(mailboxId: draftsFolder.id, messageId: saved),
+              notBefore: undoUntil,
+            )
+            .id,
+      );
+    } on ArgumentError {
+      // Not an id we wrote: leave that copy alone.
+    }
+  }
+
+  // Marked answered when it goes out. A scheduled [send], first in [ids],
+  // keeps the follow-up, to be taken back with it if cancelled.
+  StoredMessage? _queueAnswered(
+    Draft draft,
+    SendAction send,
+    DateTime sendAt,
+    List<int> ids,
+  ) {
+    final before = ids.length;
+    final answered = _markAnswered(draft.answeredMessageId, sendAt, ids);
+    if (send.schedule case final schedule? when ids.length > before) {
+      _store.outbox.updateAction(
+        ids.first,
+        send.withSchedule(schedule.copyWith(followUps: ids.sublist(before))),
+      );
+    }
+    return answered;
   }
 
   /// Takes the message back if it has not started to go out. Returns the

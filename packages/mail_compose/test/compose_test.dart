@@ -665,6 +665,42 @@ void main() {
       );
     });
 
+    test('an error at the last step keeps nothing of the send', () {
+      final (message, view) = received();
+      final reply = DraftStore(store).save(
+        ReplyBuilder(store)
+            .reply(message, view)
+            .copyWith(
+              savedMessageId: 'v1@citusmail.test',
+              requestReceipt: true,
+            ),
+      );
+      // Removing the device draft fails.
+      store.database.execute(
+        'CREATE TRIGGER stop BEFORE DELETE ON drafts '
+        "BEGIN SELECT RAISE(ABORT, 'stop'); END",
+      );
+
+      expect(() => sender.send(reply), throwsA(anything));
+      expect(store.outbox.all(alice.id), isEmpty);
+      expect(store.messages.byId(message.id)!.flags.answered, isFalse);
+      expect(store.drafts.byId(reply.id!), isNotNull);
+      expect(store.database.select('SELECT * FROM receipt_requests'), isEmpty);
+    });
+
+    test('a saved copy with an unusable id is left alone', () {
+      final pending = sender.send(
+        Draft(
+          accountId: alice.id,
+          to: [a('bob@x.example')],
+          body: 'x',
+          savedMessageId: 'no spaces allowed',
+        ),
+      );
+      expect(store.outbox.all(alice.id).map((e) => e.id), pending.entryIds);
+      expect(store.outbox.all(alice.id).single.action, isA<SendAction>());
+    });
+
     test('undo takes everything back and restores the draft', () {
       final (message, view) = received();
       final now = DateTime.now();

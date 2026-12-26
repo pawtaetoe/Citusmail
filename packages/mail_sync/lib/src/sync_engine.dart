@@ -595,10 +595,7 @@ final class SyncEngine {
     bool halt() => _disposed || (stopped?.call() ?? false);
     var fetched = 0;
     var early = false;
-    final unreachable = <AccountId>{};
-    final unreadable = <AccountId, int>{};
-    // Emails to ask for one at a time, after a batch with an odd one.
-    final alone = <AccountId, int>{};
+    final trouble = _PrefetchTrouble();
     final accounts = _store.accounts.all();
     outer:
     while (true) {
@@ -621,15 +618,13 @@ final class SyncEngine {
           early = true;
           break outer;
         }
-        if (unreachable.contains(account.id)) continue;
+        if (trouble.unreachable.contains(account.id)) continue;
         final room = max == null ? batch : (max - fetched).clamp(0, batch);
         if (room == 0) break outer;
-        final single = alone[account.id] ?? 0;
-        if (single > 0) alone[account.id] = single - 1;
         final next = _prefetch.next(
           account.id,
           since: since,
-          limit: single > 0 ? 1 : room,
+          limit: trouble.takeLimit(account.id, room),
           skip: _prefetchSkipped,
         );
         if (next.isEmpty) continue;
@@ -647,41 +642,31 @@ final class SyncEngine {
           );
           progressed = true;
         } on MailProtocolException {
-          if (next.any((m) => _prefetchSkipped.contains(m.id))) {
-            final odd = unreadable.update(
-              account.id,
-              (n) => n + 1,
-              ifAbsent: () => 1,
-            );
-            if (odd > MailboxSynchronizer.maxUnreadable) {
-              unreachable.add(account.id);
-            }
-          } else if (next.length > 1) {
-            alone[account.id] = next.length;
-          } else {
-            // Not about an email: the server can't be talked to.
-            unreachable.add(account.id);
-          }
+          trouble.badAnswer(account.id, next, _prefetchSkipped);
           progressed = true;
         } on Object {
           // Offline, signed out or refused: the next run tries again.
-          unreachable.add(account.id);
+          trouble.unreachable.add(account.id);
         }
         fetched += stored.length;
         if (wait > Duration.zero) await Future<void>.delayed(wait);
       }
       if (!progressed) break;
     }
+    return PrefetchResult(
+      fetched: fetched,
+      left: _leftToPrefetch(accounts, since),
+      stoppedEarly: early,
+      unreachable: trouble.unreachable.length,
+    );
+  }
+
+  int _leftToPrefetch(List<Account> accounts, DateTime? since) {
     var left = 0;
     for (final account in accounts) {
       left += _prefetch.left(account.id, since: since);
     }
-    return PrefetchResult(
-      fetched: fetched,
-      left: left,
-      stoppedEarly: early,
-      unreachable: unreachable.length,
-    );
+    return left;
   }
 
   Future<void> dispose() async {
@@ -903,6 +888,44 @@ final class SyncEngine {
       // It may end after dispose closed the events: _failed drops it then.
       onFailure: (failure) => _failed(account.id, failure),
     );
+  }
+}
+
+// The accounts a prefetch run had trouble with.
+final class _PrefetchTrouble {
+  /// Left for the next run.
+  final Set<AccountId> unreachable = {};
+
+  /// Batches with an answer that couldn't be read.
+  final Map<AccountId, int> _unreadable = {};
+
+  /// Emails to ask for one at a time, after a batch with an odd one.
+  final Map<AccountId, int> _alone = {};
+
+  /// How many emails to ask [id] for next, at most [room].
+  int takeLimit(AccountId id, int room) {
+    final single = _alone[id] ?? 0;
+    if (single == 0) return room;
+    _alone[id] = single - 1;
+    return 1;
+  }
+
+  /// [batch] got an answer that couldn't be read; [skipped] holds the
+  /// emails left out.
+  void badAnswer(
+    AccountId id,
+    List<StoredMessage> batch,
+    Set<MessageId> skipped,
+  ) {
+    if (batch.any((m) => skipped.contains(m.id))) {
+      final odd = _unreadable.update(id, (n) => n + 1, ifAbsent: () => 1);
+      if (odd > MailboxSynchronizer.maxUnreadable) unreachable.add(id);
+    } else if (batch.length > 1) {
+      _alone[id] = batch.length;
+    } else {
+      // Not about an email: the server can't be talked to.
+      unreachable.add(id);
+    }
   }
 }
 
