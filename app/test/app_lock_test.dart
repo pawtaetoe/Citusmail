@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:citusmail/src/features/security/state/app_lock.dart';
@@ -338,6 +339,32 @@ void main() {
         expect(await lock.unlock('482910'), isA<MustWait>());
       }
     });
+  });
+
+  test('"Forgot PIN" while the resume still asks for the uptime', () async {
+    uptime = 1000;
+    Completer<int?>? held;
+    final closing = AppLock(
+      app.store,
+      app.services.secrets,
+      now: () => now,
+      elapsedMillis: () => held?.future ?? Future.value(uptime),
+      desktop: false,
+      pinRounds: 1000,
+    );
+    await closing.setPin('482910');
+    await closing.start();
+    for (var i = 0; i < AppLock.freeTries; i++) {
+      await closing.unlock('000000');
+    }
+
+    final answer = held = Completer<int?>();
+    closing.lifecycleChanged(AppLifecycleState.resumed);
+    closing.dispose();
+    app.store.close();
+    answer.complete(uptime);
+    // An uncaught error from the resume would fail the test here.
+    await pumpEventQueue();
   });
 
   test('the waits grow to an hour', () {

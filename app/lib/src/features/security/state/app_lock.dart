@@ -212,6 +212,9 @@ final class AppLock with WidgetsBindingObserver {
   AppLifecycleState? _state;
   bool _observing = false;
 
+  /// Set by [dispose]: the store may close at any moment after.
+  bool _disposed = false;
+
   /// The Android side (see MainActivity.kt).
   static const _android = MethodChannel('citusmail/background');
 
@@ -277,6 +280,7 @@ final class AppLock with WidgetsBindingObserver {
   void dispose() {
     if (_observing) WidgetsBinding.instance.removeObserver(this);
     _observing = false;
+    _disposed = true;
   }
 
   @override
@@ -412,6 +416,7 @@ final class AppLock with WidgetsBindingObserver {
   ///
   /// More left than the whole wait means the date was set back: the wait
   /// is then served once more in full, on a clock nobody can set.
+  /// The first read that finds this starts that clock ([_setBackAt]).
   Duration get waitRemaining {
     final until = untilSetting.read(_store.settings);
     if (until == null) return Duration.zero;
@@ -434,6 +439,10 @@ final class AppLock with WidgetsBindingObserver {
   Future<Duration> currentWait() async {
     final byClock = waitRemaining;
     final elapsed = await _elapsed();
+    // Closed meanwhile ("Forgot PIN"): leave the store, allow no try.
+    if (_disposed) {
+      return byClock > Duration.zero ? byClock : const Duration(seconds: 1);
+    }
     final untilElapsed = untilElapsedSetting.readOrNull(_store.settings);
     final elapsedAt = elapsedAtSetting.readOrNull(_store.settings);
     if (elapsed == null || untilElapsed == null || elapsedAt == null) {

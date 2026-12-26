@@ -155,6 +155,60 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('Android: a clock set forward while away still counts down', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2026, 12, 27);
+    var uptime = 1000 * 1000;
+    final lock = AppLock(
+      app.store,
+      app.services.secrets,
+      now: () => now,
+      elapsedMillis: () async => uptime,
+      desktop: false,
+      pinRounds: 1000,
+    );
+    addTearDown(lock.dispose);
+    Future<void> pass(int seconds) async {
+      for (var i = 0; i < seconds; i++) {
+        now = now.add(const Duration(seconds: 1));
+        uptime += 1000;
+        await tester.pump(const Duration(seconds: 1));
+      }
+    }
+
+    await tester.runAsync(() async {
+      await lock.setPin('482910');
+      await lock.start();
+      for (var i = 0; i < AppLock.freeTries; i++) {
+        await lock.unlock('000000');
+      }
+    });
+    final host = LockHost()..attach(lock, reset: () async {});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LockGate(host: host, child: const SizedBox()),
+      ),
+    );
+    await pass(3);
+
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now = now.add(const Duration(days: 1));
+    await pass(3);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.textContaining('Try again in 0:24'), findsOneWidget);
+    await pass(24);
+
+    expect(find.textContaining('Too many wrong PINs'), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+  });
+
   testWidgets('Forgot PIN: a clear warning, then everything stays covered', (
     tester,
   ) async {

@@ -161,7 +161,6 @@ final class _LockScreenState extends State<LockScreen> {
   @override
   void initState() {
     super.initState();
-    _startCountdown();
     unawaited(_prepareBiometrics());
   }
 
@@ -193,8 +192,6 @@ final class _LockScreenState extends State<LockScreen> {
 
   /// Refreshes the wait message every second while a wait is on.
   void _startCountdown() {
-    _tick?.cancel();
-    if (_lock.waitRemaining == Duration.zero) return;
     _tick = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return timer.cancel();
       setState(() {});
@@ -221,7 +218,6 @@ final class _LockScreenState extends State<LockScreen> {
         MustWait() => null,
       };
     });
-    _startCountdown();
     if (result is! Unlocked) _focus.requestFocus();
   }
 
@@ -251,6 +247,8 @@ final class _LockScreenState extends State<LockScreen> {
     final theme = Theme.of(context);
     final wait = _lock.waitRemaining;
     final waiting = wait > Duration.zero;
+    // Started here: a wait can reappear with no event (a changed date).
+    if (waiting && !(_tick?.isActive ?? false)) _startCountdown();
     return Scaffold(
       body: SafeArea(
         child: Center(
