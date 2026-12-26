@@ -11,12 +11,19 @@ import '../chunks.dart';
 import '../database/mail_database.dart';
 import '../model/mailbox.dart';
 import '../model/message.dart';
+import 'message_search_repository.dart';
+import 'message_snapshot_repository.dart';
+import 'message_sql.dart';
 import 'search_filters.dart';
 import 'search_query.dart';
-import 'search_words.dart';
 import 'search_words_repository.dart';
 import 'section_sql.dart';
 import 'sender_domain.dart';
+import 'sender_stats_repository.dart';
+
+export 'message_search_repository.dart' show SearchResults;
+export 'message_snapshot_repository.dart' show MessageSnapshot;
+export 'sender_stats_repository.dart' show SenderStats;
 
 /// Which messages to list. Results are newest first; page with [before].
 final class MessageQuery {
@@ -100,31 +107,16 @@ final class MessageRepository {
 
   final MailDatabase _db;
   final SearchWordsRepository _words;
+  late final _search = MessageSearchRepository(_db, _words);
+  late final _senderStats = SenderStatsRepository(_db);
+  late final _snapshots = MessageSnapshotRepository(_db, _words);
 
-  static const _columns =
-      'm.id, m.mailbox_id, b.account_id, m.uid, m.message_id_header, m.in_reply_to, '
-      'm.thread_references, m.subject, m.from_name, m.from_address, m.sent_at, m.received_at, m.size, '
-      'm.flags, m.keywords, m.mod_seq, m.has_attachments, m.category, m.category_source, m.snippet, m.list_id, m.section, m.code, m.listed_at';
-  static const _from =
-      'FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id';
-
-  static String _placeholders(int count) => List.filled(count, '?').join(', ');
-
-  /// Leaves out the extra copies Gmail-style servers show in All Mail,
-  /// Starred and Important, so lists across folders (pins, search) show
-  /// each message once: a copy there is hidden when the same message is in
-  /// an ordinary folder of the account, and a Starred or Important copy
-  /// also when it is in All Mail.
-  static final _notACopy = () {
-    final uses = StoredMailbox.copyUses.map((u) => "'$u'").join(', ');
-    return '(b.special_use IS NULL OR b.special_use NOT IN ($uses) '
-        'OR m.message_id_header IS NULL OR NOT EXISTS ('
-        'SELECT 1 FROM messages d JOIN mailboxes db ON db.id = d.mailbox_id '
-        'WHERE d.message_id_header = m.message_id_header '
-        'AND db.account_id = b.account_id AND d.id != m.id '
-        'AND (db.special_use IS NULL OR db.special_use NOT IN ($uses) '
-        "OR (db.special_use = 'all' AND b.special_use != 'all'))))";
-  }();
+  static const _columns = MessageSql.columns;
+  static const _from = MessageSql.from;
+  static const _placeholders = MessageSql.placeholders;
+  static const _address = MessageSql.address;
+  static const _fromRow = MessageSql.fromRow;
+  static final _notACopy = MessageSql.notACopy;
 
   /// Inserts or updates summaries by UID, in one transaction; gives their
   /// ids, in the order of [summaries].
@@ -477,11 +469,7 @@ final class MessageRepository {
     String text, {
     int limit = 100,
     SearchFilters filters = const SearchFilters.none(),
-  }) {
-    final query = SearchQuery.parse(text);
-    if (query == null && filters.isEmpty) return const [];
-    return _search(query, filters, limit.clamp(1, 500));
-  }
+  }) => _search.search(text, limit: limit, filters: filters);
 
   /// Like [search], and forgiving of typos: when what was typed finds
   /// fewer than [SearchResults.enough] messages, each term that is not a
@@ -492,117 +480,11 @@ final class MessageRepository {
     String text, {
     int limit = 100,
     SearchFilters filters = const SearchFilters.none(),
-  }) {
-    final query = SearchQuery.parse(text);
-    final capped = limit.clamp(1, 500);
-    if (query == null) {
-      return SearchResults(
-        filters.isEmpty ? const [] : _search(null, filters, capped),
-      );
-    }
-    final exact = _search(query, filters, capped);
-    if (exact.length >= SearchResults.enough) return SearchResults(exact);
-    final corrections = <int, List<String>>{};
-    for (final (i, term) in query.terms.indexed) {
-      if (!SearchWords.isCorrectable(term) || _findsEnough(term)) continue;
-      if (_words.correct(term) case final c?) corrections[i] = c.words;
-    }
-    if (corrections.isEmpty) return SearchResults(exact);
-    final seen = {for (final m in exact) m.id};
-    final more = [
-      for (final m in _search(
-        query.withCorrections(corrections),
-        filters,
-        capped + exact.length,
-      ))
-        if (!seen.contains(m.id)) m,
-    ];
-    if (more.isEmpty) return SearchResults(exact);
-    return SearchResults(
-      [...exact, ...more].take(capped).toList(growable: false),
-      exactCount: exact.length,
-      correctedText: query.correctedText(corrections),
-    );
-  }
+  }) => _search.searchForgiving(text, limit: limit, filters: filters);
 
   /// Those of [ids] that [filters] allow, in the same order.
-  List<MessageId> matching(List<MessageId> ids, SearchFilters filters) {
-    final condition = filters.condition();
-    if (condition == null || ids.isEmpty) return ids;
-    final (sql, args) = condition;
-    final allowed = {
-      for (final row in _db.select(
-        'SELECT m.id FROM messages m WHERE m.id IN '
-        '(${_placeholders(ids.length)}) AND $sql',
-        [for (final id in ids) id.value, ...args],
-      ))
-        row.columnAt(0) as int,
-    };
-    return [
-      for (final id in ids)
-        if (allowed.contains(id.value)) id,
-    ];
-  }
-
-  /// Whether [term] alone finds [SearchResults.enough] messages: then it
-  /// is no typo, even if it is not a word of subjects or senders.
-  bool _findsEnough(String term) =>
-      (_db
-              .select(
-                'SELECT count(*) FROM (SELECT 1 FROM message_search '
-                'WHERE message_search MATCH ? LIMIT ?)',
-                [SearchQuery.ftsWord(term), SearchResults.enough],
-              )
-              .first
-              .columnAt(0)
-          as int) >=
-      SearchResults.enough;
-
-  /// Words of 3+ characters (and a long enough sender) go through the
-  /// trigram index; shorter ones are a substring match on subject and
-  /// sender. Filters alone walk messages_by_date, newest first.
-  List<StoredMessage> _search(
-    SearchQuery? query,
-    SearchFilters filters,
-    int limit,
-  ) {
-    final indexed = query != null && query.usesIndex;
-    final match = [
-      if (indexed) query.toFtsMatch(),
-      ?filters.ftsMatch(),
-    ].map((e) => '($e)').join(' AND ');
-    final where = <String>[];
-    final args = <Object?>[];
-    if (match.isNotEmpty) {
-      where.add('message_search MATCH ?');
-      args.add(match);
-    }
-    if (query != null && !indexed) {
-      final (sql, likeArgs) = query.toLikeCondition(const [
-        'm.subject',
-        'm.from_name',
-        'm.from_address',
-      ]);
-      where.add(sql);
-      args.addAll(likeArgs);
-    }
-    if (filters.condition() case (final sql, final filterArgs)) {
-      where.add(sql);
-      args.addAll(filterArgs);
-    }
-    final join = match.isEmpty
-        ? ''
-        : 'JOIN message_search s ON s.rowid = m.id ';
-    return _db
-        .select(
-          'SELECT $_columns $_from $join'
-          'WHERE ${where.join(' AND ')} AND $_notACopy '
-          'ORDER BY m.received_at DESC, m.id DESC LIMIT ?',
-          [...args, limit],
-        )
-        .map(_fromRow)
-        .toList(growable: false);
-  }
+  List<MessageId> matching(List<MessageId> ids, SearchFilters filters) =>
+      _search.matching(ids, filters);
 
   /// Addresses of one kind (from, to, cc...), in order.
   List<MailAddress> addresses(MessageId messageId, String kind) => _db
@@ -1184,86 +1066,8 @@ final class MessageRepository {
   /// header (pinned or not). One row per address instead of one object
   /// per message, so the Clean up page does not read thousands of rows.
   /// Most mail first, then the most recent.
-  List<SenderStats> senderStats(DateTime since) {
-    const from =
-        '$_from WHERE m.received_at >= ? AND m.from_address IS NOT NULL '
-        "AND (b.special_use IS NULL OR b.special_use NOT IN ('sent', 'drafts', 'trash', 'junk')) ";
-    final at = since.toUtc().millisecondsSinceEpoch;
-    // Per address and display name; the bare columns (id, from_address)
-    // come from the row with the newest received_at, as SQLite defines
-    // for a query with one max().
-    final rows = _db.select(
-      'SELECT lower(m.from_address) AS address, m.from_name AS name, '
-      'count(*) AS n, sum((m.flags & 1) != 0) AS opened, '
-      "sum(m.category = 'newsletters') AS newsletters, "
-      "sum(m.category = 'notifications') AS notifications, "
-      'max(m.received_at) AS last, m.id AS newest_id, m.from_address AS spelled '
-      '$from AND (m.flags & ${MessageFlags.flaggedBit}) = 0 AND $_notACopy '
-      'GROUP BY lower(m.from_address), m.from_name',
-      [at],
-    );
-    // The newest message with unsubscribe headers, per address.
-    final unsubscribe = {
-      for (final row in _db.select(
-        'SELECT lower(m.from_address) AS address, max(m.received_at) AS last, m.id AS newest_id '
-        '$from AND $_notACopy '
-        'AND EXISTS (SELECT 1 FROM message_headers h '
-        "WHERE h.message_id = m.id AND h.name = 'list-unsubscribe') "
-        'GROUP BY lower(m.from_address)',
-        [at],
-      ))
-        row['address'] as String: (
-          MessageId(row['newest_id'] as int),
-          row['last'] as int,
-        ),
-    };
-    final byAddress = <String, _SenderTotals>{};
-    for (final row in rows) {
-      final totals = byAddress.putIfAbsent(
-        row['address'] as String,
-        _SenderTotals.new,
-      );
-      final n = row['n'] as int;
-      final last = row['last'] as int;
-      totals.count += n;
-      totals.opened += row['opened'] as int;
-      totals.newsletters += row['newsletters'] as int;
-      totals.notifications += row['notifications'] as int;
-      if (last > totals.last) {
-        totals.last = last;
-        totals.newestId = MessageId(row['newest_id'] as int);
-        totals.spelled = row['spelled'] as String;
-      }
-      final name = (row['name'] as String?)?.trim();
-      if (name != null && name.isNotEmpty) {
-        totals.names.update(name, (c) => c + n, ifAbsent: () => n);
-      }
-    }
-    final stats = [
-      for (final MapEntry(key: address, value: t) in byAddress.entries)
-        SenderStats(
-          from: _address(t.mostUsedName, t.spelled)!,
-          count: t.count,
-          opened: t.opened,
-          newsletters: t.newsletters,
-          notifications: t.notifications,
-          last: DateTime.fromMillisecondsSinceEpoch(t.last, isUtc: true),
-          newestId: t.newestId,
-          unsubscribeId: unsubscribe[address]?.$1,
-          unsubscribeAt: switch (unsubscribe[address]?.$2) {
-            final ms? => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
-            null => null,
-          },
-        ),
-    ];
-    stats.sort((a, b) {
-      final byCount = b.count.compareTo(a.count);
-      if (byCount != 0) return byCount;
-      final byLast = b.last.compareTo(a.last);
-      return byLast != 0 ? byLast : a.from.address.compareTo(b.from.address);
-    });
-    return stats;
-  }
+  List<SenderStats> senderStats(DateTime since) =>
+      _senderStats.senderStats(since);
 
   List<SortableMessage> _sortable(
     Iterable<Row> rows,
@@ -1299,7 +1103,8 @@ final class MessageRepository {
   /// How many bytes of downloaded bodies a [snapshot] keeps unless asked
   /// otherwise: every body of the mail people undo one or a few at a
   /// time, and a bound for "archive this whole list".
-  static const defaultSnapshotBodyBytes = 4 << 20;
+  static const defaultSnapshotBodyBytes =
+      MessageSnapshotRepository.defaultBodyBytes;
 
   /// Everything stored about messages [ids] (summary, addresses, headers,
   /// search text), to put them back with [restore] if the user undoes a
@@ -1311,66 +1116,7 @@ final class MessageRepository {
   MessageSnapshot snapshot(
     List<MessageId> messageIds, {
     int bodyBytes = defaultSnapshotBodyBytes,
-  }) {
-    final ids = [for (final id in messageIds) id.value];
-    List<Map<String, Object?>> rows(
-      String table,
-      String key,
-      List<int> keys, [
-      String columns = '*',
-    ]) => [
-      for (final chunk in chunks(keys, maxBoundValues))
-        for (final row in _db.select(
-          'SELECT $columns FROM $table WHERE $key IN (${_placeholders(chunk.length)})',
-          chunk,
-        ))
-          {for (final column in row.keys) column: row[column]},
-    ];
-    final sizes = {
-      for (final row in rows(
-        'message_bodies',
-        'message_id',
-        ids,
-        'message_id, length(raw) AS size',
-      ))
-        row['message_id'] as int: row['size'] as int,
-    };
-    final kept = <int>[];
-    var used = 0;
-    for (final id in ids) {
-      final size = sizes[id];
-      if (size == null || used + size > bodyBytes) continue;
-      kept.add(id);
-      used += size;
-    }
-    // The indexed body text goes with the body.
-    final search = rows(
-      'message_search',
-      'rowid',
-      ids,
-      'rowid AS id, subject, participants',
-    );
-    final bodyText = {
-      for (final row in rows(
-        'message_search',
-        'rowid',
-        kept,
-        'rowid AS id, body',
-      ))
-        row['id'] as int: row['body'],
-    };
-    for (final row in search) {
-      row['body'] = bodyText[row['id']] ?? '';
-    }
-    return MessageSnapshot._(
-      messages: rows('messages', 'id', ids),
-      addresses: rows('message_addresses', 'message_id', ids),
-      headers: rows('message_headers', 'message_id', ids),
-      bodies: rows('message_bodies', 'message_id', kept),
-      search: search,
-      bodiesLeftOut: sizes.length - kept.length,
-    );
-  }
+  }) => _snapshots.snapshot(messageIds, bodyBytes: bodyBytes);
 
   /// Puts back messages from a [snapshot]. A message whose folder is gone,
   /// or that is already back (its UID is in the folder again), is skipped.
@@ -1378,125 +1124,8 @@ final class MessageRepository {
   ///
   /// Set-based, like [removeUids]: the checks read 500 messages per
   /// query, and each table is written with one prepared statement.
-  Map<MessageId, MessageId> restore(
-    MessageSnapshot snapshot,
-  ) => _db.transaction(() {
-    final newIds = <int, int>{};
-    if (snapshot.messages.isEmpty) return const {};
-    // Which folders still exist, which UIDs are back already, and which
-    // ids are taken.
-    List<int> found(String sql, List<Object?> before, List<int> keys) => [
-      for (final chunk in chunks(keys, maxBoundValues))
-        for (final r in _db.select('$sql (${_placeholders(chunk.length)})', [
-          ...before,
-          ...chunk,
-        ]))
-          r.columnAt(0) as int,
-    ];
-    final uidsByMailbox = <int, List<int>>{};
-    for (final row in snapshot.messages) {
-      uidsByMailbox
-          .putIfAbsent(row['mailbox_id']! as int, () => [])
-          .add(row['uid']! as int);
-    }
-    final folders = found(
-      'SELECT id FROM mailboxes WHERE id IN',
-      const [],
-      uidsByMailbox.keys.toList(),
-    ).toSet();
-    final present = <(int, int)>{
-      for (final MapEntry(key: mailboxId, value: uids) in uidsByMailbox.entries)
-        for (final uid in found(
-          'SELECT uid FROM messages WHERE mailbox_id = ? AND uid IN',
-          [mailboxId],
-          uids,
-        ))
-          (mailboxId, uid),
-    };
-    final taken = found('SELECT id FROM messages WHERE id IN', const [], [
-      for (final row in snapshot.messages) row['id']! as int,
-    ]).toSet();
-    // Back with their own ids (one prepared statement), or, rarely, with
-    // a new one when theirs was taken meanwhile.
-    final columns = snapshot.messages.first.keys.toList();
-    final sameIds = <Map<String, Object?>>[];
-    for (final row in snapshot.messages) {
-      final oldId = row['id']! as int;
-      final mailboxId = row['mailbox_id']! as int;
-      if (!folders.contains(mailboxId) ||
-          present.contains((mailboxId, row['uid']! as int))) {
-        continue;
-      }
-      if (taken.contains(oldId)) {
-        final without = [
-          for (final c in row.keys)
-            if (c != 'id') c,
-        ];
-        _db.execute(
-          'INSERT INTO messages (${without.join(', ')}) VALUES (${_placeholders(without.length)})',
-          [for (final c in without) row[c]],
-        );
-        newIds[oldId] = _db.lastInsertRowId;
-      } else {
-        sameIds.add(row);
-        newIds[oldId] = oldId;
-      }
-    }
-    _db.executeMany(
-      'INSERT INTO messages (${columns.join(', ')}) VALUES (${_placeholders(columns.length)})',
-      [
-        for (final row in sameIds) [for (final c in columns) row[c]],
-      ],
-    );
-    _db.executeMany(
-      'INSERT OR IGNORE INTO message_references (message_id, ref) VALUES (?, ?)',
-      [
-        for (final row in snapshot.messages)
-          if (newIds[row['id']] case final id?)
-            for (final ref in {
-              ...((row['thread_references'] as String?) ?? '').split(' '),
-            })
-              if (ref.isNotEmpty) [id, ref],
-      ],
-    );
-    void copy(String table, List<Map<String, Object?>> rows) {
-      if (rows.isEmpty) return;
-      final columns = rows.first.keys.toList();
-      _db.executeMany(
-        'INSERT OR REPLACE INTO $table (${columns.join(', ')}) VALUES (${_placeholders(columns.length)})',
-        [
-          for (final row in rows)
-            if (newIds[row['message_id']] case final id?)
-              [for (final c in columns) c == 'message_id' ? id : row[c]],
-        ],
-      );
-    }
-
-    copy('message_addresses', snapshot.addresses);
-    copy('message_headers', snapshot.headers);
-    copy('message_bodies', snapshot.bodies);
-    final search = [
-      for (final row in snapshot.search)
-        if (newIds[row['id']] case final id?)
-          [id, row['subject'], row['participants'], row['body']],
-    ];
-    for (final chunk in chunks(search, maxBoundValues)) {
-      _db.execute(
-        'DELETE FROM message_search WHERE rowid IN (${_placeholders(chunk.length)})',
-        [for (final row in chunk) row.first],
-      );
-    }
-    _db.executeMany(
-      'INSERT INTO message_search (rowid, subject, participants, body) VALUES (?, ?, ?, ?)',
-      search,
-    );
-    _words.addNew();
-    SectionSql.refreshIds(_db, [for (final id in newIds.values) MessageId(id)]);
-    return {
-      for (final MapEntry(key: old, value: now) in newIds.entries)
-        MessageId(old): MessageId(now),
-    };
-  });
+  Map<MessageId, MessageId> restore(MessageSnapshot snapshot) =>
+      _snapshots.restore(snapshot);
 
   /// Stores new sorting decisions (e.g. after the rules changed).
   /// Mail received since [since] whose subject contains one of [words]
@@ -1950,241 +1579,4 @@ final class MessageRepository {
       [messageId.value, s.subject ?? '', participants, body],
     );
   }
-
-  /// Splits a stored `MailAddress.address` back into its parts, undoing
-  /// the quoting of a local part such as `"john doe"`, so that `.address`
-  /// gives back exactly the stored text.
-  static MailAddress? _address(String? name, String? address) {
-    if (address == null) return null;
-    final at = address.lastIndexOf('@');
-    var local = at > 0 ? address.substring(0, at) : address;
-    if (local.length >= 2 && local.startsWith('"') && local.endsWith('"')) {
-      local = local
-          .substring(1, local.length - 1)
-          .replaceAllMapped(RegExp(r'\\(.)'), (m) => m.group(1)!);
-    }
-    return MailAddress(
-      displayName: name,
-      localPart: local,
-      domain: at > 0 ? address.substring(at + 1) : '',
-    );
-  }
-
-  static StoredMessage _fromRow(Row row) {
-    final from = _address(
-      row['from_name'] as String?,
-      row['from_address'] as String?,
-    );
-    final sentAt = row['sent_at'] as int?;
-    final references = (row['thread_references'] as String?) ?? '';
-    final keywords = (row['keywords'] as String)
-        .split(' ')
-        .where((k) => k.isNotEmpty)
-        .toSet();
-    return StoredMessage(
-      id: MessageId(row['id'] as int),
-      mailboxId: MailboxId(row['mailbox_id'] as int),
-      accountId: AccountId(row['account_id'] as int),
-      uid: row['uid'] as int,
-      messageId: row['message_id_header'] as String?,
-      inReplyTo: row['in_reply_to'] as String?,
-      references: references.isEmpty ? const [] : references.split(' '),
-      subject: row['subject'] as String?,
-      from: from,
-      sentAt: sentAt == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(sentAt, isUtc: true),
-      receivedAt: DateTime.fromMillisecondsSinceEpoch(
-        row['received_at'] as int,
-        isUtc: true,
-      ),
-      size: row['size'] as int,
-      flags: MessageFlags(row['flags'] as int, Set.unmodifiable(keywords)),
-      modSeq: row['mod_seq'] as int?,
-      hasAttachments: row['has_attachments'] == 1,
-      category: MessageCategory.fromStorage(row['category'] as String),
-      categorySource: CategorySource.values.byName(
-        row['category_source'] as String,
-      ),
-      snippet: row['snippet'] as String?,
-      listId: row['list_id'] as String?,
-      section: SmartSection.values.byName(row['section'] as String),
-      code: row['code'] as String?,
-      listedAt: DateTime.fromMillisecondsSinceEpoch(
-        row['listed_at'] as int,
-        isUtc: true,
-      ),
-    );
-  }
-}
-
-/// One sender's received mail, added up by the store (see
-/// [MessageRepository.senderStats]). What the Clean up page counts.
-final class SenderStats {
-  const SenderStats({
-    required this.from,
-    required this.count,
-    required this.opened,
-    required this.newsletters,
-    required this.notifications,
-    required this.last,
-    required this.newestId,
-    this.unsubscribeId,
-    this.unsubscribeAt,
-  });
-
-  /// The address as the newest message spelt it, with the display name
-  /// used most (or none).
-  final MailAddress from;
-
-  /// How many messages, and how many of them were opened.
-  final int count;
-  final int opened;
-
-  /// How many are newsletters, and notifications.
-  final int newsletters;
-  final int notifications;
-
-  /// When the newest came, and its stored id.
-  final DateTime last;
-  final MessageId newestId;
-
-  /// The newest message with a `List-Unsubscribe` header, if any, and
-  /// when it came.
-  final MessageId? unsubscribeId;
-  final DateTime? unsubscribeAt;
-}
-
-/// Running totals of one address while [MessageRepository.senderStats]
-/// adds up its rows (one per display name).
-final class _SenderTotals {
-  int count = 0, opened = 0, newsletters = 0, notifications = 0;
-  int last = -1;
-  MessageId newestId = const MessageId(0);
-  String spelled = '';
-  final names = <String, int>{};
-
-  String? get mostUsedName {
-    String? best;
-    var most = 0;
-    for (final MapEntry(key: name, value: n) in names.entries) {
-      if (n > most) {
-        best = name;
-        most = n;
-      }
-    }
-    return best;
-  }
-}
-
-/// Stored rows of some messages, kept briefly so a move or delete can be
-/// undone (see [MessageRepository.snapshot]). Lives in memory only.
-final class MessageSnapshot {
-  const MessageSnapshot._({
-    required this.messages,
-    required this.addresses,
-    required this.headers,
-    required this.bodies,
-    required this.search,
-    required this.bodiesLeftOut,
-  });
-
-  final List<Map<String, Object?>> messages;
-  final List<Map<String, Object?>> addresses;
-  final List<Map<String, Object?>> headers;
-
-  /// The downloaded bodies that fit the snapshot's size limit.
-  final List<Map<String, Object?>> bodies;
-  final List<Map<String, Object?>> search;
-
-  /// How many downloaded bodies did not fit: those messages come back
-  /// without one, and are downloaded again when opened.
-  final int bodiesLeftOut;
-
-  bool get isEmpty => messages.isEmpty;
-
-  /// Bytes of the downloaded bodies kept.
-  int get bodyBytes => bodies.fold(
-    0,
-    (sum, row) => sum + ((row['raw'] as Uint8List?)?.length ?? 0),
-  );
-
-  /// Several snapshots as one: a removal done in steps keeps one per
-  /// step, and is undone as a whole.
-  factory MessageSnapshot.join(Iterable<MessageSnapshot> parts) {
-    final list = parts.toList(growable: false);
-    if (list.length == 1) return list.single;
-    return MessageSnapshot._(
-      messages: [for (final p in list) ...p.messages],
-      addresses: [for (final p in list) ...p.addresses],
-      headers: [for (final p in list) ...p.headers],
-      bodies: [for (final p in list) ...p.bodies],
-      search: [for (final p in list) ...p.search],
-      bodiesLeftOut: list.fold(0, (sum, p) => sum + p.bodiesLeftOut),
-    );
-  }
-
-  /// This snapshot in parts of at most [size] messages, in order, each
-  /// with its own messages' addresses, headers, body and search text: to
-  /// put thousands of messages back a part at a time.
-  List<MessageSnapshot> split(int size) {
-    if (size < 1) throw ArgumentError.value(size, 'size');
-    if (messages.length <= size) return [this];
-    final part = <int, int>{
-      for (final (i, row) in messages.indexed) row['id']! as int: i ~/ size,
-    };
-    final count = (messages.length + size - 1) ~/ size;
-    List<List<Map<String, Object?>>> byPart(
-      List<Map<String, Object?>> rows,
-      String key,
-    ) {
-      final parts = [for (var i = 0; i < count; i++) <Map<String, Object?>>[]];
-      for (final row in rows) {
-        if (part[row[key]] case final i?) parts[i].add(row);
-      }
-      return parts;
-    }
-
-    final addresses = byPart(this.addresses, 'message_id');
-    final headers = byPart(this.headers, 'message_id');
-    final bodies = byPart(this.bodies, 'message_id');
-    final search = byPart(this.search, 'id');
-    return [
-      for (var i = 0; i < count; i++)
-        MessageSnapshot._(
-          messages: messages.sublist(
-            i * size,
-            (i + 1) * size > messages.length ? messages.length : (i + 1) * size,
-          ),
-          addresses: addresses[i],
-          headers: headers[i],
-          bodies: bodies[i],
-          search: search[i],
-          // Counted once, with the first part.
-          bodiesLeftOut: i == 0 ? bodiesLeftOut : 0,
-        ),
-    ];
-  }
-}
-
-/// What a search found ([MessageRepository.searchForgiving]).
-final class SearchResults {
-  SearchResults(this.messages, {int? exactCount, this.correctedText})
-    : exactCount = exactCount ?? messages.length;
-
-  /// Fewer exact matches than this, and typos are corrected.
-  static const enough = 5;
-
-  /// The exact matches first, newest first, then those found with the
-  /// corrections, newest first.
-  final List<StoredMessage> messages;
-
-  /// How many of [messages], from the start, match what was typed.
-  final int exactCount;
-
-  /// What was searched for with the corrections ("receive invoice" for
-  /// "recieve invoice"), when some of [messages] were found that way.
-  final String? correctedText;
-
-  bool get corrected => correctedText != null;
 }
