@@ -60,6 +60,11 @@ final class AppDataSnapshotter {
           : SyncRecord.newer(current, record);
     }
 
+    // A record with a longer key can't be sent: it stays on this device.
+    void add(String key, SyncRecord Function(String key) record) {
+      if (key.length <= SyncRecord.maxKeyLength) put(record(key));
+    }
+
     for (final json in _store.appDataSync.mergedState().values) {
       try {
         put(SyncRecord.fromJson(jsonDecode(json)));
@@ -69,9 +74,10 @@ final class AppDataSnapshotter {
     }
     final me = device;
     for (final b in _store.blocks.all()) {
-      put(
-        SyncRecord(
-          key: AppDataKeys.block(b.kind, b.value),
+      add(
+        AppDataKeys.block(b.kind, b.value),
+        (key) => SyncRecord(
+          key: key,
           kind: RecordKind.block,
           changedAt: b.since.millisecondsSinceEpoch,
           device: me,
@@ -80,9 +86,10 @@ final class AppDataSnapshotter {
       );
     }
     for (final s in _store.imageSenders.all()) {
-      put(
-        SyncRecord(
-          key: AppDataKeys.imageSender(s.address),
+      add(
+        AppDataKeys.imageSender(s.address),
+        (key) => SyncRecord(
+          key: key,
           kind: RecordKind.imageSender,
           changedAt: s.since.millisecondsSinceEpoch,
           device: me,
@@ -91,9 +98,10 @@ final class AppDataSnapshotter {
       );
     }
     for (final s in _store.screener.all()) {
-      put(
-        SyncRecord(
-          key: AppDataKeys.screener(s.kind, s.value),
+      add(
+        AppDataKeys.screener(s.kind, s.value),
+        (key) => SyncRecord(
+          key: key,
           kind: RecordKind.screener,
           changedAt: s.since.millisecondsSinceEpoch,
           device: me,
@@ -106,9 +114,10 @@ final class AppDataSnapshotter {
       );
     }
     for (final z in _store.snoozes.all()) {
-      put(
-        SyncRecord(
-          key: AppDataKeys.snooze(z.messageId),
+      add(
+        AppDataKeys.snooze(z.messageId),
+        (key) => SyncRecord(
+          key: key,
           kind: RecordKind.snooze,
           changedAt: z.changedAt.millisecondsSinceEpoch,
           device: me,
@@ -120,9 +129,10 @@ final class AppDataSnapshotter {
       );
     }
     for (final s in _store.signOffs.all()) {
-      put(
-        SyncRecord(
-          key: AppDataKeys.signOff(s.id),
+      add(
+        AppDataKeys.signOff(s.id),
+        (key) => SyncRecord(
+          key: key,
           kind: RecordKind.signOff,
           changedAt: s.changedAt.millisecondsSinceEpoch,
           device: me,
@@ -133,9 +143,10 @@ final class AppDataSnapshotter {
     for (final MapEntry(key: email, value: d)
         in _store.signOffs.allDefaults().entries) {
       if (_account(email) == null) continue; // an account removed here
-      put(
-        SyncRecord(
-          key: AppDataKeys.signOffDefaults(email),
+      add(
+        AppDataKeys.signOffDefaults(email),
+        (key) => SyncRecord(
+          key: key,
           kind: RecordKind.signOffDefaults,
           changedAt: d.changedAt.millisecondsSinceEpoch,
           device: me,
@@ -144,11 +155,15 @@ final class AppDataSnapshotter {
       );
     }
     for (final account in _store.accounts.all()) {
-      put(_accountRecord(account, me));
+      add(
+        AppDataKeys.account(account.email),
+        (key) => _accountRecord(key, account, me),
+      );
       for (final u in _store.unsubscriptions.forAccount(account.id)) {
-        put(
-          SyncRecord(
-            key: AppDataKeys.unsubscribe(account.email, u.listKey),
+        add(
+          AppDataKeys.unsubscribe(account.email, u.listKey),
+          (key) => SyncRecord(
+            key: key,
             kind: RecordKind.unsubscribe,
             changedAt: u.at.millisecondsSinceEpoch,
             device: me,
@@ -164,14 +179,15 @@ final class AppDataSnapshotter {
       for (final r in _store.folderRules.forAccount(account.id)) {
         final folder = _store.mailboxes.byId(r.mailboxId);
         if (folder == null) continue;
-        put(
-          SyncRecord(
-            key: AppDataKeys.folderRule(
-              account.email,
-              folder.encodedName,
-              r.field,
-              r.value,
-            ),
+        add(
+          AppDataKeys.folderRule(
+            account.email,
+            folder.encodedName,
+            r.field,
+            r.value,
+          ),
+          (key) => SyncRecord(
+            key: key,
             kind: RecordKind.folderRule,
             changedAt: r.createdAt.millisecondsSinceEpoch,
             device: me,
@@ -187,9 +203,10 @@ final class AppDataSnapshotter {
       }
     }
     for (final p in SyncedPreferences(_store.database).entries()) {
-      put(
-        SyncRecord(
-          key: p.key,
+      add(
+        p.key,
+        (key) => SyncRecord(
+          key: key,
           kind: RecordKind.preference,
           changedAt: p.changedAt.millisecondsSinceEpoch,
           device: me,
@@ -200,9 +217,10 @@ final class AppDataSnapshotter {
     for (final t in _store.appDataSync.tombstones()) {
       final kind = RecordKind.values.where((k) => k.name == t.kind).firstOrNull;
       if (kind == null) continue;
-      put(
-        SyncRecord(
-          key: t.key,
+      add(
+        t.key,
+        (key) => SyncRecord(
+          key: key,
           kind: kind,
           changedAt: t.deletedAt.millisecondsSinceEpoch,
           device: t.device,
@@ -216,22 +234,25 @@ final class AppDataSnapshotter {
   /// An account's settings, never its secrets (see [SyncedAccount]). Its
   /// time is when it was added, kept when it came from another device, so
   /// a removal there after that wins on every device.
-  static SyncRecord _accountRecord(Account account, String device) =>
-      SyncRecord(
-        key: AppDataKeys.account(account.email),
-        kind: RecordKind.account,
-        changedAt: account.createdAt.millisecondsSinceEpoch,
-        device: device,
-        data: SyncedAccount(
-          email: account.email,
-          displayName: account.displayName,
-          username: account.username,
-          imap: _server(account.imap),
-          smtp: _server(account.smtp),
-          order: account.sortOrder,
-          oauthProvider: account.oauthProvider,
-        ).toJson(),
-      );
+  static SyncRecord _accountRecord(
+    String key,
+    Account account,
+    String device,
+  ) => SyncRecord(
+    key: key,
+    kind: RecordKind.account,
+    changedAt: account.createdAt.millisecondsSinceEpoch,
+    device: device,
+    data: SyncedAccount(
+      email: account.email,
+      displayName: account.displayName,
+      username: account.username,
+      imap: _server(account.imap),
+      smtp: _server(account.smtp),
+      order: account.sortOrder,
+      oauthProvider: account.oauthProvider,
+    ).toJson(),
+  );
 
   static SyncedServer _server(ServerSettings s) =>
       SyncedServer(host: s.host, port: s.port, security: s.security.name);

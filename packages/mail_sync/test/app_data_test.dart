@@ -345,6 +345,30 @@ void main() {
     expect(laptop.snapshotter.localRecords().length, before);
   });
 
+  test('a too long key stays on its device, the rest still syncs', () {
+    // `snooze:["id"]` is 11 longer than the id; 600 is the most sent.
+    final fits = 'f' * 589;
+    final tooLong = 't' * 590;
+    // Each quote takes two characters in a key.
+    final address = '${'"' * 300}@evil.example';
+    final until = DateTime.now().add(const Duration(days: 1));
+    phone.store.snoozes.snooze(fits, until);
+    phone.store.snoozes.snooze(tooLong, until);
+    phone.store.blocks.block(BlockKind.address, address);
+    phone.store.blocks.block(BlockKind.domain, 'spam.example');
+
+    _exchange(phone, laptop);
+    expect(laptop.store.snoozes.find(fits), isNotNull);
+    expect(laptop.store.snoozes.find(tooLong), isNull);
+    expect(laptop.store.blocks.all().map((b) => b.value), ['spam.example']);
+
+    // Its removal has the same key, so that stays here too.
+    phone.store.snoozes.cancel(tooLong);
+    _exchange(phone, laptop);
+    expect(phone.store.snoozes.find(tooLong), isNull);
+    expect(laptop.store.snoozes.find(fits), isNotNull);
+  });
+
   test('each device has its own id', () {
     expect(phone.snapshotter.device, hasLength(32));
     expect(
