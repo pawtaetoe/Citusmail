@@ -287,18 +287,40 @@ final class _Check {
   }
 
   static LinkVerdict? _checkLink(Uri wrapped, String? shownText) {
-    // Where it really goes, under any link protection the provider added.
-    final link = LinkWrappers.unwrap(wrapped);
-    if (link.scheme != 'http' && link.scheme != 'https') return null;
-    final host = _decoded(link.host);
-    if (host.isEmpty) return null;
-
     var level = TrustLevel.ok;
-    final reasons = <String>[];
+    final reasons = <String>{};
     void flag(TrustLevel l, String reason) {
       level = level.max(l);
       reasons.add(reason);
     }
+
+    // Where it really goes, under any link protection the provider added.
+    final destinations = LinkWrappers.unwrap(wrapped);
+    if (destinations.length > _maxDestinations) {
+      flag(
+        TrustLevel.danger,
+        'The link hides where it goes: it names too many addresses.',
+      );
+    }
+    for (final link in destinations.take(_maxDestinations)) {
+      _checkDestination(link, shownText, flag);
+    }
+    return reasons.isEmpty
+        ? null
+        : LinkVerdict(wrapped, level, reasons.toList());
+  }
+
+  // Ordinary links name one, hostile ones could name thousands.
+  static const _maxDestinations = 10;
+
+  static void _checkDestination(
+    Uri link,
+    String? shownText,
+    void Function(TrustLevel, String) flag,
+  ) {
+    if (link.scheme != 'http' && link.scheme != 'https') return;
+    final host = _decoded(link.host);
+    if (host.isEmpty) return;
 
     if (link.userInfo.isNotEmpty) {
       flag(
@@ -346,7 +368,6 @@ final class _Check {
         );
       }
     }
-    return reasons.isEmpty ? null : LinkVerdict(wrapped, level, reasons);
   }
 
   /// Percent-decoded (Dart's Uri encodes non-ASCII hosts); as written if

@@ -11,53 +11,59 @@ import 'dart:convert';
 /// so they look through these wrappers. Each one is recognised only on
 /// its own service's exact host, so a lookalike can't use this to hide.
 abstract final class LinkWrappers {
-  /// The address [link] leads to once its protection wrappers (up to
-  /// three, nested) are taken off; [link] itself when it has none.
-  static Uri unwrap(Uri link) {
-    var current = link;
+  /// The addresses [link] may lead to once its protection wrappers (up to
+  /// three, nested) are taken off; [link] itself when it has none. More
+  /// than one when a wrapper names several: which one opens is up to the
+  /// service.
+  static Set<Uri> unwrap(Uri link) {
+    var current = {link};
     for (var i = 0; i < 3; i++) {
-      final inner = _inner(current);
-      if (inner == null) break;
-      current = inner;
+      current = {for (final link in current) ..._inner(link)};
     }
     return current;
   }
 
-  static Uri? _inner(Uri link) {
+  static List<Uri> _inner(Uri link) {
     final host = link.host.toLowerCase();
-    final String? target;
+    final Iterable<String> targets;
     if (host.endsWith('.safelinks.protection.outlook.com')) {
-      target = _parameter(link, 'url');
+      targets = _parameters(link, 'url');
     } else if (host == 'urldefense.proofpoint.com' &&
         link.path.startsWith('/v2/url')) {
       // u=https-3A__example.com_path : "-" is "%", "_" is "/".
-      final u = _parameter(link, 'u');
-      target = u == null ? null : _proofpointTarget(u);
+      targets = _parameters(link, 'u').map(_proofpointTarget);
     } else if (host == 'urldefense.com' && link.path.startsWith('/v3/__')) {
-      target = _urlDefenseV3Target(link.toString());
+      targets = [?_urlDefenseV3Target(link.toString())];
     } else if ((host == 'www.google.com' || host == 'google.com') &&
         link.path == '/url') {
-      target = _parameter(link, 'q') ?? _parameter(link, 'url');
+      targets = [..._parameters(link, 'q'), ..._parameters(link, 'url')];
     } else if (host == 'linkprotect.cudasvc.com' && link.path == '/url') {
-      target = _parameter(link, 'a');
+      targets = _parameters(link, 'a');
     } else {
+      return [link];
+    }
+    final inner = [for (final target in targets) ?_webAddress(target)];
+    return inner.isEmpty ? [link] : inner;
+  }
+
+  static Uri? _webAddress(String text) {
+    final uri = Uri.tryParse(text.trim());
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
       return null;
     }
-    if (target == null) return null;
-    final inner = Uri.tryParse(target.trim());
-    if (inner == null ||
-        (inner.scheme != 'http' && inner.scheme != 'https') ||
-        inner.host.isEmpty) {
-      return null;
-    }
-    return inner;
+    return uri;
   }
 
   // Bytes that aren't UTF-8 become U+FFFD, so they can't hide the rest.
   static const _lenientUtf8 = Utf8Codec(allowMalformed: true);
 
-  static String? _parameter(Uri link, String name) =>
-      Uri.splitQueryString(link.query, encoding: _lenientUtf8)[name];
+  // Every value of the parameter, as a link can repeat it.
+  static List<String> _parameters(Uri link, String name) => [
+    for (final pair in link.query.split('&'))
+      ?Uri.splitQueryString(pair, encoding: _lenientUtf8)[name],
+  ];
 
   // What decoding would refuse, or read as a space.
   static final _notEscaped = RegExp(r'[+\u0080-\uFFFF]+|%(?![0-9A-Fa-f]{2})');

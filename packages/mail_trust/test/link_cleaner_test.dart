@@ -57,7 +57,8 @@ void main() {
   });
 
   group('a wrapped link with bad encoding', () {
-    String unwrap(String url) => LinkWrappers.unwrap(Uri.parse(url)).toString();
+    String unwrap(String url) =>
+        LinkWrappers.unwrap(Uri.parse(url)).single.toString();
 
     for (final (service, wrapper) in [
       (
@@ -111,7 +112,7 @@ void main() {
       final link = Uri.parse(
         'https://www.google.com/url?q=https://a%E9.example',
       );
-      expect(LinkWrappers.unwrap(link).host, isNot('www.google.com'));
+      expect(LinkWrappers.unwrap(link).single.host, isNot('www.google.com'));
       expect(() => TrustChecker.checkLink(link), returnsNormally);
     });
 
@@ -126,6 +127,7 @@ void main() {
   group('a Proofpoint v3 link', () {
     String unwrap(String wrapped) =>
         LinkWrappers.unwrap(Uri.parse('https://urldefense.com/v3/__$wrapped'))
+            .single
             .toString();
 
     test('keeps the query and fragment of its destination', () {
@@ -202,6 +204,85 @@ void main() {
       // "0LA" is a Cyrillic letter that looks like "a".
       expect(check('https://p**Aypal.com/__;0LA!!x')?.level, TrustLevel.danger);
       expect(check('https://www.paypal.com/login?a=b__;!!x'), isNull);
+    });
+  });
+
+  group('a wrapped link naming several destinations', () {
+    const wrappers = [
+      ('Safe Links', 'https://eu.safelinks.protection.outlook.com/?', 'url'),
+      ('Proofpoint', 'https://urldefense.proofpoint.com/v2/url?', 'u'),
+      ('Google', 'https://www.google.com/url?', 'q'),
+      ('Barracuda', 'https://linkprotect.cudasvc.com/url?', 'a'),
+    ];
+    // The dangerous one, as each service writes it.
+    String bad(String name) =>
+        name == 'u' ? 'https-3A__paypa1.com' : 'https://paypa1.com';
+    String good(String name) =>
+        name == 'u' ? 'https-3A__a.example' : 'https://a.example';
+    TrustLevel? level(String link) =>
+        TrustChecker.checkLink(Uri.parse(link))?.level;
+
+    for (final (service, start, name) in wrappers) {
+      test('$service: each one is checked, whatever the order', () {
+        expect(
+          level('$start$name=${bad(name)}&$name=${good(name)}'),
+          TrustLevel.danger,
+        );
+        expect(
+          level('$start$name=${good(name)}&$name=${bad(name)}'),
+          TrustLevel.danger,
+        );
+      });
+
+      test('$service: harmless ones are not flagged', () {
+        expect(level('$start$name=${good(name)}&$name=${good(name)}'), isNull);
+        expect(level('$start$name=${good(name)}&$name=${good(name)}2'), isNull);
+        expect(level('$start$name=${good(name)}&$name=x'), isNull);
+        expect(level('$start$name=${good(name)}&$name='), isNull);
+      });
+    }
+
+    test('a value that is no address does not hide one that is', () {
+      expect(
+        level('https://www.google.com/url?q=https://paypa1.com&q=x'),
+        TrustLevel.danger,
+      );
+    });
+
+    test('Google: both of its parameters are checked', () {
+      expect(
+        level('https://www.google.com/url?q=words&url=https://paypa1.com'),
+        TrustLevel.danger,
+      );
+      expect(
+        level(
+          'https://www.google.com/url?q=https://a.example'
+          '&url=https://paypa1.com',
+        ),
+        TrustLevel.danger,
+      );
+    });
+
+    test('also inside another wrapper', () {
+      final inner = Uri.encodeQueryComponent(
+        'https://www.google.com/url?q=https://paypa1.com&q=https://a.example',
+      );
+      expect(
+        level('https://eu.safelinks.protection.outlook.com/?url=$inner'),
+        TrustLevel.danger,
+      );
+    });
+
+    test('only more than ten are suspicious in themselves', () {
+      String link(int count) {
+        final values = [
+          for (var i = 0; i < count; i++) 'q=https://a$i.example',
+        ];
+        return 'https://www.google.com/url?${values.join('&')}';
+      }
+
+      expect(level(link(10)), isNull);
+      expect(level(link(11)), TrustLevel.danger);
     });
   });
 }
