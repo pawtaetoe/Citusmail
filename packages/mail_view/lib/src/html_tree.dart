@@ -150,6 +150,25 @@ final class _BoundedTokenizer extends HtmlTokenizer {
     return super.moveNext();
   }
 
+  static final _digits = '0123456789'.codeUnits.toSet();
+  static final _hexDigits = '0123456789abcdefABCDEF'.codeUnits.toSet();
+
+  /// `&#65;` and `&#x41;`. The parser reads the number as an int; one too
+  /// long for that is no character, like any above U+10FFFF.
+  @override
+  String consumeNumberEntity(bool isHex) {
+    final digits = stream.charsUntil(isHex ? _hexDigits : _digits, true);
+    if (int.tryParse(digits, radix: isHex ? 16 : 10) == null) {
+      if (stream.peekChar() == ';') stream.char();
+      return '\uFFFD';
+    }
+    // Put back one by one: the stream takes no more at once.
+    for (var i = digits.length - 1; i >= 0; i--) {
+      stream.unget(digits[i]);
+    }
+    return super.consumeNumberEntity(isHex);
+  }
+
   @override
   bool tagNameState() => _readName(super.tagNameState);
 

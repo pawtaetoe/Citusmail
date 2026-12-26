@@ -50,6 +50,49 @@ void main() {
     });
   });
 
+  group('characters written as numbers', () {
+    String? textOf(String source) => HtmlTree.parse(source).document.body?.text;
+
+    test('real ones are read, with any number of zeros', () {
+      expect(textOf('a&#66;&#x43;&#x64;'), 'aBCd');
+      expect(textOf('a&#${'0' * 40}66;&#x${'0' * 40}43;'), 'aBC');
+      expect(textOf('a&#66 &#66'), 'aB B');
+    });
+
+    for (final (what, number) in [
+      ('above U+10FFFF', '1114112'),
+      ('above U+10FFFF, in hex', 'x110000'),
+      ('half a surrogate pair', 'xD800'),
+      ('the largest int', '9223372036854775807'),
+      ('one above the largest int', '9223372036854775808'),
+      ('the largest int in hex', 'x7FFFFFFFFFFFFFFF'),
+      ('one above the largest int in hex', 'x8000000000000000'),
+      ('far above any int', '99999999999999999999999'),
+      ('far above any int, in hex', 'xFFFFffffFFFFffffFFFF'),
+    ]) {
+      test('$what is shown as unknown', () {
+        expect(textOf('a&#$number;b'), 'a\uFFFDb');
+        expect(textOf('a&#$number b'), 'a\uFFFD b');
+        expect(textOf('a&#$number'), 'a\uFFFD');
+        final link = HtmlTree.parse('<a title="1&#$number;2">x</a>');
+        expect(
+          link.document.querySelector('a')?.attributes['title'],
+          '1\uFFFD2',
+        );
+      });
+    }
+
+    test('an email with one too long is read whole', () {
+      final view = MessageView.parse(
+        utf8.encode(
+          'Content-Type: text/html\r\n\r\n'
+          '<p>before &#99999999999999999999999; after</p>',
+        ),
+      );
+      expect(view.body.plainText.trim(), 'before \uFFFD after');
+    });
+  });
+
   group('limits', () {
     test('300 elements may be open, not 301', () {
       // With html and body around them.
