@@ -261,6 +261,13 @@ final class AccountSynchronizer {
         }
       }
 
+      // What refused changes left wrong here. Optional, like the above.
+      try {
+        await _undoRefused(account, lease);
+      } on MailException {
+        // Goes on next time.
+      }
+
       // Mail archived elsewhere, on the full sync (Gmail's All Mail is
       // not synced in the background). Optional, like the above.
       _archived.note(account, results);
@@ -334,6 +341,50 @@ final class AccountSynchronizer {
         await _connections.give(account, client);
       }
     }
+  }
+
+  /// Undoes on this device the queued changes that were given up, and
+  /// drops them: the messages they moved or deleted here are still in
+  /// their folder on the server, their flags as they were there.
+  Future<void> _undoRefused(Account account, _Lease lease) async {
+    for (final entry in _store.outbox.all(account.id)) {
+      if (entry.state != OutboxState.failed) continue;
+      if (entry.action case final UidAction action) {
+        try {
+          await _fetchAgain(account, lease, action);
+        } on ImapCommandException {
+          continue; // The folder can't be read now: asked again next time.
+        } on FolderResetException {
+          // Its UIDs mean nothing now; the folder's sync starts afresh.
+        }
+        _store.outbox.discardFailed(entry.id);
+      }
+    }
+  }
+
+  /// Stores the messages of [action] as the server has them, unless their
+  /// folder is gone or was reset.
+  Future<void> _fetchAgain(
+    Account account,
+    _Lease lease,
+    UidAction action,
+  ) async {
+    final mailbox = _store.mailboxes.byId(action.mailboxId);
+    if (mailbox == null) return;
+    final imap = await _step(lease);
+    final selected = imap.selected?.name == mailbox.encodedName
+        ? imap.selected!
+        : await imap.select(mailbox.encodedName, readOnly: true);
+    if (selected.uidValidity != action.uidValidity) return;
+    // Newer changes still queued stay as they show here. A queued flag
+    // doesn't keep a message away that a refused move took from the list.
+    final waiting = pendingUids(
+      account.id,
+      mailbox.id,
+      removalsOnly: action is! SetFlagsAction,
+    );
+    final uids = action.uids.where((uid) => !waiting.contains(uid)).toList();
+    await _mailboxSync.fetchUids(imap, mailbox, uids, lease: lease);
   }
 
   /// Makes the next sync of [accountId] read the folder list, however
@@ -523,14 +574,20 @@ final class AccountSynchronizer {
             : mailboxIds.contains(m.id)),
   );
 
-  /// UIDs in [mailboxId] with local changes still queued.
-  Set<int> pendingUids(AccountId accountId, MailboxId mailboxId) {
+  /// UIDs in [mailboxId] with local changes still queued; with
+  /// [removalsOnly], only moves and deletes.
+  Set<int> pendingUids(
+    AccountId accountId,
+    MailboxId mailboxId, {
+    bool removalsOnly = false,
+  }) {
     final uids = <int>{};
     for (final entry in _store.outbox.all(accountId)) {
       final action = entry.action;
       if (entry.state == OutboxState.pending &&
           action is UidAction &&
-          action.mailboxId == mailboxId) {
+          action.mailboxId == mailboxId &&
+          !(removalsOnly && action is SetFlagsAction)) {
         uids.addAll(action.uids);
       }
     }

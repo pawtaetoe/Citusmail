@@ -394,10 +394,10 @@ void main() {
       );
       final report = await me.sync([folder]);
       expect(report.replay.failed, 1);
-      expect(
-        me.store.outbox.all(me.account.id).single.lastError,
-        contains('reset'),
-      );
+      // Dropped once given up; the message stays as on the server.
+      expect(me.store.outbox.all(me.account.id), isEmpty);
+      await me.sync([folder]);
+      expect(me.messages(folder).first.flags.flagged, isFalse);
     });
 
     test('appending the same message twice stores it once', () async {
