@@ -682,6 +682,7 @@ void main() {
       for (final href in [
         'https://urldefense.proofpoint.com/v2/url?u=https-3A__www.uber.com_help&d=x',
         'https://urldefense.com/v3/__https://www.uber.com/help__;!!abc',
+        'https://urldefense.com/v3/__https://www.uber.com/help?a=b__;!!abc',
         'https://www.google.com/url?q=https://www.uber.com/help&sa=D',
         'https://linkprotect.cudasvc.com/url?a=https%3a%2f%2fwww.uber.com%2fhelp&c=E',
       ]) {

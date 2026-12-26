@@ -34,9 +34,7 @@ abstract final class LinkWrappers {
       final u = _parameter(link, 'u');
       target = u == null ? null : _proofpointTarget(u);
     } else if (host == 'urldefense.com' && link.path.startsWith('/v3/__')) {
-      final path = link.path.substring('/v3/__'.length);
-      final end = path.indexOf('__;');
-      target = end < 0 ? null : path.substring(0, end);
+      target = _urlDefenseV3Target(link.toString());
     } else if ((host == 'www.google.com' || host == 'google.com') &&
         link.path == '/url') {
       target = _parameter(link, 'q') ?? _parameter(link, 'url');
@@ -71,4 +69,42 @@ abstract final class LinkWrappers {
         .replaceAllMapped(_notEscaped, (m) => Uri.encodeComponent(m[0]!)),
     encoding: _lenientUtf8,
   );
+
+  // The destination, then the bytes left out of it, in base64. Its "?"
+  // and "#" may be plain, so the whole link is searched, not its path.
+  static final _v3 = RegExp(r'^https?://[^/]*/v3/__(.*?)__;([^!]*)');
+
+  // "*" stands for one left-out byte, "**A" for 2, "**B" for 3, and so on.
+  static final _v3LeftOut = RegExp(r'\*(?:\*([A-Za-z0-9_-]))?');
+  static const _v3Lengths =
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+  static String? _urlDefenseV3Target(String link) {
+    final match = _v3.firstMatch(link);
+    if (match == null) return null;
+    final bytes = _base64Bytes(match[2]!);
+    var next = 0;
+    return match[1]!.replaceAllMapped(_v3LeftOut, (m) {
+      final run = m[1];
+      final end = next + (run == null ? 1 : _v3Lengths.indexOf(run) + 2);
+      if (end > bytes.length) return m[0]!;
+      final text = bytes.sublist(next, end).map(_urlByte).join();
+      next = end;
+      return text;
+    });
+  }
+
+  // None when it isn't base64: the destination then keeps its stars.
+  static List<int> _base64Bytes(String text) {
+    try {
+      return base64Url.decode(base64Url.normalize(text));
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  // Letters of other alphabets are percent-encoded, as in any address.
+  static String _urlByte(int byte) => byte < 0x80
+      ? String.fromCharCode(byte)
+      : '%${byte.toRadixString(16).toUpperCase()}';
 }

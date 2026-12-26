@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:convert';
+
 import 'package:mail_trust/mail_trust.dart';
 import 'package:mail_trust/src/link_wrappers.dart';
 import 'package:test/test.dart';
@@ -118,6 +120,88 @@ void main() {
         'https://www.google.com/url?q=https://paypa1.com/login&x=%E9',
       );
       expect(TrustChecker.checkLink(link)?.level, TrustLevel.danger);
+    });
+  });
+
+  group('a Proofpoint v3 link', () {
+    String unwrap(String wrapped) =>
+        LinkWrappers.unwrap(Uri.parse('https://urldefense.com/v3/__$wrapped'))
+            .toString();
+
+    test('keeps the query and fragment of its destination', () {
+      expect(
+        unwrap(r'https://a.example/b?c=d&e=f__;!!Org!Id$'),
+        'https://a.example/b?c=d&e=f',
+      );
+      expect(unwrap('https://a.example/b#c__;!!Org'), 'https://a.example/b#c');
+    });
+
+    test('one star is one left-out character', () {
+      // "Iys" is "#+" in base64.
+      expect(
+        unwrap(r'https://a.example/b*c*d__;Iys!!Org!Id$'),
+        'https://a.example/b#c+d',
+      );
+    });
+
+    test('two stars and a letter are a run of bytes', () {
+      // "KysrIw" is "+++#": "**B" takes three, the last star one.
+      expect(
+        unwrap('https://a.example/?q=**Bb*c__;KysrIw!!Org'),
+        'https://a.example/?q=+++b#c',
+      );
+      // "Kys" is "++": "**A" takes both.
+      expect(
+        unwrap('https://a.example/?q=**A__;Kys!!Org'),
+        'https://a.example/?q=++',
+      );
+    });
+
+    test('the longest run is 65 bytes', () {
+      final left = base64Url.encode(utf8.encode('${'+' * 65}#'));
+      expect(
+        unwrap('https://a.example/?q=**_*b__;$left!!Org'),
+        'https://a.example/?q=${'+' * 65}#b',
+      );
+    });
+
+    test('letters of other alphabets come back, also across runs', () {
+      // "0LDQsQ" is the UTF-8 of two Cyrillic letters, two bytes each.
+      expect(
+        unwrap('https://**C.example/__;0LDQsQ!!Org'),
+        Uri.parse('https://\u0430\u0431.example/').toString(),
+      );
+      expect(
+        unwrap('https://**B*.example/__;0LDQsQ!!Org'),
+        Uri.parse('https://\u0430\u0431.example/').toString(),
+      );
+    });
+
+    test('stars stay when what they stand for is missing', () {
+      expect(unwrap('https://a.example/*b__;!!Org'), 'https://a.example/*b');
+      expect(unwrap('https://a.example/*b__;A!!Org'), 'https://a.example/*b');
+      expect(
+        unwrap('https://a.example/**Bb__;Iw!!Org'),
+        'https://a.example/**Bb',
+      );
+    });
+
+    test('without an end it is not taken for a wrapper', () {
+      const link = 'https://a.example/b?c=d';
+      expect(unwrap(link), 'https://urldefense.com/v3/__$link');
+    });
+
+    test('its destination is checked', () {
+      LinkVerdict? check(String wrapped) => TrustChecker.checkLink(
+        Uri.parse('https://urldefense.com/v3/__$wrapped'),
+      );
+      expect(
+        check('https://paypa1.com/login?a=b__;!!x')?.level,
+        TrustLevel.danger,
+      );
+      // "0LA" is a Cyrillic letter that looks like "a".
+      expect(check('https://p**Aypal.com/__;0LA!!x')?.level, TrustLevel.danger);
+      expect(check('https://www.paypal.com/login?a=b__;!!x'), isNull);
     });
   });
 }
