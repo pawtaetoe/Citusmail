@@ -185,6 +185,61 @@ void main() {
     expect(added.containsKey('bob@outlook.example'), isFalse);
   });
 
+  TransferredAccount signedIn(
+    OAuthProvider provider, {
+    String? imapHost,
+    String? smtpHost,
+  }) => TransferredAccount(
+    email: 'eve@${provider.id}.example',
+    username: 'eve@${provider.id}.example',
+    imap: TransferredServer(imapHost ?? provider.imapHost, 993, 'tls'),
+    smtp: TransferredServer(smtpHost ?? provider.smtpHost, 587, 'starttls'),
+    signIn: OAuthSignIn(
+      provider.id,
+      tokens: OAuthTokens(
+        accessToken: 'access',
+        expiresAt: DateTime.utc(2099),
+        refreshToken: 'refresh',
+        registration: OAuthRegistration('own-client'),
+      ).toJson(),
+    ),
+  );
+
+  for (final provider in OAuthProvider.all) {
+    test('${provider.name} tokens for its own servers are taken', () async {
+      final import = AccountImport(
+        computer.services,
+        verifyOAuth: (settings, token) async =>
+            const VerificationResult.success(),
+      );
+      final results = await import.receive(
+        AccountTransfer(accounts: [signedIn(provider)]),
+      );
+      expect(results.single.outcome, TransferOutcome.added);
+      expect(computer.store.accounts.all().last.oauthProvider, provider.id);
+    });
+
+    for (final (which, account) in [
+      ('incoming', signedIn(provider, imapHost: 'imap.other.example')),
+      ('outgoing', signedIn(provider, smtpHost: 'smtp.other.example')),
+    ]) {
+      test('${provider.name} tokens with another $which server are not used: '
+          'sign in here', () async {
+        final import = AccountImport(
+          computer.services,
+          verifyOAuth: (settings, token) async => fail('no token is sent'),
+          refresh: (provider, token) async => fail('nothing is renewed'),
+        );
+        final results = await import.receive(
+          AccountTransfer(accounts: [account]),
+        );
+        expect(results.single.outcome, TransferOutcome.signInOnComputer);
+        expect(import.signInNeeded.single.provider, provider);
+        expect(computer.store.accounts.all(), hasLength(1));
+      });
+    }
+  }
+
   test('a failed check is reported and nothing is saved', () async {
     final transfer = await AccountExport(phone.services).build(
       phone.store.accounts

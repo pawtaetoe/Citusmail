@@ -57,6 +57,10 @@ final class OAuthProvider {
 
   bool get configured => clientId.isNotEmpty;
 
+  // Whether both hosts are this provider's, so may get its tokens.
+  bool servesHosts(String imap, String smtp) =>
+      imap.toLowerCase() == imapHost && smtp.toLowerCase() == smtpHost;
+
   /// The same provider with another registration (developer tools that
   /// take the client id at run time instead of from the build).
   OAuthProvider withClientId(String clientId, {String? clientSecret}) =>

@@ -102,6 +102,20 @@ void main() {
     expect(custom.extraParameters, OAuthProvider.microsoft.extraParameters);
   });
 
+  test('tokens may go to both of the provider\'s own hosts only', () {
+    const google = OAuthProvider.google;
+    const microsoft = OAuthProvider.microsoft;
+    expect(google.servesHosts('imap.gmail.com', 'smtp.gmail.com'), isTrue);
+    expect(google.servesHosts('IMAP.Gmail.com', 'SMTP.gmail.com'), isTrue);
+    expect(
+      microsoft.servesHosts('outlook.office365.com', 'smtp-mail.outlook.com'),
+      isTrue,
+    );
+    expect(google.servesHosts('imap.example.com', 'smtp.gmail.com'), isFalse);
+    expect(google.servesHosts('imap.gmail.com', 'smtp.example.com'), isFalse);
+    expect(microsoft.servesHosts('imap.gmail.com', 'smtp.gmail.com'), isFalse);
+  });
+
   test(
     'Google: Gmail domains may use it; the sign-in asks for offline access',
     () {

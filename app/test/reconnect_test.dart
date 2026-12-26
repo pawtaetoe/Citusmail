@@ -156,6 +156,52 @@ void main() {
       expect(f.signedInWith.single.clientSecret, own.clientSecret);
     });
 
+    for (final provider in OAuthProvider.all) {
+      Account on({String? imapHost, String? smtpHost}) => Account(
+        id: const AccountId(3),
+        email: 'me@${provider.id}.example',
+        username: 'me@${provider.id}.example',
+        imap: ServerSettings(
+          host: imapHost ?? provider.imapHost,
+          port: 993,
+          security: ConnectionSecurity.implicitTls,
+        ),
+        smtp: ServerSettings(
+          host: smtpHost ?? provider.smtpHost,
+          port: provider.smtpPort,
+          security: ConnectionSecurity.startTls,
+        ),
+        sortOrder: 0,
+        createdAt: DateTime.utc(2026),
+        oauthProvider: provider.id,
+      );
+
+      test('${provider.name} signs in again on its own servers', () async {
+        final f = _Fake(own: OAuthRegistration('own-client'));
+        expect(await f.reconnector.signInAgain(on()), isNull);
+        expect(f.verified, ['AT-new']);
+        expect(f.saved, hasLength(1));
+      });
+
+      for (final (which, account) in [
+        ('incoming', on(imapHost: 'imap.other.example')),
+        ('outgoing', on(smtpHost: 'smtp.other.example')),
+      ]) {
+        test('${provider.name}: a signed-in account with another $which '
+            'server opens no browser', () async {
+          expect(account.needsSignIn, isFalse);
+          final f = _Fake(own: OAuthRegistration('own-client'));
+          expect(
+            await f.reconnector.signInAgain(account),
+            contains('isn\'t a ${provider.name} mail server'),
+          );
+          expect(f.signedInWith, isEmpty);
+          expect(f.verified, isEmpty);
+          expect(f.saved, isEmpty);
+        });
+      }
+    }
+
     test('no client at all: says so, opens no browser', () async {
       final f = _Fake();
       final error = await f.reconnector.signInAgain(

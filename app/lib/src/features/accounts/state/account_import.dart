@@ -185,7 +185,9 @@ final class AccountImport {
             );
           }
           final stored = OAuthTokens.fromJson(tokens);
+          // Tokens go only to the provider's own servers.
           final usable =
+              known.servesHosts(settings.imap.host, settings.smtp.host) &&
               stored != null &&
               stored.refreshToken != null &&
               (stored.registration != null ||
