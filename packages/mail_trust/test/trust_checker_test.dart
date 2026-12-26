@@ -601,6 +601,42 @@ void main() {
       expect(r.level, TrustLevel.caution);
     });
 
+    test('a wrapped form link is judged as the plain one', () {
+      const form = 'https://forms.gle/abc';
+      final encoded = Uri.encodeQueryComponent(form);
+      TrustReport scam(String link) => checker.check(
+        mail(
+          'From: Support team <a@sender.example>\nTo: <bob@club.example>\n'
+          'Subject: PayPal account',
+          html:
+              '<p>Your PayPal account is limited.</p>'
+              '<a href="$link">Confirm</a>',
+        ),
+        context,
+      );
+      List<(FindingKind, TrustLevel, String)> findings(TrustReport r) => [
+        for (final f in r.findings) (f.kind, f.level, f.message),
+      ];
+      final plain = scam(form);
+      expect(plain.level, TrustLevel.danger);
+
+      for (final link in [
+        'https://eu.safelinks.protection.outlook.com/?url=$encoded',
+        'https://www.google.com/url?q=$encoded',
+      ]) {
+        final r = scam(link);
+        expect(r.level, TrustLevel.danger, reason: link);
+        expect(findings(r), findings(plain), reason: link);
+        final verdict = r.link(Uri.parse(link))!;
+        expect(verdict.level, TrustLevel.caution, reason: link);
+        expect(
+          verdict.reasons,
+          plain.link(Uri.parse(form))!.reasons,
+          reason: link,
+        );
+      }
+    });
+
     test('app store badges in a footer do not speak for Google', () {
       final r = checker.check(
         mail(

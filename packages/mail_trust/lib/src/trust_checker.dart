@@ -399,11 +399,17 @@ final class _Check {
     // Free forms behind the links, flagged on the link too.
     ShownLink? form;
     String? formName;
+    String? formHost;
     for (final shown in _shown.links) {
-      final service = ContentSignals.formService(shown.link);
-      if (service == null) continue;
+      // Behind link protection too.
+      final destination = LinkWrappers.unwrap(shown.link)
+          .take(_maxDestinations)
+          .where((d) => ContentSignals.formService(d) != null)
+          .firstOrNull;
+      if (destination == null) continue;
+      final service = ContentSignals.formService(destination)!;
       final reason =
-          'This opens a $service form (${shown.link.host}), not an official '
+          'This opens a $service form (${destination.host}), not an official '
           'site. Anyone can make one to collect details.';
       final key = shown.link.toString();
       final previous = _links[key];
@@ -415,6 +421,7 @@ final class _Check {
       if (form == null) {
         form = shown;
         formName = service;
+        formHost = destination.host;
       }
     }
 
@@ -475,7 +482,7 @@ final class _Check {
       _add(
         FindingKind.formLink,
         TrustLevel.caution,
-        '$label opens a $formName form (${shown.link.host}), not an official '
+        '$label opens a $formName form ($formHost), not an official '
         'site. Anyone can make one to collect details.',
       );
     }
