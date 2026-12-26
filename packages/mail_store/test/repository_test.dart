@@ -1128,6 +1128,31 @@ void main() {
       expect(store.outbox.all(account.id), isEmpty);
     });
 
+    test('put off: tried, pending and not due yet, of this account', () {
+      final other = temp.addAccount('robin@citusmail.test');
+      final now = DateTime.utc(2026, 10, 21, 12);
+      final later = now.add(const Duration(minutes: 5));
+      OutboxEntry queue(AccountId accountId, {DateTime? notBefore}) =>
+          store.outbox.enqueue(
+            accountId,
+            DeleteAction(mailboxId: MailboxId(1), uidValidity: 9, uids: [1]),
+            notBefore: notBefore,
+          );
+      final waiting = queue(account.id);
+      store.outbox.retryLater(waiting.id, 'offline', later);
+      queue(account.id, notBefore: later); // Not tried.
+      final failed = queue(account.id);
+      store.outbox.retryLater(failed.id, 'offline', later);
+      store.outbox.markFailed(failed.id, 'refused');
+      store.outbox.retryLater(queue(other.id).id, 'offline', later);
+
+      List<int> putOff(DateTime at) => [
+        for (final e in store.outbox.putOff(account.id, now: at)) e.id,
+      ];
+      expect(putOff(now), [waiting.id]);
+      expect(putOff(later), isEmpty, reason: 'due by then');
+    });
+
     test('a corrupted entry is marked failed and does not block the queue', () {
       store.database.execute(
         "INSERT INTO outbox (account_id, action, created_at) VALUES (?, '{\"type\":\"wipeEverything\"}', 0)",

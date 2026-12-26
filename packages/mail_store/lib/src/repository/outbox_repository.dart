@@ -190,6 +190,20 @@ final class OutboxRepository {
     return result;
   }
 
+  /// Pending entries of an account that were tried and wait for their
+  /// retry time, oldest first.
+  List<OutboxEntry> putOff(AccountId accountId, {DateTime? now}) => _db
+      .select(
+        "SELECT $_columns FROM outbox WHERE account_id = ? AND state = 'pending' AND attempts > 0 AND not_before > ? ORDER BY id",
+        [
+          accountId.value,
+          (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch,
+        ],
+      )
+      .map(_tryFromRow)
+      .nonNulls
+      .toList(growable: false);
+
   /// Every entry of an account (pending and failed), oldest first.
   List<OutboxEntry> all(AccountId accountId) => _db
       .select('SELECT $_columns FROM outbox WHERE account_id = ? ORDER BY id', [
