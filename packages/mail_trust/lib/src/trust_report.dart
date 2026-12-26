@@ -56,6 +56,9 @@ enum FindingKind {
   /// A link opens a free form service (Google Forms...), where anyone can
   /// collect details.
   formLink,
+
+  /// More links than are checked: some weren't looked at.
+  uncheckedLinks,
 }
 
 /// One reason for concern, in words for the user.

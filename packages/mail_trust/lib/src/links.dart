@@ -19,16 +19,29 @@ final class ShownLink {
 /// Finds the links in a document.
 abstract final class DocumentLinks {
   /// Most links examined per message (hostile mail can have thousands).
-  static const maxLinks = 500;
+  static const maxLinks = 5000;
 
-  static List<ShownLink> collect(RichDocument document) {
+  /// The links of [document], each address and text once; [truncated] when
+  /// there are more than [maxLinks].
+  static ({List<ShownLink> links, bool truncated}) collect(
+    RichDocument document,
+  ) {
     final out = <ShownLink>[];
+    final seen = <(Uri, String)>{};
+    var truncated = false;
     Uri? current;
     final text = StringBuffer();
 
     void flush() {
-      if (current != null && out.length < maxLinks) {
-        out.add(ShownLink(current!, text.toString().trim()));
+      if (current case final link?) {
+        final shown = text.toString().trim();
+        if (seen.add((link, shown))) {
+          if (out.length < maxLinks) {
+            out.add(ShownLink(link, shown));
+          } else {
+            truncated = true;
+          }
+        }
       }
       current = null;
       text.clear();
@@ -51,7 +64,7 @@ abstract final class DocumentLinks {
 
     void blocks(List<Block> list) {
       for (final block in list) {
-        if (out.length >= maxLinks) return;
+        if (truncated) return;
         switch (block) {
           case ParagraphBlock(inlines: final i) ||
               HeadingBlock(inlines: final i):
@@ -73,13 +86,27 @@ abstract final class DocumentLinks {
     }
 
     blocks(document.blocks);
-    return out;
+    return (links: out, truncated: truncated);
   }
+
+  // Characters that take no room on screen.
+  static final _invisible = RegExp(
+    r'\p{Default_Ignorable_Code_Point}',
+    unicode: true,
+  );
+
+  // Characters that look like "/".
+  static final _slashLike = RegExp('[\u2044\u2215\uff0f]');
 
   /// The host that link text shows, if the whole text is a web address
   /// (`www.paypal.com`, `https://paypal.com/signin`); otherwise null.
   static String? shownHost(String text) {
-    var t = text.trim().toLowerCase();
+    var t = text
+        .replaceAll(_invisible, '')
+        .replaceAll(_slashLike, '/')
+        .trim()
+        .toLowerCase()
+        .replaceFirst(RegExp(r'(?<=^https?://)\s+'), '');
     if (t.isEmpty || t.length > 2048 || t.contains(RegExp(r'\s'))) return null;
     final scheme = RegExp(r'^https?://').firstMatch(t);
     if (scheme != null) t = t.substring(scheme.end);

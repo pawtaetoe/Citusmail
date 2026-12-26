@@ -740,5 +740,64 @@ void main() {
       expect(r.links, isEmpty);
       expect(r.findings, isEmpty);
     });
+
+    String fillers(int count) => [
+      for (var i = 0; i < count; i++)
+        '<a href="https://news.example/$i">.</a> ',
+    ].join();
+    const bad = '<a href="https://evil.example/">https://paypal.com</a>';
+
+    test('the last of 5,000 different links is still checked', () {
+      final r = links('${fillers(4999)}$bad');
+      expect(kinds(r), {FindingKind.deceptiveLink});
+    });
+
+    test('more links than can be checked are a caution', () {
+      final r = links('${fillers(5000)}$bad');
+      expect(kinds(r), {FindingKind.uncheckedLinks});
+      expect(r.level, TrustLevel.caution);
+    });
+
+    test('a link repeated with the same text counts once', () {
+      final r = links(
+        '${'<a href="https://a.example/">a</a> '
+                '<a href="https://b.example/">b</a> ' * 2600}$bad',
+      );
+      expect(kinds(r), {FindingKind.deceptiveLink});
+    });
+
+    test('invisible characters and slash lookalikes are read through', () {
+      for (final text in [
+        'https://www.paypal.com\u200b/signin',
+        'https://www.paypal.com\u2060',
+        '\u200bhttps://www.paypal.com',
+        'https://www.pay\u00adpal.com',
+        'https://www.paypal.com\u{e0041}',
+        'https://www.paypal.com\u2215signin',
+        'https://www.paypal.com\u2044signin',
+        'https://www.paypal.com\uff0fsignin',
+        'https:// www.paypal.com',
+      ]) {
+        final r = links('<a href="https://evil.example/">$text</a>');
+        expect(r.level, TrustLevel.danger, reason: jsonEncode(text));
+      }
+    });
+  });
+
+  group('a very long sender name', () {
+    Set<FindingKind> named(int padding) => kinds(
+      checker.check(
+        mail(
+          'From: "${'x' * padding} a@paypal.com" <x@evil.example>\n'
+          'To: me@home.example',
+        ),
+      ),
+    );
+
+    test('is matched on its first 300 characters', () {
+      // 287 letters, a space and the 12 of the address make 300.
+      expect(named(287), {FindingKind.addressInName});
+      expect(named(300), isEmpty);
+    });
   });
 }

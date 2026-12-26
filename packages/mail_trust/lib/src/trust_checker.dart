@@ -211,7 +211,11 @@ final class _Check {
     final address = from;
     final registrable = fromRegistrable;
     if (address == null || registrable == null) return;
-    final name = address.displayName;
+    // Only the start: matching a very long name takes seconds.
+    final full = address.displayName;
+    final name = full != null && full.length > _maxNameLength
+        ? full.substring(0, _maxNameLength)
+        : full;
 
     final claimed = Brands.claimedBy(name);
     if (claimed != null && !claimed.owns(registrable)) {
@@ -241,14 +245,25 @@ final class _Check {
     }
   }
 
+  static const _maxNameLength = 300;
+
   static final _emailInName = RegExp(
     '[^\\s<>"@()]+@([a-zA-Z0-9\\u00a1-\\uffff-]+(?:\\.[a-zA-Z0-9\\u00a1-\\uffff-]+)+)',
   );
 
   // --------------------------------------------------------------- links
 
+  late final _shown = DocumentLinks.collect(view.body);
+
   void links() {
-    for (final shown in DocumentLinks.collect(view.body)) {
+    if (_shown.truncated) {
+      _add(
+        FindingKind.uncheckedLinks,
+        TrustLevel.caution,
+        'It has too many links to check them all.',
+      );
+    }
+    for (final shown in _shown.links) {
       final verdict = _checkLink(shown.link, shown.text);
       if (verdict == null) continue;
       final key = shown.link.toString();
@@ -363,7 +378,7 @@ final class _Check {
     // Free forms behind the links, flagged on the link too.
     ShownLink? form;
     String? formName;
-    for (final shown in DocumentLinks.collect(view.body)) {
+    for (final shown in _shown.links) {
       final service = ContentSignals.formService(shown.link);
       if (service == null) continue;
       final reason =
@@ -374,7 +389,7 @@ final class _Check {
       _links[key] = LinkVerdict(
         shown.link,
         (previous?.level ?? TrustLevel.ok).max(TrustLevel.caution),
-        [...?previous?.reasons, reason],
+        {...?previous?.reasons, reason}.toList(),
       );
       if (form == null) {
         form = shown;
