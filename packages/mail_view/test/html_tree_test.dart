@@ -73,6 +73,35 @@ void main() {
     test('much content misplaced in a table is cut', () {
       expect(cut('<table>${'x<br>' * 20000}'), isTrue);
     });
+
+    for (final (place, before) in [
+      ('a tag', '<'),
+      ('an end tag', '</'),
+      ('a doctype', '<!doctype '),
+      ('an end tag in a title', '<title></'),
+      ('an end tag in a style', '<style></'),
+      ('an end tag in a script', '<script></'),
+      ('an end tag in a commented script', '<script><!--</'),
+    ]) {
+      // The steps add up to about half the length squared.
+      test('the name of $place may have 9000 characters, not 11000', () {
+        expect(cut('$before${'a' * 9000}>'), isFalse);
+        expect(cut('$before${'a' * 11000}>'), isTrue);
+      });
+    }
+
+    test('null characters count in a name', () {
+      expect(cut('<a${'\u0000' * 11000}>'), isTrue);
+    });
+
+    test('each name counts from its own start', () {
+      expect(cut('<${'a' * 600}></${'a' * 600}>' * 50), isFalse);
+      expect(cut('<title>${'</${'a' * 600} ' * 100}</title>'), isFalse);
+    });
+
+    test('many long names are cut', () {
+      expect(cut('<title>${'</${'a' * 1000} ' * 200}</title>'), isTrue);
+    });
   });
 
   group('the reader', () {
@@ -83,6 +112,12 @@ void main() {
       final document = convert(
         '<p>first</p>${'<div>' * 1000}${'</div>' * 1000}<p>after</p>',
       );
+      expect(document.truncated, isTrue);
+      expect(document.plainText.trim(), 'first');
+    });
+
+    test('keeps what comes before an endless name', () {
+      final document = convert('<p>first</p><title></${'a' * 20000}');
       expect(document.truncated, isTrue);
       expect(document.plainText.trim(), 'first');
     });

@@ -27,7 +27,8 @@ final class HtmlTreeLimits {
   /// to repair wrongly nested tags. Bounds memory.
   final int maxElements;
 
-  /// Elements looked at while placing tags and text. Bounds time.
+  /// Elements looked at while placing tags and text, and characters copied
+  /// while reading names. Bounds time.
   final int maxSteps;
 }
 
@@ -135,15 +136,48 @@ final class _CountedFormattingElements extends ActiveFormattingElements {
 }
 
 /// Counts a search of the open elements for every token: an end tag that
-/// matches none inserts nothing.
+/// matches none inserts nothing. Counts names too: the parser copies the
+/// whole name for each character of it.
 final class _BoundedTokenizer extends HtmlTokenizer {
   _BoundedTokenizer(String super.source, this._builder);
 
   final _BoundedTreeBuilder _builder;
+  int _nameLength = 0;
 
   @override
   bool moveNext() {
     _builder.countSteps(_builder.openElements.length);
     return super.moveNext();
+  }
+
+  @override
+  bool tagNameState() => _readName(super.tagNameState);
+
+  @override
+  bool doctypeNameState() => _readName(super.doctypeNameState);
+
+  // End tags inside a title, a style and a script.
+  @override
+  bool rcdataEndTagNameState() => _readName(super.rcdataEndTagNameState);
+
+  @override
+  bool rawtextEndTagNameState() => _readName(super.rawtextEndTagNameState);
+
+  @override
+  bool scriptDataEndTagNameState() =>
+      _readName(super.scriptDataEndTagNameState);
+
+  @override
+  bool scriptDataEscapedEndTagNameState() =>
+      _readName(super.scriptDataEscapedEndTagNameState);
+
+  /// Each call of [readCharacter] reads one; the name ends when it changes
+  /// the state.
+  bool _readName(bool Function() readCharacter) {
+    _builder.countSteps(++_nameLength);
+    final nameState = state;
+    final more = readCharacter();
+    if (state != nameState) _nameLength = 0;
+    return more;
   }
 }
