@@ -1944,10 +1944,9 @@ void main() {
           data: Uint8List.fromList([2]),
           notBefore: now,
         );
-        expect(other.id, entry.id, reason: 'SQLite reuses the highest id');
         store.outbox.acceptClaimed(
           OutboxEntry(
-            id: before.id,
+            id: other.id,
             accountId: before.accountId,
             action: before.action,
             state: before.state,
@@ -1997,14 +1996,51 @@ void main() {
       expect(back.data, failed.data);
       expect(back.createdAt, failed.createdAt);
 
-      // Its id was taken meanwhile: it comes back under another one.
-      store.outbox.discardFailed(entry.id);
+      // Its id is taken: it comes back under one never used.
       final other = send();
-      expect(other.id, entry.id, reason: 'SQLite reuses the highest id');
-      final again = store.outbox.restore(failed);
-      expect(again!.id, isNot(other.id));
+      store.outbox.complete(other.id);
+      final again = store.outbox.restore(failed)!;
+      expect(again.id, greaterThan(other.id));
       expect(again.lastError, 'rejected');
       expect(store.outbox.sends(), hasLength(2));
+    });
+
+    test('an id is never used again', () {
+      final sent = send();
+      store.outbox.complete(sent.id);
+      final next = send();
+      expect(next.id, greaterThan(sent.id));
+
+      store.outbox.complete(next.id);
+      temp.reopen();
+      store = temp.store;
+      final other = MailStore.open(temp.path, temp.key);
+      addTearDown(other.close);
+      final fromOther = other.outbox.enqueue(
+        account.id,
+        RemoveDraftAction(mailboxId: MailboxId(1), messageId: 'd@x'),
+      );
+      expect(fromOther.id, greaterThan(next.id), reason: 'after a restart');
+      other.outbox.complete(fromOther.id);
+      expect(
+        send().id,
+        greaterThan(fromOther.id),
+        reason: 'given by another connection',
+      );
+    });
+
+    test('nor is one an earlier version gave', () {
+      // As that version queued it: SQLite chose the id, nothing noted it.
+      store.database.execute(
+        'INSERT INTO outbox (account_id, action, created_at) VALUES (?, ?, 0)',
+        [
+          account.id.value,
+          RemoveDraftAction(mailboxId: MailboxId(1), messageId: 'd@x').encode(),
+        ],
+      );
+      final old = store.outbox.all(account.id).single;
+      store.outbox.complete(old.id);
+      expect(send().id, isNot(old.id));
     });
 
     test('remove-draft actions need a real Message-ID', () {

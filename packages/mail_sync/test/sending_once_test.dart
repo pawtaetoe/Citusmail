@@ -243,6 +243,55 @@ void main() {
       expect(server.deliveredCount('crash@x'), 1);
     });
 
+    test('dismissed while its copy is saved: a new message stays queued '
+        'and is sent', () async {
+      server.latency = const Duration(milliseconds: 50);
+      final sent = queueSend('first@x');
+      final mark = server.commands.length;
+      final saving = replay();
+      await until(
+        () => server.since(mark, 'APPEND').isNotEmpty,
+        reason: 'saving the copy',
+      );
+      expect(store.outbox.dismissSent(sent.id), isTrue);
+      final next = queueSend('second@x');
+      await saving;
+      expect(only().id, next.id);
+      await replay();
+      expect(server.deliveredCount('second@x'), 1);
+    });
+
+    test('both make the same change: a message queued in between stays '
+        'queued', () async {
+      server.folders['INBOX']!.add(subject: 'one');
+      await engine(store).syncAccount(account.id);
+      MailActions(store).markFlagged(inbox());
+      final connections = [
+        for (var i = 0; i < 2; i++) await server.connector().imap(account),
+      ];
+      Future<ReplayResult> replayOn(MailStore store, ImapClient imap) =>
+          OutboxReplayer(
+            store,
+          ).replay(imap, account, smtp: () => server.connector().smtp(account));
+      server.latency = const Duration(milliseconds: 50);
+      final mark = server.commands.length;
+      int changes() => server.since(mark, 'UID STORE').length;
+      final first = replayOn(store, connections.first);
+      await until(() => changes() == 1, reason: 'the first change');
+      final other = replayOn(openAgain(), connections.last);
+      await first;
+      final next = queueSend(
+        'new@x',
+        at: DateTime.now().add(const Duration(hours: 1)),
+      );
+      await other;
+      expect(changes(), 2, reason: 'both made it');
+      expect(only().id, next.id);
+      for (final imap in connections) {
+        await imap.logout();
+      }
+    });
+
     test('offline, a sync counts one try and backs off', () async {
       queueSend('offline@x');
       final imap = await server.connector().imap(account);

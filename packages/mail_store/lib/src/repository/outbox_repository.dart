@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:mail_protocol/mail_protocol.dart';
@@ -10,6 +11,8 @@ import 'package:sqlite3/sqlite3.dart';
 import '../chunks.dart';
 import '../database/mail_database.dart';
 import '../model/outbox.dart';
+import 'setting.dart';
+import 'settings_repository.dart';
 
 /// The queue of actions waiting to reach the server, replayed in order.
 final class OutboxRepository {
@@ -22,6 +25,22 @@ final class OutboxRepository {
 
   /// Longest stored error text.
   static const _maxErrorLength = 500;
+
+  /// The id the next entry gets. SQLite would give the highest one again
+  /// once its entry is gone, while a replay or an Undo may still hold it.
+  /// Starts above any id SQLite chose for an earlier version.
+  static const _nextId = IntSetting('outbox.nextId', fallback: 1000000);
+
+  /// Takes the next id, for good. In the transaction that uses it.
+  int _takeId() {
+    final settings = SettingsRepository(_db);
+    final highest =
+        _db.select('SELECT coalesce(max(id), 0) FROM outbox').first.columnAt(0)
+            as int;
+    final id = max(_nextId.read(settings), highest + 1);
+    _nextId.write(settings, id + 1);
+    return id;
+  }
 
   /// Queues [action]. With [notBefore], it is not replayed before then
   /// (used to let the user undo a send).
@@ -43,17 +62,21 @@ final class OutboxRepository {
       );
     }
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-    _db.execute(
-      'INSERT INTO outbox (account_id, action, data, created_at, not_before) VALUES (?, ?, ?, ?, ?)',
-      [
-        accountId.value,
-        action.encode(),
-        data,
-        now,
-        notBefore?.toUtc().millisecondsSinceEpoch ?? 0,
-      ],
-    );
-    return _byId(_db.lastInsertRowId)!;
+    return _db.transaction(() {
+      final id = _takeId();
+      _db.execute(
+        'INSERT INTO outbox (id, account_id, action, data, created_at, not_before) VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          id,
+          accountId.value,
+          action.encode(),
+          data,
+          now,
+          notBefore?.toUtc().millisecondsSinceEpoch ?? 0,
+        ],
+      );
+      return _byId(id)!;
+    });
   }
 
   /// Cancels the entries [ids] together, but only if none of them has been
@@ -131,7 +154,7 @@ final class OutboxRepository {
       'INSERT INTO outbox ($_columns) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? '
       'WHERE EXISTS (SELECT 1 FROM accounts WHERE id = ?)',
       [
-        idFree ? entry.id : null,
+        idFree ? entry.id : _takeId(),
         entry.accountId.value,
         entry.action.encode(),
         entry.data,
@@ -285,7 +308,7 @@ final class OutboxRepository {
   /// lost, for it must never be sent again. Returns the action as it is now.
   SendAction acceptClaimed(OutboxEntry before) => _db.transaction(() {
     final current = _byId(before.id);
-    // Gone (its account was removed): ids are used again.
+    // Gone (its account was removed).
     if (current == null ||
         current.accountId != before.accountId ||
         current.createdAt != before.createdAt) {
