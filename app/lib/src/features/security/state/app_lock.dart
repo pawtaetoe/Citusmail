@@ -339,9 +339,11 @@ final class AppLock with WidgetsBindingObserver {
     if (_state != AppLifecycleState.resumed || leftElapsed != _leftElapsed) {
       return;
     }
-    if (then == null ||
-        now == null ||
-        now - then >= timeout.duration.inMilliseconds) {
+    // Turned off meanwhile: no PIN is left to open it with.
+    if (enabled &&
+        (then == null ||
+            now == null ||
+            now - then >= timeout.duration.inMilliseconds)) {
       locked.value = true;
     }
     _uncover();

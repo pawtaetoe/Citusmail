@@ -500,6 +500,39 @@ void main() {
     expect(await app.services.secrets.read(AppLock.pinKey), isNull);
   });
 
+  test('turned off while a return still asks for the uptime', () async {
+    uptime = 1000;
+    Completer<int?>? held;
+    final leaving = AppLock(
+      app.store,
+      app.services.secrets,
+      now: () => now,
+      elapsedMillis: () => held?.future ?? Future.value(uptime),
+      desktop: false,
+      pinRounds: 1000,
+    );
+    addTearDown(leaving.dispose);
+    await leaving.setPin('482910');
+    await leaving.start();
+    await leaving.unlock('482910');
+
+    leaving.lifecycleChanged(AppLifecycleState.hidden);
+    await pumpEventQueue();
+    // Past the timeout by the uptime only.
+    uptime = uptime! + const Duration(minutes: 5).inMilliseconds;
+    final off = leaving.disable('482910');
+    final answer = held = Completer<int?>();
+    leaving.lifecycleChanged(AppLifecycleState.resumed);
+    expect(leaving.covered.value, isTrue, reason: 'still on, being judged');
+    expect(await off, isA<Unlocked>());
+    answer.complete(uptime);
+    await pumpEventQueue();
+
+    expect(leaving.enabled, isFalse);
+    expect(leaving.locked.value, isFalse, reason: 'no PIN could open it');
+    expect(leaving.covered.value, isFalse);
+  });
+
   test('a lock whose PIN the keychain lost turns itself off', () async {
     await lock.setPin('482910');
     await app.services.secrets.delete(AppLock.pinKey);
