@@ -241,6 +241,76 @@ void main() {
     expect(store.messages.byId(emails.last.id)!.flags.seen, isFalse);
   });
 
+  /// A button that opens a found link, with the emails [emails] gives.
+  Future<void> pumpFoundLink(
+    WidgetTester tester,
+    Iterable<StoredMessage?> Function() emails, {
+    void Function(StateError error)? onFailure,
+  }) async {
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => openFoundLink(
+              context,
+              controller,
+              Uri.parse('https://shop.example/track'),
+              emails: emails(),
+            ).onError<StateError>((error, _) => onFailure?.call(error)),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('two quick taps on a found link ask once', (tester) async {
+    final email = app.seedFixture(
+      'newsletters/one-click-unsubscribe.eml',
+      subject: 'Shipped',
+      uid: 900,
+    );
+    await pumpFoundLink(tester, () => [email]);
+    await tester.tap(find.text('open'));
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link?'), findsOneWidget);
+
+    // Once answered, the link can be opened again.
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link?'), findsOneWidget);
+  });
+
+  testWidgets('a found link that fails does not block the next tap', (
+    tester,
+  ) async {
+    var broken = true;
+    final failures = <StateError>[];
+    await pumpFoundLink(
+      tester,
+      () => broken
+          ? Iterable.generate(1, (_) => throw StateError('broken'))
+          : const [],
+      onFailure: failures.add,
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(failures, hasLength(1));
+
+    broken = false;
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link?'), findsOneWidget);
+  });
+
   testWidgets('a lookalike tracking page from the email\'s data is flagged', (
     tester,
   ) async {

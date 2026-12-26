@@ -11,7 +11,7 @@ import 'link_opener.dart';
 
 /// Opens a link from an email, after asking (the link opener shows where it
 /// goes first). [trust] is the message's check report, when there is one.
-void openMailLink(
+Future<void> openMailLink(
   BuildContext context,
   MailController controller,
   Uri url, {
@@ -28,14 +28,35 @@ void openMailLink(
       : null,
 );
 
+/// Navigators with a found link still on its way to the screen or on it.
+final _openingFoundLink = Expando<bool>();
+
 /// Opens a link found in [emails], with the worst of their check reports.
-/// The emails stay unread; one that can't be read is left out.
+/// The emails stay unread; one that can't be read is left out. Another tap
+/// while one is being handled does nothing.
 Future<void> openFoundLink(
   BuildContext context,
   MailController controller,
   Uri url, {
   required Iterable<StoredMessage?> emails,
 }) async {
+  // Kept by navigator: one that is torn down takes its mark with it.
+  final navigator = Navigator.of(context, rootNavigator: true);
+  if (_openingFoundLink[navigator] ?? false) return;
+  _openingFoundLink[navigator] = true;
+  try {
+    await _openFoundLink(context, controller, url, emails);
+  } finally {
+    _openingFoundLink[navigator] = false;
+  }
+}
+
+Future<void> _openFoundLink(
+  BuildContext context,
+  MailController controller,
+  Uri url,
+  Iterable<StoredMessage?> emails,
+) async {
   TrustLevel levelFor(TrustReport report) =>
       report.level.max(report.link(url)?.level ?? TrustLevel.ok);
   TrustReport? worst;
@@ -50,5 +71,5 @@ Future<void> openFoundLink(
     }
   }
   if (!context.mounted) return;
-  openMailLink(context, controller, url, trust: worst);
+  await openMailLink(context, controller, url, trust: worst);
 }
