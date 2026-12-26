@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mail_store/mail_store.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import 'support/temp_store.dart';
@@ -638,6 +639,49 @@ void main() {
       expect(
         () => temp.store.transaction(() => Future.value(1)),
         throwsStateError,
+      );
+    });
+
+    test('after a refused lock the next one takes the lock up front', () {
+      final other = sqlite3.open(temp.path)
+        ..execute("PRAGMA cipher = 'chacha20'")
+        ..execute("PRAGMA hexkey = '${temp.key.hex}'");
+      addTearDown(other.close);
+      final refused = throwsA(
+        isA<SqliteException>().having((e) => e.resultCode, 'resultCode', 5),
+      );
+      other.execute('BEGIN IMMEDIATE');
+      expect(() => temp.store.transaction(() {}), refused);
+      other.execute('ROLLBACK');
+
+      temp.store.transaction(() {
+        expect(() => other.execute('BEGIN IMMEDIATE'), refused);
+      });
+    });
+
+    // As SQLite does on a full disk: it ends the transaction by itself.
+    void failAfterTransactionEnded() {
+      temp.store.database.execute('ROLLBACK');
+      throw StateError('first');
+    }
+
+    final firstError = throwsA(
+      isA<StateError>().having((e) => e.message, 'message', 'first'),
+    );
+
+    test('a failing rollback keeps the first error', () {
+      expect(
+        () => temp.store.transaction(failAfterTransactionEnded),
+        firstError,
+      );
+    });
+
+    test('a failing inner rollback keeps the first error', () {
+      expect(
+        () => temp.store.transaction(
+          () => temp.store.transaction(failAfterTransactionEnded),
+        ),
+        firstError,
       );
     });
   });

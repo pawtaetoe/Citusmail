@@ -96,8 +96,10 @@ final class MailDatabase {
   T transaction<T>(T Function() action) {
     _checkOpen();
     final outermost = _savepointDepth == 0;
-    final name = 'sp${_savepointDepth++}';
+    final name = 'sp$_savepointDepth';
     _db.execute(outermost ? 'BEGIN IMMEDIATE' : 'SAVEPOINT $name');
+    // Counted only once begun: a refused lock must not count.
+    _savepointDepth++;
     try {
       final result = action();
       if (result is Future) {
@@ -108,15 +110,24 @@ final class MailDatabase {
       _db.execute(outermost ? 'COMMIT' : 'RELEASE $name');
       return result;
     } on Object {
-      if (outermost) {
-        _db.execute('ROLLBACK');
-      } else {
-        _db.execute('ROLLBACK TO $name');
-        _db.execute('RELEASE $name');
-      }
+      _rollBack(outermost ? null : name);
       rethrow;
     } finally {
       _savepointDepth--;
+    }
+  }
+
+  // Rolls back to [savepoint], or everything when null.
+  void _rollBack(String? savepoint) {
+    try {
+      if (savepoint == null) {
+        _db.execute('ROLLBACK');
+      } else {
+        _db.execute('ROLLBACK TO $savepoint');
+        _db.execute('RELEASE $savepoint');
+      }
+    } on SqliteException {
+      // The caller's error matters more: SQLite may have ended it already.
     }
   }
 
