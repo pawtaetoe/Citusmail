@@ -350,7 +350,7 @@ abstract final class AppointmentText {
     r'book now|book (?:a|your|online|today)|schedule (?:a|your) (?:demo|call)|'
     r'(?:book|request|get|see) a (?:free )?demo|webinar|last chance|'
     r"don'?t miss|limited time|it'?s time (?:for|to)|due for (?:a|your)|"
-    r'time to book)\b|\d+% off|'
+    r'time to book)\b|\d% off|'
     r'\b(?:invitation|updated invitation|accepted|declined|tentative):',
   );
 
@@ -720,7 +720,7 @@ abstract final class AppointmentText {
   }
 
   /// Between a start and an end: nothing, a dash or "to".
-  static final _rangeGap = _re(r'^[\s|]*(?:-|–|—|to|until)?[\s|]*$');
+  static final _rangeGap = _re(r'^[\s|]*(?:(?:-|–|—|to|until)[\s|]*)?$');
 
   // -------------------------------------------------------- time zones
 
@@ -826,7 +826,7 @@ abstract final class AppointmentText {
 
   static final _referenceLabel = _re(
     r'\b(?:appointment|booking|reservation|confirmation|reference|ref|order)\.?'
-    r'(?:\s+(?:id|no\.?|number|code|ref(?:erence)?\.?|#))?\s*[:#：]\s*#?\s*'
+    r'(?:\s+(?:id|no\.?|number|code|ref(?:erence)?\.?|#))?\s*[:#：]\s*(?:#\s*)?'
     r'([A-Z0-9][A-Z0-9-]{3,19})\b',
   );
 

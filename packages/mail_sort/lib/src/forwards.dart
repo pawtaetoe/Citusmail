@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'trailing_run.dart';
+
 /// A forwarded email as its first sender wrote it: who sent it, when,
 /// its subject and its words, without the forwarder's note.
 final class ForwardedMail {
@@ -105,7 +107,7 @@ abstract final class Forwards {
   /// What starts a forward's header block, when there is a line: the
   /// forwarder's rule, or the program's words.
   static final _separator = _re(
-    r'(?:_{8,}|-{5,}\s*(?:forwarded message|original message|'
+    r'(?:_{8,}|(?<!-)-{5,}\s*(?:forwarded message|original message|'
     r'weitergeleitete nachricht|ursprüngliche nachricht|message transféré|'
     r'mensaje reenviado|messaggio inoltrato)\s*-{5,}|'
     r'begin forwarded message:|anfang der weitergeleiteten nachricht:)',
@@ -129,8 +131,10 @@ abstract final class Forwards {
   static final _toLabel = _re(r'^(?:to|an|à|para|a|aan|till|til)$');
 
   static final _address = RegExp(
-    r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+',
+    r'(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+',
   );
+
+  static final _senderEndMarks = trailingRun(r'''\s"'>,;''');
 
   /// A banner a mail gateway puts at the top ("CAUTION: This email
   /// originated from outside of the organisation...").
@@ -248,7 +252,8 @@ abstract final class Forwards {
     var name = fromValue
         .replaceAll(_address, '')
         .replaceAll(RegExp(r'\[mailto:\s*\]|<\s*>|\(\s*\)|\[\s*\]'), '')
-        .replaceAll(RegExp(r'''^[\s"'<]+|[\s"'>,;]+$'''), '')
+        .replaceFirst(RegExp(r'''^[\s"'<]+'''), '')
+        .replaceFirst(_senderEndMarks, '')
         .trim();
     if (name.isEmpty || name.contains('@')) name = '';
     final toValue = field(_toLabel);

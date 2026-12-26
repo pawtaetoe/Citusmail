@@ -1086,9 +1086,16 @@ abstract final class SubscriptionFinder {
   static final _number =
       r'(\d{1,3}(?:[,.\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)';
 
+  /// The same with the currency after it. It starts within the first 15
+  /// digits of a run and has at most seven groups, so that a long run of
+  /// digits is not tried again from each of them.
+  static const _numberFirst =
+      r'(\d{1,3}(?:[,.\s]\d{3}){0,6}(?:[.,]\d{1,2})?|'
+      r'(?<!\d{15})\d+(?:[.,]\d{1,2})?)';
+
   static final _amount = RegExp(
     '(?:(${_marks.keys.map(RegExp.escape).join('|')}|${_codes.join('|')})\\s?$_number'
-    '|$_number\\s?(${_codes.join('|')}(?![A-Za-z])|€|£))',
+    '|$_numberFirst\\s?(${_codes.join('|')}(?![A-Za-z])|€|£))',
   );
 
   /// Words right before the amount actually paid (or to pay, on a bill).
@@ -2216,9 +2223,9 @@ abstract final class SubscriptionFinder {
     r'|(?:mobile|phone|number|line|account|acct)(?=\s+end)'
     r'|(?:for|on)\s+(?:your\s+)?(?:mobile\s+)?line'
     r'|(?:bill|charge|payment)\s+for(?=\s+\d{6})'
-    r'|(?:number|no\.?)(?=\s*[:#]?\s*[*xX•·…])'
+    r'|(?:number|no\.?)(?=\s*(?:[:#]\s*)?[*xX•·…])'
     r')'
-    r'(?:\s+end(?:s|ing)(?:\s+(?:in|with))?)?\s*[:#]?\s*'
+    r'(?:\s+end(?:s|ing)(?:\s+(?:in|with))?)?\s*(?:[:#]\s*)?'
     // The whole number: "9123 4821", not "9123".
     r'((?:\+\d{1,3}\s?)?[\dxX*•·…\s.-]{0,16}?\d{4})(?![\s.-]?\d)',
     caseSensitive: false,

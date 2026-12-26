@@ -292,7 +292,7 @@ abstract final class EventText {
     r'this week(?:end)? in|line-?up|coming soon|early bird|get (?:your )?tickets|'
     r'buy tickets|book now|book (?:your|today)|grab (?:your|a)|register now|'
     r'sign up (?:now|today)|save the date|invitation to|invited to (?:attend|join)|'
-    r'webinar series|free trial|upgrade)\b|\d+% off',
+    r'webinar series|free trial|upgrade)\b|\d% off',
   );
 
   /// "Get your tickets", "Buy tickets": said in every promotion.
@@ -513,7 +513,8 @@ abstract final class EventText {
     r'\bduration\s*[:\-]?\s*(\d{1,2}(?:[.,]\d)?)\s*(hours?|hrs?|h|minutes?|mins?)\b',
   );
   static final _startLabel = RegExp(
-    r'^\s*start(?:s|ing)?(?: time| at)?\s*[:\-]\s*\d',
+    // The spaces of one line only: each line starts a try of its own.
+    r'^[^\S\n]*start(?:s|ing)?(?: time| at)?\s*[:\-]\s*\d',
     caseSensitive: false,
     multiLine: true,
   );

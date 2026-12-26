@@ -6,6 +6,7 @@ import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'forwards.dart';
+import 'trailing_run.dart';
 import 'travel_places.dart';
 
 /// One email that may be about a booking: a flight or hotel confirmation,
@@ -222,7 +223,7 @@ abstract final class TripText {
     r'\b(?:deals?|sale|offers?|save up to|fares? from|from (?:S\$|US\$|\$|€|£)|'
     r'promo(?:tion|s)?|miles|points|statement|newsletter|rate your|review|'
     r'how was|survey|feedback|tell us|inspiration|ideas|win|earn)\b|'
-    r'\d+% off|\bsave\s+(?:up to\s+)?\d+\s?%|'
+    r'\d% off|\bsave\s+(?:up to\s+)?\d+\s?%|'
     // Visas and travel permits: about a trip, not a booking.
     r'\b(?:e-?visa|visa|travel authori[sz]ation|eta application)\b|'
     r'\bapplication (?:approved|received|granted|submitted)\b|'
@@ -240,14 +241,15 @@ abstract final class TripText {
     r'(?:reservation|booking) n[°º]|'
     r'(?:airline |agency |trip |travel )?reference (?:number|no\.?|code)|'
     r'airline confirmation|booking locator|'
-    r'itinerary(?: number| no\.?)?\s*#?|booking id)'
+    r'itinerary(?: number| no\.?)?(?:\s*#)?|booking id)'
     // A colon may be full width ("Booking Reference："), a table's bar or
     // an image's words in brackets may come before the code.
     r'(?:\s*\([\w ]{2,20}\))?(?:\s*\[[^\]\n]{1,40}\])?'
     // An image's words on a line of their own, in another script ("QR
-    // code" in Japanese, over the code).
-    r'(?:\s*\n[^\x00-\x7F\n]{1,30}(?=[ \t]*\n))?\s*(?:is\s*)?'
-    r'[:#.：]?\s*\|?\s*#?\s*'
+    // code" in Japanese, over the code); not a line of spaces only.
+    r'(?:\s*\n(?=[^\S\n]{0,29}[^\x00-\x7F\s])[^\x00-\x7F\n]{1,30}'
+    r'(?=[ \t]*\n))?\s*(?:is\s*)?'
+    r'(?:[:#.：]\s*)?(?:\|\s*)?(?:#\s*)?'
     // The code, maybe on the next line, maybe in groups of four digits
     // ("0428 3315 6092 7781").
     r'(\d{4}(?:[ ]\d{4}){2,4}(?![ ]?\d)|[A-Za-z0-9][A-Za-z0-9-]{4,15})\b',
@@ -564,7 +566,10 @@ abstract final class TripText {
     r'\b([A-Z]{3})\s*(?:→|->|>|–|—|-|to)\s*([A-Z]{3})\b',
   );
   static final _namedAirport = RegExp(
-    r"([A-Z][\w'.-]*(?:[ \t]+[A-Z][\w'.-]*){0,3})?[ \t]*\(([A-Z]{3})\)",
+    // From a word's first capital, else from the first space.
+    r"(?:(?=[A-Z])(?<![A-Z][\w'.-]*?)"
+    r"([A-Z][\w'.-]*(?:[ \t]+[A-Z][\w'.-]*){0,3})|(?<![ \t]))"
+    r'[ \t]*\(([A-Z]{3})\)',
   );
   static final _airportLabel = _re(
     r'^(?:depart(?:s|ure|ing)?|arriv(?:e|es|al|ing)|from|to|origin|destination)\s+',
@@ -883,11 +888,13 @@ abstract final class TripText {
   /// not: "SIN Singapore Changi Airport T2", "Kansai International
   /// Airport".
   static final _airportCell = RegExp(
-    r"(?<![^\n|\t])[ \t]*([A-Z][\w'.()-]*(?:[ \t]+(?:[A-Z][\w'.()-]*|\d{1,2})){1,7})"
-    r'[ \t]*(?=\r?\n|\||\t|$)',
+    // Of a run of tabs, only the first starts a cell.
+    r'(?<![^\n|\t])(?<!(?:^|[\n|\t])\t)'
+    r"[ \t]*([A-Z][\w'.()-]*(?:[ \t]+(?:[A-Z][\w'.()-]*|\d{1,2})){1,7})"
+    r' *(?=\r?\n|\||\t|$)',
   );
   static final _airportWord = RegExp(r'\b(?:Airport|AIRPORT|Intl)\b');
-  static final _terminal = _re(r'\s+(?:T\d\w?|Terminal\s*\w{1,3})$');
+  static final _terminal = _re(r'(?<!\s)\s+(?:T\d\w?|Terminal\s*\w{1,3})$');
 
   /// The airport [cell] names: by its code, else by a city the app
   /// knows.
@@ -1269,8 +1276,8 @@ abstract final class TripText {
 
   /// "Harbour Lantern Hotel Kitahama has been booked": the name, said first.
   static final _staySubjectFirst = _re(
-    r'^(?:[\[【(][^\]】)]{1,40}[\]】)]\s*|[^:]{1,30}:\s+)?'
-    r'(.+?)\s+(?:has|have)\s+been\s+'
+    r'^(?:(?:[\[【(][^\]】)]{1,40}[\]】)]\s*|[^:]{1,30}:\s+)(?!\s))?'
+    r'(.+?)(?<!\s)\s+(?:has|have)\s+been\s+'
     r'(?:booked|confirmed|reserved|changed|modified|updated|amended)\b',
   );
 
@@ -1283,12 +1290,13 @@ abstract final class TripText {
   /// What a subject says of the booking after the place's name: "has
   /// been booked", "is confirmed", ": reservation changed".
   static final _statusTail = _re(
+    r'(?<!\s)(?:'
     r'\s+(?:has|have)\s+been\s+(?:booked|confirmed|reserved|changed|'
     r'modified|updated|amended|cancel+ed|rebooked)\b.*$|'
     r'\s+(?:is|are|was|were)\s+(?:now\s+)?(?:booked|confirmed|reserved|'
     r'changed|modified|updated|amended|cancel+ed)\b.*$|'
-    r'\s*[:,]?\s+(?:booking|reservation|stay)\s+(?:is\s+)?(?:confirmed|'
-    r'changed|modified|updated|amended|cancel+ed)\b.*$',
+    r'(?:\s*[:,])?\s+(?:booking|reservation|stay)\s+(?:is\s+)?(?:confirmed|'
+    r'changed|modified|updated|amended|cancel+ed)\b.*$)',
   );
 
   /// Where a change email gives the new dates, after the old ones.
@@ -1305,7 +1313,7 @@ abstract final class TripText {
     r"\b(?:going|trip) to ([A-Z][\w'-]+(?: [A-Z][\w'-]+)?)",
   );
   static final _nameEnd = RegExp(
-    r'\s*(?:\(|\s[-–|]\s|[!.]$|,\s*(?:booking|confirmation|itinerary)).*$',
+    r'(?<!\s)\s*(?:\(|\s[-–|]\s|[!.]$|,\s*(?:booking|confirmation|itinerary)).*$',
     caseSensitive: false,
   );
 
@@ -1774,6 +1782,8 @@ abstract final class TripText {
   /// 10:52", "Glasgow Central (08:00) to London Euston (13:38)", or over
   /// two lines: "Glasgow Central" above "to London Euston".
   static final _leg = RegExp(
+    // From a word's first capital, so that each word is tried once.
+    "(?=(?:d'|l')?[A-ZÀ-Þ])(?<![A-ZÀ-Þ][\\wÀ-ɏ'’()./-]*?)"
     '($_stationName)(?:$_legTime)?$_legSeparator($_stationName)(?:$_legTime)?',
   );
   static final _stationAt = RegExp(_stationName);
@@ -1802,11 +1812,13 @@ abstract final class TripText {
 
   /// Words that come after it, on the same line.
   static final _afterStation = _re(
-    r'\s+(?:depart\w*|arriv\w*|abfahrt|ankunft|coach\s+[a-z0-9]{1,2}|'
+    r'(?<!\s)\s+(?:depart\w*|arriv\w*|abfahrt|ankunft|coach\s+[a-z0-9]{1,2}|'
     r'carriage|seat|platform|train|zug|wagen|platz|gleis|class|klasse|'
     r'standard|first|outward|return|single|advance|off-peak|anytime|ticket|'
     r'via|valid|dep|arr)\b.*$',
   );
+
+  static final _stationEndMarks = trailingRun(r'\s.,;:/(-');
 
   /// Ends of station names: the place before it is a town even when the
   /// app does not know it ("Innsbruck Hbf").
@@ -1865,7 +1877,7 @@ abstract final class TripText {
         .replaceFirst(RegExp(r'(?<=[\wÀ-ɏ])/(?=[A-ZÀ-Þ]).*$'), '')
         .replaceFirst(_notStationWords, '')
         .replaceFirst(_afterStation, '')
-        .replaceFirst(RegExp(r'[\s.,;:/(-]+$'), '')
+        .replaceFirst(_stationEndMarks, '')
         .trim();
     if (name.length < 3 || name.length > 50) return null;
     if (name == name.toUpperCase()) {

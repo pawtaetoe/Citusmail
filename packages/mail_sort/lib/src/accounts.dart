@@ -755,7 +755,7 @@ abstract final class AccountFinder {
 
   /// "Example - No Reply", "Example (Do not reply)".
   static final _noReplySuffix = RegExp(
-    r'\s*[-|–—:,]?\s*[(\[]?(?:no[-_. ]?reply|do[-_. ]?not[-_. ]?reply)[)\]]?$',
+    r'(?<!\s)\s*(?:[-|–—:,]\s*)?[(\[]?(?:no[-_. ]?reply|do[-_. ]?not[-_. ]?reply)[)\]]?$',
     caseSensitive: false,
   );
 

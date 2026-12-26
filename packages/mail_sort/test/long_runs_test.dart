@@ -35,6 +35,35 @@ AppointmentEmail _appointment(String senderName) => AppointmentEmail(
   at: DateTime.utc(2026, 11),
 );
 
+final _sent = DateTime.utc(2026, 11);
+
+TripEmail _trip(String subject, String text) => TripEmail(
+  messageId: const MessageId(1),
+  sender: 'example.com',
+  senderName: 'Example',
+  subject: subject,
+  text: text,
+  at: _sent,
+);
+
+SubscriptionEmail _bill(String subject) => SubscriptionEmail(
+  messageId: const MessageId(1),
+  company: 'example.com',
+  senderName: 'Example',
+  subject: subject,
+  text: '',
+  at: _sent,
+);
+
+AccountEmail _account(String senderName) => AccountEmail(
+  messageId: const MessageId(1),
+  company: 'example.com',
+  senderName: senderName,
+  subject: 'Welcome to Example',
+  text: 'Your account has been created. Verify your email address.',
+  at: _sent,
+);
+
 void main() {
   group('a long run inside a line takes its length in time', () {
     test('in a venue', () {
@@ -61,6 +90,183 @@ void main() {
           (n) => AppointmentText.placeIn('a${space * n}x'),
           from: 100,
         );
+      });
+    }
+
+    for (final (what, run) in [('digits', '1234'), ('digit groups', '123 ')]) {
+      test('of $what where an amount may be', () {
+        _expectLinear(
+          (n) => SubscriptionFinder.amountIn('Total: ${run * (n ~/ 4)}x'),
+          from: 1000,
+        );
+      });
+    }
+
+    for (final (what, isOffer) in [
+      ('travel', TripText.notABooking),
+      ('event', EventText.notAnEvent),
+      ('appointment', AppointmentText.notAnAppointment),
+    ]) {
+      test('of digits in the subject of $what mail', () {
+        _expectLinear((n) => isOffer.hasMatch('${'1' * n}x'));
+      });
+    }
+
+    for (final (label, from, read) in <(String, int, Object? Function(String))>[
+      ('Booking reference:', 100, TripText.referencesIn),
+      ('Itinerary', 20, TripText.referencesIn),
+      ('Tracking number', 20, DeliveryFinder.trackingNumbersIn),
+      ('Order', 20, DeliveryFinder.orderNumberIn),
+    ]) {
+      for (final (what, run) in [
+        ('spaces', '  '),
+        ('hard spaces', '\u00A0\u00A0'),
+        ('hard spaces on lines of their own', '\n\u00A0'),
+      ]) {
+        test('of $what after "$label"', () {
+          _expectLinear((n) => read('$label${run * (n ~/ 2)}!'), from: from);
+        });
+      }
+    }
+
+    test('of spaces after "Appointment ID:"', () {
+      _expectLinear(
+        (n) => AppointmentText.referenceIn('Appointment ID:${' ' * n}!'),
+      );
+    });
+
+    test('of spaces after "Account number"', () {
+      _expectLinear(
+        (n) => SubscriptionFinder.lineOf(_bill('Account number${' ' * n}!')),
+        from: 200,
+      );
+    });
+
+    test('of spaces after "number" alone', () {
+      _expectLinear(
+        (n) => SubscriptionFinder.lineOf(_bill('Your number${' ' * n}!')),
+      );
+    });
+
+    test('of spaces in the name an account is under', () {
+      _expectLinear(
+        (n) => AccountFinder.find([_account('Mia${' ' * n}x')]),
+        from: 100,
+      );
+    });
+
+    test('of spaces between two times', () {
+      _expectLinear(
+        (n) => EventText.whenIn(
+          '12 Nov 2026 15:00${' ' * n}x 12 Nov 2026 17:00',
+          _sent,
+        ),
+      );
+    });
+
+    test('of empty lines where a start time may be', () {
+      _expectLinear((n) => EventText.whenIn('${'\n' * n}x', _sent));
+    });
+
+    for (final (what, text) in <(String, String Function(int))>[
+      ('of capitals', (n) => 'A' * n),
+      (
+        'of spaces before a station',
+        (n) => 'London${' ' * n}Euston to Manchester Piccadilly',
+      ),
+      (
+        'of slashes in a station',
+        (n) => 'London${'/' * n}x to Manchester Piccadilly',
+      ),
+    ]) {
+      test('$what in a train ticket', () {
+        _expectLinear(
+          (n) => TripFinder.read(
+            _trip(
+              'Your train ticket',
+              'Your train ticket is confirmed.\nBooking reference: K7XQ2M\n'
+                  'Sat, 12 Dec 2026\n08:00 10:30\n${text(n)}\n',
+            ),
+          ),
+          from: 1000,
+        );
+      });
+    }
+
+    for (final (what, text) in <(String, String Function(int))>[
+      ('of capitals', (n) => 'A' * n),
+      ('of spaces', (n) => '${' ' * n}x'),
+      ('of tabs', (n) => '${'\t' * n}x'),
+      ('of spaces after an airport', (n) => 'Changi Airport${' ' * n}Tax'),
+    ]) {
+      test('$what between two flights', () {
+        _expectLinear(
+          (n) => TripText.flightsIn(
+            'Your flight TR 808\n12 Dec 2026\nDepart 01:30\n${text(n)}\n'
+            'Changi Airport\t05:00\nYour flight TR 809\nNarita Airport\n'
+            '12 Dec 2026\n07:10\n',
+            sent: _sent,
+          ),
+        );
+      });
+    }
+
+    for (final (what, text) in <(String, String Function(int))>[
+      (
+        'of dashes above',
+        (n) => '${'-' * n}x\nFrom: Mia\nSubject: Hello\n\nHi',
+      ),
+      (
+        'of letters in the sender of',
+        (n) => 'From: ${'a' * n}\nSubject: Hello\n\nHi',
+      ),
+      (
+        'of spaces in the sender of',
+        (n) => 'From: Mia${' ' * n}x\nSubject: Hello\n\nHi',
+      ),
+    ]) {
+      test('$what a forwarded email', () {
+        // Only the first 5,500 characters are read, so read them often.
+        _expectLinear((n) {
+          for (var i = 0; i < 20; i++) {
+            Forwards.unwrap('Fw: Hello', text(n));
+          }
+        }, from: 600);
+      });
+    }
+
+    for (final (start, from) in [
+      ('Your booking at Mia', 100),
+      ('Your booking at the Mia', 1500),
+      ('Mia', 1000),
+      ('Mia:', 100),
+    ]) {
+      test('of spaces after "$start" in the subject of a stay', () {
+        _expectLinear(
+          (n) => TripText.stayIn(
+            _trip(
+              '$start${' ' * n}x',
+              'Check-in: 13 November 2026\nCheck-out: 15 November 2026\n',
+            ),
+          ),
+          from: from,
+        );
+      });
+    }
+  });
+
+  group('amounts are read as before', () {
+    for (final (written, cents) in [
+      ('123456789012345 USD', null),
+      ('1234567,890 USD', 56789000),
+      ('1 234 567,89 EUR', null),
+      ('234 567,89 EUR', 23456789),
+      ('1000000 USD', 100000000),
+      ('1000001 USD', null),
+      ('100 200 300 400 500 600 700 800 USD', null),
+    ]) {
+      test('of "$written"', () {
+        expect(SubscriptionFinder.amountIn(written)?.minor, cents);
       });
     }
   });

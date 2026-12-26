@@ -555,8 +555,8 @@ abstract final class DeliveryFinder {
   static final _labelled = _re(
     r'\b(?:tracking|track(?:ing)? (?:no|number|id|code)|waybill|AWB|'
     r'consignment|(?:parcel|shipment) (?:no|number|id))\s*'
-    r'(?:no\.?|number|#|id|code)?\s*'
-    r'(?:is\s*)?[:#.]?\s*#?\s*((?=[A-Z-]*\d)[A-Z0-9][A-Z0-9-]{7,29})\b',
+    r'(?:(?:no\.?|number|#|id|code)\s*)?'
+    r'(?:is\s*)?(?:[:#.]\s*)?(?:#\s*)?((?=[A-Z-]*\d)[A-Z0-9][A-Z0-9-]{7,29})\b',
   );
 
   static final _ups = RegExp(r'\b1Z[0-9A-Z]{16}\b');
@@ -661,7 +661,7 @@ abstract final class DeliveryFinder {
 
   static final _amazonOrder = RegExp(r'\b\d{3}-\d{7}-\d{7}\b');
   static final _orderLabel = _re(
-    r'\border\s*(?:no\.?|number|num|id|#)?\s*[:#]?\s*#?\s*'
+    r'\border\s*(?:(?:no\.?|number|num|id|#)\s*)?(?:[:#]\s*)?(?:#\s*)?'
     r'((?=[A-Z-]*\d)[A-Z0-9][A-Z0-9-]{2,23}[A-Z0-9])(?![-\w])',
   );
 
