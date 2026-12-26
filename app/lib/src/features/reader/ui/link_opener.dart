@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_trust/mail_trust.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -172,10 +173,12 @@ abstract final class LinkOpener {
   /// showed where it goes). Returns whether a browser took it.
   static Future<bool> launch(BuildContext context, Uri link) async {
     final messenger = ScaffoldMessenger.of(context);
-    final launched = await launchUrl(
-      link,
-      mode: LaunchMode.externalApplication,
-    );
+    var launched = false;
+    try {
+      launched = await launchUrl(link, mode: LaunchMode.externalApplication);
+    } on PlatformException {
+      // Some platforms throw when nothing takes the link.
+    }
     if (!launched) {
       messenger.showNotice('No app could open this link.');
     }

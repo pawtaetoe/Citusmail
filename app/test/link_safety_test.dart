@@ -290,6 +290,62 @@ void main() {
     });
   });
 
+  testWidgets('a page the launcher can\'t open says so and frees the dialog', (
+    tester,
+  ) async {
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      launcher,
+      (call) async => throw PlatformException(code: 'Launch Error'),
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        launcher,
+        null,
+      ),
+    );
+    final message = app.seedFixture(
+      'newsletters/web-link-only-unsubscribe.eml',
+      subject: 'Weekly',
+      uid: 80,
+    );
+    app.store.messages.saveBody(
+      message.id,
+      utf8.encode(
+        'From: News <news@shop.example>\r\n'
+        'List-Unsubscribe: <https://shop.example/leave>\r\n'
+        '\r\nHello\r\n',
+      ),
+      searchableText: 'Hello',
+    );
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    final ready = (await tester.runAsync(() => controller.readerFor(message)))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  UnsubscribeDialog.show(context, controller, ready),
+              child: const Text('list'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open page'));
+    await tester.pumpAndSettle();
+    expect(find.text('No app could open this link.'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(UnsubscribeDialog), findsNothing);
+  });
+
   testWidgets('Settings asks before turning it on, and explains', (
     tester,
   ) async {
