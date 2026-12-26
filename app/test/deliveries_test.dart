@@ -289,6 +289,47 @@ void main() {
     expect(find.text('Open this link?'), findsOneWidget);
   });
 
+  testWidgets('a found link still loading does not block another page', (
+    tester,
+  ) async {
+    final email = app.seedFixture(
+      'newsletters/one-click-unsubscribe.eml',
+      subject: 'Shipped',
+      uid: 900,
+    );
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    // Each button has its own context, as each page does.
+    Widget page(String label, List<StoredMessage> emails) => Builder(
+      builder: (context) => TextButton(
+        onPressed: () => openFoundLink(
+          context,
+          controller,
+          Uri.parse('https://$label.example/'),
+          emails: emails,
+        ),
+        child: Text(label),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: Column(
+          children: [
+            page('slow', [email]),
+            page('other', const []),
+          ],
+        ),
+      ),
+    );
+    // Its email stays on the way: no real time passes.
+    await tester.tap(find.text('slow'));
+    await tester.tap(find.text('other'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link?'), findsOneWidget);
+    expect(find.text('other.example'), findsOneWidget);
+  });
+
   testWidgets('a found link that fails does not block the next tap', (
     tester,
   ) async {

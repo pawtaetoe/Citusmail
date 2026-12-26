@@ -28,7 +28,7 @@ Future<void> openMailLink(
       : null,
 );
 
-/// Navigators with a found link still on its way to the screen or on it.
+/// Pages with a found link still on its way to the screen or on it.
 final _openingFoundLink = Expando<bool>();
 
 /// Opens a link found in [emails], with the worst of their check reports.
@@ -40,14 +40,13 @@ Future<void> openFoundLink(
   Uri url, {
   required Iterable<StoredMessage?> emails,
 }) async {
-  // Kept by navigator: one that is torn down takes its mark with it.
-  final navigator = Navigator.of(context, rootNavigator: true);
-  if (_openingFoundLink[navigator] ?? false) return;
-  _openingFoundLink[navigator] = true;
+  // Kept by page: one still loading doesn't block another.
+  if (_openingFoundLink[context] ?? false) return;
+  _openingFoundLink[context] = true;
   try {
     await _openFoundLink(context, controller, url, emails);
   } finally {
-    _openingFoundLink[navigator] = false;
+    _openingFoundLink[context] = false;
   }
 }
 
