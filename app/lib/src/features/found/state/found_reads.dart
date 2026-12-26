@@ -4,6 +4,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:mail_extract/mail_extract.dart';
+import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_view/mail_view.dart';
 
 /// What [read] makes of a message: the downloaded body's text (capped),
@@ -22,7 +23,7 @@ T readFoundMessage<T>(
       final text = view.body.plainText;
       final html = view.message.htmlBody?.decodeText().text;
       return read(
-        text.length > 20000 ? text.substring(0, 20000) : text,
+        cutText(text, 20000),
         html == null ? const [] : StructuredData.extract(html),
         view,
       );

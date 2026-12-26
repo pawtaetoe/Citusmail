@@ -5,6 +5,7 @@
 import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'cut_text.dart';
 import 'deliveries.dart';
 import 'due_dates.dart';
 import 'forwards.dart';
@@ -266,7 +267,7 @@ abstract final class ReturnWindows {
   ];
 
   static String _quote(String sentence) => sentence.length > 200
-      ? '${sentence.substring(0, 197).trimRight()}…'
+      ? '${cutText(sentence, 197).trimRight()}…'
       : sentence;
 
   /// Whether [text] says the order cannot be returned ("Final sale",
@@ -284,8 +285,7 @@ abstract final class ReturnWindows {
           !SubscriptionFinder.isReplyOrForward(subject)) ||
       _returnedText.hasMatch(_sample(text));
 
-  static String _sample(String text) =>
-      text.length > 20000 ? text.substring(0, 20000) : text;
+  static String _sample(String text) => cutText(text, 20000);
 
   /// The return policy [text] states, read against [sent] (for dates
   /// without a year): a last day, else a number of days. Sentences about

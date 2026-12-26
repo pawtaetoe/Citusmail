@@ -5,6 +5,7 @@
 import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'cut_text.dart';
 import 'forwards.dart';
 import 'trailing_run.dart';
 import 'travel_places.dart';
@@ -2190,7 +2191,7 @@ abstract final class TripText {
     return const [];
   }
 
-  static String _cap(String s, int n) => s.length > n ? s.substring(0, n) : s;
+  static String _cap(String s, int n) => cutText(s, n);
 }
 
 /// Finds bookings in confirmation mail, on the device (from schema.org

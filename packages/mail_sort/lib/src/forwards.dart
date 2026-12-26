@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'cut_text.dart';
 import 'trailing_run.dart';
 
 /// A forwarded email as its first sender wrote it: who sent it, when,
@@ -168,9 +169,7 @@ abstract final class Forwards {
   }
 
   static ForwardedMail? _unwrapOnce(String bareSubject, String text) {
-    final sample = text.length > _reach + 1500
-        ? text.substring(0, _reach + 1500)
-        : text;
+    final sample = cutText(text, _reach + 1500);
     final separator = _separator.firstMatch(sample);
     // The header block: after the separator line, else the first
     // "From:" (an Outlook forward may have none).

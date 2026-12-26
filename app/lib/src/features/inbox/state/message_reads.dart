@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/foundation.dart';
+import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
 
@@ -173,8 +174,7 @@ List<String> plainTexts(List<(Uint8List?, String?)> messages) => [
   for (final (raw, snippet) in messages)
     if (raw != null)
       () {
-        final text = MessageView.parse(raw).body.plainText;
-        return text.length > 20000 ? text.substring(0, 20000) : text;
+        return cutText(MessageView.parse(raw).body.plainText, 20000);
       }()
     else
       snippet ?? '',

@@ -12,6 +12,7 @@ export 'src/appointments.dart';
 export 'src/candidate_ranking.dart';
 export 'src/classification.dart';
 export 'src/correction_neighbours.dart';
+export 'src/cut_text.dart';
 export 'src/deliveries.dart';
 export 'src/due_dates.dart';
 export 'src/events.dart';

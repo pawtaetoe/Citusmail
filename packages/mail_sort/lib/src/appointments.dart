@@ -5,6 +5,7 @@
 import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'cut_text.dart';
 import 'due_dates.dart';
 import 'forwards.dart';
 import 'subscriptions.dart' show SubscriptionFinder;
@@ -1088,7 +1089,7 @@ abstract final class AppointmentText {
     'trekksoft.com',
   };
 
-  static String _cap(String s, int n) => s.length > n ? s.substring(0, n) : s;
+  static String _cap(String s, int n) => cutText(s, n);
 }
 
 /// Finds appointments in booking mail, on the device: from schema.org

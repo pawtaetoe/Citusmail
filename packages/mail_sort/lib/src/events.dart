@@ -6,6 +6,7 @@ import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'appointments.dart';
+import 'cut_text.dart';
 import 'due_dates.dart';
 import 'forwards.dart';
 import 'trips.dart';
@@ -932,7 +933,7 @@ abstract final class EventText {
       kindOf(subject, text: text) != EventKind.other ||
       _eventWords.hasMatch('$subject\n${_cap(text, 4000)}');
 
-  static String _cap(String s, int n) => s.length > n ? s.substring(0, n) : s;
+  static String _cap(String s, int n) => cutText(s, n);
 }
 
 /// Finds events in ticket and booking mail and in calendar invitations,

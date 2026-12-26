@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:mail_ai/mail_ai.dart';
 import 'package:mail_protocol/mail_protocol.dart';
+import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
@@ -533,6 +534,6 @@ Propose only what the request asks for, and only for emails it clearly matches. 
     if (line.isEmpty) return null;
     return line.length <= maxNoteChars
         ? line
-        : '${line.substring(0, maxNoteChars - 1)}…';
+        : '${cutText(line, maxNoteChars - 1)}…';
   }
 }

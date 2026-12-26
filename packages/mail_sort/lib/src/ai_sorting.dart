@@ -5,6 +5,7 @@
 import 'package:mail_store/mail_store.dart';
 
 import 'classification.dart';
+import 'cut_text.dart';
 import 'header_rule_classifier.dart';
 import 'learned_classifier.dart';
 
@@ -113,7 +114,7 @@ final class AiSortAnswer {
         .trim();
     return line.length <= maxReason
         ? line
-        : '${line.substring(0, maxReason - 1).trimRight()}…';
+        : '${cutText(line, maxReason - 1).trimRight()}…';
   }
 
   /// Control characters and invisible formatting (zero-width,
