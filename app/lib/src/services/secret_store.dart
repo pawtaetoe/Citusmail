@@ -68,7 +68,6 @@ final class KeychainSecretStore implements SecretStore {
   }
 }
 
-/// Account passwords for the sync engine, read from the keychain.
 /// The app data sync code, from the keychain (null when sync is off).
 final class KeychainSyncCodes implements SyncCodeProvider {
   const KeychainSyncCodes(this._secrets);

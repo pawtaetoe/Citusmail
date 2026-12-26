@@ -311,24 +311,7 @@ final class AppServices {
     String password, {
     String? displayName,
   }) async {
-    return _add(
-      NewAccount(
-        email: settings.email,
-        displayName: displayName,
-        username: settings.username,
-        imap: ServerSettings(
-          host: settings.imap.host,
-          port: settings.imap.port,
-          security: settings.imap.security,
-        ),
-        smtp: ServerSettings(
-          host: settings.smtp.host,
-          port: settings.smtp.port,
-          security: settings.smtp.security,
-        ),
-      ),
-      password,
-    );
+    return _add(_newAccount(settings, displayName), password);
   }
 
   /// Saves an account that signs in with [provider]: settings in the
@@ -341,23 +324,28 @@ final class AppServices {
     String? displayName,
   }) async {
     return _add(
-      NewAccount(
-        email: settings.email,
-        displayName: displayName,
-        username: settings.username,
-        imap: ServerSettings(
-          host: settings.imap.host,
-          port: settings.imap.port,
-          security: settings.imap.security,
-        ),
-        smtp: ServerSettings(
-          host: settings.smtp.host,
-          port: settings.smtp.port,
-          security: settings.smtp.security,
-        ),
-        oauthProvider: provider.id,
-      ),
+      _newAccount(settings, displayName, oauthProvider: provider.id),
       tokens.toJson(),
+    );
+  }
+
+  NewAccount _newAccount(
+    DiscoveredSettings settings,
+    String? displayName, {
+    String? oauthProvider,
+  }) {
+    ServerSettings server(ServerCandidate found) => ServerSettings(
+      host: found.host,
+      port: found.port,
+      security: found.security,
+    );
+    return NewAccount(
+      email: settings.email,
+      displayName: displayName,
+      username: settings.username,
+      imap: server(settings.imap),
+      smtp: server(settings.smtp),
+      oauthProvider: oauthProvider,
     );
   }
 
@@ -415,15 +403,7 @@ final class AppServices {
   /// login).
   Future<void> replaceSecret(Account account, String secret) async {
     await secrets.write(account.keychainKey, secret);
-    // One that came from another device works here from now on.
-    store.accounts.markSignedIn(account.id);
-    attention.clear(account.id);
-    await worker.accountsChanged();
-    try {
-      await worker.syncNow(account.id);
-    } on SyncWorkerException {
-      // Shown through the account's sync status.
-    }
+    await _useNewSecret(account);
   }
 
   /// Moves an account that signed in with OAuth (Google, in a build
@@ -441,6 +421,12 @@ final class AppServices {
       store.accounts.setSignIn(account.id, oauthProvider: previous);
       rethrow;
     }
+    await _useNewSecret(account);
+  }
+
+  /// After [account]'s new secret is saved: it works here from now on (one
+  /// from another device too), and mail is checked with it.
+  Future<void> _useNewSecret(Account account) async {
     store.accounts.markSignedIn(account.id);
     attention.clear(account.id);
     await worker.accountsChanged();

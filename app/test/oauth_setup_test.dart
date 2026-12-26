@@ -114,6 +114,24 @@ final class _Flow {
 }
 
 void main() {
+  test('a browser sign-in trims the email and name', () async {
+    final flow = _Flow();
+    await flow.controller.signInWith(
+      flow.provider,
+      email: ' me@outlook.com ',
+      displayName: ' Robin ',
+    );
+    expect(flow.signedIn, ['me@outlook.com']);
+    expect(flow.controller.email, 'me@outlook.com');
+    expect(flow.saved.single.$3, 'Robin');
+    await flow.controller.signInWith(
+      flow.provider,
+      email: 'me@outlook.com',
+      displayName: '  ',
+    );
+    expect(flow.saved.last.$3, isNull);
+  });
+
   group('setup with Outlook', () {
     Future<void> show(WidgetTester tester, _Flow flow) async {
       await tester.pumpWidget(

@@ -40,13 +40,19 @@ final class MemorySecrets implements SecretStore {
   // Runs after each removal; a test throws here to stop a wipe.
   void Function(String key)? onDelete;
 
+  // Runs before each write; a test throws here to refuse it.
+  void Function(String key)? onWrite;
+
   final _values = <String, String>{};
 
   @override
   Future<String?> read(String key) async => _values[key];
 
   @override
-  Future<void> write(String key, String value) async => _values[key] = value;
+  Future<void> write(String key, String value) async {
+    onWrite?.call(key);
+    _values[key] = value;
+  }
 
   @override
   Future<void> delete(String key) async {

@@ -15,96 +15,11 @@ import '../../../core/text/problem_text.dart';
 import 'cancellable_sign_in.dart';
 import 'gmail_guide.dart';
 import 'google_sign_in.dart';
+import 'setup_state.dart';
+import 'setup_text.dart';
 
-/// Where the account setup flow is.
-sealed class SetupState {
-  const SetupState();
-}
-
-/// Waiting for email and password.
-final class EnteringCredentials extends SetupState {
-  const EnteringCredentials({this.error});
-
-  final String? error;
-}
-
-/// Looking for settings.
-final class Discovering extends SetupState {
-  const Discovering(this.step);
-
-  final DiscoveryStep? step;
-}
-
-/// Signing in on the provider's own page, in the browser.
-final class SigningIn extends SetupState {
-  const SigningIn(this.provider);
-
-  final OAuthProvider provider;
-}
-
-/// This build has no registration with [provider]: the user can enter
-/// their own ("bring your own client ID").
-final class EnteringOwnClient extends SetupState {
-  const EnteringOwnClient(this.provider, {this.error});
-
-  final OAuthProvider provider;
-  final String? error;
-}
-
-/// Settings found; the user confirms (always shown, so the user sees where
-/// the password will go).
-final class ReviewingSettings extends SetupState {
-  const ReviewingSettings(this.settings);
-
-  final DiscoveredSettings settings;
-}
-
-/// The user enters or edits settings by hand.
-final class EditingSettings extends SetupState {
-  const EditingSettings({this.prefill, this.notice});
-
-  final DiscoveredSettings? prefill;
-
-  /// Why the form is shown (e.g. nothing was found).
-  final String? notice;
-}
-
-/// Logging in to check the settings.
-final class Verifying extends SetupState {
-  const Verifying(this.settings);
-
-  final DiscoveredSettings settings;
-}
-
-/// The check failed.
-final class VerificationFailed extends SetupState {
-  const VerificationFailed(this.settings, this.result, {this.hostingServer});
-
-  final DiscoveredSettings settings;
-  final VerificationResult result;
-
-  /// For a certificate issued to a shared hosting server: that server's
-  /// own name, which its certificate is valid for (checked), to offer.
-  final String? hostingServer;
-
-  /// The host name to offer instead of the failing one, if any.
-  String? get suggestedHost => hostingServer ?? result.suggestedHost;
-}
-
-/// A Gmail or Google Workspace address: the guided app password setup
-/// instead of a password field and server settings.
-final class SettingUpGmail extends SetupState {
-  const SettingUpGmail(this.guide);
-
-  final GmailGuide guide;
-}
-
-/// The account is saved.
-final class SetupDone extends SetupState {
-  const SetupDone(this.account);
-
-  final Account account;
-}
+export 'setup_state.dart';
+export 'setup_text.dart';
 
 typedef DiscoverFn = Future<DiscoveryResult> Function(
   String email, {
@@ -317,9 +232,7 @@ final class SetupController extends ChangeNotifier {
     required String email,
     String? displayName,
   }) async {
-    _email = email.trim();
-    final name = displayName?.trim() ?? '';
-    _displayName = name.isEmpty ? null : name;
+    _remember(email, displayName);
     if (!_allowed(provider)) {
       return startGmail(email: _email, displayName: _displayName);
     }
@@ -427,11 +340,9 @@ final class SetupController extends ChangeNotifier {
     String? displayName,
     required Future<bool> Function(String domain) askMozillaConsent,
   }) async {
-    _email = email.trim();
+    _remember(email, displayName);
     _password =
         KnownProvider.forEmail(_email)?.normalizePassword(password) ?? password;
-    final name = displayName?.trim() ?? '';
-    _displayName = name.isEmpty ? null : name;
     // Gmail: the guide, with no lookup. A code already typed is checked
     // straight away.
     if (KnownProvider.forEmail(_email) case final known?
@@ -637,134 +548,5 @@ final class SetupController extends ChangeNotifier {
   void _set(SetupState state) {
     _state = state;
     notifyListeners();
-  }
-}
-
-/// User-facing wording for setup, in one place.
-abstract final class SetupText {
-  static String step(DiscoveryStep? step) => switch (step) {
-    null => 'Starting…',
-    DiscoveryStep.providerFileSecure =>
-      'Asking your provider for its settings…',
-    DiscoveryStep.mozillaDatabase => 'Checking Mozilla\'s database…',
-    DiscoveryStep.dnsRecords => 'Checking your domain\'s mail records…',
-    DiscoveryStep.mailHostProviderFile =>
-      'Asking your domain\'s mail host for its settings…',
-    DiscoveryStep.providerFileUnencrypted =>
-      'Trying your provider\'s settings file…',
-    DiscoveryStep.dnsService => 'Checking your domain\'s service records…',
-    DiscoveryStep.probing => 'Trying common server names…',
-    DiscoveryStep.autodiscover => 'Asking your domain\'s Exchange server…',
-  };
-
-  static String source(DiscoverySource source) => switch (source) {
-    DiscoverySource.httpsAutoconfig => 'from your provider (secure connection)',
-    DiscoverySource.dnsSrv => 'from your domain\'s DNS records',
-    DiscoverySource.httpAutoconfig => 'from your provider\'s settings file',
-    DiscoverySource.probed => 'by trying common server names',
-    DiscoverySource.mozillaDatabase => 'from Mozilla\'s database',
-    DiscoverySource.autodiscover => 'from your domain\'s Exchange server',
-    DiscoverySource.builtIn => 'built into $appName',
-    DiscoverySource.mailHost =>
-      'from your domain\'s mail records (hosted by Google)',
-    DiscoverySource.manual => 'entered by you',
-  };
-
-  static String warning(
-    SetupWarning warning,
-    DiscoveredSettings s,
-  ) => switch (warning) {
-    SetupWarning.unauthenticatedSource =>
-      'These settings came over an unencrypted connection, so someone on your network could have changed '
-          'them. Check the server names below before continuing.',
-    SetupWarning.serverOutsideDomain =>
-      'A server isn\'t part of ${s.domain}. Your password will be sent to it. Continue only if your mail '
-          'is hosted there.',
-  };
-
-  static String security(ConnectionSecurity security) => switch (security) {
-    ConnectionSecurity.implicitTls => 'Encrypted (TLS)',
-    ConnectionSecurity.startTls => 'Encrypted (STARTTLS)',
-  };
-
-  /// An address as people read it: no scheme.
-  static String _shortUrl(String url) => url.replaceFirst('https://', '');
-
-  static String _hostnameMismatch(
-    VerificationResult r,
-    ServerCandidate server,
-    String? hostingServer,
-  ) {
-    final issuedTo =
-        r.certificate?.commonName ??
-        r.certificate?.names.firstOrNull ??
-        'a different name';
-    final problem =
-        'The certificate of ${server.host} is for $issuedTo, so $appName '
-        'can\'t be sure it\'s the right server.';
-    if (hostingServer != null) {
-      return '$problem Your mail is hosted on $hostingServer, and its '
-          'certificate is valid for that name.';
-    }
-    return '$problem Shared hosting often uses its own server name for '
-        'mail. Your host\'s control panel shows it (in cPanel: Email '
-        'Accounts → Connect Devices).';
-  }
-
-  /// Why setup couldn't sign in. [hostingServer] is a checked name of the
-  /// shared hosting server, when one was found.
-  static String problem(
-    VerificationResult r,
-    DiscoveredSettings s, {
-    String? hostingServer,
-  }) {
-    final server = r.role == ServerRole.smtp ? s.smtp : s.imap;
-    final kind = r.role == ServerRole.smtp
-        ? 'outgoing (SMTP)'
-        : 'incoming (IMAP)';
-    final known =
-        KnownProvider.forImapHost(s.imap.host) ??
-        KnownProvider.forEmail(s.email);
-    return switch (r.problem) {
-      VerificationProblem.credentials when known?.needsAppPassword ?? false =>
-        '${known!.name} didn\'t accept the app password. Check that you copied all of it, or '
-            'create a new one at ${_shortUrl(known.appPasswordUrl!)}.',
-      VerificationProblem.credentials =>
-        'The $kind server didn\'t accept the user name or password.',
-      VerificationProblem.appPasswordRequired =>
-        '${known?.name ?? 'Your provider'} doesn\'t let mail apps use your account password. '
-            'Create an app password${known?.appPasswordUrl == null ? '' : ' at ${_shortUrl(known!.appPasswordUrl!)}'} '
-            'and enter it instead.',
-      VerificationProblem.imapDisabled =>
-        'Email apps (IMAP) are turned off for this account. Turn IMAP on in '
-            'your mail settings on the web, then try again.',
-      VerificationProblem.imapDisabledByAdmin =>
-        'Your organisation has turned off email apps (IMAP) for this account. '
-            'Ask your administrator to turn on IMAP access.',
-      VerificationProblem.webLoginRequired =>
-        '${known?.name ?? 'Your provider'} wants you to sign in on its website once '
-            'before an email app can connect. Sign in there, then try again.',
-      VerificationProblem.busy =>
-        'The $kind server is busy, or saw too many tries. Wait a few minutes, '
-            'then try again.',
-      VerificationProblem.certificate => switch (r.tlsFailure) {
-        TlsFailure.hostnameMismatch => _hostnameMismatch(
-          r,
-          server,
-          hostingServer,
-        ),
-        TlsFailure.expired =>
-          'The certificate of ${server.host} expired'
-              '${r.certificate == null ? '' : ' on ${r.certificate!.validUntil.toLocal().toString().split(' ').first}'}.',
-        _ =>
-          'The certificate of ${server.host} isn\'t from an authority your device trusts.',
-      },
-      VerificationProblem.security =>
-        '${server.host} doesn\'t offer an encrypted connection, so $appName won\'t connect to it.',
-      VerificationProblem.network =>
-        'Couldn\'t reach ${server.host}:${server.port}. Check the name and your connection.',
-      VerificationProblem.server ||
-      null => 'The $kind server answered unexpectedly. (${r.message})',
-    };
   }
 }
