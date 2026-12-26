@@ -312,6 +312,28 @@ void main() {
       );
     });
 
+    test('a flag, on a message then deleted for good: it stays away '
+        '(no UIDPLUS)', () async {
+      server.uidPlus = false;
+      server.folders['Trash'] = FakeFolder(specialUse: 'Trash')
+        ..add(subject: 'four')
+        ..add(subject: 'five');
+      await restart();
+      server.refuse = (c) => c.startsWith('UID STORE') && c.contains('Flagged')
+          ? '[NOPERM] no'
+          : null;
+      final trash = messages('Trash');
+      MailActions(store).markFlagged(trash);
+      MailActions(store).delete([trash.firstWhere((m) => m.uid == 1)]);
+      final report = await sync();
+      expect((report.replay.failed, report.replay.completed), (1, 1));
+      expect(
+        {for (final m in messages('Trash')) m.uid: m.flags.flagged},
+        {2: false},
+      );
+      expect(queue(), isEmpty);
+    });
+
     test('its folder was reset: the change is dropped', () async {
       moveToDeleted({1});
       final inbox = onServer('INBOX')..uidValidity = 2;

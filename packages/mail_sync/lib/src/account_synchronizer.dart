@@ -381,12 +381,18 @@ final class AccountSynchronizer {
     if (selected == null) return;
     // Newer changes still queued stay as they show here. A queued flag
     // doesn't keep a message away that a refused move took from the list.
+    final flagsOnly = action is SetFlagsAction;
     final waiting = pendingUids(
       account.id,
       mailbox.id,
-      removalsOnly: action is! SetFlagsAction,
+      removalsOnly: !flagsOnly,
     );
-    final uids = action.uids.where((uid) => !waiting.contains(uid)).toList();
+    // Flags took nothing from the list: what is gone, a newer change took.
+    final listed = flagsOnly ? _store.messages.uids(mailbox.id).toSet() : null;
+    final uids = [
+      for (final uid in action.uids)
+        if (!waiting.contains(uid) && (listed?.contains(uid) ?? true)) uid,
+    ];
     await _mailboxSync.fetchUids(imap, mailbox, uids, lease: lease);
   }
 
