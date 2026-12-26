@@ -532,7 +532,7 @@ did.
   `mail_store`'s `two_connections_test.dart` writes batches on one
   connection in another isolate while the other reads and writes;
   `mail_sync`'s `store_contention_test.dart` does the same while a real
-  sync stores 3,000 summaries: reads stay at a few ms, writes wait for
+  sync stores 1,000 summaries: reads stay at a few ms, writes wait for
   one transaction at most (about 20 to 40 ms; 130 to 1,100 ms before).
 - **The screen during a long sync.** The sync runs in the worker
   isolate; the screen hears of it through coalesced events
