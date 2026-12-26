@@ -5,6 +5,7 @@
 import 'package:mail_protocol/mail_protocol.dart';
 
 import 'discovered_settings.dart';
+import 'host_name.dart';
 import 'mini_xml.dart';
 
 /// Why a settings file could not be used.
@@ -23,10 +24,6 @@ enum AutoconfigProblem {
 /// providers, cPanel and Mozilla's database.
 final class AutoconfigParser {
   const AutoconfigParser();
-
-  static final _hostname = RegExp(
-    r'^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$',
-  );
 
   /// Settings for [email] from [xml], or the reason there are none.
   /// [mailHostDomain] is the domain the file was fetched for when that is
@@ -106,7 +103,7 @@ final class AutoconfigParser {
           port == null ||
           port < 1 ||
           port > 65535 ||
-          !_hostname.hasMatch(host) ||
+          !isHostName(host) ||
           !passwordLogin) {
         continue;
       }

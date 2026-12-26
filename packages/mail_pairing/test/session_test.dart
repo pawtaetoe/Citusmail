@@ -221,6 +221,44 @@ void main() {
     await computer.close();
   });
 
+  test('a phone that drops after connecting ends it', () async {
+    final computer = await host();
+    final phone = await _RawPhone.connect(computer.offer);
+    phone.sendHello();
+    await until(() => computer.state is HostConnected);
+    expect((computer.state as HostConnected).phoneName, 'Raw');
+    phone.socket.destroy();
+    await until(() => computer.state is HostFailed);
+    expect((computer.state as HostFailed).problem, HostProblem.connectionLost);
+  });
+
+  test('a phone still shaking hands loses to a faster one', () async {
+    final computer = await host();
+    final slow = await _RawPhone.connect(computer.offer);
+    final fast = await PairingClient.connect(computer.offer, phoneName: 'B');
+    final closed = slow.closed();
+    slow.sendHello();
+    await closed;
+    expect((computer.state as HostConnected).phoneName, 'B');
+    await fast.cancel();
+    await until(() => computer.state is HostFailed);
+  });
+
+  test('connections that aren\'t a phone don\'t count as tries', () async {
+    final computer = await host();
+    final offer = computer.offer;
+    for (var i = 0; i <= PairingHost.maxFailedTries; i++) {
+      final socket = await Socket.connect(offer.addresses.first, offer.port);
+      final closed = Completer<void>();
+      socket.listen((_) {}, onDone: closed.complete);
+      socket.add([0, 0, 0, 3, 1, 2, 3]);
+      await closed.future.timeout(const Duration(seconds: 5));
+      socket.destroy();
+    }
+    expect(computer.state, isA<HostWaiting>());
+    await computer.close();
+  });
+
   test('the network part expires; then a file still opens', () async {
     final computer = await host(
       networkWindow: const Duration(milliseconds: 200),
@@ -299,6 +337,46 @@ void main() {
       ),
     );
   });
+}
+
+/// A phone driven one message at a time; its key is already sent.
+final class _RawPhone {
+  _RawPhone._(this.socket, this._toComputer);
+
+  final Socket socket;
+  final SealedDirection _toComputer;
+  final _done = Completer<void>();
+
+  static Future<_RawPhone> connect(PairingOffer offer) async {
+    // Destroyed after the test.
+    // ignore: close_sinks
+    final socket = await Socket.connect(offer.addresses.first, offer.port);
+    addTearDown(socket.destroy);
+    final privateKey = X25519.newPrivateKey();
+    final phoneKey = X25519.publicKey(privateKey);
+    final keys = PairingKeys.derive(
+      sharedSecret: X25519.sharedSecret(privateKey, offer.publicKey),
+      token: offer.token,
+      computerKey: offer.publicKey,
+      phoneKey: phoneKey,
+    );
+    final phone = _RawPhone._(socket, SealedDirection(keys.toComputer));
+    socket.listen((_) {}, onDone: phone._done.complete);
+    phone._frame([...'CMPAIR'.codeUnits, PairingOffer.version, ...phoneKey]);
+    return phone;
+  }
+
+  // Message type 1 is hello.
+  void sendHello() => _frame(_toComputer.seal(1, {'device': 'Raw'}));
+
+  // Completes when the computer closes the connection.
+  Future<void> closed() => _done.future.timeout(const Duration(seconds: 5));
+
+  void _frame(List<int> bytes) {
+    final n = bytes.length;
+    socket.add([n >> 24 & 255, n >> 16 & 255, n >> 8 & 255, n & 255]);
+    socket.add(bytes);
+  }
 }
 
 /// Waits until [done] (the other end's socket events arrive in their own

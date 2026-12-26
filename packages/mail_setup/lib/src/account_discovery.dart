@@ -67,22 +67,23 @@ final class DiscoveryResult {
 /// 2. DNS MX records: Google Workspace or Microsoft 365 are recognised
 ///    here, before anything is asked of Mozilla;
 /// 3. Mozilla's database, only if [askMozillaConsent] allows it (asked
-///    once per discovery); then any other mail host's base domain (from
-///    the MX records) gets steps 1 and 3 again, which is what finds the
-///    settings of a custom domain hosted with a provider;
-/// 4. the domain's own settings file over plain HTTP (cPanel often
+///    once per discovery);
+/// 4. any other mail host's base domain (from the MX records) gets steps
+///    1 and 3 again, which is what finds the settings of a custom domain
+///    hosted with a provider;
+/// 5. the domain's own settings file over plain HTTP (cPanel often
 ///    serves only this), used only when it names servers of the domain
 ///    or of its mail host, each with a valid certificate;
-/// 5. DNS SRV records (RFC 6186 / 8314);
-/// 6. common host names, each required to have a valid certificate;
-/// 7. the domain's Exchange Autodiscover service (hosted Exchange).
+/// 6. DNS SRV records (RFC 6186 / 8314);
+/// 7. common host names, each required to have a valid certificate;
+/// 8. the domain's Exchange Autodiscover service (hosted Exchange).
 ///
 /// Privacy: the email address itself goes only to the domain's own
 /// servers and to those of its mail host (its provider), in the HTTPS
 /// request for the settings file (some providers need it) and in the
 /// Autodiscover request. Everything else (Mozilla, DNS, the plain-HTTP
 /// request, probing) sees the domain only. Results from unauthenticated
-/// sources (3 to 6) are only used if their servers answer with a valid
+/// sources (5 to 7) are only used if their servers answer with a valid
 /// certificate, and are flagged for the user to confirm
 /// ([DiscoveredSettings.warnings]).
 final class AccountDiscovery {
@@ -136,129 +137,178 @@ final class AccountDiscovery {
     if (KnownProvider.forEmail(address) case final known?) {
       return DiscoveryResult(known.settingsFor(address));
     }
-    var oauthOnly = false;
+    final lookup = _Lookup(address, domain, askMozillaConsent, onStep);
 
-    DiscoveredSettings? fromFile(
-      String? xml,
-      DiscoverySource source, {
-      String? mailHostDomain,
-    }) {
-      if (xml == null) return null;
-      final (settings, problem) = _parser.parse(
-        xml,
-        address,
-        source,
-        mailHostDomain: mailHostDomain,
-      );
-      if (problem == AutoconfigProblem.oauthOnly) oauthOnly = true;
-      return settings;
-    }
-
-    // The provider's own file over HTTPS, with the address (some
-    // providers answer per mailbox), then the well-known place.
-    Future<DiscoveredSettings?> providerFiles(
-      String forDomain, {
-      String? mailHostDomain,
-    }) async {
-      for (final uri in [
-        Uri.https('autoconfig.$forDomain', '/mail/config-v1.1.xml', {
-          'emailaddress': address,
-        }),
-        Uri.https(forDomain, '/.well-known/autoconfig/mail/config-v1.1.xml'),
-      ]) {
-        final found = fromFile(
-          await _fetcher.fetch(uri),
-          DiscoverySource.httpsAutoconfig,
-          mailHostDomain: mailHostDomain,
-        );
-        if (found != null) return found;
-      }
-      return null;
-    }
-
-    // Mozilla's database: an outside service, so only with consent, asked
-    // once. Only the domain is sent.
-    bool? mozillaAllowed;
-    Future<DiscoveredSettings?> mozilla(
-      String forDomain, {
-      String? mailHostDomain,
-    }) async {
-      if (askMozillaConsent == null) return null;
-      mozillaAllowed ??= await askMozillaConsent(domain);
-      if (!mozillaAllowed!) return null;
-      onStep?.call(DiscoveryStep.mozillaDatabase);
-      return fromFile(
-        await _fetcher.fetch(Uri.parse('$mozillaBase$forDomain')),
-        DiscoverySource.mozillaDatabase,
-        mailHostDomain: mailHostDomain,
-      );
-    }
-
-    // 1 and 2: the domain itself.
+    // 1: the domain itself.
     onStep?.call(DiscoveryStep.providerFileSecure);
-    final own = await providerFiles(domain);
+    final own = await _fromProviderFiles(lookup, domain);
     if (own != null) return DiscoveryResult(own);
 
-    // 3: where the domain's mail really goes. Asked before Mozilla's
+    // 2: where the domain's mail really goes. Asked before Mozilla's
     // database: a domain at Google or Microsoft needs nothing from it,
     // and the user isn't asked to share the domain for no reason.
     onStep?.call(DiscoveryStep.dnsRecords);
     final mx = await _mx.lookupMx(domain);
-    switch (MailHost.fromMx(mx)) {
-      case MailHost.google:
-        return DiscoveryResult(
+    final service = _fromMailService(address, mx);
+    if (service != null) return service;
+
+    // 3: Mozilla's database.
+    final fromMozilla = await _fromMozilla(lookup, domain);
+    if (fromMozilla != null) return DiscoveryResult(fromMozilla);
+
+    // 4: the mail host.
+    final hostDomain = mailHostDomain(domain, mx);
+    if (hostDomain != null) {
+      final hosted = await _fromMailHost(lookup, hostDomain);
+      if (hosted != null) return DiscoveryResult(hosted);
+    }
+
+    // 5: unencrypted HTTP.
+    onStep?.call(DiscoveryStep.providerFileUnencrypted);
+    final fromHttp = await _fromHttpFile(lookup, mx, hostDomain);
+    if (fromHttp != null) return DiscoveryResult(fromHttp);
+
+    // 6: DNS SRV.
+    onStep?.call(DiscoveryStep.dnsService);
+    final fromDns = await _fromSrv(address, domain);
+    if (fromDns != null) return DiscoveryResult(fromDns);
+
+    // 7: guessing.
+    onStep?.call(DiscoveryStep.probing);
+    final probed = await _probe(address, domain);
+    if (probed != null) return DiscoveryResult(probed);
+
+    // 8: Exchange's own answer.
+    onStep?.call(DiscoveryStep.autodiscover);
+    final exchange = await _fromAutodiscover(address, domain);
+    if (exchange != null) return DiscoveryResult(exchange);
+
+    return DiscoveryResult(null, oauthOnly: lookup.oauthOnly);
+  }
+
+  /// Settings from an autoconfig file, noting an OAuth2-only one.
+  DiscoveredSettings? _fromFile(
+    _Lookup lookup,
+    String? xml,
+    DiscoverySource source, {
+    String? mailHostDomain,
+  }) {
+    if (xml == null) return null;
+    final (settings, problem) = _parser.parse(
+      xml,
+      lookup.address,
+      source,
+      mailHostDomain: mailHostDomain,
+    );
+    if (problem == AutoconfigProblem.oauthOnly) lookup.oauthOnly = true;
+    return settings;
+  }
+
+  /// The provider's own file over HTTPS, with the address (some providers
+  /// answer per mailbox), then the well-known place.
+  Future<DiscoveredSettings?> _fromProviderFiles(
+    _Lookup lookup,
+    String forDomain, {
+    String? mailHostDomain,
+  }) async {
+    for (final uri in [
+      Uri.https('autoconfig.$forDomain', '/mail/config-v1.1.xml', {
+        'emailaddress': lookup.address,
+      }),
+      Uri.https(forDomain, '/.well-known/autoconfig/mail/config-v1.1.xml'),
+    ]) {
+      final found = _fromFile(
+        lookup,
+        await _fetcher.fetch(uri),
+        DiscoverySource.httpsAutoconfig,
+        mailHostDomain: mailHostDomain,
+      );
+      if (found != null) return found;
+    }
+    return null;
+  }
+
+  /// The answer for a big mail service named by the MX records.
+  static DiscoveryResult? _fromMailService(String address, List<MxRecord> mx) =>
+      switch (MailHost.fromMx(mx)) {
+        MailHost.google => DiscoveryResult(
           KnownProvider.gmail.settingsFor(
             address,
             source: DiscoverySource.mailHost,
           ),
           host: MailHost.google,
-        );
-      case MailHost.microsoft365:
-        return const DiscoveryResult(null, host: MailHost.microsoft365);
-      case null:
-        break;
-    }
-    final fromMozilla = await mozilla(domain);
-    if (fromMozilla != null) return DiscoveryResult(fromMozilla);
-    final hostDomain = mailHostDomain(domain, mx);
-    if (hostDomain != null) {
-      onStep?.call(DiscoveryStep.mailHostProviderFile);
-      final hosted =
-          await providerFiles(hostDomain, mailHostDomain: hostDomain) ??
-          await mozilla(hostDomain, mailHostDomain: hostDomain);
-      if (hosted != null) return DiscoveryResult(hosted);
-    }
+        ),
+        MailHost.microsoft365 => const DiscoveryResult(
+          null,
+          host: MailHost.microsoft365,
+        ),
+        null => null,
+      };
 
-    // 4: unencrypted, so anyone on the network could have written it. It
-    // may only name servers of the domain itself or of its mail host
-    // (each then checked with a real TLS connection); a file that names
-    // anything else is thrown away as if it had not been served. The
-    // address is never sent in the clear.
-    onStep?.call(DiscoveryStep.providerFileUnencrypted);
-    final fromHttp = fromFile(
+  /// Mozilla's database: an outside service, so only with consent, asked
+  /// once. Only the domain is sent.
+  Future<DiscoveredSettings?> _fromMozilla(
+    _Lookup lookup,
+    String forDomain, {
+    String? mailHostDomain,
+  }) async {
+    final askConsent = lookup.askMozillaConsent;
+    if (askConsent == null) return null;
+    lookup.mozillaAllowed ??= await askConsent(lookup.domain);
+    if (!lookup.mozillaAllowed!) return null;
+    lookup.onStep?.call(DiscoveryStep.mozillaDatabase);
+    return _fromFile(
+      lookup,
+      await _fetcher.fetch(Uri.parse('$mozillaBase$forDomain')),
+      DiscoverySource.mozillaDatabase,
+      mailHostDomain: mailHostDomain,
+    );
+  }
+
+  /// The mail host's own file, then Mozilla's entry for it.
+  Future<DiscoveredSettings?> _fromMailHost(
+    _Lookup lookup,
+    String hostDomain,
+  ) async {
+    lookup.onStep?.call(DiscoveryStep.mailHostProviderFile);
+    return await _fromProviderFiles(
+          lookup,
+          hostDomain,
+          mailHostDomain: hostDomain,
+        ) ??
+        await _fromMozilla(lookup, hostDomain, mailHostDomain: hostDomain);
+  }
+
+  /// Unencrypted, so anyone on the network could have written it:
+  /// - it may only name servers of the domain or of its mail host (each
+  ///   checked with a real TLS connection), else it is thrown away as if
+  ///   it had not been served;
+  /// - the address is never sent in the clear.
+  Future<DiscoveredSettings?> _fromHttpFile(
+    _Lookup lookup,
+    List<MxRecord> mx,
+    String? hostDomain,
+  ) async {
+    final found = _fromFile(
+      lookup,
       await _fetcher.fetch(
-        Uri.parse('http://autoconfig.$domain/mail/config-v1.1.xml'),
+        Uri.parse('http://autoconfig.${lookup.domain}/mail/config-v1.1.xml'),
       ),
       DiscoverySource.httpAutoconfig,
       mailHostDomain: hostDomain,
     );
-    if (fromHttp != null &&
-        servesDomain(fromHttp, domain, mx) &&
-        await _reachable(fromHttp)) {
-      return DiscoveryResult(fromHttp);
-    }
+    return found != null &&
+            servesDomain(found, lookup.domain, mx) &&
+            await _reachable(found)
+        ? found
+        : null;
+  }
 
-    // 5 and 6: DNS SRV, then guessing.
-    onStep?.call(DiscoveryStep.dnsService);
-    final fromDns = await _fromSrv(address, domain);
-    if (fromDns != null) return DiscoveryResult(fromDns);
-
-    onStep?.call(DiscoveryStep.probing);
-    final probed = await _probe(address, domain);
-    if (probed != null) return DiscoveryResult(probed);
-
-    // 7: Exchange's own answer, from the domain's servers only.
-    onStep?.call(DiscoveryStep.autodiscover);
+  /// Exchange's answer, from the domain's servers only.
+  Future<DiscoveredSettings?> _fromAutodiscover(
+    String address,
+    String domain,
+  ) async {
     final request = AutodiscoverParser.request(address);
     for (final uri in [
       Uri.https('autodiscover.$domain', '/autodiscover/autodiscover.xml'),
@@ -267,10 +317,9 @@ final class AccountDiscovery {
       final xml = await _fetcher.post(uri, request);
       if (xml == null) continue;
       final found = _autodiscover.parse(xml, address);
-      if (found != null) return DiscoveryResult(found);
+      if (found != null) return found;
     }
-
-    return DiscoveryResult(null, oauthOnly: oauthOnly);
+    return null;
   }
 
   /// The base (registrable) domain of the most preferred MX record, when
@@ -379,4 +428,20 @@ final class AccountDiscovery {
     }
     return true;
   }
+}
+
+/// What one [AccountDiscovery.discover] call carries between sources.
+final class _Lookup {
+  _Lookup(this.address, this.domain, this.askMozillaConsent, this.onStep);
+
+  final String address;
+  final String domain;
+  final Future<bool> Function(String domain)? askMozillaConsent;
+  final void Function(DiscoveryStep step)? onStep;
+
+  /// Set once a file offers only OAuth2.
+  bool oauthOnly = false;
+
+  /// The user's answer, once asked.
+  bool? mozillaAllowed;
 }

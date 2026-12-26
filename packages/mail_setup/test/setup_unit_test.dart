@@ -308,6 +308,19 @@ void main() {
       expect(parser.parse('<html></html>', 'ana@corp.example'), isNull);
     });
 
+    test('server names that are not host names give nothing', () {
+      for (final bad in ['mail', 'evil host', 'mail-.corp.example']) {
+        expect(
+          parser.parse(
+            autodiscoverXml.replaceAll('mail.corp.example', bad),
+            'ana@corp.example',
+          ),
+          isNull,
+          reason: bad,
+        );
+      }
+    });
+
     test('the request names the address and the Outlook schema only', () {
       final request = AutodiscoverParser.request('a&b@corp.example');
       expect(
@@ -871,6 +884,43 @@ void main() {
       );
     });
 
+    test('a provider that only takes OAuth2 is reported', () async {
+      final result = await AccountDiscovery(
+        fetcher: _FakeFetcher({
+          'https://x.example/.well-known/autoconfig/mail/config-v1.1.xml':
+              providerXml(auth: 'OAuth2'),
+        }),
+        srv: const NoSrvResolver(),
+        prober: _FakeProber(),
+      ).discover('ana@x.example');
+      expect(result.settings, isNull);
+      expect(result.oauthOnly, isTrue);
+    });
+
+    test('SRV records answer before probing', () async {
+      final steps = <DiscoveryStep>[];
+      final result = await AccountDiscovery(
+        fetcher: _FakeFetcher({}),
+        srv: _FakeSrv({
+          '_imaps._tcp.x.example': const SrvRecord(0, 0, 993, 'mail.x.example'),
+          '_submission._tcp.x.example': const SrvRecord(
+            0,
+            0,
+            587,
+            'mail.x.example',
+          ),
+        }),
+        mx: _FakeMx(const {}),
+        prober: _FakeProber(
+          available: {'mail.x.example'},
+          securities: ConnectionSecurity.values.toSet(),
+        ),
+      ).discover('ana@x.example', onStep: steps.add);
+      expect(result.settings!.source, DiscoverySource.dnsSrv);
+      expect(result.settings!.smtp.security, ConnectionSecurity.startTls);
+      expect(steps.last, DiscoveryStep.dnsService);
+    });
+
     test('rejects addresses it cannot handle', () {
       final discovery = AccountDiscovery(
         fetcher: _FakeFetcher({}),
@@ -945,17 +995,28 @@ final class _FakeMx implements MxResolver {
 }
 
 final class _FakeProber implements ServerAvailability {
-  _FakeProber({this.available = const {}});
+  _FakeProber({
+    this.available = const {},
+    this.securities = const {ConnectionSecurity.implicitTls},
+  });
 
   final Set<String> available;
+  final Set<ConnectionSecurity> securities;
 
   @override
   Future<bool> imapAvailable(ServerCandidate c) async =>
-      available.contains(c.host) &&
-      c.security == ConnectionSecurity.implicitTls;
+      available.contains(c.host) && securities.contains(c.security);
 
   @override
   Future<bool> smtpAvailable(ServerCandidate c) async =>
-      available.contains(c.host) &&
-      c.security == ConnectionSecurity.implicitTls;
+      available.contains(c.host) && securities.contains(c.security);
+}
+
+final class _FakeSrv implements SrvResolver {
+  _FakeSrv(this.records);
+
+  final Map<String, SrvRecord> records;
+
+  @override
+  Future<List<SrvRecord>> lookup(String name) async => [?records[name]];
 }

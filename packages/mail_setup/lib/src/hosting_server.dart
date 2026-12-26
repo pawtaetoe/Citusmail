@@ -6,6 +6,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 
 import 'discovered_settings.dart';
 import 'dns_srv.dart';
+import 'host_name.dart';
 import 'verification.dart';
 
 /// Finds the name a shared hosting server goes by, when a domain's own
@@ -37,10 +38,6 @@ final class HostingServerFinder {
   /// At most this many addresses and names are looked at.
   static const _limit = 4;
 
-  static final _hostName = RegExp(
-    r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$',
-  );
-
   /// The hosting server's own name for the server that [failure] is
   /// about, or null when there is no such name, it isn't covered by the
   /// certificate, or it doesn't pass the certificate check itself.
@@ -64,9 +61,7 @@ final class HostingServerFinder {
     for (final address in addresses.take(_limit)) {
       for (final ptr in await _resolver.lookupPtr(address)) {
         final name = _clean(ptr);
-        if (name != host &&
-            _hostName.hasMatch(name) &&
-            certificate.covers(name)) {
+        if (name != host && isHostName(name) && certificate.covers(name)) {
           names.add(name);
         }
       }

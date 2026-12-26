@@ -5,6 +5,7 @@
 import 'package:mail_protocol/mail_protocol.dart';
 
 import 'discovered_settings.dart';
+import 'host_name.dart';
 import 'mini_xml.dart';
 
 /// Microsoft's Autodiscover (Exchange, hosted Exchange, Outlook-style
@@ -20,10 +21,6 @@ final class AutodiscoverParser {
       'http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006';
   static const responseSchema =
       'http://schemas.microsoft.com/exchange/autodiscover/outlook/responseschema/2006a';
-
-  static final _hostname = RegExp(
-    r'^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$',
-  );
 
   /// The request for [email]'s settings.
   static String request(String email) =>
@@ -81,7 +78,7 @@ final class AutodiscoverParser {
   static ServerCandidate? _server(XmlElement protocol) {
     final host = protocol.childText('Server')?.toLowerCase() ?? '';
     final port = int.tryParse(protocol.childText('Port') ?? '');
-    if (!_hostname.hasMatch(host) || port == null || port < 1 || port > 65535) {
+    if (!isHostName(host) || port == null || port < 1 || port > 65535) {
       return null;
     }
     final ssl = (protocol.childText('SSL') ?? 'on').toLowerCase() == 'on';

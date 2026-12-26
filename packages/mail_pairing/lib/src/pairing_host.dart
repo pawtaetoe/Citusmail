@@ -46,6 +46,9 @@ typedef AccountReceiver = Future<List<TransferResult>> Function(
   AccountTransfer transfer,
 );
 
+/// The keys of one connected phone, one for each direction.
+typedef _Session = ({SealedDirection fromPhone, SealedDirection toPhone});
+
 /// Where the computer's side of a pairing is.
 sealed class PairingHostState {
   const PairingHostState();
@@ -274,9 +277,13 @@ final class PairingHost {
       return;
     }
     final channel = FrameChannel(socket);
-    final SealedDirection toPhone;
-    final SealedDirection fromPhone;
-    final String phoneName;
+    final session = await _handshake(channel);
+    if (session != null) await _transfer(channel, session);
+  }
+
+  /// Checks the phone's key and hello, then welcomes it. Null when it was
+  /// turned away (the channel is then closed).
+  Future<_Session?> _handshake(FrameChannel channel) async {
     try {
       final phoneKey = PairingMessage.phoneKeyIn(
         await channel.next(_handshakeTimeout),
@@ -288,13 +295,13 @@ final class PairingHost {
         computerKey: offer.publicKey,
         phoneKey: phoneKey,
       );
-      fromPhone = SealedDirection(keys.toComputer);
-      toPhone = SealedDirection(keys.toPhone);
+      final fromPhone = SealedDirection(keys.toComputer);
+      final toPhone = SealedDirection(keys.toPhone);
       final hello = fromPhone.open(
         PairingMessage.hello,
         await channel.next(_handshakeTimeout),
       );
-      phoneName = hello is Map && hello['device'] is String
+      final phoneName = hello is Map && hello['device'] is String
           ? _short(hello['device'] as String)
           : 'your phone';
       if (_paired || _over) throw const PairingFormatException('taken');
@@ -308,6 +315,7 @@ final class PairingHost {
       );
       _channel = channel;
       _set(HostConnected(checkCode: keys.checkCode, phoneName: phoneName));
+      return (fromPhone: fromPhone, toPhone: toPhone);
     } on Object catch (e) {
       await channel.close();
       if (e is AuthenticationFailed || e is ArgumentError) {
@@ -316,23 +324,27 @@ final class PairingHost {
           _end(const HostFailed(HostProblem.tooManyTries));
         }
       }
-      return;
+      return null;
     }
+  }
+
+  /// Waits for the accounts (or a cancel), adds them and answers.
+  Future<void> _transfer(FrameChannel channel, _Session session) async {
     try {
       final frame = await channel.next(_answerTimeout);
       if (frame.isNotEmpty && frame[0] == PairingMessage.cancel) {
-        fromPhone.open(PairingMessage.cancel, frame);
+        session.fromPhone.open(PairingMessage.cancel, frame);
         await channel.close();
         _end(const HostFailed(HostProblem.cancelled));
         return;
       }
       final transfer = AccountTransfer.fromJson(
-        fromPhone.open(PairingMessage.accounts, frame),
+        session.fromPhone.open(PairingMessage.accounts, frame),
       );
       _set(HostReceiving(transfer.accounts.length));
       final results = await _receive(transfer);
       channel.send(
-        toPhone.seal(PairingMessage.results, [
+        session.toPhone.seal(PairingMessage.results, [
           for (final r in results) r.toJson(),
         ]),
       );
