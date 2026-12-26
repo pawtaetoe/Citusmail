@@ -6,9 +6,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:html/dom.dart' as dom;
-import 'package:html/parser.dart' as html;
 
 import 'document.dart';
+import 'html_tree.dart';
 import 'image_header.dart';
 import 'trackers.dart';
 import 'writing_direction.dart';
@@ -75,16 +75,16 @@ final class HtmlConverter {
 
   RichDocument convert(String source, {ContentIdResolver? resolveContentId}) {
     final tooLong = source.length > limits.maxSourceLength;
-    final document = html.parse(
+    final tree = HtmlTree.parse(
       tooLong ? source.substring(0, limits.maxSourceLength) : source,
     );
     final converter = _Conversion(limits, resolveContentId)
-      ..truncated = tooLong;
+      ..truncated = tooLong || tree.truncated;
     final root = _Sink();
-    final top = document.documentElement;
+    final top = tree.document.documentElement;
     try {
       converter.walkChildren(
-        top ?? document,
+        top ?? tree.document,
         root,
         _Context(direction: WritingDirection.fromHtml(top?.attributes['dir'])),
       );

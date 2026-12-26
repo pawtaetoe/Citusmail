@@ -15,6 +15,7 @@ export 'src/calendar/ical.dart';
 export 'src/calendar/time_zones.dart';
 export 'src/document.dart';
 export 'src/html_converter.dart';
+export 'src/html_tree.dart';
 export 'src/image_header.dart';
 export 'src/message_view.dart';
 export 'src/plain_text_converter.dart';

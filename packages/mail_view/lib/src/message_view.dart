@@ -224,13 +224,15 @@ final class _ContentIdImages {
   }
 
   final _byId = <String, MimePart>{};
-  final used = <MimePart>{};
+  final _decoded = <MimePart, ContentIdImage>{};
 
+  Iterable<MimePart> get used => _decoded.keys;
+
+  /// The image, decoded once however often the HTML shows it.
   ContentIdImage? resolve(String contentId) {
     final part = _byId[contentId];
     if (part == null) return null;
-    used.add(part);
-    return (
+    return _decoded[part] ??= (
       bytes: part.decodeBody().bytes,
       mimeType: part.contentType.mimeType,
     );

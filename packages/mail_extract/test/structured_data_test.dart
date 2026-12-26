@@ -192,6 +192,36 @@ void main() {
       expect(StructuredData.extract(big), isEmpty);
     });
 
+    const order =
+        '<script type="application/ld+json">'
+        '{"@type":"Order","orderNumber":"A-1"}</script>';
+    String? number(String source) =>
+        OrderInfo.allIn(StructuredData.extract(source))
+            .singleOrNull
+            ?.orderNumber;
+
+    test('a script is found after other scripts', () {
+      expect(
+        number(
+          '<SCRIPT>var a = "<b>";</SCRIPT >'
+          '${order.replaceFirst('<script', '<Script data-x="1"')}',
+        ),
+        'A-1',
+      );
+    });
+
+    // Took far longer when their size counted squared.
+    for (final (name, tail) in [
+      ('openings without a tag end', '<script ' * 20000),
+      ('scripts without an end', '<script type="application/ld+json">' * 20000),
+    ]) {
+      test('many $name are read in good time', () {
+        final watch = Stopwatch()..start();
+        expect(number('$order$tail'), 'A-1');
+        expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      }, timeout: const Timeout(Duration(minutes: 2)));
+    }
+
     test('ordinary scripts and plain HTML give nothing', () {
       expect(
         StructuredData.extract(
@@ -237,6 +267,17 @@ void main() {
       expect(p.order?.merchant, 'Kitchen Corner');
       expect(p.status, DeliveryStatus.shipped);
     });
+
+    test('endless nesting is cut, keeping the items before it', () {
+      final source =
+          '<div itemscope itemtype="https://schema.org/Order">'
+          '<span itemprop="orderNumber">A-1</span></div>'
+          '${'<div>' * 20000}';
+      final watch = Stopwatch()..start();
+      final order = OrderInfo.allIn(StructuredData.extract(source)).single;
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(order.orderNumber, 'A-1');
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('scripts in the HTML are never run, only read', () {
       const source = '''

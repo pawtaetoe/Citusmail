@@ -5,7 +5,7 @@
 import 'dart:convert';
 
 import 'package:html/dom.dart' as dom;
-import 'package:html/parser.dart' as html;
+import 'package:mail_view/mail_view.dart';
 
 /// One schema.org item read from an email: its types and properties.
 ///
@@ -120,10 +120,12 @@ final class StructuredDataLimits {
 /// HTML is parsed into a tree and never rendered. Malformed parts are
 /// skipped; this never throws.
 abstract final class StructuredData {
-  static final _ldScript = RegExp(
-    r'''<script\b[^>]*\btype\s*=\s*["']?application/ld\+json["']?[^>]*>([\s\S]*?)</script\s*>''',
+  static final _scriptOpening = RegExp(r'<script\b', caseSensitive: false);
+  static final _ldType = RegExp(
+    r'''\btype\s*=\s*["']?application/ld\+json''',
     caseSensitive: false,
   );
+  static final _scriptEnd = RegExp(r'</script\s*>', caseSensitive: false);
 
   /// The top-level items in [source] (an email's HTML), JSON-LD first.
   static List<SchemaThing> extract(
@@ -148,15 +150,32 @@ abstract final class StructuredData {
 
   static Iterable<SchemaThing> _jsonLd(String source, _Budget budget) sync* {
     var scripts = 0;
-    for (final m in _ldScript.allMatches(source)) {
+    for (final body in _ldScripts(source)) {
       if (++scripts > budget.limits.maxScripts) return;
-      final body = m[1]!;
       if (body.length > budget.limits.maxScriptLength) continue;
       final json = _decode(_unwrap(body));
       if (json == null) continue;
       final graph = <String, Map<String, Object?>>{};
       _collectIds(json, graph, 0);
       yield* _things(json, graph, budget, 0);
+    }
+  }
+
+  // What the JSON-LD scripts hold, found in one pass over [source].
+  // An opening without an end stops it: none later can have one.
+  static Iterable<String> _ldScripts(String source) sync* {
+    var from = 0;
+    while (true) {
+      final opening = _scriptOpening.allMatches(source, from).firstOrNull;
+      if (opening == null) return;
+      final close = source.indexOf('>', opening.end);
+      if (close < 0) return;
+      from = close + 1;
+      if (!_ldType.hasMatch(source.substring(opening.end, close))) continue;
+      final end = _scriptEnd.allMatches(source, from).firstOrNull;
+      if (end == null) return;
+      yield source.substring(from, end.start);
+      from = end.end;
     }
   }
 
@@ -296,7 +315,7 @@ abstract final class StructuredData {
       source.contains(RegExp('itemscope', caseSensitive: false));
 
   static List<SchemaThing> _microdata(String source, _Budget budget) {
-    final document = html.parse(source);
+    final document = HtmlTree.parse(source).document;
     final top = <SchemaThing>[];
     void walk(dom.Element e, int depth) {
       if (depth > 200) return;
