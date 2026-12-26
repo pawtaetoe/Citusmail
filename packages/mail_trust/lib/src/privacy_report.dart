@@ -63,41 +63,20 @@ final class MessagePrivacy {
   /// How many different links in [document] carry tracking parameters.
   static int trackingLinksIn(RichDocument document) {
     final links = <Uri>{};
-    void inlines(List<Inline> list) {
-      for (final inline in list) {
-        final link = switch (inline) {
-          TextRun(:final link) => link,
-          ImageInline(:final link) => link,
-          RemoteImageInline(:final link) => link,
-          LineBreak() => null,
-        };
-        if (link != null) links.add(link);
-      }
-    }
-
-    void blocks(List<Block> list) {
-      for (final block in list) {
-        switch (block) {
-          case ParagraphBlock(inlines: final i) ||
-              HeadingBlock(inlines: final i):
-            inlines(i);
-          case QuoteBlock(:final children):
-            blocks(children);
-          case ListBlock(:final items):
-            items.forEach(blocks);
-          case TableBlock(:final rows):
-            for (final row in rows) {
-              for (final cell in row) {
-                blocks(cell.blocks);
-              }
-            }
-          case PreformattedBlock() || RuleBlock():
-            break;
+    for (final block in document.leafBlocks()) {
+      if (block
+          case ParagraphBlock(:final inlines) || HeadingBlock(:final inlines)) {
+        for (final inline in inlines) {
+          final link = switch (inline) {
+            TextRun(:final link) => link,
+            ImageInline(:final link) => link,
+            RemoteImageInline(:final link) => link,
+            LineBreak() => null,
+          };
+          if (link != null) links.add(link);
         }
       }
     }
-
-    blocks(document.blocks);
     return links.where((l) => LinkCleaner.clean(l).removed.isNotEmpty).length;
   }
 }

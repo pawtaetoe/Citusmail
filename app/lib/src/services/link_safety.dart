@@ -60,14 +60,14 @@ final class LinkSafety {
   /// The last update's outcome, for Settings ("Lists updated...").
   String? get status => statusSetting.readOrNull(_store.settings);
 
-  /// Turns the checks on (with [ownKey] when the build has none) and
-  /// downloads the lists. Returns a problem to show, or null.
   /// What a Google API key looks like.
   static const keyRule = MatchingText(
     '[A-Za-z0-9_-]{20,100}',
     'That doesn\'t look like a Google API key.',
   );
 
+  /// Turns the checks on (with [ownKey] when the build has none) and
+  /// downloads the lists. Returns a problem to show, or null.
   Future<String?> enable({String? ownKey}) async {
     if (!hasBuiltInKey) {
       switch (keyRule(ownKey ?? '')) {

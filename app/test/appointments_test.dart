@@ -9,7 +9,7 @@ import 'package:citusmail/src/features/found/ui/appointments_page.dart';
 import 'package:citusmail/src/features/found/ui/booking_text.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/services/auto_reader.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide TableCell;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_sort/mail_sort.dart';
@@ -141,6 +141,35 @@ END:VCALENDAR''')!;
         ]),
       );
       expect(links, [MailLink('Manage booking', _manage)]);
+
+      // Nested blocks count; a link ends with its paragraph.
+      final nested = linksIn(
+        RichDocument([
+          ParagraphBlock([TextRun('Manage', link: _manage)]),
+          QuoteBlock([
+            ListBlock(
+              ordered: false,
+              items: [
+                [
+                  ParagraphBlock([TextRun('booking', link: _manage)]),
+                ],
+              ],
+            ),
+          ]),
+          TableBlock([
+            [
+              TableCell([
+                HeadingBlock(2, [TextRun('Cancel', link: _manage)]),
+              ]),
+            ],
+          ]),
+        ]),
+      );
+      expect(nested, [
+        MailLink('Manage', _manage),
+        MailLink('booking', _manage),
+        MailLink('Cancel', _manage),
+      ]);
     });
   });
 

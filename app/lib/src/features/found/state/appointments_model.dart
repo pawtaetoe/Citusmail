@@ -345,30 +345,12 @@ List<MailLink> linksIn(RichDocument document) {
     flush();
   }
 
-  void blocks(List<Block> list) {
-    for (final block in list) {
-      if (found.length >= 60) return;
-      switch (block) {
-        case ParagraphBlock(:final inlines) || HeadingBlock(:final inlines):
-          readInlines(inlines);
-        case QuoteBlock(:final children):
-          blocks(children);
-        case ListBlock(:final items):
-          for (final item in items) {
-            blocks(item);
-          }
-        case TableBlock(:final rows):
-          for (final row in rows) {
-            for (final cell in row) {
-              blocks(cell.blocks);
-            }
-          }
-        case PreformattedBlock() || RuleBlock():
-          break;
-      }
+  for (final block in document.leafBlocks()) {
+    if (found.length >= 60) break;
+    if (block
+        case ParagraphBlock(:final inlines) || HeadingBlock(:final inlines)) {
+      readInlines(inlines);
     }
   }
-
-  blocks(document.blocks);
   return found.take(60).toList();
 }

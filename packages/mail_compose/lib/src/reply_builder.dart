@@ -181,10 +181,7 @@ final class ReplyBuilder {
   static String _strip(String subject, RegExp prefixes) =>
       subject.replaceFirst(prefixes, '');
 
-  static String _display(MailAddress a) {
-    final name = a.displayName?.trim();
-    return name == null || name.isEmpty ? a.address : '$name <${a.address}>';
-  }
+  static String _display(MailAddress a) => a.named(a.displayName?.trim());
 
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _months = [

@@ -337,7 +337,7 @@ final class AskMailModel extends ChangeNotifier {
   static String _sender(MailAddress? from) => switch (from) {
     null => '(unknown sender)',
     MailAddress(:final displayName?) when displayName.trim().isNotEmpty =>
-      '$displayName <${from.address}>',
+      from.named(displayName),
     _ => from.address,
   };
 

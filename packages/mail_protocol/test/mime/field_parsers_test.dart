@@ -216,6 +216,14 @@ void main() {
     });
   });
 
+  test('an address takes the given name, when there is one', () {
+    const bob = MailAddress(localPart: 'bob', domain: 'x.example');
+    expect(bob.named('Bob'), 'Bob <bob@x.example>');
+    expect(bob.named(' Bob '), ' Bob  <bob@x.example>');
+    expect(bob.named(''), 'bob@x.example');
+    expect(bob.named(null), 'bob@x.example');
+  });
+
   group('AddressParser', () {
     const parser = AddressParser();
     List<MailAddress> p(String s) => parser.parse(s).mailboxes;

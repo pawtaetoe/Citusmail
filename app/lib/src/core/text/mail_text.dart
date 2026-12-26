@@ -101,12 +101,8 @@ abstract final class MailText {
     return subject == null || subject.isEmpty ? '(no subject)' : subject;
   }
 
-  static String address(MailAddress address) {
-    final name = address.displayName?.trim();
-    return name == null || name.isEmpty
-        ? address.address
-        : '$name <${address.address}>';
-  }
+  static String address(MailAddress address) =>
+      address.named(address.displayName?.trim());
 
   /// Time today, "Yesterday", day and month this year, else a full date.
   static String listDate(BuildContext context, DateTime when) {

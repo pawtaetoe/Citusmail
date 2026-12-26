@@ -319,9 +319,7 @@ Propose only what the request asks for, and only for emails it clearly matches. 
 
   static String _sender(MailAddress? from) => switch (from) {
     null => '(unknown)',
-    MailAddress(:final displayName?) when displayName.isNotEmpty =>
-      '$displayName <${from.address}>',
-    _ => from.address,
+    _ => from.named(from.displayName),
   };
 
   static String _category(MessageCategory c) => switch (c) {

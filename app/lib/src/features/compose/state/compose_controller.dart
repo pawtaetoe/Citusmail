@@ -439,10 +439,7 @@ final class ComposeController extends ChangeNotifier {
     );
   }
 
-  static String _display(MailAddress a) {
-    final name = a.displayName?.trim();
-    return name == null || name.isEmpty ? a.address : '$name <${a.address}>';
-  }
+  static String _display(MailAddress a) => a.named(a.displayName?.trim());
 
   /// The body before the AI's text went in, while Undo is offered.
   String? _beforeWriting;

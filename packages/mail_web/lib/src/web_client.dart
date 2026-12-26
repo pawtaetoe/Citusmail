@@ -80,6 +80,29 @@ final class WebDownload {
   final Uint8List bytes;
 }
 
+/// What one request sends, and how much of the answer it reads.
+final class _Request {
+  const _Request(
+    this.method,
+    this.url, {
+    this.body = const [],
+    this.contentType,
+    this.maxBody,
+    this.bodyForAnyStatus = false,
+    this.extraHeader,
+  });
+
+  final String method;
+  final Uri url;
+  final List<int> body;
+  final String? contentType;
+
+  /// Null: the answer's body is not read.
+  final int? maxBody;
+  final bool bodyForAnyStatus;
+  final String? extraHeader;
+}
+
 /// Limits for one request.
 final class WebLimits {
   const WebLimits({
@@ -150,7 +173,9 @@ final class WebClient {
       if (allow != null && !allow(current)) {
         throw const WebException(WebProblem.unsafeUrl, 'address not allowed');
       }
-      final response = await _request('GET', current, maxBody: maxBytes);
+      final response = await _request(
+        _Request('GET', current, maxBody: maxBytes),
+      );
       if (_redirects.contains(response.statusCode)) {
         final location = response.headers['location']?.firstOrNull;
         if (location == null || hop >= maxRedirects) {
@@ -193,12 +218,14 @@ final class WebClient {
     required String contentType,
     int? maxAnswer,
   }) => _request(
-    'POST',
-    url,
-    body: body,
-    contentType: contentType,
-    maxBody: maxAnswer,
-    bodyForAnyStatus: true,
+    _Request(
+      'POST',
+      url,
+      body: body,
+      contentType: contentType,
+      maxBody: maxAnswer,
+      bodyForAnyStatus: true,
+    ),
   );
 
   /// GETs [url] from a service the user set up with their own key
@@ -225,34 +252,20 @@ final class WebClient {
       throw ArgumentError('the API key is not usable');
     }
     return _request(
-      'GET',
-      url,
-      maxBody: maxAnswer,
-      bodyForAnyStatus: true,
-      extraHeader: '$apiKeyHeader: $apiKey',
+      _Request(
+        'GET',
+        url,
+        maxBody: maxAnswer,
+        bodyForAnyStatus: true,
+        extraHeader: '$apiKeyHeader: $apiKey',
+      ),
     );
   }
 
-  Future<WebResponse> _request(
-    String method,
-    Uri url, {
-    List<int> body = const [],
-    String? contentType,
-    int? maxBody,
-    bool bodyForAnyStatus = false,
-    String? extraHeader,
-  }) async {
-    final target = _check(url);
+  Future<WebResponse> _request(_Request request) async {
+    final target = _check(request.url);
     try {
-      return await _exchange(
-        method,
-        target,
-        body,
-        contentType,
-        maxBody,
-        bodyForAnyStatus,
-        extraHeader,
-      ).timeout(limits.timeout);
+      return await _exchange(request, target).timeout(limits.timeout);
     } on TimeoutException {
       throw WebException(WebProblem.timeout, '${target.host} took too long');
     } on MailTlsException catch (e) {
@@ -266,15 +279,8 @@ final class WebClient {
     }
   }
 
-  Future<WebResponse> _exchange(
-    String method,
-    Uri target,
-    List<int> body,
-    String? contentType,
-    int? maxBody,
-    bool bodyForAnyStatus,
-    String? extraHeader,
-  ) async {
+  Future<WebResponse> _exchange(_Request request, Uri target) async {
+    final maxBody = request.maxBody;
     final List<InternetAddress> addresses;
     try {
       addresses = await _resolve(target.host);
@@ -299,15 +305,13 @@ final class WebClient {
       limits.timeout,
     );
     try {
-      await socket.write(
-        _requestBytes(method, target, body, contentType, extraHeader),
-      );
+      await socket.write(_requestBytes(request, target));
       final response = await _readResponse(socket);
       final status = response.statusCode;
       final wanted =
           maxBody != null &&
           (status == 200 ||
-              (bodyForAnyStatus &&
+              (request.bodyForAnyStatus &&
                   status >= 200 &&
                   status != 204 &&
                   status != 304 &&
@@ -323,13 +327,8 @@ final class WebClient {
     }
   }
 
-  List<int> _requestBytes(
-    String method,
-    Uri target,
-    List<int> body,
-    String? contentType,
-    String? extraHeader,
-  ) {
+  List<int> _requestBytes(_Request request, Uri target) {
+    final _Request(:method, :body, :contentType, :extraHeader) = request;
     final path = target.path.isEmpty ? '/' : target.path;
     final requestTarget = target.hasQuery ? '$path?${target.query}' : path;
     final head = StringBuffer()

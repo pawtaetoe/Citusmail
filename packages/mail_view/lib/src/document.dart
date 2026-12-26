@@ -55,47 +55,59 @@ final class RichDocument {
   /// nested to show safely.
   final bool truncated;
 
+  /// Paragraphs, headings, preformatted text and rules, in reading order,
+  /// from however deep. Quoted ones are left out when [quotes] is false.
+  Iterable<Block> leafBlocks({bool quotes = true}) => _leaves(blocks, quotes);
+
+  static Iterable<Block> _leaves(List<Block> blocks, bool quotes) sync* {
+    for (final block in blocks) {
+      switch (block) {
+        case ParagraphBlock() ||
+            HeadingBlock() ||
+            PreformattedBlock() ||
+            RuleBlock():
+          yield block;
+        case QuoteBlock(:final children):
+          if (quotes) yield* _leaves(children, quotes);
+        case ListBlock(:final items):
+          for (final item in items) {
+            yield* _leaves(item, quotes);
+          }
+        case TableBlock(:final rows):
+          for (final row in rows) {
+            for (final cell in row) {
+              yield* _leaves(cell.blocks, quotes);
+            }
+          }
+      }
+    }
+  }
+
   /// The text of the document, for search and previews.
   String get plainText {
     final out = StringBuffer();
-    void writeBlocks(List<Block> blocks) {
-      for (final block in blocks) {
-        switch (block) {
-          case ParagraphBlock(:final inlines) || HeadingBlock(:final inlines):
-            for (final inline in inlines) {
-              switch (inline) {
-                case TextRun(:final text):
-                  out.write(text);
-                case LineBreak():
-                  out.write('\n');
-                case ImageInline(:final alt) || RemoteImageInline(:final alt):
-                  if (alt.isNotEmpty) out.write(alt);
-              }
+    for (final block in leafBlocks()) {
+      switch (block) {
+        case ParagraphBlock(:final inlines) || HeadingBlock(:final inlines):
+          for (final inline in inlines) {
+            switch (inline) {
+              case TextRun(:final text):
+                out.write(text);
+              case LineBreak():
+                out.write('\n');
+              case ImageInline(:final alt) || RemoteImageInline(:final alt):
+                if (alt.isNotEmpty) out.write(alt);
             }
-            out.write('\n');
-          case QuoteBlock(:final children):
-            writeBlocks(children);
-          case ListBlock(:final items):
-            for (final item in items) {
-              writeBlocks(item);
-            }
-          case PreformattedBlock(:final text):
-            out
-              ..write(text)
-              ..write('\n');
-          case TableBlock(:final rows):
-            for (final row in rows) {
-              for (final cell in row) {
-                writeBlocks(cell.blocks);
-              }
-            }
-          case RuleBlock():
-            break;
-        }
+          }
+          out.write('\n');
+        case PreformattedBlock(:final text):
+          out
+            ..write(text)
+            ..write('\n');
+        case RuleBlock() || QuoteBlock() || ListBlock() || TableBlock():
+          break;
       }
     }
-
-    writeBlocks(blocks);
     return out.toString();
   }
 }

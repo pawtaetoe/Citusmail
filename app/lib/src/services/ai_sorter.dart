@@ -306,11 +306,7 @@ final class AiSorter {
       task: _task,
       mails: [
         PromptMail(
-          from: from == null
-              ? '(unknown sender)'
-              : from.displayName == null || from.displayName!.isEmpty
-              ? from.address
-              : '${from.displayName} <${from.address}>',
+          from: from?.named(from.displayName) ?? '(unknown sender)',
           subject: message.subject,
           body: excerpt(text),
         ),

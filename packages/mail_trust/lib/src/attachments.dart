@@ -79,6 +79,17 @@ abstract final class RiskyFiles {
   /// Disk images and shortcuts that hide what is inside from mail filters.
   static const containers = {'iso', 'img', 'vhd', 'vhdx', 'dmg'};
 
+  // Extensions that open as a web page.
+  static const _webPages = {
+    'html',
+    'htm',
+    'xhtml',
+    'shtml',
+    'mht',
+    'mhtml',
+    'svg',
+  };
+
   /// Office files with macros, and HTML pages (fake sign-in forms that
   /// open in the browser, outside the protected reader).
   static const active = {
@@ -93,13 +104,7 @@ abstract final class RiskyFiles {
     'ppam',
     'ppsm',
     'sldm',
-    'html',
-    'htm',
-    'xhtml',
-    'shtml',
-    'mht',
-    'mhtml',
-    'svg',
+    ..._webPages,
     'one',
   };
 
@@ -157,19 +162,10 @@ abstract final class RiskyFiles {
       );
     }
     if (active.contains(ext)) {
-      final html = const {
-        'html',
-        'htm',
-        'xhtml',
-        'shtml',
-        'mht',
-        'mhtml',
-        'svg',
-      }.contains(ext);
       return AttachmentVerdict(
         fileName,
         TrustLevel.caution,
-        html
+        _webPages.contains(ext)
             ? 'A web page opens in your browser, outside this app\'s protection. '
                   'Never sign in on a page from an attachment.'
             : 'This document can contain macros. Don\'t enable macros or editing.',

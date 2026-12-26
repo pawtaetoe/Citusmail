@@ -62,30 +62,14 @@ abstract final class DocumentLinks {
       flush();
     }
 
-    void blocks(List<Block> list) {
-      for (final block in list) {
-        if (truncated) return;
-        switch (block) {
+    for (final block in document.leafBlocks()) {
+      if (truncated) break;
+      if (block
           case ParagraphBlock(inlines: final i) ||
-              HeadingBlock(inlines: final i):
-            inlines(i);
-          case QuoteBlock(:final children):
-            blocks(children);
-          case ListBlock(:final items):
-            items.forEach(blocks);
-          case TableBlock(:final rows):
-            for (final row in rows) {
-              for (final cell in row) {
-                blocks(cell.blocks);
-              }
-            }
-          case PreformattedBlock() || RuleBlock():
-            break;
-        }
+              HeadingBlock(inlines: final i)) {
+        inlines(i);
       }
     }
-
-    blocks(document.blocks);
     return (links: out, truncated: truncated);
   }
 

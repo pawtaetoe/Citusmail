@@ -3,7 +3,6 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:mail_ai/mail_ai.dart';
-import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
 import 'package:mail_view/mail_view.dart';
@@ -18,7 +17,7 @@ abstract final class AiReaderMail {
   /// where links go, as plain text.
   static PromptMail of(ReaderReady r) => PromptMail(
     from: switch (r.message.from) {
-      final from? => _display(from),
+      final from? => from.named(from.displayName?.trim()),
       null => '(no sender)',
     },
     subject: r.message.subject,
@@ -50,36 +49,21 @@ abstract final class AiReaderMail {
       out.write('\n');
     }
 
-    void blocks(List<Block> list) {
-      for (final block in list) {
-        switch (block) {
-          case ParagraphBlock(inlines: final i) ||
-              HeadingBlock(inlines: final i):
-            inlines(i);
-            out.write('\n');
-          case QuoteBlock(:final children):
-            if (quotes) blocks(children);
-          case ListBlock(:final items):
-            for (final item in items) {
-              blocks(item);
-            }
-          case PreformattedBlock(:final text):
-            out
-              ..write(text)
-              ..write('\n\n');
-          case TableBlock(:final rows):
-            for (final row in rows) {
-              for (final cell in row) {
-                blocks(cell.blocks);
-              }
-            }
-          case RuleBlock():
-            out.write('\n');
-        }
+    for (final block in body.leafBlocks(quotes: quotes)) {
+      switch (block) {
+        case ParagraphBlock(inlines: final i) || HeadingBlock(inlines: final i):
+          inlines(i);
+          out.write('\n');
+        case PreformattedBlock(:final text):
+          out
+            ..write(text)
+            ..write('\n\n');
+        case RuleBlock():
+          out.write('\n');
+        case QuoteBlock() || ListBlock() || TableBlock():
+          break;
       }
     }
-
-    blocks(body.blocks);
     return out.toString().replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
   }
 
@@ -96,10 +80,5 @@ abstract final class AiReaderMail {
         !r.unsubscribe.available &&
         !c.isInJunk(m) &&
         c.canBlock(m);
-  }
-
-  static String _display(MailAddress a) {
-    final name = a.displayName?.trim();
-    return name == null || name.isEmpty ? a.address : '$name <${a.address}>';
   }
 }

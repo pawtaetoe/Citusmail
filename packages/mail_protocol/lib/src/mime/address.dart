@@ -45,6 +45,10 @@ final class MailAddress extends AddressEntry {
   @override
   List<MailAddress> get mailboxes => [this];
 
+  /// `name <address>`, or the address alone without a [name].
+  String named(String? name) =>
+      name == null || name.isEmpty ? address : '$name <$address>';
+
   static final _dotAtom = RegExp(
     r"^[A-Za-z0-9!#$%&'*+/=?^_`{|}~\u0080-￿-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~\u0080-￿-]+)*$",
   );

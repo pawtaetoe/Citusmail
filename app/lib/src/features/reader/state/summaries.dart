@@ -357,7 +357,7 @@ final class MessageSummaries {
   static String _who(MailAddress? a) => switch (a) {
     null => '(unknown sender)',
     MailAddress(:final displayName?) when displayName.trim().isNotEmpty =>
-      '$displayName <${a.address}>',
+      a.named(displayName),
     _ => a.address,
   };
 

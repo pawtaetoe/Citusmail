@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:mail_trust/mail_trust.dart';
+import 'package:mail_view/mail_view.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -157,6 +158,56 @@ void main() {
       expect(RiskyFiles.check('photo.jpg'), isNull);
       expect(RiskyFiles.check('README'), isNull);
     });
+  });
+
+  test('every web page extension is named as a web page', () {
+    for (final extension in [
+      'html',
+      'htm',
+      'xhtml',
+      'shtml',
+      'mht',
+      'mhtml',
+      'svg',
+    ]) {
+      final verdict = RiskyFiles.check('page.$extension');
+      expect(verdict?.level, TrustLevel.caution, reason: extension);
+      expect(verdict?.reason, startsWith('A web page'), reason: extension);
+    }
+    expect(RiskyFiles.check('notes.one')?.reason, contains('macros'));
+  });
+
+  test('links are found in nested blocks and end with their paragraph', () {
+    final a = Uri.parse('https://a.example/?utm_source=x');
+    final b = Uri.parse('https://b.example/?utm_source=x');
+    final document = RichDocument([
+      ParagraphBlock([TextRun('go', link: a)]),
+      QuoteBlock([
+        ListBlock(
+          ordered: false,
+          items: [
+            [
+              HeadingBlock(2, [TextRun('on', link: a)]),
+            ],
+          ],
+        ),
+      ]),
+      TableBlock([
+        [
+          TableCell([
+            ParagraphBlock([TextRun('there', link: b)]),
+          ]),
+        ],
+      ]),
+    ]);
+
+    final found = DocumentLinks.collect(document);
+    expect(
+      [for (final l in found.links) (l.link, l.text)],
+      [(a, 'go'), (a, 'on'), (b, 'there')],
+    );
+    expect(found.truncated, isFalse);
+    expect(MessagePrivacy.trackingLinksIn(document), 2);
   });
 
   group('DocumentLinks.shownHost', () {
