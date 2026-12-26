@@ -96,7 +96,7 @@ final class OrderInfo {
   /// Every order in [things], nested ones too (a `ParcelDelivery`'s
   /// `partOfOrder`).
   static List<OrderInfo> allIn(List<SchemaThing> things) => [
-    for (final t in _all(things)) ?from(t),
+    for (final t in SchemaThing.allIn(things)) ?from(t),
   ];
 
   /// Item names of an order: `orderedItem` (a Product, or an OrderItem
@@ -192,26 +192,12 @@ final class ParcelDeliveryInfo {
         }
       }
     }
-    for (final t in _all(things)) {
+    for (final t in SchemaThing.allIn(things)) {
       if (seen.add(t)) {
         if (from(t) case final p?) found.add(p);
       }
     }
     return found;
-  }
-}
-
-/// [things] and every item nested in them, depth first.
-Iterable<SchemaThing> _all(List<SchemaThing> things) sync* {
-  final stack = [...things.reversed];
-  final seen = <SchemaThing>{};
-  while (stack.isNotEmpty && seen.length < 1000) {
-    final t = stack.removeLast();
-    if (!seen.add(t)) continue;
-    yield t;
-    for (final values in t.properties.values.toList().reversed) {
-      stack.addAll(values.whereType<SchemaThing>().toList().reversed);
-    }
   }
 }
 

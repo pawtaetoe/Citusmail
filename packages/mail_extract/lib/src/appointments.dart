@@ -75,9 +75,11 @@ final class AppointmentInfo {
     // be read as one is still not an appointment.
     if (f != null && _travelOrTicket(f)) return null;
     final start =
-        _time(thing, 'startTime') ??
-        _time(thing, 'startDate') ??
-        (f == null ? null : _time(f, 'startDate') ?? _time(f, 'startTime'));
+        PlaceTime.of(thing, 'startTime') ??
+        PlaceTime.of(thing, 'startDate') ??
+        (f == null
+            ? null
+            : PlaceTime.of(f, 'startDate') ?? PlaceTime.of(f, 'startTime'));
     if (start == null) return null;
     final provider =
         thing.thing('provider') ??
@@ -99,9 +101,11 @@ final class AppointmentInfo {
       provider: providerName,
       start: start,
       end:
-          _time(thing, 'endTime') ??
-          _time(thing, 'endDate') ??
-          (f == null ? null : _time(f, 'endDate') ?? _time(f, 'endTime')),
+          PlaceTime.of(thing, 'endTime') ??
+          PlaceTime.of(thing, 'endDate') ??
+          (f == null
+              ? null
+              : PlaceTime.of(f, 'endDate') ?? PlaceTime.of(f, 'endTime')),
       place: _online(location) ? null : ReservationPlace.from(location),
       online: _online(location) || (f != null && _onlineMode(f)),
       reservationNumber:
@@ -119,7 +123,8 @@ final class AppointmentInfo {
   }
 
   static AppointmentInfo? _event(SchemaThing thing) {
-    final start = _time(thing, 'startDate') ?? _time(thing, 'startTime');
+    final start =
+        PlaceTime.of(thing, 'startDate') ?? PlaceTime.of(thing, 'startTime');
     if (start == null) return null;
     final location = thing.values('location').firstOrNull;
     final cancelled = thing
@@ -129,7 +134,7 @@ final class AppointmentInfo {
       name: thing.text('name'),
       provider: thing.text('organizer') ?? thing.text('provider'),
       start: start,
-      end: _time(thing, 'endDate') ?? _time(thing, 'endTime'),
+      end: PlaceTime.of(thing, 'endDate') ?? PlaceTime.of(thing, 'endTime'),
       place: _online(location) ? null : ReservationPlace.from(location),
       online: _online(location) || _onlineMode(thing),
       status: cancelled ? ReservationStatus.cancelled : null,
@@ -181,13 +186,6 @@ final class AppointmentInfo {
   static bool _onlineMode(SchemaThing thing) => thing
       .texts('eventAttendanceMode')
       .any((m) => m.toLowerCase().endsWith('onlineeventattendancemode'));
-
-  static PlaceTime? _time(SchemaThing thing, String name) {
-    for (final v in thing.texts(name)) {
-      if (PlaceTime.parse(v) case final t?) return t;
-    }
-    return null;
-  }
 
   @override
   String toString() => 'AppointmentInfo($name, $provider, $start)';

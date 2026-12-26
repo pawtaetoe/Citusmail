@@ -82,6 +82,14 @@ final class PlaceTime implements Comparable<PlaceTime> {
     );
   }
 
+  // The first of [thing]'s [name] texts that parses.
+  static PlaceTime? of(SchemaThing thing, String name) {
+    for (final v in thing.texts(name)) {
+      if (parse(v) case final t?) return t;
+    }
+    return null;
+  }
+
   @override
   int compareTo(PlaceTime other) => instant.compareTo(other.instant);
 
@@ -200,6 +208,14 @@ final class ReservationPlace {
   String toString() => label ?? address ?? '';
 }
 
+// The fields every kind reads the same way.
+typedef _Common = ({
+  String? number,
+  String? under,
+  ReservationStatus? status,
+  Uri? url,
+});
+
 /// A booking from schema.org reservation markup: a flight, a hotel stay,
 /// a train or bus trip, a rental car, a restaurant table or an event
 /// ticket. The fields every kind has are here; each kind adds its own.
@@ -275,166 +291,199 @@ sealed class ReservationInfo {
           thing.httpsUrl('url') ??
           thing.httpsUrl('checkinUrl'),
     );
-    String? broker() => thing.text('broker') ?? thing.text('provider');
-    switch (kind) {
-      case ReservationKind.flight:
-        if (f == null) return null;
-        final airline = f.thing('airline');
-        final code = airline?.text('iataCode')?.toUpperCase();
-        final number = f.text('flightNumber')?.replaceAll(' ', '');
-        return FlightReservationInfo(
-          reservationNumber: common.number,
-          underName: common.under,
-          status: common.status,
-          url: common.url,
-          provider: airline?.text('name') ?? f.text('airline') ?? broker(),
-          flightNumber: switch (number) {
-            null => null,
-            // "638" with airline SQ is SQ 638.
-            final n when code != null && RegExp(r'^\d+$').hasMatch(n) =>
-              '$code $n',
-            final n => FlightReservationInfo.spaced(n),
-          },
-          airlineCode: code,
-          departureAirport: ReservationPlace.from(
-            f.values('departureAirport').firstOrNull,
-          ),
-          arrivalAirport: ReservationPlace.from(
-            f.values('arrivalAirport').firstOrNull,
-          ),
-          departureTime: _time(f, 'departureTime'),
-          arrivalTime: _time(f, 'arrivalTime'),
-          departureTerminal: f.text('departureTerminal'),
-          departureGate: f.text('departureGate'),
-          arrivalTerminal: f.text('arrivalTerminal'),
-          seat: thing.text('airplaneSeat') ?? _seat(thing),
-          ticketNumber: _ticketNumber(thing),
-        );
-      case ReservationKind.stay:
-        if (f == null) return null;
-        return LodgingReservationInfo(
-          reservationNumber: common.number,
-          underName: common.under,
-          status: common.status,
-          url: common.url,
-          provider: broker(),
-          hotel: ReservationPlace.from(f),
-          checkin: _time(thing, 'checkinTime') ?? _time(thing, 'checkinDate'),
-          checkout:
-              _time(thing, 'checkoutTime') ?? _time(thing, 'checkoutDate'),
-          room: thing.text('lodgingUnitDescription'),
-          telephone: f.text('telephone'),
-        );
-      case ReservationKind.train || ReservationKind.bus:
-        if (f == null) return null;
-        final train = kind == ReservationKind.train;
-        String? text(String trainName, String busName) =>
-            f.text(train ? trainName : busName);
-        Object? place(List<String> names) =>
-            names.map((n) => f.values(n).firstOrNull).nonNulls.firstOrNull;
-        return TransitReservationInfo(
-          kind: kind,
-          reservationNumber: common.number,
-          underName: common.under,
-          status: common.status,
-          url: common.url,
-          provider:
-              f.text('provider') ??
-              text('trainCompany', 'busCompany') ??
-              broker(),
-          number: text('trainNumber', 'busNumber'),
-          name: text('trainName', 'busName'),
-          departureStation: ReservationPlace.from(
-            place(
-              train
-                  ? const ['departureStation']
-                  : const ['departureBusStop', 'departureStation'],
-            ),
-          ),
-          arrivalStation: ReservationPlace.from(
-            place(
-              train
-                  ? const ['arrivalStation']
-                  : const ['arrivalBusStop', 'arrivalStation'],
-            ),
-          ),
-          departureTime: _time(f, 'departureTime'),
-          arrivalTime: _time(f, 'arrivalTime'),
-          platform: f.text('departurePlatform'),
-          seat: _seat(thing),
-          ticketNumber: _ticketNumber(thing),
-        );
-      case ReservationKind.car:
-        final car = f;
-        return RentalCarReservationInfo(
-          reservationNumber: common.number,
-          underName: common.under,
-          status: common.status,
-          url: common.url,
-          provider:
-              thing.text('provider') ??
-              car?.text('rentalCompany') ??
-              car?.thing('brand')?.text('name') ??
-              thing.text('broker'),
-          car: car?.text('name') ?? car?.text('model'),
-          pickupLocation: ReservationPlace.from(
-            thing.values('pickupLocation').firstOrNull,
-          ),
-          pickupTime: _time(thing, 'pickupTime'),
-          dropoffLocation: ReservationPlace.from(
-            thing.values('dropoffLocation').firstOrNull,
-          ),
-          dropoffTime: _time(thing, 'dropoffTime'),
-        );
-      case ReservationKind.table:
-        if (f == null) return null;
-        return FoodEstablishmentReservationInfo(
-          reservationNumber: common.number,
-          underName: common.under,
-          status: common.status,
-          url: common.url,
-          provider: broker(),
-          restaurant: ReservationPlace.from(f),
-          startTime: _time(thing, 'startTime') ?? _time(thing, 'startDate'),
-          endTime: _time(thing, 'endTime'),
-          partySize: int.tryParse(
-            (thing.text('partySize') ?? '').replaceAll(RegExp(r'\.0+$'), ''),
-          ),
-        );
-      case ReservationKind.event:
-        if (f == null) return null;
-        final location = f.values('location').firstOrNull;
-        return EventReservationInfo(
-          reservationNumber: common.number,
-          underName: common.under,
-          status: common.status,
-          url: common.url,
-          provider: broker(),
-          eventName: f.text('name'),
-          startDate: _time(f, 'startDate') ?? _time(thing, 'startTime'),
-          endDate: _time(f, 'endDate'),
-          venue: ReservationPlace.from(location),
-          ticketNumber: _ticketNumber(thing),
-          seat: _seat(thing),
-        );
-    }
+    return switch (kind) {
+      ReservationKind.flight => f == null ? null : _flight(thing, f, common),
+      ReservationKind.stay => f == null ? null : _stay(thing, f, common),
+      ReservationKind.train || ReservationKind.bus =>
+        f == null ? null : _transit(kind, thing, f, common),
+      ReservationKind.car => _car(thing, f, common),
+      ReservationKind.table => f == null ? null : _table(thing, f, common),
+      ReservationKind.event => f == null ? null : _event(thing, f, common),
+    };
+  }
+
+  static String? _broker(SchemaThing thing) =>
+      thing.text('broker') ?? thing.text('provider');
+
+  static FlightReservationInfo _flight(
+    SchemaThing thing,
+    SchemaThing f,
+    _Common common,
+  ) {
+    final airline = f.thing('airline');
+    final code = airline?.text('iataCode')?.toUpperCase();
+    final number = f.text('flightNumber')?.replaceAll(' ', '');
+    return FlightReservationInfo(
+      reservationNumber: common.number,
+      underName: common.under,
+      status: common.status,
+      url: common.url,
+      provider: airline?.text('name') ?? f.text('airline') ?? _broker(thing),
+      flightNumber: switch (number) {
+        null => null,
+        // "638" with airline SQ is SQ 638.
+        final n when code != null && RegExp(r'^\d+$').hasMatch(n) => '$code $n',
+        final n => FlightReservationInfo.spaced(n),
+      },
+      airlineCode: code,
+      departureAirport: ReservationPlace.from(
+        f.values('departureAirport').firstOrNull,
+      ),
+      arrivalAirport: ReservationPlace.from(
+        f.values('arrivalAirport').firstOrNull,
+      ),
+      departureTime: PlaceTime.of(f, 'departureTime'),
+      arrivalTime: PlaceTime.of(f, 'arrivalTime'),
+      departureTerminal: f.text('departureTerminal'),
+      departureGate: f.text('departureGate'),
+      arrivalTerminal: f.text('arrivalTerminal'),
+      seat: thing.text('airplaneSeat') ?? _seat(thing),
+      ticketNumber: _ticketNumber(thing),
+    );
+  }
+
+  static LodgingReservationInfo _stay(
+    SchemaThing thing,
+    SchemaThing f,
+    _Common common,
+  ) {
+    return LodgingReservationInfo(
+      reservationNumber: common.number,
+      underName: common.under,
+      status: common.status,
+      url: common.url,
+      provider: _broker(thing),
+      hotel: ReservationPlace.from(f),
+      checkin:
+          PlaceTime.of(thing, 'checkinTime') ??
+          PlaceTime.of(thing, 'checkinDate'),
+      checkout:
+          PlaceTime.of(thing, 'checkoutTime') ??
+          PlaceTime.of(thing, 'checkoutDate'),
+      room: thing.text('lodgingUnitDescription'),
+      telephone: f.text('telephone'),
+    );
+  }
+
+  static TransitReservationInfo _transit(
+    ReservationKind kind,
+    SchemaThing thing,
+    SchemaThing f,
+    _Common common,
+  ) {
+    final train = kind == ReservationKind.train;
+    String? text(String trainName, String busName) =>
+        f.text(train ? trainName : busName);
+    Object? place(List<String> names) =>
+        names.map((n) => f.values(n).firstOrNull).nonNulls.firstOrNull;
+    return TransitReservationInfo(
+      kind: kind,
+      reservationNumber: common.number,
+      underName: common.under,
+      status: common.status,
+      url: common.url,
+      provider:
+          f.text('provider') ??
+          text('trainCompany', 'busCompany') ??
+          _broker(thing),
+      number: text('trainNumber', 'busNumber'),
+      name: text('trainName', 'busName'),
+      departureStation: ReservationPlace.from(
+        place(
+          train
+              ? const ['departureStation']
+              : const ['departureBusStop', 'departureStation'],
+        ),
+      ),
+      arrivalStation: ReservationPlace.from(
+        place(
+          train
+              ? const ['arrivalStation']
+              : const ['arrivalBusStop', 'arrivalStation'],
+        ),
+      ),
+      departureTime: PlaceTime.of(f, 'departureTime'),
+      arrivalTime: PlaceTime.of(f, 'arrivalTime'),
+      platform: f.text('departurePlatform'),
+      seat: _seat(thing),
+      ticketNumber: _ticketNumber(thing),
+    );
+  }
+
+  static RentalCarReservationInfo _car(
+    SchemaThing thing,
+    SchemaThing? car,
+    _Common common,
+  ) {
+    return RentalCarReservationInfo(
+      reservationNumber: common.number,
+      underName: common.under,
+      status: common.status,
+      url: common.url,
+      provider:
+          thing.text('provider') ??
+          car?.text('rentalCompany') ??
+          car?.thing('brand')?.text('name') ??
+          thing.text('broker'),
+      car: car?.text('name') ?? car?.text('model'),
+      pickupLocation: ReservationPlace.from(
+        thing.values('pickupLocation').firstOrNull,
+      ),
+      pickupTime: PlaceTime.of(thing, 'pickupTime'),
+      dropoffLocation: ReservationPlace.from(
+        thing.values('dropoffLocation').firstOrNull,
+      ),
+      dropoffTime: PlaceTime.of(thing, 'dropoffTime'),
+    );
+  }
+
+  static FoodEstablishmentReservationInfo _table(
+    SchemaThing thing,
+    SchemaThing f,
+    _Common common,
+  ) {
+    return FoodEstablishmentReservationInfo(
+      reservationNumber: common.number,
+      underName: common.under,
+      status: common.status,
+      url: common.url,
+      provider: _broker(thing),
+      restaurant: ReservationPlace.from(f),
+      startTime:
+          PlaceTime.of(thing, 'startTime') ?? PlaceTime.of(thing, 'startDate'),
+      endTime: PlaceTime.of(thing, 'endTime'),
+      partySize: int.tryParse(
+        (thing.text('partySize') ?? '').replaceAll(RegExp(r'\.0+$'), ''),
+      ),
+    );
+  }
+
+  static EventReservationInfo _event(
+    SchemaThing thing,
+    SchemaThing f,
+    _Common common,
+  ) {
+    final location = f.values('location').firstOrNull;
+    return EventReservationInfo(
+      reservationNumber: common.number,
+      underName: common.under,
+      status: common.status,
+      url: common.url,
+      provider: _broker(thing),
+      eventName: f.text('name'),
+      startDate:
+          PlaceTime.of(f, 'startDate') ?? PlaceTime.of(thing, 'startTime'),
+      endDate: PlaceTime.of(f, 'endDate'),
+      venue: ReservationPlace.from(location),
+      ticketNumber: _ticketNumber(thing),
+      seat: _seat(thing),
+    );
   }
 
   /// Every reservation in [things], nested ones too (several flights in a
   /// `subReservation`, an `@graph`).
   static List<ReservationInfo> allIn(List<SchemaThing> things) {
-    final found = <ReservationInfo>[];
-    final stack = [...things.reversed];
-    final seen = <SchemaThing>{};
-    while (stack.isNotEmpty && seen.length < 1000) {
-      final t = stack.removeLast();
-      if (!seen.add(t)) continue;
-      if (read(t) case final r?) found.add(r);
-      for (final values in t.properties.values.toList().reversed) {
-        stack.addAll(values.whereType<SchemaThing>().toList().reversed);
-      }
-    }
-    return found;
+    return [for (final t in SchemaThing.allIn(things)) ?read(t)];
   }
 
   static ReservationKind? _kindOf(SchemaThing thing) {
@@ -459,13 +508,6 @@ sealed class ReservationInfo {
       return ReservationKind.table;
     }
     if (f.types.any((t) => t.endsWith('Event'))) return ReservationKind.event;
-    return null;
-  }
-
-  static PlaceTime? _time(SchemaThing thing, String name) {
-    for (final v in thing.texts(name)) {
-      if (PlaceTime.parse(v) case final t?) return t;
-    }
     return null;
   }
 

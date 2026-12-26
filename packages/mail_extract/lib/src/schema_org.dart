@@ -25,6 +25,20 @@ final class SchemaThing {
   final List<String> types;
   final Map<String, List<Object>> properties;
 
+  // [things] and every item nested in them, depth first.
+  static Iterable<SchemaThing> allIn(List<SchemaThing> things) sync* {
+    final stack = [...things.reversed];
+    final seen = <SchemaThing>{};
+    while (stack.isNotEmpty && seen.length < 1000) {
+      final t = stack.removeLast();
+      if (!seen.add(t)) continue;
+      yield t;
+      for (final values in t.properties.values.toList().reversed) {
+        stack.addAll(values.whereType<SchemaThing>().toList().reversed);
+      }
+    }
+  }
+
   /// Whether this item is of [type] (`ParcelDelivery`), by its own name.
   bool isA(String type) => types.contains(type);
 
