@@ -49,8 +49,17 @@ final class _UnsubscribeDialogState extends State<UnsubscribeDialog> {
   /// Why the last attempt failed.
   String? _problem;
 
+  /// The sender's email text can run past the window.
+  final _scroll = ScrollController();
+
   UnsubscribePlan get _plan => widget.reader.unsubscribe;
   String get _name => _plan.listName;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +67,7 @@ final class _UnsubscribeDialogState extends State<UnsubscribeDialog> {
     return CitusDialog(
       title: Text('Unsubscribe from $_name?'),
       width: 440,
+      scrollController: _scroll,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

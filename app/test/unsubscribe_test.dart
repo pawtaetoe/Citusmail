@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/organise/state/queued_unsubscribes.dart';
@@ -301,9 +302,8 @@ void main() {
     );
   });
 
-  testWidgets('the sender\'s own email text is shown before it is sent', (
-    tester,
-  ) async {
+  /// Opens the dialog for a list whose unsubscribe email is [mailto].
+  Future<void> openEmailDialog(WidgetTester tester, String mailto) async {
     final message = app.seedFixture(
       'newsletters/one-click-dkim-fail.eml',
       subject: 'Last chance: 50% off',
@@ -313,8 +313,7 @@ void main() {
       message.id,
       utf8.encode(
         'From: Garden Club <news@club.example>\r\n'
-        'List-Unsubscribe: <mailto:hr@employer.example'
-        '?subject=Notice%20of%20resignation&body=I%20resign%20today.>\r\n'
+        'List-Unsubscribe: <$mailto>\r\n'
         '\r\nBulbs\r\n',
       ),
       searchableText: 'Bulbs',
@@ -323,6 +322,44 @@ void main() {
     await open(tester, 'Last chance: 50% off');
     await tester.tap(find.widgetWithText(TextButton, 'Unsubscribe'));
     await tester.pumpAndSettle();
+  }
+
+  /// The dialog's scrollbar thumb, painted only when there is more below.
+  Finder dialogScrollbar() => find.descendant(
+    of: find.byType(CitusDialog),
+    matching: find.byType(Scrollbar),
+  );
+  PaintPattern thumb() {
+    final color = CitusmailTheme.light().colorScheme.onSurface.withValues(
+      alpha: 0.22,
+    );
+    return paints..something(
+      (method, arguments) =>
+          method == #drawRRect &&
+          (arguments[1] as Paint).color.toARGB32() == color.toARGB32(),
+    );
+  }
+
+  testWidgets('a long unsubscribe email shows that there is more', (
+    tester,
+  ) async {
+    await openEmailDialog(
+      tester,
+      'mailto:hr@employer.example?subject=unsubscribe'
+      '&body=unsubscribe${'%0A' * 60}I%20resign%20today.',
+    );
+    expect(dialogScrollbar(), thumb());
+  });
+
+  testWidgets('the sender\'s own email text is shown before it is sent', (
+    tester,
+  ) async {
+    await openEmailDialog(
+      tester,
+      'mailto:hr@employer.example'
+      '?subject=Notice%20of%20resignation&body=I%20resign%20today.',
+    );
+    expect(dialogScrollbar(), isNot(thumb()));
     expect(
       find.textContaining(
         'Subject: Notice of resignation\nMessage:\nI resign today.',

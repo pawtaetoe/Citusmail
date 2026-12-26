@@ -25,7 +25,12 @@ final class CitusDialog extends StatelessWidget {
     this.width = 512,
     this.contentPadding,
     this.icon,
+    this.scrollController,
   });
+
+  /// Keeps a scrollbar in view while [content] runs past the window, so
+  /// that nothing below goes unnoticed. The caller disposes it.
+  final ScrollController? scrollController;
 
   final Widget? title;
   final String? description;
@@ -91,16 +96,25 @@ final class CitusDialog extends StatelessWidget {
           ),
         ),
     ];
-    final body = scrolled.isEmpty
-        ? null
-        : Flexible(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: scrolled,
-              ),
-            ),
-          );
+    Widget scroller = SingleChildScrollView(
+      controller: scrollController,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: scrolled,
+      ),
+    );
+    if (scrollController case final controller?) {
+      // Instead of the desktop's own scrollbar, which fades away.
+      scroller = ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: Scrollbar(
+          controller: controller,
+          thumbVisibility: true,
+          child: scroller,
+        ),
+      );
+    }
+    final body = scrolled.isEmpty ? null : Flexible(child: scroller);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(
         horizontal: CitusSpace.l,
