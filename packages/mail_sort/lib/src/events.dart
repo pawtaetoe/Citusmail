@@ -515,7 +515,7 @@ abstract final class EventText {
   );
   static final _startLabel = RegExp(
     // The spaces of one line only: each line starts a try of its own.
-    r'^[^\S\n]*start(?:s|ing)?(?: time| at)?\s*[:\-]\s*\d',
+    r'^[^\S\n\r\u2028\u2029]*start(?:s|ing)?(?: time| at)?\s*[:\-]\s*\d',
     caseSensitive: false,
     multiLine: true,
   );

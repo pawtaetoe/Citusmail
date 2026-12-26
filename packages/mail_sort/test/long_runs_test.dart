@@ -168,6 +168,16 @@ void main() {
       _expectLinear((n) => EventText.whenIn('${'\n' * n}x', _sent));
     });
 
+    for (final (what, end) in [
+      ('carriage returns', '\r'),
+      ('line separators', '\u2028'),
+      ('paragraph separators', '\u2029'),
+    ]) {
+      test('of $what where a start time may be', () {
+        _expectLinear((n) => EventText.whenIn('${end * n}x', _sent));
+      });
+    }
+
     for (final (what, text) in <(String, String Function(int))>[
       ('of capitals', (n) => 'A' * n),
       (
