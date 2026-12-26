@@ -369,6 +369,76 @@ void main() {
     expect(laptop.store.snoozes.find(fits), isNotNull);
   });
 
+  test('removed image senders and unsubscribes are removed there too', () {
+    phone.store.imageSenders.allow('news@shop.example');
+    phone.store.unsubscriptions.record(
+      accountId: phone.account.id,
+      listKey: 'list:weekly.shop.example',
+      listName: 'Shop Weekly',
+      kind: UnsubscribeKind.oneClick,
+      now: DateTime.utc(2026, 10, 1),
+    );
+    _exchange(phone, laptop);
+    phone.store.imageSenders.remove(phone.store.imageSenders.all().single.id);
+    phone.store.unsubscriptions.remove(
+      phone.store.unsubscriptions.forAccount(phone.account.id).single.id,
+    );
+    _exchange(phone, laptop);
+    expect(laptop.store.imageSenders.all(), isEmpty);
+    expect(laptop.store.unsubscriptions.forAccount(laptop.account.id), isEmpty);
+  });
+
+  test('records are listed kind by kind, then account by account', () {
+    final store = phone.store;
+    store.folderRules.add(
+      accountId: phone.account.id,
+      mailboxId: phone.receipts.id,
+      field: RuleField.subject,
+      value: 'receipt',
+    );
+    store.unsubscriptions.record(
+      accountId: phone.account.id,
+      listKey: 'list:weekly.shop.example',
+      listName: 'Shop Weekly',
+      kind: UnsubscribeKind.oneClick,
+      now: DateTime.utc(2026, 10, 1),
+    );
+    SyncedPreferences.keptSenders.write(store.settings, ['a@x.example']);
+    store.signOffs.add(
+      name: 'Short',
+      text: 'C',
+      now: DateTime.utc(2026, 10, 1),
+    );
+    store.signOffs.setDefaults(
+      phone.account.email,
+      SignOffDefaults(changedAt: DateTime.utc(2026, 10, 1)),
+    );
+    store.snoozes.snooze('q3@x', DateTime.utc(2027));
+    store.screener.decide(
+      ScreenerKind.domain,
+      'deals.example',
+      ScreenerDecision.screenOut,
+    );
+    store.imageSenders.allow('news@shop.example');
+    store.blocks.block(BlockKind.domain, 'gone.example');
+    store.blocks.unblock(store.blocks.all().single.id);
+    store.blocks.block(BlockKind.domain, 'spam.example');
+
+    expect(phone.snapshotter.localRecords().values.map((r) => r.kind), [
+      RecordKind.block,
+      RecordKind.imageSender,
+      RecordKind.screener,
+      RecordKind.snooze,
+      RecordKind.signOff,
+      RecordKind.signOffDefaults,
+      RecordKind.account,
+      RecordKind.unsubscribe,
+      RecordKind.folderRule,
+      RecordKind.preference,
+      RecordKind.block, // the removal
+    ]);
+  });
+
   test('each device has its own id', () {
     expect(phone.snapshotter.device, hasLength(32));
     expect(
@@ -533,6 +603,96 @@ void main() {
       addAlice();
       _exchange(phone, laptop);
       expect(aliceOn(laptop)?.needsSignIn, isTrue);
+    });
+
+    // What another device may send about an account.
+    SyncRecord fromPeer(
+      DateTime at, {
+      String keyEmail = email,
+      bool deleted = false,
+    }) => SyncRecord(
+      key: AppDataKeys.account(keyEmail),
+      kind: RecordKind.account,
+      changedAt: at.millisecondsSinceEpoch,
+      device: 'zzzz-peer',
+      deleted: deleted,
+      data: deleted
+          ? const {}
+          : SyncedAccount(
+              email: email,
+              displayName: 'Changed',
+              username: 'changed',
+              imap: const SyncedServer(
+                host: 'mail.other.example',
+                port: 993,
+                security: 'implicitTls',
+              ),
+              smtp: const SyncedServer(
+                host: 'mail.other.example',
+                port: 465,
+                security: 'implicitTls',
+              ),
+              order: 0,
+              oauthProvider: 'microsoft',
+            ).toJson(),
+    );
+
+    AppliedChanges receive(SyncRecord record) => phone.snapshotter.apply(
+      SyncSnapshot.merge([
+        SyncSnapshot(
+          device: phone.snapshotter.device,
+          createdAt: 0,
+          records: phone.snapshotter.localRecords().values.toList(),
+        ),
+        SyncSnapshot(device: 'zzzz-peer', createdAt: 0, records: [record]),
+      ]),
+    );
+
+    List<Object?> fields(Account a) => [
+      a.id,
+      a.email,
+      a.displayName,
+      a.username,
+      a.imap,
+      a.smtp,
+      a.sortOrder,
+      a.createdAt,
+      a.oauthProvider,
+      a.needsSignIn,
+      a.keychainKey,
+    ];
+
+    final later = DateTime.now().toUtc().add(const Duration(days: 1));
+
+    test('a newer record changes nothing of one signed in here', () {
+      final mine = addAlice();
+      receive(fromPeer(later));
+      expect(fields(aliceOn(phone)!), fields(mine));
+    });
+
+    test('nor does a removal followed by a newer record', () {
+      final mine = addAlice();
+      receive(fromPeer(later, deleted: true));
+      receive(fromPeer(later.add(const Duration(days: 1))));
+      expect(fields(aliceOn(phone)!), fields(mine));
+    });
+
+    test('a record under another key naming it is refused', () {
+      final mine = addAlice();
+      final changes = receive(fromPeer(later, keyEmail: 'bob@example.com'));
+      expect(changes.skipped, 1);
+      expect(fields(aliceOn(phone)!), fields(mine));
+      expect(phone.store.accounts.all(), hasLength(2));
+    });
+
+    test('a waiting one replaced gets a new keychain entry', () {
+      receive(fromPeer(DateTime.utc(2026)));
+      final first = aliceOn(phone)!;
+      receive(fromPeer(later, deleted: true));
+      receive(fromPeer(later.add(const Duration(days: 1))));
+      final again = aliceOn(phone)!;
+      expect(again.needsSignIn, isTrue);
+      expect(again.keychainKey, isNot(first.keychainKey));
     });
 
     test('a chosen sync account waiting for sign-in pauses the exchange', () {

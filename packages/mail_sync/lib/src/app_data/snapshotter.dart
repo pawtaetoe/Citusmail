@@ -52,29 +52,38 @@ final class AppDataSnapshotter {
   /// last merged state of all devices (which also holds data it can't
   /// apply itself).
   Map<String, SyncRecord> localRecords() {
-    final out = <String, SyncRecord>{};
-    void put(SyncRecord record) {
-      final current = out[record.key];
-      out[record.key] = current == null
-          ? record
-          : SyncRecord.newer(current, record);
+    final records = _LocalRecords();
+    _addMergedState(records);
+    final me = device;
+    _addBlocks(records, me);
+    _addImageSenders(records, me);
+    _addScreener(records, me);
+    _addSnoozes(records, me);
+    _addSignOffs(records, me);
+    _addSignOffDefaults(records, me);
+    for (final account in _store.accounts.all()) {
+      _addAccount(records, me, account);
+      _addUnsubscriptions(records, me, account);
+      _addFolderRules(records, me, account);
     }
+    _addPreferences(records, me);
+    _addRemovals(records);
+    return records.byKey;
+  }
 
-    // A record with a longer key can't be sent: it stays on this device.
-    void add(String key, SyncRecord Function(String key) record) {
-      if (key.length <= SyncRecord.maxKeyLength) put(record(key));
-    }
-
+  void _addMergedState(_LocalRecords records) {
     for (final json in _store.appDataSync.mergedState().values) {
       try {
-        put(SyncRecord.fromJson(jsonDecode(json)));
+        records.put(SyncRecord.fromJson(jsonDecode(json)));
       } on FormatException {
         // A damaged cache entry: other devices still have it.
       }
     }
-    final me = device;
+  }
+
+  void _addBlocks(_LocalRecords records, String me) {
     for (final b in _store.blocks.all()) {
-      add(
+      records.add(
         AppDataKeys.block(b.kind, b.value),
         (key) => SyncRecord(
           key: key,
@@ -85,8 +94,11 @@ final class AppDataSnapshotter {
         ),
       );
     }
+  }
+
+  void _addImageSenders(_LocalRecords records, String me) {
     for (final s in _store.imageSenders.all()) {
-      add(
+      records.add(
         AppDataKeys.imageSender(s.address),
         (key) => SyncRecord(
           key: key,
@@ -97,8 +109,11 @@ final class AppDataSnapshotter {
         ),
       );
     }
+  }
+
+  void _addScreener(_LocalRecords records, String me) {
     for (final s in _store.screener.all()) {
-      add(
+      records.add(
         AppDataKeys.screener(s.kind, s.value),
         (key) => SyncRecord(
           key: key,
@@ -113,8 +128,11 @@ final class AppDataSnapshotter {
         ),
       );
     }
+  }
+
+  void _addSnoozes(_LocalRecords records, String me) {
     for (final z in _store.snoozes.all()) {
-      add(
+      records.add(
         AppDataKeys.snooze(z.messageId),
         (key) => SyncRecord(
           key: key,
@@ -128,8 +146,11 @@ final class AppDataSnapshotter {
         ),
       );
     }
+  }
+
+  void _addSignOffs(_LocalRecords records, String me) {
     for (final s in _store.signOffs.all()) {
-      add(
+      records.add(
         AppDataKeys.signOff(s.id),
         (key) => SyncRecord(
           key: key,
@@ -140,10 +161,13 @@ final class AppDataSnapshotter {
         ),
       );
     }
+  }
+
+  void _addSignOffDefaults(_LocalRecords records, String me) {
     for (final MapEntry(key: email, value: d)
         in _store.signOffs.allDefaults().entries) {
       if (_account(email) == null) continue; // an account removed here
-      add(
+      records.add(
         AppDataKeys.signOffDefaults(email),
         (key) => SyncRecord(
           key: key,
@@ -154,56 +178,66 @@ final class AppDataSnapshotter {
         ),
       );
     }
-    for (final account in _store.accounts.all()) {
-      add(
-        AppDataKeys.account(account.email),
-        (key) => _accountRecord(key, account, me),
+  }
+
+  void _addAccount(_LocalRecords records, String me, Account account) {
+    records.add(
+      AppDataKeys.account(account.email),
+      (key) => _accountRecord(key, account, me),
+    );
+  }
+
+  void _addUnsubscriptions(_LocalRecords records, String me, Account account) {
+    for (final u in _store.unsubscriptions.forAccount(account.id)) {
+      records.add(
+        AppDataKeys.unsubscribe(account.email, u.listKey),
+        (key) => SyncRecord(
+          key: key,
+          kind: RecordKind.unsubscribe,
+          changedAt: u.at.millisecondsSinceEpoch,
+          device: me,
+          data: {
+            'account': account.email.toLowerCase(),
+            'listKey': u.listKey,
+            'listName': u.listName,
+            'how': u.kind.name,
+          },
+        ),
       );
-      for (final u in _store.unsubscriptions.forAccount(account.id)) {
-        add(
-          AppDataKeys.unsubscribe(account.email, u.listKey),
-          (key) => SyncRecord(
-            key: key,
-            kind: RecordKind.unsubscribe,
-            changedAt: u.at.millisecondsSinceEpoch,
-            device: me,
-            data: {
-              'account': account.email.toLowerCase(),
-              'listKey': u.listKey,
-              'listName': u.listName,
-              'how': u.kind.name,
-            },
-          ),
-        );
-      }
-      for (final r in _store.folderRules.forAccount(account.id)) {
-        final folder = _store.mailboxes.byId(r.mailboxId);
-        if (folder == null) continue;
-        add(
-          AppDataKeys.folderRule(
-            account.email,
-            folder.encodedName,
-            r.field,
-            r.value,
-          ),
-          (key) => SyncRecord(
-            key: key,
-            kind: RecordKind.folderRule,
-            changedAt: r.createdAt.millisecondsSinceEpoch,
-            device: me,
-            data: {
-              'account': account.email.toLowerCase(),
-              'folder': folder.encodedName,
-              'field': r.field.name,
-              'value': r.value,
-              'appliesFrom': r.appliesFrom.millisecondsSinceEpoch,
-            },
-          ),
-        );
-      }
     }
+  }
+
+  void _addFolderRules(_LocalRecords records, String me, Account account) {
+    for (final r in _store.folderRules.forAccount(account.id)) {
+      final folder = _store.mailboxes.byId(r.mailboxId);
+      if (folder == null) continue;
+      records.add(
+        AppDataKeys.folderRule(
+          account.email,
+          folder.encodedName,
+          r.field,
+          r.value,
+        ),
+        (key) => SyncRecord(
+          key: key,
+          kind: RecordKind.folderRule,
+          changedAt: r.createdAt.millisecondsSinceEpoch,
+          device: me,
+          data: {
+            'account': account.email.toLowerCase(),
+            'folder': folder.encodedName,
+            'field': r.field.name,
+            'value': r.value,
+            'appliesFrom': r.appliesFrom.millisecondsSinceEpoch,
+          },
+        ),
+      );
+    }
+  }
+
+  void _addPreferences(_LocalRecords records, String me) {
     for (final p in SyncedPreferences(_store.database).entries()) {
-      add(
+      records.add(
         p.key,
         (key) => SyncRecord(
           key: key,
@@ -214,10 +248,13 @@ final class AppDataSnapshotter {
         ),
       );
     }
+  }
+
+  void _addRemovals(_LocalRecords records) {
     for (final t in _store.appDataSync.tombstones()) {
       final kind = RecordKind.values.where((k) => k.name == t.kind).firstOrNull;
       if (kind == null) continue;
-      add(
+      records.add(
         t.key,
         (key) => SyncRecord(
           key: key,
@@ -228,7 +265,6 @@ final class AppDataSnapshotter {
         ),
       );
     }
-    return out;
   }
 
   /// An account's settings, never its secrets (see [SyncedAccount]). Its
@@ -291,113 +327,15 @@ final class AppDataSnapshotter {
     final at = DateTime.fromMillisecondsSinceEpoch(r.changedAt, isUtc: true);
     switch (r.kind) {
       case RecordKind.block:
-        final (kind, value) = _blockOf(r);
-        final existing = _store.blocks.all().where(
-          (b) => b.kind == kind && b.value == value,
-        );
-        if (r.deleted) {
-          for (final b in existing.toList()) {
-            _store.blocks.unblock(b.id, at: at, device: r.device);
-            changes.removed++;
-          }
-        } else if (existing.isEmpty) {
-          _store.blocks.block(kind, value, now: at);
-          changes.added++;
-        }
+        _applyBlock(r, at, changes);
       case RecordKind.imageSender:
-        final address = r.deleted ? _keyPart(r.key, 0) : _text(r, 'address');
-        final existing = _store.imageSenders.all().where(
-          (s) => s.address == address,
-        );
-        if (r.deleted) {
-          for (final s in existing.toList()) {
-            _store.imageSenders.remove(s.id, at: at, device: r.device);
-            changes.removed++;
-          }
-        } else if (existing.isEmpty) {
-          _store.imageSenders.allow(address, now: at);
-          changes.added++;
-        }
+        _applyImageSender(r, at, changes);
       case RecordKind.screener:
-        final kind = ScreenerKind.values.byName(
-          r.deleted ? _keyPart(r.key, 0) : _text(r, 'kind'),
-        );
-        final value = r.deleted ? _keyPart(r.key, 1) : _text(r, 'value');
-        final existing = _store.screener.find(kind, value);
-        if (r.deleted) {
-          if (existing != null) {
-            _store.screener.remove(existing.id, at: at, device: r.device);
-            changes.removed++;
-          }
-        } else {
-          final decision = ScreenerDecision.fromStorage(_text(r, 'decision'));
-          // A decision changed on another device after this one's.
-          if (existing == null ||
-              (existing.decision != decision &&
-                  existing.since.millisecondsSinceEpoch < r.changedAt)) {
-            _store.screener.decide(kind, value, decision, now: at);
-            changes.added++;
-          }
-        }
+        _applyScreener(r, at, changes);
       case RecordKind.snooze:
-        // An ended snooze is a removal: cancelled, or back at its time.
-        final messageId = r.deleted
-            ? _keyPart(r.key, 0)
-            : _text(r, 'messageId');
-        final existing = _store.snoozes.find(messageId);
-        if (r.deleted) {
-          if (existing == null ||
-              existing.changedAt.millisecondsSinceEpoch > r.changedAt) {
-            return; // snoozed again here since
-          }
-          if (existing.until.isAfter(_clock())) {
-            _store.snoozes.cancel(messageId, at: at, device: r.device);
-          } else {
-            _store.snoozes.wokeElsewhere(existing, at: at, device: r.device);
-          }
-          changes.removed++;
-        } else if (existing == null ||
-            existing.changedAt.millisecondsSinceEpoch < r.changedAt) {
-          final until = r.data['until'];
-          if (until is! int) throw const FormatException('missing until');
-          _store.snoozes.restore(
-            Snooze(
-              messageId: messageId,
-              until: DateTime.fromMillisecondsSinceEpoch(until, isUtc: true),
-              changedAt: at,
-            ),
-          );
-          changes.added++;
-        }
+        _applySnooze(r, at, changes);
       case RecordKind.unsubscribe:
-        final email = r.deleted ? _keyPart(r.key, 0) : _text(r, 'account');
-        final listKey = r.deleted ? _keyPart(r.key, 1) : _text(r, 'listKey');
-        final account = _account(email);
-        if (account == null) {
-          changes.skipped++;
-          return;
-        }
-        final existing = _store.unsubscriptions.find(account.id, listKey);
-        if (r.deleted) {
-          if (existing != null) {
-            _store.unsubscriptions.remove(
-              existing.id,
-              at: at,
-              device: r.device,
-            );
-            changes.removed++;
-          }
-        } else if (existing == null ||
-            existing.at.millisecondsSinceEpoch < r.changedAt) {
-          _store.unsubscriptions.record(
-            accountId: account.id,
-            listKey: listKey,
-            listName: _text(r, 'listName'),
-            kind: UnsubscribeKind.values.byName(_text(r, 'how')),
-            now: at,
-          );
-          changes.added++;
-        }
+        _applyUnsubscribe(r, at, changes);
       case RecordKind.account:
         _applyAccount(r, at, changes);
       case RecordKind.signOff:
@@ -405,53 +343,121 @@ final class AppDataSnapshotter {
       case RecordKind.signOffDefaults:
         _applySignOffDefaults(r, at, changes);
       case RecordKind.preference:
-        // Throws ArgumentError for one this version doesn't sync: skipped.
-        if (SyncedPreferences(
-          _store.database,
-        ).apply(r.key, r.data, deleted: r.deleted, at: at, device: r.device)) {
-          changes.preferences.add(_keyPart(r.key, 0));
-          r.deleted ? changes.removed++ : changes.added++;
-        }
+        _applyPreference(r, at, changes);
       case RecordKind.folderRule:
-        final email = r.deleted ? _keyPart(r.key, 0) : _text(r, 'account');
-        final folderName = r.deleted ? _keyPart(r.key, 1) : _text(r, 'folder');
-        final field = RuleField.values.byName(
-          r.deleted ? _keyPart(r.key, 2) : _text(r, 'field'),
-        );
-        final value = r.deleted ? _keyPart(r.key, 3) : _text(r, 'value');
-        final account = _account(email);
-        final folder = account == null
-            ? null
-            : _store.mailboxes
-                  .forAccount(account.id)
-                  .where((m) => m.encodedName == folderName)
-                  .firstOrNull;
-        if (account == null || folder == null) {
-          changes.skipped++;
-          return;
-        }
-        final existing = _store.folderRules
-            .forMailbox(folder.id)
-            .where((x) => x.field == field && x.value == value);
-        if (r.deleted) {
-          for (final rule in existing.toList()) {
-            _store.folderRules.remove(rule.id, at: at, device: r.device);
-            changes.removed++;
-          }
-        } else if (existing.isEmpty) {
-          final from = r.data['appliesFrom'];
-          _store.folderRules.add(
-            accountId: account.id,
-            mailboxId: folder.id,
-            field: field,
-            value: value,
-            now: at,
-            appliesFrom: from is int
-                ? DateTime.fromMillisecondsSinceEpoch(from, isUtc: true)
-                : null,
-          );
-          changes.added++;
-        }
+        _applyFolderRule(r, at, changes);
+    }
+  }
+
+  void _applyBlock(SyncRecord r, DateTime at, AppliedChanges changes) {
+    final (kind, value) = _blockOf(r);
+    final existing = _store.blocks.all().where(
+      (b) => b.kind == kind && b.value == value,
+    );
+    if (r.deleted) {
+      for (final b in existing.toList()) {
+        _store.blocks.unblock(b.id, at: at, device: r.device);
+        changes.removed++;
+      }
+    } else if (existing.isEmpty) {
+      _store.blocks.block(kind, value, now: at);
+      changes.added++;
+    }
+  }
+
+  void _applyImageSender(SyncRecord r, DateTime at, AppliedChanges changes) {
+    final address = r.deleted ? _keyPart(r.key, 0) : _text(r, 'address');
+    final existing = _store.imageSenders.all().where(
+      (s) => s.address == address,
+    );
+    if (r.deleted) {
+      for (final s in existing.toList()) {
+        _store.imageSenders.remove(s.id, at: at, device: r.device);
+        changes.removed++;
+      }
+    } else if (existing.isEmpty) {
+      _store.imageSenders.allow(address, now: at);
+      changes.added++;
+    }
+  }
+
+  void _applyScreener(SyncRecord r, DateTime at, AppliedChanges changes) {
+    final kind = ScreenerKind.values.byName(
+      r.deleted ? _keyPart(r.key, 0) : _text(r, 'kind'),
+    );
+    final value = r.deleted ? _keyPart(r.key, 1) : _text(r, 'value');
+    final existing = _store.screener.find(kind, value);
+    if (r.deleted) {
+      if (existing != null) {
+        _store.screener.remove(existing.id, at: at, device: r.device);
+        changes.removed++;
+      }
+    } else {
+      final decision = ScreenerDecision.fromStorage(_text(r, 'decision'));
+      // A decision changed on another device after this one's.
+      if (existing == null ||
+          (existing.decision != decision &&
+              existing.since.millisecondsSinceEpoch < r.changedAt)) {
+        _store.screener.decide(kind, value, decision, now: at);
+        changes.added++;
+      }
+    }
+  }
+
+  // An ended snooze is a removal: cancelled, or back at its time.
+  void _applySnooze(SyncRecord r, DateTime at, AppliedChanges changes) {
+    final messageId = r.deleted ? _keyPart(r.key, 0) : _text(r, 'messageId');
+    final existing = _store.snoozes.find(messageId);
+    if (r.deleted) {
+      if (existing == null ||
+          existing.changedAt.millisecondsSinceEpoch > r.changedAt) {
+        return; // snoozed again here since
+      }
+      if (existing.until.isAfter(_clock())) {
+        _store.snoozes.cancel(messageId, at: at, device: r.device);
+      } else {
+        _store.snoozes.wokeElsewhere(existing, at: at, device: r.device);
+      }
+      changes.removed++;
+    } else if (existing == null ||
+        existing.changedAt.millisecondsSinceEpoch < r.changedAt) {
+      final until = r.data['until'];
+      if (until is! int) throw const FormatException('missing until');
+      _store.snoozes.restore(
+        Snooze(
+          messageId: messageId,
+          until: DateTime.fromMillisecondsSinceEpoch(until, isUtc: true),
+          changedAt: at,
+        ),
+      );
+      changes.added++;
+    }
+  }
+
+  void _applyUnsubscribe(SyncRecord r, DateTime at, AppliedChanges changes) {
+    final email = r.deleted ? _keyPart(r.key, 0) : _text(r, 'account');
+    final listKey = r.deleted ? _keyPart(r.key, 1) : _text(r, 'listKey');
+    final account = _account(email);
+    if (account == null) {
+      changes.skipped++;
+      return;
+    }
+    final existing = _store.unsubscriptions.find(account.id, listKey);
+    if (r.deleted) {
+      if (existing != null) {
+        _store.unsubscriptions.remove(existing.id, at: at, device: r.device);
+        changes.removed++;
+      }
+    } else if (existing == null ||
+        existing.at.millisecondsSinceEpoch < r.changedAt) {
+      _store.unsubscriptions.record(
+        accountId: account.id,
+        listKey: listKey,
+        listName: _text(r, 'listName'),
+        kind: UnsubscribeKind.values.byName(_text(r, 'how')),
+        now: at,
+      );
+      changes.added++;
     }
   }
 
@@ -544,6 +550,57 @@ final class AppDataSnapshotter {
     changes.added++;
   }
 
+  // Throws ArgumentError for one this version doesn't sync: skipped.
+  void _applyPreference(SyncRecord r, DateTime at, AppliedChanges changes) {
+    if (SyncedPreferences(_store.database)
+        .apply(r.key, r.data, deleted: r.deleted, at: at, device: r.device)) {
+      changes.preferences.add(_keyPart(r.key, 0));
+      r.deleted ? changes.removed++ : changes.added++;
+    }
+  }
+
+  void _applyFolderRule(SyncRecord r, DateTime at, AppliedChanges changes) {
+    final email = r.deleted ? _keyPart(r.key, 0) : _text(r, 'account');
+    final folderName = r.deleted ? _keyPart(r.key, 1) : _text(r, 'folder');
+    final field = RuleField.values.byName(
+      r.deleted ? _keyPart(r.key, 2) : _text(r, 'field'),
+    );
+    final value = r.deleted ? _keyPart(r.key, 3) : _text(r, 'value');
+    final account = _account(email);
+    final folder = account == null
+        ? null
+        : _store.mailboxes
+              .forAccount(account.id)
+              .where((m) => m.encodedName == folderName)
+              .firstOrNull;
+    if (account == null || folder == null) {
+      changes.skipped++;
+      return;
+    }
+    final existing = _store.folderRules
+        .forMailbox(folder.id)
+        .where((x) => x.field == field && x.value == value);
+    if (r.deleted) {
+      for (final rule in existing.toList()) {
+        _store.folderRules.remove(rule.id, at: at, device: r.device);
+        changes.removed++;
+      }
+    } else if (existing.isEmpty) {
+      final from = r.data['appliesFrom'];
+      _store.folderRules.add(
+        accountId: account.id,
+        mailboxId: folder.id,
+        field: field,
+        value: value,
+        now: at,
+        appliesFrom: from is int
+            ? DateTime.fromMillisecondsSinceEpoch(from, isUtc: true)
+            : null,
+      );
+      changes.added++;
+    }
+  }
+
   (BlockKind, String) _blockOf(SyncRecord r) => r.deleted
       ? (BlockKind.values.byName(_keyPart(r.key, 0)), _keyPart(r.key, 1))
       : (BlockKind.values.byName(_text(r, 'kind')), _text(r, 'value'));
@@ -567,5 +624,22 @@ final class AppDataSnapshotter {
       throw FormatException('malformed key $key');
     }
     return parts[index] as String;
+  }
+}
+
+// The records collected so far, the newer one kept for each key.
+final class _LocalRecords {
+  final byKey = <String, SyncRecord>{};
+
+  void put(SyncRecord record) {
+    final current = byKey[record.key];
+    byKey[record.key] = current == null
+        ? record
+        : SyncRecord.newer(current, record);
+  }
+
+  // A record with a longer key can't be sent: it stays on this device.
+  void add(String key, SyncRecord Function(String key) record) {
+    if (key.length <= SyncRecord.maxKeyLength) put(record(key));
   }
 }

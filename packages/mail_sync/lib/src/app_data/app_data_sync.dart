@@ -233,8 +233,81 @@ final class AppDataSync {
     final folder = await _folder(imap, syncAccount);
     await imap.select(folder);
 
-    // Everyone's snapshots for this code (ours included).
-    final found = await _find(imap, syncHeader, keys.syncId)
+    final (:found, :remote, :ours, :unreadable) = await _read(
+      imap,
+      sealer,
+      keys.syncId,
+      me,
+    );
+
+    final now = _now().toUtc().millisecondsSinceEpoch;
+    final local = _snapshotter.localRecords();
+    final merged = SyncSnapshot.merge([
+      SyncSnapshot(device: me, createdAt: now, records: local.values.toList()),
+      ...remote.values,
+    ]);
+    final changes = _snapshotter.apply(merged);
+    // Now, not after the exchange: what changes here meanwhile (a setting,
+    // a folder found) is not in it.
+    final places = _places();
+    final here = _recordsHere();
+
+    final published = await _publish(
+      imap,
+      syncAccount,
+      folder,
+      sealer,
+      syncId: keys.syncId,
+      device: me,
+      createdAt: now,
+      merged: merged,
+      ours: ours,
+    );
+    // The folder now, before the last look at it: what comes later changes
+    // its counters. Opened again for that look to see all they count.
+    final state = await _state(
+      imap,
+      folder,
+      syncAccount,
+      keys.syncId,
+      records: here,
+      places: places,
+    );
+    final (:current, :mine) = await _cleanUp(imap, folder, keys.syncId, me);
+
+    _writeStatus(devices: remote.length + 1, unreadable: unreadable);
+    // Another device's snapshot came during the exchange: the next one
+    // reads it. (Told by the searches, as APPEND may not give our UID.)
+    if (current.difference({...found, ...mine}).isEmpty) {
+      exchangedSetting.write(_store.settings, state);
+    } else {
+      exchangedSetting.clear(_store.settings);
+    }
+    return AppDataSyncReport(
+      devices: remote.length + 1,
+      changes: changes,
+      published: published,
+      unreadable: unreadable,
+    );
+  }
+
+  /// Everyone's snapshots for this code (ours included): the messages
+  /// [found], the other devices' newest, and the uids of [ours].
+  Future<
+    ({
+      List<int> found,
+      Map<String, SyncSnapshot> remote,
+      List<int> ours,
+      int unreadable,
+    })
+  >
+  _read(
+    ImapClient imap,
+    SnapshotSealer sealer,
+    String syncId,
+    String me,
+  ) async {
+    final found = await _find(imap, syncHeader, syncId)
       ..sort();
     final uids = found.length > maxMessages
         ? found.sublist(found.length - maxMessages)
@@ -251,7 +324,7 @@ final class AppDataSync {
         final raw = message.sections[''];
         final uid = message.uid;
         if (raw == null || uid == null) continue;
-        final parsed = _parse(raw, keys.syncId);
+        final parsed = _parse(raw, syncId);
         if (parsed == null) {
           unreadable++;
           continue;
@@ -274,75 +347,62 @@ final class AppDataSync {
         }
       }
     }
+    return (found: found, remote: remote, ours: ours, unreadable: unreadable);
+  }
 
-    final now = _now().toUtc().millisecondsSinceEpoch;
-    final local = _snapshotter.localRecords();
-    final merged = SyncSnapshot.merge([
-      SyncSnapshot(device: me, createdAt: now, records: local.values.toList()),
-      ...remote.values,
-    ]);
-    final changes = _snapshotter.apply(merged);
-    // Now, not after the exchange: what changes here meanwhile (a setting,
-    // a folder found) is not in it.
-    final places = _places();
-    final here = _recordsHere();
-
-    // Publish when what this device knows differs from what it last
-    // stored, or its message is gone.
+  /// Stores this device's snapshot of [merged] in place of [ours], when
+  /// what it knows differs from what it last stored, or its message is
+  /// gone. Returns whether it did.
+  Future<bool> _publish(
+    ImapClient imap,
+    Account syncAccount,
+    String folder,
+    SnapshotSealer sealer, {
+    required String syncId,
+    required String device,
+    required int createdAt,
+    required Map<String, SyncRecord> merged,
+    required List<int> ours,
+  }) async {
     final records = merged.values.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
-    final fingerprint = '${keys.syncId}:${_fingerprint(records)}';
-    var published = false;
-    if (ours.isEmpty ||
-        publishedSetting.readOrNull(_store.settings) != fingerprint) {
-      final snapshot = SyncSnapshot(
-        device: me,
-        createdAt: now,
-        records: records,
-      );
-      await imap.append(
-        folder,
-        _message(syncAccount, keys.syncId, me, sealer.seal(snapshot)),
-        flags: const {r'\Seen'},
-      );
-      await _remove(imap, ours);
-      publishedSetting.write(_store.settings, fingerprint);
-      published = true;
+    final fingerprint = '$syncId:${_fingerprint(records)}';
+    if (ours.isNotEmpty &&
+        publishedSetting.readOrNull(_store.settings) == fingerprint) {
+      return false;
     }
-    // The folder now, before the last look at it: what comes later changes
-    // its counters. Opened again for that look to see all they count.
-    final state = await _state(
-      imap,
-      folder,
-      syncAccount,
-      keys.syncId,
-      records: here,
-      places: places,
+    final snapshot = SyncSnapshot(
+      device: device,
+      createdAt: createdAt,
+      records: records,
     );
+    await imap.append(
+      folder,
+      _message(syncAccount, syncId, device, sealer.seal(snapshot)),
+      flags: const {r'\Seen'},
+    );
+    await _remove(imap, ours);
+    publishedSetting.write(_store.settings, fingerprint);
+    return true;
+  }
+
+  /// Removes this device's messages from an earlier code, of no use now.
+  /// Returns the current snapshots and all of this device's messages.
+  Future<({Set<int> current, List<int> mine})> _cleanUp(
+    ImapClient imap,
+    String folder,
+    String syncId,
+    String me,
+  ) async {
     await imap.select(folder);
-    // This device's messages from an earlier code are of no use now. (The
-    // search runs again: the snapshot just stored is current, not stale.)
-    final current = (await _find(imap, syncHeader, keys.syncId)).toSet();
+    // Searched again: the snapshot just stored is current, not stale.
+    final current = (await _find(imap, syncHeader, syncId)).toSet();
     final mine = await _find(imap, deviceHeader, me);
     await _remove(imap, [
       for (final uid in mine)
         if (!current.contains(uid)) uid,
     ]);
-
-    _writeStatus(devices: remote.length + 1, unreadable: unreadable);
-    // Another device's snapshot came during the exchange: the next one
-    // reads it. (Told by the searches, as APPEND may not give our UID.)
-    if (current.difference({...found, ...mine}).isEmpty) {
-      exchangedSetting.write(_store.settings, state);
-    } else {
-      exchangedSetting.clear(_store.settings);
-    }
-    return AppDataSyncReport(
-      devices: remote.length + 1,
-      changes: changes,
-      published: published,
-      unreadable: unreadable,
-    );
+    return (current: current, mine: mine);
   }
 
   /// Removes this device's stored data from the folder (sync turned off

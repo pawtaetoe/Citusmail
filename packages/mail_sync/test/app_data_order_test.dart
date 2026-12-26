@@ -5,9 +5,11 @@
 // An account that arrives from another device gets its data too: what is
 // for the account at once, what is for a folder once it is listed.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mail_appsync/mail_appsync.dart';
+import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
@@ -136,6 +138,127 @@ void main() {
     final mark = server.commands.length;
     await exchange(laptop, same);
     expect(server.since(mark, 'UID'), isEmpty);
+  });
+
+  group('an exchange stopped part way is finished by the next', () {
+    late Account onLaptop;
+
+    setUp(() async {
+      final onPhone = server.addAccount(phone);
+      await phoneEngine.syncAccount(onPhone.id);
+      onLaptop = server.addAccount(laptop);
+      await laptopEngine.syncAccount(onLaptop.id);
+      await exchange(laptop, onLaptop);
+      phone.blocks.block(BlockKind.domain, 'phone.example');
+      await exchange(phone, onPhone);
+      await exchange(laptop, onLaptop);
+      // A removal: once applied, it keeps the phone's name, so what the
+      // laptop publishes doesn't depend on the random device ids.
+      phone.blocks.unblock(phone.blocks.all().single.id);
+      await exchange(phone, onPhone);
+      laptop.blocks.block(BlockKind.domain, 'laptop.example');
+    });
+
+    // The connection drops at the [nth] [command] of the laptop's exchange.
+    Future<void> stopped(String command, {int nth = 1}) async {
+      var seen = 0;
+      server.dropOn = (line) => line.startsWith(command) && ++seen == nth;
+      await expectLater(
+        exchange(laptop, onLaptop),
+        throwsA(isA<MailConnectionException>()),
+      );
+      server.dropOn = null;
+    }
+
+    String? published() =>
+        AppDataSync.publishedSetting.readOrNull(laptop.settings);
+    String? exchanged() =>
+        AppDataSync.exchangedSetting.readOrNull(laptop.settings);
+    AppDataSyncStatus statusIn() => AppDataSync.statusIn(laptop)!;
+    Set<String> blocked() => {for (final b in laptop.blocks.all()) b.value};
+    const unapplied = {'phone.example', 'laptop.example'};
+    const applied = {'laptop.example'};
+
+    // The laptop's snapshots in the folder.
+    int stored() {
+      final me = AppDataSnapshotter(laptop).device;
+      return server.folders.entries
+          .singleWhere((f) => f.key.contains(StoredMailbox.appDataName))
+          .value
+          .messages
+          .where((m) => latin1.decode(m.raw).contains(me))
+          .length;
+    }
+
+    // Where each stop leaves the laptop, and what the next exchange does.
+    for (final stop in [
+      (
+        at: 'before reading',
+        command: 'UID FETCH',
+        nth: 1,
+        applied: false,
+        stored: 1,
+        published: false,
+        republishes: true,
+      ),
+      (
+        at: 'before publishing',
+        command: 'APPEND',
+        nth: 1,
+        applied: true,
+        stored: 1,
+        published: false,
+        republishes: true,
+      ),
+      (
+        at: 'before removing the old snapshot',
+        command: 'UID STORE',
+        nth: 1,
+        applied: true,
+        stored: 2,
+        published: false,
+        republishes: true,
+      ),
+      (
+        at: 'after publishing',
+        command: 'STATUS',
+        nth: 2,
+        applied: true,
+        stored: 1,
+        published: true,
+        republishes: false,
+      ),
+      (
+        at: 'during the clean-up',
+        command: 'UID SEARCH',
+        nth: 3,
+        applied: true,
+        stored: 1,
+        published: true,
+        republishes: false,
+      ),
+    ]) {
+      test(stop.at, () async {
+        final publishedBefore = published();
+        final exchangedBefore = exchanged();
+        final statusBefore = statusIn().at;
+
+        await stopped(stop.command, nth: stop.nth);
+
+        expect(blocked(), stop.applied ? applied : unapplied);
+        expect(stored(), stop.stored);
+        expect(published() != publishedBefore, stop.published);
+        expect(exchanged(), exchangedBefore);
+        expect(statusIn().at, statusBefore);
+
+        final report = await exchange(laptop, onLaptop);
+        expect(report.published, stop.republishes);
+        expect(blocked(), applied);
+        expect(stored(), 1);
+        expect(exchanged(), isNot(exchangedBefore));
+        expect(statusIn().at, isNot(statusBefore));
+      });
+    }
   });
 
   group('what changes during an exchange is in the next one', () {
