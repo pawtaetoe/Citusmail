@@ -127,22 +127,46 @@ final class _UnsubscribeDialogState extends State<UnsubscribeDialog> {
           'about you is sent.',
     EmailMethod(:final request) =>
       '$appName sends an unsubscribe email from your address to '
-          '${request.address}. A copy goes to your Sent folder.',
+          '${request.address}. A copy goes to your Sent folder.'
+          '${_emailText(request)}',
     WebPageMethod(:final url) =>
       'This list unsubscribes on its website, ${url.host}. The page opens '
           'in your browser; finish there.\n\n${url.toString()}',
   };
 
+  /// The sender wrote the email: shown when it says more than "unsubscribe".
+  static String _emailText(MailtoRequest request) {
+    final subject = request.sentSubject, body = request.sentBody;
+    if (subject == 'unsubscribe' && body == 'unsubscribe') return '';
+    return '\n\nSubject: $subject\nMessage:\n$body';
+  }
+
+  /// Opens an unsubscribe page unless Safe Browsing lists it.
+  /// Returns whether a browser took it.
+  Future<bool> _openPage(Uri url) async {
+    final verdict = await widget.controller.services.linkSafety.check(url);
+    if (!mounted) return false;
+    if (verdict?.threat case final threat?) {
+      setState(
+        () => _problem =
+            '${LinkOpener.threatReason(threat)} The page wasn\'t opened.',
+      );
+      return false;
+    }
+    return LinkOpener.launch(context, url);
+  }
+
   Future<void> _go() async {
     final method = _method;
-    if (method is WebPageMethod) {
-      final opened = await LinkOpener.launch(context, method.url);
-      if (!opened || !mounted) return;
-    }
     setState(() {
       _busy = true;
       _problem = null;
     });
+    if (method is WebPageMethod && !await _openPage(method.url)) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    if (!mounted) return;
     final problem = await widget.controller.unsubscribe(
       widget.reader,
       method,

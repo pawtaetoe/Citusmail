@@ -7,12 +7,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
+import 'package:citusmail/src/features/organise/ui/unsubscribe_dialog.dart';
 import 'package:citusmail/src/features/reader/ui/link_opener.dart';
 import 'package:citusmail/src/features/settings/ui/advanced_settings_page.dart';
 import 'package:citusmail/src/services/link_safety.dart';
 import 'package:citusmail/src/services/secret_store.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_protocol/mail_protocol.dart';
@@ -208,6 +211,83 @@ void main() {
     expect(find.text('Open this link anyway?'), findsOneWidget);
     expect(find.textContaining('deceptive (phishing)'), findsOneWidget);
     expect(find.text('Don\'t open'), findsOneWidget);
+  });
+
+  group('with a site on Google\'s list', () {
+    late _Google google;
+    setUp(() async {
+      google = await _Google.start();
+      await app.dispose();
+      app = await TestApp.create(web: google.web);
+    });
+    tearDown(() => google.close());
+
+    testWidgets('a listed unsubscribe page is not opened', (tester) async {
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      final launched = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (
+        call,
+      ) async {
+        launched.add(call);
+        return true;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          launcher,
+          null,
+        ),
+      );
+      await tester.runAsync(
+        () => app.services.linkSafety.enable(
+          ownKey: 'AIzaSyD-0123456789abcdefghijklmnopqrstu',
+        ),
+      );
+      app.services.linkSafety.stop();
+
+      final message = app.seedFixture(
+        'newsletters/web-link-only-unsubscribe.eml',
+        subject: 'Weekly',
+        uid: 80,
+      );
+      app.store.messages.saveBody(
+        message.id,
+        utf8.encode(
+          'From: News <news@phish.example>\r\n'
+          'List-Unsubscribe: <https://phish.example/>\r\n'
+          '\r\nHello\r\n',
+        ),
+        searchableText: 'Hello',
+      );
+      final controller = MailController(app.services);
+      addTearDown(controller.dispose);
+      final ready = (await tester.runAsync(
+        () => controller.readerFor(message),
+      ))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CitusmailTheme.light(),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  UnsubscribeDialog.show(context, controller, ready),
+              child: const Text('list'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open page'));
+      final refused = find.textContaining('The page wasn\'t opened.');
+      for (var i = 0; i < 40 && refused.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(refused, findsOneWidget);
+      expect(launched, isEmpty);
+    });
   });
 
   testWidgets('Settings asks before turning it on, and explains', (

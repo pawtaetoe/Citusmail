@@ -215,8 +215,8 @@ final class UnsubscribeController {
               domain: request.address.substring(at + 1),
             ),
           ],
-          subject: request.subject ?? 'unsubscribe',
-          body: request.body ?? 'unsubscribe',
+          subject: request.sentSubject,
+          body: request.sentBody,
         ),
       );
       _services.worker.syncFoldersAt(

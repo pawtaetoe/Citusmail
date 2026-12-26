@@ -55,14 +55,7 @@ abstract final class LinkOpener {
       if (!context.mounted) return;
       if (verdict?.threat case final threat?) {
         level = TrustLevel.danger;
-        reasons.add(switch (threat) {
-          ThreatType.socialEngineering =>
-            'Google Safe Browsing lists this site as deceptive (phishing).',
-          ThreatType.malware =>
-            'Google Safe Browsing lists this site as spreading malware.',
-          ThreatType.unwantedSoftware =>
-            'Google Safe Browsing lists this site for unwanted software.',
-        });
+        reasons.add(threatReason(threat));
       }
     }
     if (trust?.level == TrustLevel.danger) {
@@ -164,6 +157,16 @@ abstract final class LinkOpener {
     if (open != true || !context.mounted) return;
     await launch(context, cleaned);
   }
+
+  /// What a Safe Browsing match says about a site.
+  static String threatReason(ThreatType threat) => switch (threat) {
+    ThreatType.socialEngineering =>
+      'Google Safe Browsing lists this site as deceptive (phishing).',
+    ThreatType.malware =>
+      'Google Safe Browsing lists this site as spreading malware.',
+    ThreatType.unwantedSoftware =>
+      'Google Safe Browsing lists this site for unwanted software.',
+  };
 
   /// Opens [link] in the browser without asking (the caller already
   /// showed where it goes). Returns whether a browser took it.

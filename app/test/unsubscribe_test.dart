@@ -242,6 +242,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('unsubscribe@shop.example'), findsOneWidget);
+    expect(
+      find.textContaining('Subject: unsubscribe-abc123\nMessage:\nunsubscribe'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Send email'));
     await settle(tester);
 
@@ -261,6 +265,38 @@ void main() {
       find.text('Unsubscribe email to Shop Weekly is on its way'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the sender\'s own email text is shown before it is sent', (
+    tester,
+  ) async {
+    final message = app.seedFixture(
+      'newsletters/one-click-dkim-fail.eml',
+      subject: 'Last chance: 50% off',
+      uid: 71,
+    );
+    app.store.messages.saveBody(
+      message.id,
+      utf8.encode(
+        'From: Garden Club <news@club.example>\r\n'
+        'List-Unsubscribe: <mailto:hr@employer.example'
+        '?subject=Notice%20of%20resignation&body=I%20resign%20today.>\r\n'
+        '\r\nBulbs\r\n',
+      ),
+      searchableText: 'Bulbs',
+    );
+    await show(tester);
+    await open(tester, 'Last chance: 50% off');
+    await tester.tap(find.widgetWithText(TextButton, 'Unsubscribe'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(
+        'Subject: Notice of resignation\nMessage:\nI resign today.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('without a verified signature, email is the first choice', (

@@ -207,7 +207,11 @@ abstract final class UnsubscribePlanner {
   /// Whether a DKIM signature that the user's server verified covers both
   /// `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058 section 4):
   /// otherwise the headers could have been added by anyone on the way.
+  /// Each must appear once: a signature covers only the lowest of a name.
   static bool signedOneClick(MimeMessage message, TrustReport trust) {
+    for (final name in const ['list-unsubscribe', 'list-unsubscribe-post']) {
+      if (message.headers.all(name).length != 1) return false;
+    }
     final signatures = [
       for (final field in message.headers.all('dkim-signature'))
         ?DkimSignature.parse(field.value),

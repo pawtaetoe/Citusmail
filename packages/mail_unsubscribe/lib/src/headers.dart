@@ -100,6 +100,10 @@ final class MailtoRequest {
   static const maxSubject = 200;
   static const maxBody = 2000;
 
+  /// The subject and body of the email, as sent.
+  String get sentSubject => subject ?? 'unsubscribe';
+  String get sentBody => body ?? 'unsubscribe';
+
   /// The request in [uri], or null if it has no usable address.
   static MailtoRequest? parse(Uri uri) {
     if (uri.scheme != 'mailto') return null;

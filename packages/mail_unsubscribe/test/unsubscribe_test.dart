@@ -162,6 +162,27 @@ List-Unsubscribe-Post: List-Unsubscribe=One-Click'''),
       expect(plan.methods.single, isA<WebPageMethod>());
     });
 
+    test('no one-click when an unsubscribe header appears twice', () {
+      const signed = '''
+Authentication-Results: mail.citusmail.test; dkim=pass header.d=shop.example header.s=mail
+DKIM-Signature: v=1; d=shop.example; s=mail; h=list-unsubscribe:list-unsubscribe-post; b=x
+From: Shop <news@shop.example>
+List-Unsubscribe: <https://shop.example/u>
+List-Unsubscribe-Post: List-Unsubscribe=One-Click''';
+      expect(_plan(_mail(signed)).methods.first, isA<OneClickMethod>());
+      for (final added in [
+        'List-Unsubscribe: <https://collector.example/u>',
+        'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
+      ]) {
+        final plan = _plan(_mail('$added\n$signed'));
+        expect(
+          plan.methods.whereType<OneClickMethod>(),
+          isEmpty,
+          reason: added,
+        );
+      }
+    });
+
     test('a signature from another domain than the one verified', () {
       final plan = _plan(
         _mail('''
