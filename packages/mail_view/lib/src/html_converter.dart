@@ -2,23 +2,16 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:html/dom.dart' as dom;
-import 'package:mail_protocol/mail_protocol.dart' show tryDecodeComponent;
 
 import 'document.dart';
+import 'html_images.dart';
+import 'html_tables.dart';
 import 'html_tree.dart';
-import 'image_header.dart';
 import 'trackers.dart';
 import 'writing_direction.dart';
 
-/// An image part of the message, found by its Content-ID.
-typedef ContentIdImage = ({Uint8List bytes, String mimeType});
-
-/// Looks up `cid:` images; returns null if there is no such image part.
-typedef ContentIdResolver = ContentIdImage? Function(String contentId);
+export 'html_images.dart' show ContentIdImage, ContentIdResolver;
 
 /// Bounds that keep hostile HTML from using too much time or memory.
 final class HtmlConverterLimits {
@@ -67,7 +60,7 @@ final class HtmlConverter {
   /// [image] by itself, under the rules for images in HTML, or null if it
   /// is not one to show.
   RichDocument? imageDocument(ContentIdImage image) =>
-      switch (_safeImage(image, limits)) {
+      switch (HtmlImages(maxBytes: limits.maxImageBytes).safe(image)) {
         final safe? => RichDocument([
           ParagraphBlock([ImageInline(safe.bytes, mimeType: safe.mimeType)]),
         ]),
@@ -102,22 +95,6 @@ final class HtmlConverter {
     );
   }
 }
-
-/// Which images inside a message are shown.
-ContentIdImage? _safeImage(ContentIdImage image, HtmlConverterLimits limits) {
-  final type = image.mimeType.toLowerCase() == 'image/jpg'
-      ? 'image/jpeg'
-      : image.mimeType.toLowerCase();
-  if (!_imageTypes.contains(type)) return null; // never SVG
-  if (image.bytes.length > limits.maxImageBytes) return null;
-  // The bytes decide, not the label: a readable header of an allowed
-  // type and a size safe to decode.
-  final info = ImageHeader.read(image.bytes);
-  if (info == null) return null;
-  return (bytes: image.bytes, mimeType: info.mimeType);
-}
-
-const _imageTypes = {'image/png', 'image/jpeg', 'image/gif', 'image/webp'};
 
 /// Thrown internally when a limit is reached; the work done so far is kept.
 final class _LimitReached implements Exception {
@@ -285,10 +262,19 @@ final class _Sink {
 }
 
 final class _Conversion {
-  _Conversion(this.limits, this.resolveContentId);
+  _Conversion(this.limits, ContentIdResolver? resolveContentId)
+    : _images = HtmlImages(
+        maxBytes: limits.maxImageBytes,
+        resolveContentId: resolveContentId,
+      ),
+      _tables = HtmlTables(
+        maxDepth: limits.maxDepth,
+        maxCells: limits.maxTableCells,
+      );
 
   final HtmlConverterLimits limits;
-  final ContentIdResolver? resolveContentId;
+  final HtmlImages _images;
+  final HtmlTables _tables;
   int remoteImages = 0;
   int trackers = 0;
   final trackerHosts = <String>{};
@@ -494,7 +480,7 @@ final class _Conversion {
         }
       case 'ul' || 'ol' || 'menu' || 'dir':
         _list(node, sink, inner, ordered: name == 'ol');
-      case 'table' when _isDataTable(node):
+      case 'table' when _tables.isData(node):
         _table(node, sink, inner);
       default:
         if (_headings[name] case final level?) {
@@ -595,53 +581,12 @@ final class _Conversion {
     }
   }
 
-  /// A table with header cells and a sensible size is shown as a table;
-  /// layout tables (most email HTML) are flattened.
-  bool _isDataTable(dom.Element table) {
-    final rows = _rows(table);
-    if (rows.isEmpty) return false;
-    var cells = 0;
-    var headers = false;
-    for (final row in rows) {
-      for (final cell in _cells(row)) {
-        cells++;
-        if (cell.localName?.toLowerCase() == 'th') headers = true;
-        // Nested tables mean layout.
-        if (_containsTable(cell, 0)) return false;
-      }
-    }
-    return headers && cells <= limits.maxTableCells;
-  }
-
-  /// Whether [element] has a table inside, looking at most [limits]
-  /// levels deep (the DOM library's own search is unbounded recursion).
-  bool _containsTable(dom.Element element, int depth) {
-    if (depth >= limits.maxDepth) return true; // too deep to be a data table
-    for (final child in element.children) {
-      if (child.localName == 'table' || _containsTable(child, depth + 1)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  static List<dom.Element> _rows(dom.Element table) => [
-    for (final child in table.children)
-      if (child.localName == 'tr')
-        child
-      else if (const {'thead', 'tbody', 'tfoot'}.contains(child.localName))
-        ...child.children.where((r) => r.localName == 'tr'),
-  ];
-
-  static Iterable<dom.Element> _cells(dom.Element row) =>
-      row.children.where((c) => c.localName == 'td' || c.localName == 'th');
-
   void _table(dom.Element table, _Sink sink, _Context context) {
     sink.flush(this);
     final rows = <List<TableCell>>[];
-    for (final row in _rows(table)) {
+    for (final row in HtmlTables.rows(table)) {
       final cells = <TableCell>[];
-      for (final cell in _cells(row)) {
+      for (final cell in HtmlTables.cells(row)) {
         final content = _Sink();
         walkChildren(cell, content, context.deeper());
         content.flush(this);
@@ -664,7 +609,7 @@ final class _Conversion {
     final alt = (img.attributes['alt'] ?? '').trim();
     final width = _size(img.attributes['width']);
     final height = _size(img.attributes['height']);
-    final remote = _remoteUrl(src);
+    final remote = HtmlImages.remoteUrl(src);
     if (remote != null) {
       if (TrackingPixels.isTracker(
         remote,
@@ -690,7 +635,7 @@ final class _Conversion {
       );
       return;
     }
-    final embedded = _embeddedImage(src);
+    final embedded = _images.embedded(src);
     if (embedded == null) {
       // Broken or unusable: its description stands in for it.
       final tiny =
@@ -713,50 +658,6 @@ final class _Conversion {
         link: context.link,
       ),
     );
-  }
-
-  ContentIdImage? _embeddedImage(String src) {
-    final lower = src.toLowerCase();
-    ContentIdImage? image;
-    if (lower.startsWith('cid:')) {
-      final id = tryDecodeComponent(src.substring(4).trim());
-      if (id == null) return null; // broken percent-encoding
-      image = resolveContentId?.call(id.replaceAll(RegExp(r'^<|>$'), ''));
-    } else if (lower.startsWith('data:')) {
-      image = _dataUri(src);
-    }
-    if (image == null) return null;
-    return _safeImage(image, limits);
-  }
-
-  /// A remote image's address as https, or null for anything else
-  /// (`cid:`, `data:`, relative or unusable addresses).
-  static Uri? _remoteUrl(String src) {
-    if (src.isEmpty || src.length > 4096) return null;
-    var text = src;
-    if (text.startsWith('//')) text = 'https:$text';
-    final uri = Uri.tryParse(text);
-    if (uri == null || uri.host.isEmpty) return null;
-    return switch (uri.scheme.toLowerCase()) {
-      'https' => uri,
-      'http' => uri.replace(scheme: 'https'),
-      _ => null,
-    };
-  }
-
-  /// `data:image/png;base64,...` only.
-  ContentIdImage? _dataUri(String src) {
-    final comma = src.indexOf(',');
-    if (comma < 0) return null;
-    final meta = src.substring(5, comma).toLowerCase().split(';');
-    if (!meta.contains('base64')) return null;
-    final encoded = src.substring(comma + 1).replaceAll(RegExp(r'\s'), '');
-    if (encoded.length > limits.maxImageBytes * 4 ~/ 3 + 4) return null;
-    try {
-      return (bytes: base64.decode(encoded), mimeType: meta.first.trim());
-    } on FormatException {
-      return null;
-    }
   }
 
   static double? _size(String? value) {
