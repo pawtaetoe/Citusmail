@@ -36,6 +36,17 @@ final class _Secrets implements SecretStore {
   Future<void> delete(String key) async => values.remove(key);
 }
 
+final class _LockedSecrets implements SecretStore {
+  @override
+  Future<String?> read(String key) => throw PlatformException(code: 'locked');
+
+  @override
+  Future<void> write(String key, String value) async {}
+
+  @override
+  Future<void> delete(String key) async {}
+}
+
 /// Google's API on 127.0.0.1, with one listed URL.
 final class _Google {
   _Google._(this._socket);
@@ -185,6 +196,17 @@ void main() {
       expect(file.existsSync(), isFalse);
     },
   );
+
+  test('a key store that refuses the read gives no verdict', () async {
+    final s = LinkSafety(
+      app.store,
+      _LockedSecrets(),
+      WebClient(),
+      builtInKey: '',
+    );
+    LinkSafety.setting.write(app.store.settings, true);
+    expect(await s.check(Uri.parse('https://phish.example/')), isNull);
+  });
 
   testWidgets('a listed link gets a danger warning before it opens', (
     tester,

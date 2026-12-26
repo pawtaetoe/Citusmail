@@ -155,9 +155,9 @@ final class LinkSafety {
   /// warnings).
   Future<SafeBrowsingVerdict?> check(Uri link) async {
     if (!enabled) return null;
-    final client = await _clientOrNull();
-    if (client == null || client.database.isEmpty) return null;
     try {
+      final client = await _clientOrNull();
+      if (client == null || client.database.isEmpty) return null;
       return await client
           .check(link.toString())
           .timeout(const Duration(seconds: 5));
