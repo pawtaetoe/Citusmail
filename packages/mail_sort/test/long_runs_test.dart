@@ -207,6 +207,10 @@ void main() {
       ('of capitals', (n) => 'A' * n),
       ('of spaces', (n) => '${' ' * n}x'),
       ('of tabs', (n) => '${'\t' * n}x'),
+      ('of spaces and tabs', (n) => '${' \t' * (n ~/ 2)}x'),
+      ('of tabs and spaces', (n) => '${'\t ' * (n ~/ 2)}x'),
+      ('of two tabs and a space', (n) => '${'\t \t' * (n ~/ 3)}x'),
+      ('of two spaces and a tab', (n) => '${'  \t' * (n ~/ 3)}x'),
       ('of spaces after an airport', (n) => 'Changi Airport${' ' * n}Tax'),
     ]) {
       test('$what between two flights', () {

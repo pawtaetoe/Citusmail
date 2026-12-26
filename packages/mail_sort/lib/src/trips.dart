@@ -889,8 +889,8 @@ abstract final class TripText {
   /// not: "SIN Singapore Changi Airport T2", "Kansai International
   /// Airport".
   static final _airportCell = RegExp(
-    // Of a run of tabs, only the first starts a cell.
-    r'(?<![^\n|\t])(?<!(?:^|[\n|\t])\t)'
+    // Of a run of blanks, only the first start is tried.
+    r'(?<![^\n|\t])(?<!(?:^|[\n|\t])[ \t]+?)'
     r"[ \t]*([A-Z][\w'.()-]*(?:[ \t]+(?:[A-Z][\w'.()-]*|\d{1,2})){1,7})"
     r' *(?=\r?\n|\||\t|$)',
   );
