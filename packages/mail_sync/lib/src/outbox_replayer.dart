@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -55,6 +56,12 @@ final class _PermanentFailure implements Exception {
   final String reason;
 }
 
+/// Thrown inside the replayer for a draft while its account has no Drafts
+/// folder.
+final class _NoDraftsFolder implements Exception {
+  const _NoDraftsFolder();
+}
+
 /// How one entry went.
 enum _Outcome { completed, failed, deferred, later }
 
@@ -63,7 +70,58 @@ final class _ClaimLost implements Exception {
   const _ClaimLost();
 }
 
-/// Replays queued actions against the server, oldest first.
+/// Changes put off, which newer ones to the same messages or the same
+/// draft must not overtake.
+final class _PutOff {
+  /// [waiting]: the entries put off before this replay, oldest first.
+  _PutOff(Iterable<OutboxEntry> waiting) : _waiting = Queue.of(waiting);
+
+  /// Those not compared with yet.
+  final Queue<OutboxEntry> _waiting;
+
+  /// UIDs with a change waiting, by folder and its UIDVALIDITY.
+  final _uids = <(MailboxId, int), Set<int>>{};
+
+  /// Message-IDs of the drafts waiting to be stored.
+  final _drafts = <String>{};
+
+  void add(OutboxEntry entry) {
+    switch (entry.action) {
+      case UidAction(:final mailboxId, :final uidValidity, :final uids):
+        (_uids[(mailboxId, uidValidity)] ??= {}).addAll(uids);
+      case AppendAction():
+        if (entry.data case final data?) {
+          if (const MimeParser().parse(data).messageId case final id?) {
+            _drafts.add(id);
+          }
+        }
+      case RemoveDraftAction() || SendAction():
+        break;
+    }
+  }
+
+  /// Whether [entry] has to wait for an older one; newer ones then wait
+  /// for it too. Never a send. Asked oldest first.
+  bool holdsBack(OutboxEntry entry) {
+    while (_waiting.isNotEmpty && _waiting.first.id < entry.id) {
+      add(_waiting.removeFirst());
+    }
+    final held = switch (entry.action) {
+      UidAction(:final mailboxId, :final uidValidity, :final uids) => uids.any(
+        (_uids[(mailboxId, uidValidity)] ?? const {}).contains,
+      ),
+      AppendAction(:final replacesId) => _drafts.contains(replacesId),
+      RemoveDraftAction(:final messageId) => _drafts.contains(messageId),
+      SendAction() => false,
+    };
+    if (held) add(entry);
+    return held;
+  }
+}
+
+/// Replays queued actions against the server, oldest first. A change that
+/// was put off holds back newer ones to the same messages or draft, and
+/// nothing else.
 ///
 /// Every action is idempotent, so replaying one that already reached the
 /// server (because the app stopped before removing it from the queue) does
@@ -128,7 +186,7 @@ final class OutboxReplayer {
     SyncLease? lease,
   }) async {
     if (_running.containsKey(account.id)) return const ReplayResult();
-    _reviveSent(account.id);
+    _reviveUnsaved(account.id);
     final on = lease ?? SyncLease.fixed(imap);
     return _alone(
       account.id,
@@ -275,6 +333,9 @@ final class OutboxReplayer {
       }
     }
 
+    final putOff = _PutOff(
+      imap == null ? const [] : _store.outbox.putOff(account.id, now: now),
+    );
     try {
       for (final due in _store.outbox.due(account.id, now: now)) {
         if (stop?.call(due) ?? false) break;
@@ -283,6 +344,7 @@ final class OutboxReplayer {
           _ => false,
         };
         if (imap == null && !unsent) continue;
+        if (putOff.holdsBack(due)) continue;
         final client = await imap?.call();
         final claim = unsent
             ? SendClaim.take(_store.outbox, due, lease: sendLease, now: now)
@@ -306,7 +368,7 @@ final class OutboxReplayer {
               claim,
             );
             // Without a Sent folder or a draft to remove, it is done.
-            return _sentFolder(sent) == null && sent.replaces == null;
+            return _sentFolder(account, sent) == null && sent.replaces == null;
           },
         );
         if (client != null) done?.call();
@@ -317,6 +379,7 @@ final class OutboxReplayer {
             failed++;
           case _Outcome.deferred:
             deferred++;
+            putOff.add(entry);
           case _Outcome.later:
             break;
         }
@@ -369,6 +432,13 @@ final class OutboxReplayer {
     switch (error) {
       case _PermanentFailure(:final reason):
         return _giveUp(entry, reason);
+      // Its text is only in the queue: kept until there is a folder.
+      case _NoDraftsFolder():
+        return _defer(
+          entry,
+          'the account has no Drafts folder',
+          after: saveCopyAgainAfter,
+        );
       case ImapAuthenticationException():
         return null;
       // Read again: it may have been sent in this very try.
@@ -452,13 +522,13 @@ final class OutboxReplayer {
     _ => false,
   };
 
-  /// Queues again what versions up to 0.6.14 marked as a failed send
-  /// though it was sent: only its copy in Sent is missing.
-  void _reviveSent(AccountId accountId) {
-    for (final entry in _store.outbox.sends()) {
-      if (entry.accountId == accountId &&
-          entry.state == OutboxState.failed &&
-          _isSent(entry)) {
+  /// Queues again what earlier versions gave up on though it only has to
+  /// be saved: the copy in Sent of a message that was sent (up to 0.6.14),
+  /// and a draft whose folder was gone (up to 0.6.19).
+  void _reviveUnsaved(AccountId accountId) {
+    for (final entry in _store.outbox.all(accountId)) {
+      if (entry.state == OutboxState.failed &&
+          (_isSent(entry) || (_isDraft(entry.action) && entry.data != null))) {
         _store.outbox.retryFailed(entry.id);
       }
     }
@@ -514,7 +584,9 @@ final class OutboxReplayer {
           }
         }
       case final AppendAction a:
-        final target = _mailbox(a.mailboxId);
+        final target = _isDraft(a)
+            ? _draftsFolder(account, a.mailboxId)
+            : _mailbox(a.mailboxId);
         await _appendOnce(imap, target, _data(entry), a.flags.toSet());
         await _removeReplaced(imap, a.replaces);
         if (a.replacesId case final id?) {
@@ -528,7 +600,7 @@ final class OutboxReplayer {
         await _removeDraft(imap, _mailbox(a.mailboxId), a.messageId);
       case final SendAction a:
         final action = await _sendOnce(entry, a, smtp, claim);
-        if (_sentFolder(action) case final sent?) {
+        if (_sentFolder(account, action) case final sent?) {
           await _appendOnce(imap, sent, _data(entry), {r'\Seen'});
         }
         await _removeReplaced(imap, action.replaces);
@@ -557,12 +629,22 @@ final class OutboxReplayer {
     return claim.accepted();
   }
 
-  /// Where a copy of [action]'s message goes, if anywhere.
-  StoredMailbox? _sentFolder(SendAction action) =>
+  /// Where a copy of [action]'s message goes, if anywhere: when its folder
+  /// is gone (renamed on the server, say), to the Sent folder of now.
+  StoredMailbox? _sentFolder(Account account, SendAction action) =>
       switch (action.sentMailboxId) {
-        final id? => _store.mailboxes.byId(id),
+        final id? =>
+          _store.mailboxes.byId(id) ??
+              _store.mailboxes.bySpecialUse(account.id, SpecialUse.sent),
         null => null,
       };
+
+  /// Where a draft queued for the folder [id] goes: when that is gone
+  /// (renamed on the server, say), to the Drafts folder of now.
+  StoredMailbox _draftsFolder(Account account, MailboxId id) =>
+      _store.mailboxes.byId(id) ??
+      _store.mailboxes.bySpecialUse(account.id, SpecialUse.drafts) ??
+      (throw const _NoDraftsFolder());
 
   /// Selects the action's folder and checks it is the same folder the
   /// action was taken in (same UIDVALIDITY).

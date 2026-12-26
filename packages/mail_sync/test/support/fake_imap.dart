@@ -179,6 +179,9 @@ final class FakeImap {
   /// instead of answering (the network went away).
   bool Function(String command)? dropOn;
 
+  /// When it returns a text for a command, the server answers NO with it.
+  String? Function(String command)? refuse;
+
   /// Whether SINCE compares dates (by default every date matches).
   bool filterDates = false;
 
@@ -396,6 +399,9 @@ final class FakeImap {
       commands.add(
         command == 'AUTHENTICATE' || command == 'LOGIN' ? command : line,
       );
+      if (refuse?.call(line) case final reason?) {
+        return '$tag NO $reason\r\n';
+      }
       switch (command) {
         case 'CAPABILITY':
           return '* CAPABILITY $_capabilities\r\n$tag OK done\r\n';
