@@ -206,6 +206,84 @@ final class OutboxRepository {
     [action.encode(), id],
   );
 
+  /// Claims the send [id] until [until] if it is due at [now], so no other
+  /// engine or process sends it meanwhile. Counts as a try, so it can't be
+  /// cancelled either. Returns the entry as it was before, or null if it
+  /// is not to be sent now (gone, sent, failed, claimed by another).
+  OutboxEntry? claimSend(
+    int id, {
+    required DateTime now,
+    required DateTime until,
+  }) => _db.transaction(() {
+    final entry = _byId(id);
+    if (entry == null ||
+        entry.state != OutboxState.pending ||
+        entry.notBefore.isAfter(now)) {
+      return null;
+    }
+    if (entry.action case SendAction(smtpAccepted: false)) {
+      _db.execute(
+        'UPDATE outbox SET attempts = attempts + 1, not_before = ? WHERE id = ?',
+        [until.toUtc().millisecondsSinceEpoch, id],
+      );
+      return entry;
+    }
+    return null;
+  });
+
+  /// Extends the claim on [id] that lasts until [held]. False if it was
+  /// lost: it ran out and another engine claimed the send, or it is gone.
+  bool renewClaim(int id, {required DateTime held, required DateTime until}) {
+    _db.execute(
+      "UPDATE outbox SET not_before = ? WHERE id = ? AND state = 'pending' AND not_before = ?",
+      [
+        until.toUtc().millisecondsSinceEpoch,
+        id,
+        held.toUtc().millisecondsSinceEpoch,
+      ],
+    );
+    return _db.updatedRows > 0;
+  }
+
+  /// Ends the claim that lasts until [held]: the entry is as it was
+  /// [before], not tried. False if the claim was lost.
+  bool releaseClaim(OutboxEntry before, {required DateTime held}) {
+    _db.execute(
+      "UPDATE outbox SET attempts = ?, not_before = ? WHERE id = ? AND state = 'pending' AND not_before = ?",
+      [
+        before.attempts,
+        before.notBefore.millisecondsSinceEpoch,
+        before.id,
+        held.toUtc().millisecondsSinceEpoch,
+      ],
+    );
+    return _db.updatedRows > 0;
+  }
+
+  /// Records that the SMTP server accepted the claimed send, and ends the
+  /// claim: only the copy in Sent is left to do. Also when the claim was
+  /// lost, for it must never be sent again. Returns the action as it is now.
+  SendAction acceptClaimed(OutboxEntry before) => _db.transaction(() {
+    final current = _byId(before.id);
+    // Gone (its account was removed): ids are used again.
+    if (current == null ||
+        current.accountId != before.accountId ||
+        current.createdAt != before.createdAt) {
+      return (before.action as SendAction).markAccepted();
+    }
+    final accepted = (current.action as SendAction).markAccepted();
+    _db.execute(
+      'UPDATE outbox SET action = ?, attempts = ?, not_before = ? WHERE id = ?',
+      [
+        accepted.encode(),
+        before.attempts,
+        before.notBefore.millisecondsSinceEpoch,
+        before.id,
+      ],
+    );
+    return accepted;
+  });
+
   /// The server has the change: remove the entry.
   void complete(int id) => _db.execute('DELETE FROM outbox WHERE id = ?', [id]);
 

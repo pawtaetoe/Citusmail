@@ -1793,6 +1793,149 @@ void main() {
       );
     });
 
+    group('a claimed send', () {
+      final now = DateTime.utc(2026, 11, 5, 8);
+      final until = now.add(const Duration(minutes: 2));
+      final later = now.add(const Duration(minutes: 3));
+
+      /// The stored attempts and not-before time of [id].
+      (int, DateTime) stored(int id) {
+        final entry = store.outbox.byId(id)!;
+        return (entry.attempts, entry.notBefore);
+      }
+
+      test('is claimed once, until the claim runs out', () {
+        final entry = send(notBefore: now);
+        final before = store.outbox.claimSend(entry.id, now: now, until: until);
+        expect((before!.attempts, before.notBefore), (0, now));
+        expect(stored(entry.id), (1, until));
+        expect(store.outbox.due(account.id, now: now), isEmpty);
+
+        final justBefore = until.subtract(const Duration(milliseconds: 1));
+        for (final (at, claimed) in [(justBefore, false), (until, true)]) {
+          expect(
+            store.outbox.claimSend(entry.id, now: at, until: later) != null,
+            claimed,
+            reason: '$at',
+          );
+        }
+      });
+
+      test('only one of two connections to the store gets it', () {
+        final entry = send(notBefore: now);
+        final other = MailStore.open(temp.path, temp.key);
+        addTearDown(other.close);
+        final claims = [
+          for (final s in [other, store])
+            s.outbox.claimSend(entry.id, now: now, until: until),
+        ];
+        expect(claims, [isNotNull, isNull]);
+      });
+
+      test('can\'t be cancelled', () {
+        final entry = send(notBefore: now);
+        store.outbox.claimSend(entry.id, now: now, until: until);
+        expect(store.outbox.cancel([entry.id], now: now), isFalse);
+        expect(store.outbox.byId(entry.id), isNotNull);
+      });
+
+      test('must be a send that is due, not sent and not failed', () {
+        final early = send(notBefore: until);
+        final failed = send();
+        store.outbox.markFailed(failed.id, 'rejected');
+        final sent = send();
+        store.outbox.updateAction(
+          sent.id,
+          (sent.action as SendAction).markAccepted(),
+        );
+        final change = store.outbox.enqueue(
+          account.id,
+          RemoveDraftAction(mailboxId: MailboxId(1), messageId: 'd@x'),
+        );
+        const gone = 9999;
+        for (final id in [early.id, failed.id, sent.id, change.id, gone]) {
+          expect(
+            store.outbox.claimSend(id, now: now, until: until),
+            isNull,
+            reason: '$id',
+          );
+        }
+        expect(stored(early.id), (0, until), reason: 'untouched');
+      });
+
+      test('is released as it was, or renewed, only by who holds it', () {
+        final entry = send(notBefore: now);
+        final before = store.outbox.claimSend(
+          entry.id,
+          now: now,
+          until: until,
+        )!;
+        expect(
+          store.outbox.renewClaim(entry.id, held: until, until: later),
+          isTrue,
+        );
+        expect(stored(entry.id), (1, later));
+        // The first claim's end isn't the entry's any more.
+        expect(
+          store.outbox.renewClaim(entry.id, held: until, until: until),
+          isFalse,
+        );
+        expect(store.outbox.releaseClaim(before, held: until), isFalse);
+        expect(stored(entry.id), (1, later));
+
+        expect(store.outbox.releaseClaim(before, held: later), isTrue);
+        expect(stored(entry.id), (0, now));
+      });
+
+      test('once accepted is due for its copy, never to be sent', () {
+        final entry = send(notBefore: now);
+        final before = store.outbox.claimSend(
+          entry.id,
+          now: now,
+          until: until,
+        )!;
+        expect(store.outbox.acceptClaimed(before).smtpAccepted, isTrue);
+        final due = store.outbox.due(account.id, now: now).single;
+        expect((due.action as SendAction).smtpAccepted, isTrue);
+        expect((due.attempts, due.notBefore), (0, now));
+        expect(
+          store.outbox.claimSend(entry.id, now: now, until: until),
+          isNull,
+        );
+      });
+
+      test('gone when accepted: another entry with its id is not marked', () {
+        final entry = send(notBefore: now);
+        final before = store.outbox.claimSend(
+          entry.id,
+          now: now,
+          until: until,
+        )!;
+        store.accounts.remove(account.id);
+        final bob = temp.addAccount('bob@citusmail.test');
+        final other = store.outbox.enqueue(
+          bob.id,
+          SendAction(from: 'bob@citusmail.test', recipients: ['a@x.example']),
+          data: Uint8List.fromList([2]),
+          notBefore: now,
+        );
+        expect(other.id, entry.id, reason: 'SQLite reuses the highest id');
+        store.outbox.acceptClaimed(
+          OutboxEntry(
+            id: before.id,
+            accountId: before.accountId,
+            action: before.action,
+            state: before.state,
+            attempts: before.attempts,
+            createdAt: before.createdAt.subtract(const Duration(seconds: 1)),
+            notBefore: before.notBefore,
+          ),
+        );
+        final kept = store.outbox.byId(other.id)!.action as SendAction;
+        expect(kept.smtpAccepted, isFalse);
+      });
+    });
+
     test('only failed entries can be discarded', () {
       final entry = send();
       expect(store.outbox.discardFailed(entry.id), isFalse);
