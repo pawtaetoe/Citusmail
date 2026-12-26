@@ -136,8 +136,8 @@ final class _CountedFormattingElements extends ActiveFormattingElements {
 }
 
 /// Counts a search of the open elements for every token: an end tag that
-/// matches none inserts nothing. Counts names too: the parser copies the
-/// whole name for each character of it.
+/// matches none inserts nothing. Counts names and doctype identifiers too:
+/// the parser copies the whole name for each character of it.
 final class _BoundedTokenizer extends HtmlTokenizer {
   _BoundedTokenizer(String super.source, this._builder);
 
@@ -174,6 +174,22 @@ final class _BoundedTokenizer extends HtmlTokenizer {
 
   @override
   bool doctypeNameState() => _readName(super.doctypeNameState);
+
+  @override
+  bool doctypePublicIdentifierDoubleQuotedState() =>
+      _readName(super.doctypePublicIdentifierDoubleQuotedState);
+
+  @override
+  bool doctypePublicIdentifierSingleQuotedState() =>
+      _readName(super.doctypePublicIdentifierSingleQuotedState);
+
+  @override
+  bool doctypeSystemIdentifierDoubleQuotedState() =>
+      _readName(super.doctypeSystemIdentifierDoubleQuotedState);
+
+  @override
+  bool doctypeSystemIdentifierSingleQuotedState() =>
+      _readName(super.doctypeSystemIdentifierSingleQuotedState);
 
   // End tags inside a title, a style and a script.
   @override

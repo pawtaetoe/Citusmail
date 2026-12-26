@@ -121,6 +121,10 @@ void main() {
       ('a tag', '<'),
       ('an end tag', '</'),
       ('a doctype', '<!doctype '),
+      ('a public identifier in double quotes', '<!doctype html PUBLIC "'),
+      ('a public identifier in single quotes', "<!doctype html PUBLIC '"),
+      ('a system identifier in double quotes', '<!doctype html SYSTEM "'),
+      ('a system identifier in single quotes', "<!doctype html SYSTEM '"),
       ('an end tag in a title', '<title></'),
       ('an end tag in a style', '<style></'),
       ('an end tag in a script', '<script></'),
@@ -135,6 +139,13 @@ void main() {
 
     test('null characters count in a name', () {
       expect(cut('<a${'\u0000' * 11000}>'), isTrue);
+      expect(cut('<!doctype a PUBLIC "${'\u0000' * 11000}">'), isTrue);
+    });
+
+    test('the identifiers of a doctype count one by one', () {
+      final id = 'a' * 9000;
+      expect(cut('<!doctype html PUBLIC "$id">'), isFalse);
+      expect(cut('<!doctype html PUBLIC "$id" "$id">'), isTrue);
     });
 
     test('each name counts from its own start', () {
