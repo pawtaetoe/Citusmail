@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -137,6 +138,19 @@ final class FakeImap {
 
   /// Messages delivered over SMTP, as received, and when.
   final delivered = <({DateTime at, Uint8List message})>[];
+
+  /// How the SMTP server answers a login.
+  String smtpAuth = '235 ok';
+
+  /// SMTP logins asked for, refused ones too.
+  int smtpLogins = 0;
+
+  /// How many more messages the SMTP server takes without confirming them:
+  /// the connection drops first.
+  int unconfirmed = 0;
+
+  /// What the SMTP server waits for before it confirms a message.
+  Future<void>? confirmAfter;
 
   /// When each of [commands] arrived.
   final commandTimes = <DateTime>[];
@@ -283,7 +297,16 @@ final class FakeImap {
             if (latin1.decode(raw) == '.\r\n') {
               delivered.add((at: DateTime.now(), message: message.takeBytes()));
               data = null;
-              send('250 queued\r\n');
+              if (unconfirmed > 0) {
+                unconfirmed--;
+                socket.destroy();
+                return;
+              }
+              if (confirmAfter case final wait?) {
+                unawaited(wait.then((_) => send('250 queued\r\n')));
+              } else {
+                send('250 queued\r\n');
+              }
             } else {
               // Undo dot-stuffing.
               message.add(
@@ -298,7 +321,10 @@ final class FakeImap {
           final verb = line.split(RegExp('[ :]')).first.toUpperCase();
           send(switch (verb) {
             'EHLO' => '250-fake\r\n250 AUTH PLAIN\r\n',
-            'AUTH' => '235 ok\r\n',
+            'AUTH' => () {
+              smtpLogins++;
+              return '$smtpAuth\r\n';
+            }(),
             'MAIL' || 'RSET' || 'RCPT' => '250 ok\r\n',
             'DATA' => () {
               data = BytesBuilder();

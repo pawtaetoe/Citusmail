@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'send_claim.dart';
 import 'sync_lease.dart';
 
 /// Retry delays: 30 s, 1 min, 2 min, ... up to 1 hour, plus up to 10%
@@ -57,6 +58,11 @@ final class _PermanentFailure implements Exception {
 /// How one entry went.
 enum _Outcome { completed, failed, deferred, later }
 
+/// Thrown inside the replayer when another engine has the send by now.
+final class _ClaimLost implements Exception {
+  const _ClaimLost();
+}
+
 /// Replays queued actions against the server, oldest first.
 ///
 /// Every action is idempotent, so replaying one that already reached the
@@ -70,18 +76,30 @@ enum _Outcome { completed, failed, deferred, later }
 /// draft the server refuses is tried on in the same way: its text is only
 /// in the queue.
 ///
+/// Several engines can share one store (two windows, the background
+/// check): each claims a message before it sends it ([SendClaim]), so
+/// only one does.
+///
 /// One replay of an account runs at a time: a sync's [replay] does nothing
 /// while the user's [replayForUser] runs, and stops before its next entry
 /// when one waits, which then goes on where it stopped.
 final class OutboxReplayer {
-  OutboxReplayer(this._store, {Backoff? backoff, this.maxAttempts = 5})
-    : _backoff = backoff ?? Backoff();
+  OutboxReplayer(
+    this._store, {
+    Backoff? backoff,
+    this.maxAttempts = 5,
+    this.sendLease = const Duration(minutes: 2),
+  }) : _backoff = backoff ?? Backoff();
 
   final MailStore _store;
   final Backoff _backoff;
 
   /// After this many failed tries an entry is given up.
   final int maxAttempts;
+
+  /// How long a claim on a send lasts unless renewed ([SendClaim]): the
+  /// longest a message waits after a crash while it was sent.
+  final Duration sendLease;
 
   /// How often the copy of a sent message, or a draft, is tried after
   /// [maxAttempts] (the mailbox is full, say): rarely, for each try uploads
@@ -136,7 +154,8 @@ final class OutboxReplayer {
   /// [withImap] gives, if anything is due (it takes one only then).
   /// Failures are handled as in [replay], except that a connection that
   /// fails (offline, a timeout) leaves the entry as it was, not tried:
-  /// the sync that follows tries again, and backs off if it must.
+  /// the sync that follows tries again, and backs off if it must. A
+  /// message that may have been sent counts as tried here too.
   ///
   /// The IMAP connection is not held for long: it is given back before a
   /// message that has not been sent yet (it goes to the SMTP server
@@ -243,28 +262,54 @@ final class OutboxReplayer {
   }) async {
     var completed = 0, failed = 0, deferred = 0;
     SmtpClient? smtpClient;
-    Future<SmtpClient> smtpOnce() async => smtpClient ??= await smtp();
+    SmtpAuthenticationException? loginRefused;
+    Future<SmtpClient> smtpOnce() async {
+      // Asked once: more logins could lock the account.
+      if (loginRefused case final refused?) throw refused;
+      if (smtpClient case final client? when client.isOpen) return client;
+      try {
+        return smtpClient = await smtp();
+      } on SmtpAuthenticationException catch (e) {
+        loginRefused = e;
+        rethrow;
+      }
+    }
 
     try {
-      for (final entry in _store.outbox.due(account.id, now: now)) {
-        if (stop?.call(entry) ?? false) break;
-        final action = entry.action;
-        final _Outcome outcome;
-        if (imap == null) {
-          if (action is! SendAction || action.smtpAccepted) continue;
-          outcome = await _attempt(entry, backOff: backOff, () async {
-            await _sendOnce(entry, action, smtpOnce);
+      for (final due in _store.outbox.due(account.id, now: now)) {
+        if (stop?.call(due) ?? false) break;
+        final unsent = switch (due.action) {
+          SendAction(:final smtpAccepted) => !smtpAccepted,
+          _ => false,
+        };
+        if (imap == null && !unsent) continue;
+        final client = await imap?.call();
+        final claim = unsent
+            ? SendClaim.take(_store.outbox, due, lease: sendLease, now: now)
+            : null;
+        // Another engine sends it, or did.
+        if (unsent && claim == null) continue;
+        final entry = claim?.entry ?? due;
+        final outcome = await _attempt(
+          entry,
+          backOff: backOff,
+          claim: claim,
+          () async {
+            if (client != null) {
+              await _apply(client, account, entry, smtpOnce, claim);
+              return true;
+            }
+            final sent = await _sendOnce(
+              entry,
+              entry.action as SendAction,
+              smtpOnce,
+              claim,
+            );
             // Without a Sent folder or a draft to remove, it is done.
-            return _sentFolder(action) == null && action.replaces == null;
-          });
-        } else {
-          final client = await imap();
-          outcome = await _attempt(entry, backOff: backOff, () async {
-            await _apply(client, account, entry, smtpOnce);
-            return true;
-          });
-          done?.call();
-        }
+            return _sentFolder(sent) == null && sent.replaces == null;
+          },
+        );
+        if (client != null) done?.call();
         switch (outcome) {
           case _Outcome.completed:
             completed++;
@@ -289,67 +334,94 @@ final class OutboxReplayer {
   /// Runs [work] for [entry], which returns whether the entry is done
   /// (it is then removed from the queue). Connection-level failures are
   /// rethrown, after the entry was set to be retried later if [backOff].
+  /// Whatever fails ends the [claim] on it.
   Future<_Outcome> _attempt(
     OutboxEntry entry,
     Future<bool> Function() work, {
     required bool backOff,
+    SendClaim? claim,
   }) async {
     try {
       if (!await work()) return _Outcome.later;
       _store.outbox.complete(entry.id);
       return _Outcome.completed;
-    } on _PermanentFailure catch (e) {
-      _store.outbox.markFailed(entry.id, e.reason);
-      return _Outcome.failed;
-    } on ImapAuthenticationException {
-      rethrow;
-    } on SmtpAuthenticationException {
-      rethrow;
-    } on ImapCommandException catch (e) {
-      final lastTry = entry.attempts + 1 >= maxAttempts;
+    } on Object catch (error) {
+      final outcome = claim == null
+          ? _failed(entry, error, backOff: backOff)
+          // In one step, so no other engine takes the send in between. A
+          // claim that was lost: it is up to the engine that has it now.
+          : _store.transaction(
+              () => claim.release()
+                  ? _failed(entry, error, backOff: backOff)
+                  : _Outcome.later,
+            );
+      if (outcome == null) rethrow;
+      return outcome;
+    } finally {
+      claim?.stop();
+    }
+  }
+
+  /// Records that [entry] failed with [error]. Null when the replay can't
+  /// go on: a connection-level failure, or one that isn't about the entry.
+  _Outcome? _failed(OutboxEntry entry, Object error, {required bool backOff}) {
+    final lastTry = entry.attempts + 1 >= maxAttempts;
+    switch (error) {
+      case _PermanentFailure(:final reason):
+        return _giveUp(entry, reason);
+      case ImapAuthenticationException():
+        return null;
       // Read again: it may have been sent in this very try.
-      if (_isSent(_store.outbox.byId(entry.id))) {
-        _retryLater(
+      case ImapCommandException(:final message)
+          when _isSent(_store.outbox.byId(entry.id)):
+        return _defer(
           entry,
-          'It was sent, but not saved to your Sent folder: ${e.message}',
+          'It was sent, but not saved to your Sent folder: $message',
           after: lastTry ? saveCopyAgainAfter : null,
         );
-        return _Outcome.deferred;
-      }
-      final giveUp = _isPermanent(e) || lastTry;
-      if (giveUp && _isDraft(entry.action)) {
-        _retryLater(entry, e.message, after: saveCopyAgainAfter);
-        return _Outcome.deferred;
-      }
-      if (giveUp) {
-        _store.outbox.markFailed(entry.id, e.message);
-        return _Outcome.failed;
-      }
-      _retryLater(entry, e.message);
-      return _Outcome.deferred;
-    } on SmtpRecipientsRejectedException catch (e) {
-      // 4xx ("try again later", too many messages for now): retried.
-      final forNow = e.rejected.values.every((r) => !r.isPermanentFailure);
-      if (forNow && entry.attempts + 1 < maxAttempts) {
-        _retryLater(entry, e.message);
-        return _Outcome.deferred;
-      }
-      _store.outbox.markFailed(entry.id, e.message);
-      return _Outcome.failed;
-    } on SmtpMessageTooLargeException catch (e) {
-      _store.outbox.markFailed(entry.id, e.message);
-      return _Outcome.failed;
-    } on SmtpReplyException catch (e) {
-      if (e.reply.isPermanentFailure || entry.attempts + 1 >= maxAttempts) {
-        _store.outbox.markFailed(entry.id, e.message);
-        return _Outcome.failed;
-      }
-      _retryLater(entry, e.message);
-      return _Outcome.deferred;
-    } on MailException catch (e) {
-      if (backOff) _retryLater(entry, e.message); // offline, timeout...
-      rethrow;
+      case ImapCommandException(:final message):
+        if (!lastTry && !_isPermanent(error)) return _defer(entry, message);
+        return _isDraft(entry.action)
+            ? _defer(entry, message, after: saveCopyAgainAfter)
+            : _giveUp(entry, message);
+      case SmtpRecipientsRejectedException(:final rejected, :final message):
+        // 4xx ("try again later", too many messages for now): retried.
+        final forNow = rejected.values.every((r) => !r.isPermanentFailure);
+        return forNow && !lastTry
+            ? _defer(entry, message)
+            : _giveUp(entry, message);
+      case SmtpMessageTooLargeException(:final message):
+        return _giveUp(entry, message);
+      case SmtpReplyException(:final reply, :final message):
+        return reply.isPermanentFailure || lastTry
+            ? _giveUp(entry, message)
+            : _defer(entry, message);
+      // About sending only: the account's mail still comes in.
+      case SmtpAuthenticationException(:final reply, :final message):
+        return (reply?.isPermanentFailure ?? true) || lastTry
+            ? _giveUp(entry, message)
+            : _defer(entry, message);
+      // Counted also without [backOff]: each try may be another copy.
+      case SmtpUnconfirmedException(:final message):
+        if (lastTry) return _giveUp(entry, message);
+        _retryLater(entry, message);
+        return null;
+      case MailException(:final message):
+        if (backOff) _retryLater(entry, message); // offline, timeout...
+        return null;
+      default:
+        return null;
     }
+  }
+
+  _Outcome _giveUp(OutboxEntry entry, String error) {
+    _store.outbox.markFailed(entry.id, error);
+    return _Outcome.failed;
+  }
+
+  _Outcome _defer(OutboxEntry entry, String error, {Duration? after}) {
+    _retryLater(entry, error, after: after);
+    return _Outcome.deferred;
   }
 
   /// The longest UID set in one command, in characters.
@@ -405,6 +477,7 @@ final class OutboxReplayer {
     Account account,
     OutboxEntry entry,
     Future<SmtpClient> Function() smtp,
+    SendClaim? claim,
   ) async {
     switch (entry.action) {
       case final SetFlagsAction a:
@@ -454,7 +527,7 @@ final class OutboxReplayer {
       case final RemoveDraftAction a:
         await _removeDraft(imap, _mailbox(a.mailboxId), a.messageId);
       case final SendAction a:
-        final action = await _sendOnce(entry, a, smtp);
+        final action = await _sendOnce(entry, a, smtp, claim);
         if (_sentFolder(action) case final sent?) {
           await _appendOnce(imap, sent, _data(entry), {r'\Seen'});
         }
@@ -462,22 +535,26 @@ final class OutboxReplayer {
     }
   }
 
-  /// Hands [action]'s message to the SMTP server unless it accepted it
-  /// already; returns the action as it is now.
+  /// Hands [action]'s message to the SMTP server under its [claim], unless
+  /// there is none (the server accepted it already); returns the action as
+  /// it is now.
   Future<SendAction> _sendOnce(
     OutboxEntry entry,
     SendAction action,
     Future<SmtpClient> Function() smtp,
+    SendClaim? claim,
   ) async {
-    if (action.smtpAccepted) return action;
-    final data = _data(entry);
+    if (claim == null) return action;
+    final message = _builtMessage(_data(entry), action);
+    final from = _address(action.from);
     final client = await smtp();
-    await client.send(_builtMessage(data, action), from: _address(action.from));
+    // The device may have slept while connecting.
+    if (!claim.renew()) throw const _ClaimLost();
+    claim.onLost = () => unawaited(client.close());
+    await client.send(message, from: from);
     // Record success before anything else can fail, so a crash or an
     // error saving to Sent never causes a second send.
-    final accepted = action.markAccepted();
-    _store.outbox.updateAction(entry.id, accepted);
-    return accepted;
+    return claim.accepted();
   }
 
   /// Where a copy of [action]'s message goes, if anywhere.
