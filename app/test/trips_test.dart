@@ -14,6 +14,7 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
 
+import 'support/scam_mail.dart';
 import 'support/test_app.dart';
 import 'support/trip_mail.dart';
 
@@ -147,6 +148,18 @@ void main() {
     expect(find.text('Read booking emails'), findsOneWidget);
   });
 
+  testWidgets('a link from a scam email gets the scam warning', (tester) async {
+    seedTrips(app.store, now: DateTime.now().toUtc());
+    await openTrips(tester);
+    await tester.tap(find.text('Flight to Tokyo'));
+    await tester.pumpAndSettle();
+    makeScams(app.store);
+    await tester.tap(find.text('Manage booking'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('This message may be a scam.'), findsOneWidget);
+  });
+
   testWidgets('a booking: details, copying the reference, its emails, '
       'hiding it', (tester) async {
     final copied = <String>[];
@@ -182,6 +195,7 @@ void main() {
 
     // The airline's page opens only after asking.
     await tester.tap(find.text('Manage booking'));
+    await settle(tester);
     await tester.pumpAndSettle();
     expect(find.text('Open this link?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));

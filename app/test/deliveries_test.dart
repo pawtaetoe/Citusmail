@@ -5,7 +5,9 @@
 import 'dart:convert';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/reader/ui/open_mail_link.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'support/delivery_mail.dart';
+import 'support/scam_mail.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -131,6 +134,7 @@ void main() {
 
     // The carrier's page opens only after asking.
     await tester.tap(find.text('Track on Ninja Van'));
+    await settle(tester);
     await tester.pumpAndSettle();
     expect(find.text('Open this link?'), findsOneWidget);
     expect(
@@ -172,6 +176,69 @@ void main() {
     await tester.tap(find.text('List again'));
     await settle(tester);
     expect(find.text('3 on the way'), findsOneWidget);
+  });
+
+  testWidgets('a tracking page from a scam email gets the scam warning', (
+    tester,
+  ) async {
+    seedDeliveries(app.store, now: DateTime.now().toUtc());
+    await openDeliveries(tester);
+    await tester.tap(find.text('Amazon.sg'));
+    await tester.pumpAndSettle();
+    makeScams(app.store);
+    await tester.tap(find.text('Track on Ninja Van'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link anyway?'), findsOneWidget);
+    expect(find.text('This message may be a scam.'), findsOneWidget);
+  });
+
+  testWidgets('one scam among a find\'s emails warns, and stays unread', (
+    tester,
+  ) async {
+    final store = app.store;
+    final inbox = store.mailboxes.inbox(store.accounts.all().single.id)!;
+    final emails = [
+      for (final (i, from) in const [
+        'Shop <news@shop.example>',
+        'PayPal <service@paypal-security.example>',
+      ].indexed)
+        () {
+          store.messages.upsertSummaries(inbox.id, [
+            MessageSummary(uid: 900 + i, receivedAt: DateTime.utc(2026, 10, 1)),
+          ]);
+          final message = store.messages.byUid(inbox.id, 900 + i)!;
+          store.messages.saveBody(
+            message.id,
+            utf8.encode('From: $from\r\n\r\nHello\r\n'),
+            searchableText: 'Hello',
+          );
+          return message;
+        }(),
+    ];
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => openFoundLink(
+              context,
+              controller,
+              Uri.parse('https://shop.example/track'),
+              emails: emails,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('This message may be a scam.'), findsOneWidget);
+    expect(store.messages.byId(emails.last.id)!.flags.seen, isFalse);
   });
 
   testWidgets('a lookalike tracking page from the email\'s data is flagged', (
@@ -225,6 +292,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Track on Speedy Parcel'), findsOneWidget);
     await tester.tap(find.text('Track on Speedy Parcel'));
+    await settle(tester);
     await tester.pumpAndSettle();
 
     // The same red warning the reader would show for this link.

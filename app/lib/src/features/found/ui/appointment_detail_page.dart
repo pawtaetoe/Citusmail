@@ -57,6 +57,15 @@ final class AppointmentDetailPage extends StatelessWidget {
     await addToCalendar(context, invite);
   }
 
+  Future<void> _openLink(BuildContext context, Uri url) => openFoundLink(
+    context,
+    controller,
+    url,
+    emails: [
+      for (final r in appointment.records) messageById(r.email.messageId),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -146,7 +155,7 @@ final class AppointmentDetailPage extends StatelessWidget {
                   CitusButton(
                     variant: CitusButtonVariant.outline,
                     icon: AppIcons.openExternal,
-                    onPressed: () => openMailLink(context, controller, l.url),
+                    onPressed: () => _openLink(context, l.url),
                     child: Text(l.label),
                   ),
             ],

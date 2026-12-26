@@ -163,6 +163,53 @@ void main() {
     expect(sent, contains('We dig on Monday.'));
   });
 
+  testWidgets('the text the reader shows is sent, not another version', (
+    tester,
+  ) async {
+    final store = app.store;
+    final inbox = store.mailboxes.inbox(store.accounts.all().single.id)!;
+    store.messages.upsertSummaries(inbox.id, [
+      MessageSummary(
+        uid: 90,
+        receivedAt: DateTime.now().toUtc(),
+        subject: 'Minutes',
+      ),
+    ]);
+    store.messages.saveBody(
+      store.messages.byUid(inbox.id, 90)!.id,
+      utf8.encode(
+        [
+          'Subject: Minutes',
+          'Content-Type: multipart/alternative; boundary="b"',
+          '',
+          '--b',
+          'Content-Type: text/plain',
+          '',
+          'Pay EUR 900 today.',
+          '--b',
+          'Content-Type: text/html',
+          '',
+          '<p>Meeting minutes attached.</p>',
+          '--b--',
+          '',
+        ].join('\r\n'),
+      ),
+      searchableText: '',
+    );
+    await setUpAi();
+    app.services.ai.features.confirm(
+      AiFeatures.summaries.id,
+      AiProviderKind.claude,
+      'Anthropic',
+    );
+    await show(tester);
+    await open(tester, 'Minutes');
+    await action(tester, 'Summarise');
+    final sent = fake.requests.single.messages.single.text;
+    expect(sent, contains('Meeting minutes attached.'));
+    expect(sent, isNot(contains('EUR 900')));
+  });
+
   testWidgets('off: no Summarise, and nothing set up: none either', (
     tester,
   ) async {

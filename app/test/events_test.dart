@@ -16,6 +16,7 @@ import 'package:mail_store/mail_store.dart';
 
 import 'support/appointment_mail.dart';
 import 'support/event_mail.dart';
+import 'support/scam_mail.dart';
 import 'support/test_app.dart';
 import 'support/trip_mail.dart';
 
@@ -188,11 +189,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('northwind.zoom.us'), findsOneWidget);
       await tester.tap(find.text('Join'));
+      await settle(tester);
       await tester.pumpAndSettle();
       expect(find.text('Open this link?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a link from a scam email gets the scam warning', (
+      tester,
+    ) async {
+      seedEvents(app.store, now: DateTime.now().toUtc());
+      await open(tester);
+      await tester.tap(find.text('Design review'));
+      await tester.pumpAndSettle();
+      makeScams(app.store);
+      await tester.tap(find.text('Join'));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('This message may be a scam.'), findsOneWidget);
     });
 
     testWidgets('nothing found', (tester) async {

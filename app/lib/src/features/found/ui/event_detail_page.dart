@@ -48,6 +48,13 @@ final class EventDetailPage extends StatelessWidget {
     await EmailPage.open(context, controller, message, title: 'Email');
   }
 
+  Future<void> _openLink(BuildContext context, Uri url) => openFoundLink(
+    context,
+    controller,
+    url,
+    emails: [for (final r in event.records) messageById(r.email.messageId)],
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -132,7 +139,7 @@ final class EventDetailPage extends StatelessWidget {
               if (link != null && !e.cancelled)
                 CitusButton(
                   icon: AppIcons.videoCall,
-                  onPressed: () => openMailLink(context, controller, link),
+                  onPressed: () => _openLink(context, link),
                   child: const Text('Join'),
                 ),
               if (CalendarFiles.canOpen && !e.cancelled)
@@ -153,7 +160,7 @@ final class EventDetailPage extends StatelessWidget {
                   CitusButton(
                     variant: CitusButtonVariant.outline,
                     icon: AppIcons.openExternal,
-                    onPressed: () => openMailLink(context, controller, l.url),
+                    onPressed: () => _openLink(context, l.url),
                     child: Text(l.label),
                   ),
             ],

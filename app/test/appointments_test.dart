@@ -17,6 +17,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_view/mail_view.dart';
 
 import 'support/appointment_mail.dart';
+import 'support/scam_mail.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -246,6 +247,7 @@ END:VCALENDAR''')!;
 
       // The clinic's page opens only after asking.
       await tester.tap(find.text('Manage your appointment'));
+      await settle(tester);
       await tester.pumpAndSettle();
       expect(find.text('Open this link?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
@@ -272,6 +274,20 @@ END:VCALENDAR''')!;
       await settle(tester);
       expect(find.text('Bright Smile Dental'), findsOneWidget);
       expect(find.text('5 coming up'), findsOneWidget);
+    });
+
+    testWidgets('a link from a scam email gets the scam warning', (
+      tester,
+    ) async {
+      seedAppointments(app.store, now: DateTime.now().toUtc());
+      await open(tester);
+      await tester.tap(find.text('Bright Smile Dental'));
+      await tester.pumpAndSettle();
+      makeScams(app.store);
+      await tester.tap(find.text('Manage your appointment'));
+      await settle(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('This message may be a scam.'), findsOneWidget);
     });
 
     testWidgets('the booking reference copies; a move and a cancellation '

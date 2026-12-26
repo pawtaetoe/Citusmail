@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/widgets.dart';
+import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
 
 import '../../inbox/state/mail_controller.dart';
@@ -26,3 +27,28 @@ void openMailLink(
       ? controller.services.virusTotal.link
       : null,
 );
+
+/// Opens a link found in [emails], with the worst of their check reports.
+/// The emails stay unread; one that can't be read is left out.
+Future<void> openFoundLink(
+  BuildContext context,
+  MailController controller,
+  Uri url, {
+  required Iterable<StoredMessage?> emails,
+}) async {
+  TrustLevel levelFor(TrustReport report) =>
+      report.level.max(report.link(url)?.level ?? TrustLevel.ok);
+  TrustReport? worst;
+  for (final email in emails.nonNulls) {
+    try {
+      final report = (await controller.readerFor(email, opened: false)).trust;
+      if (worst == null || levelFor(report).index > levelFor(worst).index) {
+        worst = report;
+      }
+    } on Object {
+      // Not on the device and not reachable: the link is still checked.
+    }
+  }
+  if (!context.mounted) return;
+  openMailLink(context, controller, url, trust: worst);
+}

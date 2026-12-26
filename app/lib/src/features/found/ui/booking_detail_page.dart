@@ -57,6 +57,13 @@ final class BookingDetailPage extends StatelessWidget {
     await addToCalendar(context, invite);
   }
 
+  Future<void> _openLink(BuildContext context, Uri url) => openFoundLink(
+    context,
+    controller,
+    url,
+    emails: [for (final r in booking.records) messageById(r.email.messageId)],
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -242,7 +249,7 @@ final class BookingDetailPage extends StatelessWidget {
                 CitusButton(
                   variant: CitusButtonVariant.outline,
                   icon: AppIcons.openExternal,
-                  onPressed: () => openMailLink(context, controller, url),
+                  onPressed: () => _openLink(context, url),
                   child: const Text('Manage booking'),
                 ),
             ],

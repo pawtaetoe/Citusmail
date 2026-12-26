@@ -51,6 +51,13 @@ final class DeliveryDetailPage extends StatelessWidget {
     await EmailPage.open(context, controller, message, title: 'Email');
   }
 
+  Future<void> _openLink(BuildContext context, Uri url) => openFoundLink(
+    context,
+    controller,
+    url,
+    emails: [for (final r in delivery.records) messageById(r.email.messageId)],
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -108,7 +115,7 @@ final class DeliveryDetailPage extends StatelessWidget {
               child: CitusButton(
                 variant: CitusButtonVariant.secondary,
                 icon: AppIcons.openExternal,
-                onPressed: () => openMailLink(context, controller, url),
+                onPressed: () => _openLink(context, url),
                 child: Text('Track on ${d.carrierName ?? url.host}'),
               ),
             ),
