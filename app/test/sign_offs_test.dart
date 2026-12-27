@@ -8,6 +8,7 @@ import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/compose/ui/sign_offs_page.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_protocol/mail_protocol.dart';
@@ -345,6 +346,20 @@ void main() {
       expect(find.text('No sign-off'), findsOneWidget);
       expect(c.signOff, isNull);
       await tester.pump(const Duration(seconds: 3)); // autosave
+    });
+
+    testWidgets('Ctrl+Enter does not send behind the open menu', (
+      tester,
+    ) async {
+      await open(tester, reply());
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(app.store.outbox.sends(), isEmpty);
+      expect(find.text('Manage sign-offs…'), findsOneWidget);
     });
 
     testWidgets('"Write a new sign-off" for this email only', (tester) async {

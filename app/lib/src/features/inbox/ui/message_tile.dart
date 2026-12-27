@@ -533,9 +533,8 @@ final class _MessageTileState extends State<MessageTile> {
     final muted = colors.onSurfaceVariant;
     final snooze = MailText.snoozeColor(theme.brightness);
     // On a tinted row the primary colour is too pale for text.
-    final unreadDate = widget.checked || widget.open
-        ? colors.onPrimaryContainer
-        : colors.primary;
+    final tinted = widget.checked || widget.open;
+    final unreadDate = tinted ? colors.onPrimaryContainer : colors.primary;
     // Scaled down rather than cut off, where even a whole line is short.
     final below = timeBelow
         ? FittedBox(
@@ -645,6 +644,8 @@ final class _MessageTileState extends State<MessageTile> {
           _CodeLine(
             code: code,
             style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+            // The hover wash alone is enough to make the usual colours pale.
+            tinted: tinted || _hovered,
           )
         else
           ExcludeSemantics(
@@ -747,14 +748,23 @@ abstract final class CopyCode {
 /// copied with a tap) without opening the message. Exactly one text line
 /// high, like the preview it replaces.
 final class _CodeLine extends StatelessWidget {
-  const _CodeLine({required this.code, required this.style});
+  const _CodeLine({
+    required this.code,
+    required this.style,
+    required this.tinted,
+  });
 
   final String code;
   final TextStyle? style;
 
+  /// The row behind it has a colour: the text is darker (lighter in dark).
+  final bool tinted;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final label = tinted ? colors.onPrimaryContainer : colors.onSurfaceVariant;
+    final accent = tinted ? colors.onPrimaryContainer : colors.primary;
     final size = style?.fontSize ?? 12;
     // At least one preview line; taller with larger text.
     return ConstrainedBox(
@@ -770,21 +780,18 @@ final class _CodeLine extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Code ',
-                  style: style?.copyWith(color: colors.onSurfaceVariant),
-                ),
+                Text('Code ', style: style?.copyWith(color: label)),
                 Text(
                   code,
                   style: style?.copyWith(
-                    color: colors.primary,
+                    color: accent,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.2,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 const SizedBox(width: 4),
-                Icon(AppIcons.copy, size: size, color: colors.primary),
+                Icon(AppIcons.copy, size: size, color: accent),
               ],
             ),
           ),

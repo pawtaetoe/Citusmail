@@ -47,6 +47,15 @@ final class CitusMenu extends StatefulWidget {
   final VoidCallback? onOpen;
   final VoidCallback? onClose;
 
+  /// Whether an open menu has the keyboard: keys are then not for what is
+  /// behind it.
+  static bool get hasKeyboard =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorStateOfType<_CitusMenuState>()
+          ?._panelScope
+          .hasFocus ??
+      false;
+
   /// The panel around a menu's items: the theme's default for Material's
   /// menus too.
   static MenuStyle styleFor(

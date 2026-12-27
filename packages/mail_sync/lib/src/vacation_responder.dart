@@ -36,8 +36,10 @@ final class VacationState {
 /// Reads and writes the out-of-office reply on the mail server, as a
 /// marked part of the script the server runs ([SieveVacation]), so the
 /// user's other rules stay as they are. With no script running, it goes
-/// in the app's own ([ServerRules.scriptName]). A write holds
-/// [SieveScriptLock], ahead of the rules' changes.
+/// in the app's own ([ServerRules.scriptName]). Both hold
+/// [SieveScriptLock], ahead of the rules' changes, from before they
+/// connect: saves reach the server in the order the user made them, and a
+/// read shows the save before it.
 interface class VacationResponder {
   VacationResponder(this._open, {SieveScriptLock? lock})
     : _lock = lock ?? SieveScriptLock();
@@ -46,7 +48,10 @@ interface class VacationResponder {
   final SieveScriptLock _lock;
 
   /// Throws [MailException] when the server could not be asked.
-  Future<VacationState> read(Account account) async {
+  Future<VacationState> read(Account account) =>
+      _lock.run(account.id, user: true, () => _read(account));
+
+  Future<VacationState> _read(Account account) async {
     final ManageSieveClient client;
     try {
       client = await _open(account);
@@ -77,26 +82,24 @@ interface class VacationResponder {
     Account account,
     VacationReply reply, {
     required Duration zone,
-  }) async {
+  }) => _lock.run(account.id, user: true, () async {
     final client = await _open(account);
     try {
-      await _lock.run(account.id, user: true, () async {
-        final target = await _target(client);
-        await client.putScript(
-          target.name,
-          SieveVacation.apply(
-            target.script,
-            reply,
-            addresses: [account.email],
-            zone: zone,
-          ),
-        );
-        if (!target.active) await client.setActive(target.name);
-      });
+      final target = await _target(client);
+      await client.putScript(
+        target.name,
+        SieveVacation.apply(
+          target.script,
+          reply,
+          addresses: [account.email],
+          zone: zone,
+        ),
+      );
+      if (!target.active) await client.setActive(target.name);
     } finally {
       await client.logout();
     }
-  }
+  });
 
   /// The script the server runs (or the app's own), and its text.
   static Future<({String name, String script, bool active})> _target(

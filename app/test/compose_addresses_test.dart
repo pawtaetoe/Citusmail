@@ -189,6 +189,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(row('Bcc'), findsOne, reason: 'half-typed');
 
+    // Only a space: nothing to see, so nothing to keep open for.
+    await tester.enterText(field('Bcc'), ' ');
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(row('Bcc'), findsNothing);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
     await tester.enterText(field('Bcc'), 'sam@x.example,');
     await tester.tap(toggle);
     await tester.pumpAndSettle();

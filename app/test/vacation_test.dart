@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:citusmail/src/features/settings/ui/vacation_page.dart';
@@ -19,6 +21,9 @@ import 'support/test_app.dart';
 final class _FakeResponder implements VacationResponder {
   VacationState state = const VacationState(VacationSupport.available);
   MailException? failure;
+
+  /// While set, writes end only once it completes.
+  Completer<void>? slow;
   final reads = <String>[];
   final written = <(String, VacationReply, Duration)>[];
 
@@ -35,6 +40,7 @@ final class _FakeResponder implements VacationResponder {
     VacationReply reply, {
     required Duration zone,
   }) async {
+    await slow?.future;
     if (failure case final e?) throw e;
     written.add((account.email, reply, zone));
   }
@@ -190,22 +196,27 @@ void main() {
       );
       responder.failure = const MailProtocolException('NO');
       await save(tester);
-      expect(find.text('Your mail server refused the reply.'), findsOneWidget);
+      expect(
+        find.text('Your mail server refused the out-of-office reply.'),
+        findsOneWidget,
+      );
     });
 
     // Opens the page over another one, so that Back has somewhere to go.
     Future<void> open(WidgetTester tester) async {
       await show(
         tester,
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => VacationPage(services: app.services),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => VacationPage(services: app.services),
+                ),
               ),
+              child: const Text('Open'),
             ),
-            child: const Text('Open'),
           ),
         ),
       );
@@ -263,6 +274,73 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byType(VacationPage), findsNothing);
+    });
+
+    for (final (outcome, failure, notice) in [
+      ('saved', null, 'Out-of-office reply saved.'),
+      (
+        'refused',
+        const MailProtocolException('NO'),
+        'Your mail server refused the out-of-office reply.',
+      ),
+      (
+        'connection lost',
+        const MailConnectionException('down'),
+        'Could not confirm that the out-of-office reply was saved. Check the '
+            'connection and try again.',
+      ),
+    ]) {
+      testWidgets('Back during a save leaves without offering Discard, then '
+          'tells how it ended: $outcome', (tester) async {
+        await open(tester);
+        await type(tester, 'Away.');
+        responder
+          ..failure = failure
+          ..slow = Completer();
+        await save(tester);
+        await tester.pageBack();
+        // The page's busy button never settles.
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Discard changes?'), findsNothing);
+        expect(find.byType(VacationPage), findsNothing);
+        expect(find.text(notice), findsNothing);
+
+        responder.slow!.complete();
+        await tester.pumpAndSettle();
+        expect(find.text(notice), findsOneWidget);
+        expect(responder.written, hasLength(failure == null ? 1 : 0));
+      });
+    }
+
+    testWidgets('a save that ends on another account names its own', (
+      tester,
+    ) async {
+      addSecondAccount(app.store, subjects: const []);
+      await open(tester);
+      await type(tester, 'Away.');
+      responder.slow = Completer();
+      await save(tester);
+      await tester.pageBack();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('alice@citusmail.test'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('bob@citusmail.test').last);
+      await tester.pumpAndSettle();
+      await type(tester, 'Bob is away.');
+
+      responder.slow!.complete();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Out-of-office reply for alice@citusmail.test saved.'),
+        findsOneWidget,
+      );
+      expect(responder.written.single.$1, 'alice@citusmail.test');
+      expect(find.text('Bob is away.'), findsOneWidget);
     });
 
     testWidgets('another account asks before dropping typed text', (

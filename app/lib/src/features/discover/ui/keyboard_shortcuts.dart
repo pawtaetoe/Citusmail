@@ -23,7 +23,7 @@ final class _Shortcut {
 }
 
 /// Mail keyboard shortcuts (the common Gmail-style keys). They never fire
-/// while typing in a text field; `?` shows them all.
+/// while typing in a text field or in an open menu; `?` shows them all.
 final class MailKeyboardShortcuts extends StatelessWidget {
   const MailKeyboardShortcuts({
     super.key,
@@ -93,6 +93,7 @@ final class MailKeyboardShortcuts extends StatelessWidget {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (CitusMenu.hasKeyboard) return KeyEventResult.ignored;
     // Ctrl+K (Cmd+K): the command bar, also from a text field.
     if (CommandBar.isShortcut(event) && CommandBar.fits(context)) {
       unawaited(CommandBar.show(context, controller));

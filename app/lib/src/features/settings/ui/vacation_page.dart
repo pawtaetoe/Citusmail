@@ -148,6 +148,8 @@ final class _VacationPageState extends State<VacationPage> {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final sent = _typed;
+    // The notice may show after leaving, so it says what it is about.
+    final whose = _accounts.length > 1 ? ' for ${_account.email}' : '';
     var saved = false;
     String notice;
     try {
@@ -157,18 +159,21 @@ final class _VacationPageState extends State<VacationPage> {
         zone: DateTime.now().timeZoneOffset,
       );
       saved = true;
-      notice = _on ? 'Out-of-office reply saved.' : 'Out-of-office reply off.';
+      notice = 'Out-of-office reply$whose ${reply.on ? 'saved' : 'off'}.';
     } on MailProtocolException {
-      notice = 'Your mail server refused the reply.';
+      notice = 'Your mail server refused the out-of-office reply$whose.';
     } on MailException {
-      notice = 'Could not save the reply. Check the connection and try again.';
+      // A lost connection doesn't tell whether the server stored it.
+      notice =
+          'Could not confirm that the out-of-office reply$whose was saved. '
+          'Check the connection and try again.';
     }
+    messenger.showNotice(notice);
     if (!mounted) return;
     setState(() {
       _saving = false;
       if (saved) _saved = sent;
     });
-    messenger.showNotice(notice);
   }
 
   Future<void> _pickDate({required bool first}) async {
@@ -190,7 +195,8 @@ final class _VacationPageState extends State<VacationPage> {
 
   @override
   Widget build(BuildContext context) => DiscardChangesScope(
-    changed: _changed,
+    // Discard couldn't stop a running save; its notice tells how it ends.
+    changed: _changed && !_saving,
     child: PageScaffold(
       title: 'Out-of-office reply',
       boundBody: true,

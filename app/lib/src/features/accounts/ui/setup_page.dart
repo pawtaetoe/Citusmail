@@ -155,7 +155,8 @@ class _SetupPageState extends State<SetupPage> {
         if (widget.controller.state != state) return;
         widget.controller.restart();
       // Back to the server settings, so they aren't lost.
-      case EnteringPassword(:final settings):
+      case EnteringPassword(:final settings) ||
+          VerificationFailed(:final settings):
         widget.controller.editSettings(settings);
       case _:
         widget.controller.restart();

@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
@@ -101,6 +103,59 @@ void main() {
       final state = await responder().read(_account);
       expect(state.reply, off);
       expect(state.dates, isFalse);
+    });
+
+    // The first session opens only once [release] completes.
+    VacationResponder slowToOpen(Completer<void> release) {
+      var sessions = 0;
+      return VacationResponder((account) async {
+        if (sessions++ == 0) await release.future;
+        return openFakeSieve(server, account);
+      });
+    }
+
+    // Long enough for a session that nothing holds back to finish.
+    Future<void> others() =>
+        Future<void>.delayed(const Duration(milliseconds: 300));
+
+    test('a read during a save waits, and shows what was saved', () async {
+      server = await FakeSieveServer.start(
+        sieve: 'fileinto vacation date relational',
+      );
+      final release = Completer<void>();
+      final shared = slowToOpen(release);
+      final saving = shared.write(_account, _reply, zone: Duration.zero);
+      final reading = shared.read(_account);
+      await others();
+      release.complete();
+      await saving;
+      expect((await reading).reply, _reply);
+    });
+
+    test('of two saves the last one stays, however slow the first', () async {
+      server = await FakeSieveServer.start(
+        sieve: 'fileinto vacation date relational',
+      );
+      final release = Completer<void>();
+      final shared = slowToOpen(release);
+      final off = VacationReply(on: false, subject: 'Away', message: 'Hi');
+      final first = shared.write(_account, _reply, zone: Duration.zero);
+      final last = shared.write(_account, off, zone: Duration.zero);
+      await others();
+      release.complete();
+      await Future.wait([first, last]);
+      expect((await shared.read(_account)).reply, off);
+    });
+
+    test('a read after a failed save shows what the server has', () async {
+      server = await FakeSieveServer.start(sieve: 'fileinto vacation');
+      final release = Completer<void>();
+      final shared = slowToOpen(release);
+      final saving = shared.write(_account, _reply, zone: Duration.zero);
+      final reading = shared.read(_account);
+      release.completeError(const MailConnectionException('down'));
+      await expectLater(saving, throwsA(isA<MailConnectionException>()));
+      expect((await reading).reply, isNull);
     });
   }, skip: haveSieveCerts ? null : 'needs test-server certificates');
 }

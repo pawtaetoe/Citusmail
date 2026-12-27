@@ -3,6 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
+import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
@@ -10,6 +12,7 @@ import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
 import 'package:citusmail/src/features/organise/ui/privacy_report_page.dart';
 import 'package:citusmail/src/features/organise/ui/sender_cleanup_page.dart';
 import 'package:citusmail/src/services/app_services.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -529,6 +532,67 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
     await tester.pump();
     expect(inbox(), isNot(contains('Lunch?')));
+  });
+
+  testWidgets('keyboard: an open menu keeps the keys from the mail behind it', (
+    tester,
+  ) async {
+    await show(tester, const Size(1400, 900));
+    // Archived first, so Undo is there for Z; the next message opens.
+    await tester.tap(find.text('Keep this'));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await settle(tester);
+    final before = inbox();
+    final open = shellController(tester).selected!;
+    expect(open.subject, 'Lunch?');
+
+    await tester.tap(find.text('Hello there'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    for (final (key, character) in [
+      (LogicalKeyboardKey.keyE, 'e'),
+      (LogicalKeyboardKey.keyU, 'u'),
+      (LogicalKeyboardKey.keyS, 's'),
+      (LogicalKeyboardKey.keyX, 'x'),
+      (LogicalKeyboardKey.keyV, 'v'),
+      (LogicalKeyboardKey.keyB, 'b'),
+      (LogicalKeyboardKey.keyJ, 'j'),
+      (LogicalKeyboardKey.keyK, 'k'),
+      (LogicalKeyboardKey.keyR, 'r'),
+      (LogicalKeyboardKey.keyA, 'a'),
+      (LogicalKeyboardKey.keyF, 'f'),
+      (LogicalKeyboardKey.keyC, 'c'),
+      (LogicalKeyboardKey.keyZ, 'z'),
+      (LogicalKeyboardKey.digit3, '#'),
+      (LogicalKeyboardKey.slash, '/'),
+      (LogicalKeyboardKey.slash, '?'),
+      (LogicalKeyboardKey.delete, null),
+    ]) {
+      await tester.sendKeyEvent(key, character: character);
+      await tester.pump(const Duration(milliseconds: 400));
+      final why = character ?? key.keyLabel;
+      expect(find.text('Move to folder…'), findsOne, reason: why);
+      expect(inbox(), before, reason: why);
+      final now = shellController(tester);
+      expect(now.selected?.id, open.id, reason: why);
+      expect(now.selecting, isFalse, reason: why);
+      final stored = store.messages.byId(open.id)!.flags;
+      expect((stored.seen, stored.flagged), (true, false), reason: why);
+      expect(find.byType(CitusDialog), findsNothing, reason: why);
+      expect(find.byType(ComposePage), findsNothing, reason: why);
+    }
+
+    // Its own keys still work: the first item is "Open".
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Move to folder…'), findsNothing);
+    expect(shellController(tester).selected?.subject, 'Hello there');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pump();
+    expect(inbox(), isNot(contains('Hello there')), reason: 'keys are back');
   });
 
   testWidgets('keyboard: letters work with Caps Lock on', (tester) async {

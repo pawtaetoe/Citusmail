@@ -735,6 +735,18 @@ void main() {
       expect(find.text('mail.typed.example'), findsOneWidget);
     });
 
+    for (final problem in VerificationProblem.values) {
+      testWidgets('${problem.name}: system Back keeps the typed settings', (
+        tester,
+      ) async {
+        await pumpFailed(tester, problem);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('mail.typed.example'), findsOneWidget);
+        expect(find.text('send.typed.example'), findsOneWidget);
+      });
+    }
+
     testWidgets('Start over from the password step forgets everything', (
       tester,
     ) async {

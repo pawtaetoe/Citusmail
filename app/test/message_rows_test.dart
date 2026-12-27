@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/core/widgets/avatar.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
@@ -564,6 +566,62 @@ void main() {
         _contrast(date.style!.color!, list.checked),
         greaterThanOrEqualTo(4.5),
       );
+    });
+
+    testWidgets('a code reaches 4.5:1 on a plain, ticked and open row in '
+        '$theme', (tester) async {
+      app.store.messages.upsertSummaries(box('INBOX').id, [
+        MessageSummary(
+          uid: 42,
+          receivedAt: DateTime.utc(2026, 10, 22),
+          subject: 'Your code',
+          from: _address('no-reply@bank.example', 'Bank'),
+          category: MessageCategory.codes,
+          code: '482913',
+        ),
+      ]);
+      final message = app.store.messages.byUid(box('INBOX').id, 42)!;
+      final controller = await show(tester, dark: dark);
+      final context = tester.element(tileOf('Your code'));
+      final list = ListColors.of(context);
+      final hover = Theme.of(context).hoverColor;
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      Future<void> readable(Color row, String state) async {
+        for (final (at, under, pointer) in [
+          (Offset.zero, row, 'away'),
+          (
+            tester.getCenter(tileOf('Your code')),
+            Color.alphaBlend(hover, row),
+            'over it',
+          ),
+        ]) {
+          await mouse.moveTo(at);
+          await tester.pumpAndSettle();
+          for (final part in ['Code ', '482913']) {
+            final text = tester.widget<Text>(
+              inTile('Your code', find.text(part)),
+            );
+            expect(
+              _contrast(text.style!.color!, under),
+              greaterThanOrEqualTo(4.5),
+              reason: '"$part" $state, pointer $pointer',
+            );
+          }
+        }
+      }
+
+      await readable(list.background, 'plain');
+      controller.toggleSelected(message);
+      await tester.pumpAndSettle();
+      await readable(list.checked, 'ticked');
+      controller.clearSelection();
+      unawaited(controller.open(message));
+      await settle(tester);
+      await readable(list.selected, 'open');
     });
   }
 

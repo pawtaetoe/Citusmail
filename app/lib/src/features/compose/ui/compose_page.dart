@@ -107,9 +107,10 @@ final class _ComposePageState extends State<ComposePage> {
 
   void _close() => Navigator.of(context).pop(_c.close());
 
-  /// Keys act only while this window is on top: not under a dialog, and
-  /// not again while it closes.
+  /// Keys act only while this window is on top: not under a dialog or an
+  /// open menu, and not again while it closes.
   void _fromKeys(VoidCallback action) {
+    if (CitusMenu.hasKeyboard) return;
     if (ModalRoute.isCurrentOf(context) ?? true) action();
   }
 
