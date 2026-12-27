@@ -134,8 +134,11 @@ void main() {
       tester,
       () => find.byKey(const Key('pairing-qr')).evaluate().isNotEmpty,
     );
+    // Every level of the phone's Settings (the test below walks it).
     expect(
-      find.textContaining('Settings → Send accounts to a computer'),
+      find.textContaining(
+        'Settings → Devices & sync → Send accounts to a computer',
+      ),
       findsOneWidget,
     );
     expect(find.text('Open a file from your phone'), findsOneWidget);
@@ -391,6 +394,24 @@ void main() {
   });
 
   _entryPoints();
+
+  testWidgets('on a phone, the send row is inside Devices & sync', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(services: phone.services, isAndroid: true),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Send accounts to a computer'), findsNothing);
+    await tester.tap(find.text('Devices & sync'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send accounts to a computer'), findsOneWidget);
+  });
 
   testWidgets('settings: send on the phone, receive on the computer', (
     tester,

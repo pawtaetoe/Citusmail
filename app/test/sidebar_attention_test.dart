@@ -50,12 +50,14 @@ void main() {
     ),
   );
 
+  late MailController controller;
+
   /// The sidebar alone; returns the accounts asked to reconnect.
   Future<List<Account>> show(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1200, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final controller = MailController(app.services);
+    controller = MailController(app.services);
     addTearDown(controller.dispose);
     final reconnected = <Account>[];
     await tester.pumpWidget(
@@ -142,6 +144,40 @@ void main() {
     await tester.pump();
     expect(find.text('Password needed'), findsNothing);
     expect(dotOf(tester, alice()), isNot(colors.problem));
+  });
+
+  void failed(Account account, SyncFailureKind kind) => controller
+      .syncStatusController
+      .debugEvent(AccountSyncFailed(account.id, SyncFailure(kind, 'x')));
+
+  testWidgets('accounts that are only offline need no attention', (
+    tester,
+  ) async {
+    final bob = addBob();
+    await show(tester);
+    failed(alice(), SyncFailureKind.network);
+    failed(bob, SyncFailureKind.network);
+    await tester.pump();
+    expect(find.text('Offline, retrying'), findsNWidgets(2));
+    expect(find.textContaining('need attention'), findsNothing);
+
+    failed(alice(), SyncFailureKind.server);
+    failed(bob, SyncFailureKind.security);
+    await tester.pump();
+    expect(find.text('2 accounts need attention'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1)); // its timers run out
+  });
+
+  testWidgets('offline, a refused password still counts', (tester) async {
+    final bob = addBob();
+    await show(tester);
+    for (final account in [alice(), bob]) {
+      refused(account);
+      failed(account, SyncFailureKind.network);
+    }
+    await tester.pump();
+    expect(find.text('2 accounts need attention'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1)); // its timers run out
   });
 
   testWidgets('the summary counts the accounts that need a password', (

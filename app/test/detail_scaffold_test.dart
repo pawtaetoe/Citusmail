@@ -6,6 +6,8 @@ import 'package:citusmail/src/core/widgets/detail_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/focus_ring.dart';
+
 void main() {
   testWidgets('a detail page shows its title, header, facts, emails and '
       'actions, in that order', (tester) async {
@@ -100,5 +102,18 @@ void main() {
     expect(find.byType(Card), findsOneWidget);
     expect(find.byType(Divider), findsNothing);
     expect(find.text('Welcome'), findsOneWidget);
+  });
+
+  testWidgets('a fact that opens something shows keyboard focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: DetailFact(label: 'Email', value: 'a@b.example', onTap: () {}),
+        ),
+      ),
+    );
+    await expectKeyboardRing(tester, find.text('a@b.example'));
   });
 }

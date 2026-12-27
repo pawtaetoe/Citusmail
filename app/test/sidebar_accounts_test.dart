@@ -245,10 +245,26 @@ void main() {
         reason: email,
       );
     }
+    semantics.dispose();
+  });
+
+  testWidgets('screen readers: each menu names its account, and the Inbox '
+      'count says unread', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await show(tester, const Size(1440, 900));
     // The menu is a button of its own, not part of the header's.
+    for (final account in app.store.accounts.all()) {
+      expect(
+        find.semantics.byPredicate(
+          (node) => node.tooltip == 'Options for ${account.email}',
+        ),
+        findsOne,
+      );
+    }
+    // The whole number (over 2,000 seeded), not the "999+" on screen.
     expect(
-      find.semantics.byPredicate((node) => node.tooltip == 'Account'),
-      findsExactly(manyAccounts.length + 1),
+      tester.getSemantics(inbox()).getSemanticsData().label,
+      matches(RegExp(r'^Inbox\n2\d{3} unread$')),
     );
     semantics.dispose();
   });

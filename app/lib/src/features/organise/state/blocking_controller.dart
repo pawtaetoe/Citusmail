@@ -130,9 +130,9 @@ final class BlockingController {
     final count = byAccount.values.fold(0, (sum, l) => sum + l.length);
     _actions.remove(
       moves,
-      'Blocked $name. Moved $count to Junk.',
+      'Blocked $name. Moved $count to Spam.',
       alsoUndo: unblock,
-      doing: 'Moving to Junk',
+      doing: 'Moving to Spam',
     );
   }
 

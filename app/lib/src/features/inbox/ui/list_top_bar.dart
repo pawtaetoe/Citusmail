@@ -364,31 +364,33 @@ final class StatusLine extends StatelessWidget {
           onTap: fix == null
               ? controller.syncNow
               : () => controller.reconnect(fix),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (status is SyncRunning)
-                  // Turns every frame while mail is checked: only this
-                  // little square is painted again, not the list header.
-                  const RepaintBoundary(
-                    child: SizedBox.square(
-                      dimension: 12,
-                      child: CircularProgressIndicator(strokeWidth: 1.5),
+          child: CitusEdgeRing(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (status is SyncRunning)
+                    // Turns every frame while mail is checked: only this
+                    // little square is painted again, not the list header.
+                    const RepaintBoundary(
+                      child: SizedBox.square(
+                        dimension: 12,
+                        child: CircularProgressIndicator(strokeWidth: 1.5),
+                      ),
+                    )
+                  else if (icon != null)
+                    Icon(icon, size: 14, color: color),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      text,
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: color),
                     ),
-                  )
-                else if (icon != null)
-                  Icon(icon, size: 14, color: color),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    text,
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: color),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

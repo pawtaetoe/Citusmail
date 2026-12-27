@@ -668,7 +668,7 @@ final class _LookingUp extends StatelessWidget {
 
 const _howText =
     '$appName lists the attachments of the emails on this device, from '
-    'every account and folder except Trash, Junk and Drafts, newest first. '
+    'every account and folder except Trash, Spam and Drafts, newest first. '
     'Their names and sizes come with each email when it arrives, so '
     'nothing is downloaded to list them. Logos and pictures that are only '
     'part of an email\'s design are left out.\n\n'

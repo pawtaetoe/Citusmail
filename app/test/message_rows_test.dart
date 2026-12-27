@@ -419,6 +419,78 @@ void main() {
     });
   });
 
+  for (final text in [1.0, 1.3, 1.6, 2.0]) {
+    testWidgets('a Snoozed row fits from 320 to 2560 wide at '
+        '${(text * 100).round()}% text', (tester) async {
+      // Tomorrow, and the longest form: another year's date.
+      final soon = add(
+        'INBOX',
+        uid: 42,
+        subject: 'Soon',
+        from: _sam,
+        messageId: 'soon@x.example',
+        flags: const {r'\Seen', r'\Flagged'},
+      );
+      final later = add(
+        'INBOX',
+        uid: 43,
+        subject: 'Much later',
+        from: _priya,
+        messageId: 'much@x.example',
+      );
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final controller = await show(tester);
+      final now = DateTime.now();
+      controller.snooze(
+        [soon],
+        DateTime(now.year, now.month, now.day + 1, 10),
+        'Snoozed',
+      );
+      controller.snooze([later], DateTime(now.year + 2, 9, 23, 10), 'Snoozed');
+      await goTo(tester, controller, const SnoozedLocation());
+
+      for (final width in [
+        for (var w = 320.0; w <= 2560; w += 40) w,
+        719.0,
+        720.0,
+        1099.0,
+        1100.0,
+      ]) {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$width');
+        for (final (subject, sender) in [
+          ('Soon', 'Sam'),
+          ('Much later', 'Priya Raman'),
+        ]) {
+          final why = '$sender at $width';
+          final tile = tester.getRect(tileOf(subject));
+          final time = inTile(subject, find.textContaining(RegExp(r'10:00')));
+          final drawn = tester.getRect(time);
+          expect(tile.expandToInclude(drawn), tile, reason: why);
+          final line = tester.renderObject<RenderParagraph>(
+            find.descendant(of: time, matching: find.byType(RichText)),
+          );
+          expect(line.didExceedMaxLines, isFalse, reason: why);
+          // The sender keeps room to be told apart.
+          final name = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: inTile(subject, find.text(sender)),
+              matching: find.byType(RichText),
+            ),
+          );
+          expect(
+            name.size.width >= name.getMaxIntrinsicWidth(double.infinity) ||
+                name.size.width >= name.textScaler.scale(14) * 4,
+            isTrue,
+            reason: '$why: ${name.size.width}',
+          );
+        }
+      }
+    });
+  }
+
   for (final dark in [false, true]) {
     final theme = dark ? 'dark' : 'light';
 

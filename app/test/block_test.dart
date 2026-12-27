@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:io';
+
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
@@ -79,14 +81,14 @@ void main() {
     expect(find.text('Only news@shop.example'), findsOneWidget);
     expect(find.text('Everyone at shop.example'), findsOneWidget);
     expect(
-      find.text('Also move the message from them in your inbox to Junk'),
+      find.text('Also move the message from them in your inbox to Spam'),
       findsOneWidget,
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Block'));
     await tester.pump();
 
     expect(
-      find.text('Blocked news@shop.example. Moved 1 to Junk.'),
+      find.text('Blocked news@shop.example. Moved 1 to Spam.'),
       findsOneWidget,
     );
     expect(store().blocks.matching('news@shop.example'), isNotNull);
@@ -117,12 +119,25 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Block'));
     await tester.pump();
     expect(
-      find.text('Blocked everyone at shop.example. Moved 1 to Junk.'),
+      find.text('Blocked everyone at shop.example. Moved 1 to Spam.'),
       findsOneWidget,
     );
     final block = store().blocks.all().single;
     expect(block.kind, BlockKind.domain);
     expect(block.value, 'shop.example');
+  });
+
+  test('screens call the folder Spam, as the folder list does', () {
+    // Not the server's "\Junk", nor the word one searches Settings by.
+    final shown = RegExp(r"'[^'\n]*(?<!\\)\bJunk\b[^'\n]*'");
+    final found = [
+      for (final file in Directory('lib').listSync(recursive: true))
+        if (file is File && file.path.endsWith('.dart'))
+          for (final (i, line) in file.readAsLinesSync().indexed)
+            if (!line.trimLeft().startsWith('//') && shown.hasMatch(line))
+              '${file.path}:${i + 1}',
+    ];
+    expect(found, isEmpty);
   });
 
   testWidgets('mail from a blocked sender says so and can be unblocked', (

@@ -1039,7 +1039,7 @@ final class _SettingsPageState extends State<SettingsPage> {
         ListTile(
           leading: const Icon(AppIcons.block),
           title: const Text('Blocked senders'),
-          subtitle: const Text('Their mail goes straight to Junk'),
+          subtitle: const Text('Their mail goes straight to Spam'),
           trailing: const Icon(AppIcons.chevron),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(

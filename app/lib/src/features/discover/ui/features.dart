@@ -435,7 +435,7 @@ abstract final class Features {
       group: FeatureGroup.privacy,
       icon: AppIcons.block,
       title: 'Block senders',
-      sentence: 'Mail from someone you blocked goes straight to Junk.',
+      sentence: 'Mail from someone you blocked goes straight to Spam.',
       open: (context, c) =>
           _push(context, (_) => BlockedSendersPage(services: c.services)),
     ),

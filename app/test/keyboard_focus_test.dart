@@ -24,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/app_fonts.dart';
+import 'support/focus_ring.dart';
 import 'support/many_accounts.dart';
 import 'support/test_app.dart';
 
@@ -520,6 +521,19 @@ void main() {
     final data = await pixels(tester);
     final above = Rect.fromLTRB(0, 100, 1440, 194);
     expect(turned(before, data, above, primary), 0);
+  });
+
+  testWidgets('the list\'s sync status shows keyboard focus', (tester) async {
+    await show(tester, shell(), dark: false);
+    await expectKeyboardRing(
+      tester,
+      find
+          .descendant(
+            of: find.byTooltip('Check for new mail'),
+            matching: find.byType(Row),
+          )
+          .first,
+    );
   });
 
   testWidgets('a mouse or a tap leaves no ring, the next key does', (

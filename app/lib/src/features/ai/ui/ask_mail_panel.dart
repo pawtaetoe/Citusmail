@@ -414,50 +414,53 @@ final class _Source extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return InkWell(
-      key: ValueKey('ask-source-${message.id.value}'),
-      borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-      onTap: () => onOpen(message),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 32,
-              child: Text(
-                '[$number]',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: colors.primary,
+    // Around the row: its words reach the edges.
+    return CitusFocusRing(
+      child: InkWell(
+        key: ValueKey('ask-source-${message.id.value}'),
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
+        onTap: () => onOpen(message),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 32,
+                child: Text(
+                  '[$number]',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.primary,
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    MailText.subject(message),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.primary,
-                      decoration: TextDecoration.underline,
-                      decorationColor: colors.primary,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      MailText.subject(message),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.primary,
+                        decoration: TextDecoration.underline,
+                        decorationColor: colors.primary,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '${MailText.sender(message)} · '
-                    '${MailText.listDate(context, message.receivedAt)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                    Text(
+                      '${MailText.sender(message)} · '
+                      '${MailText.listDate(context, message.receivedAt)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

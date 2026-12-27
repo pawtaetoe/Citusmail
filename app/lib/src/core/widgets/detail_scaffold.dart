@@ -203,12 +203,16 @@ final class DetailFact extends StatelessWidget {
                 ? Text(value, style: theme.textTheme.bodyMedium)
                 : Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(
-                        CitusTokens.radiusItem,
+                    // Around the words, which have no padding of their own.
+                    child: CitusFocusRing(
+                      radius: CitusTokens.radiusItem,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(
+                          CitusTokens.radiusItem,
+                        ),
+                        onTap: onTap,
+                        child: Text(value, style: theme.textTheme.bodyMedium),
                       ),
-                      onTap: onTap,
-                      child: Text(value, style: theme.textTheme.bodyMedium),
                     ),
                   ),
           ),

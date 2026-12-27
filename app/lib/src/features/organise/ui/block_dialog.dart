@@ -61,7 +61,7 @@ final class _BlockDialogState extends State<BlockDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'New mail from them goes straight to Junk, with no '
+            'New mail from them goes straight to Spam, with no '
             'notification. They aren\'t told. You can unblock them in '
             'Settings.',
           ),
@@ -93,8 +93,8 @@ final class _BlockDialogState extends State<BlockDialog> {
               onChanged: (v) => setState(() => _move = v ?? false),
               title: Text(
                 _count == 1
-                    ? 'Also move the message from them in your inbox to Junk'
-                    : 'Also move the $_count messages from them in your inbox to Junk',
+                    ? 'Also move the message from them in your inbox to Spam'
+                    : 'Also move the $_count messages from them in your inbox to Spam',
               ),
             ),
         ],

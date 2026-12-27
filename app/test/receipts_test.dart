@@ -15,6 +15,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
+import 'support/focus_ring.dart';
 import 'support/settle.dart';
 import 'support/test_app.dart';
 
@@ -212,6 +213,14 @@ void main() {
     await settle(tester);
     expect(find.text('Read receipt'), findsNothing);
     expect(find.textContaining('Read on'), findsOneWidget);
+  });
+
+  testWidgets('the receipt line shows keyboard focus', (tester) async {
+    seedSentReport();
+    receiptArrives();
+    await show(tester);
+    await openSent(tester, 'Final report');
+    await expectKeyboardRing(tester, find.textContaining('Read on'));
   });
 
   testWidgets('several recipients: who read it, one line each', (tester) async {

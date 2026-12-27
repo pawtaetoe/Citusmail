@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'support/focus_ring.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -165,6 +166,13 @@ void main() {
       message('Lunch?').id,
       message('Hello there').id,
     });
+  });
+
+  testWidgets('the peek\'s actions show keyboard focus', (tester) async {
+    await show(tester);
+    await tester.longPress(find.text('Lunch?'));
+    await tester.pumpAndSettle();
+    await expectKeyboardRing(tester, inPeek(find.text('Archive')));
   });
 
   testWidgets('the peek\'s actions', (tester) async {

@@ -12,7 +12,7 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/inset_sheet.dart';
-import '../../../core/widgets/ui/ui_tokens.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../state/mail_controller.dart';
 import 'mail_shell.dart';
 
@@ -340,21 +340,23 @@ final class _Action extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 22, color: theme.colorScheme.primary),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium,
-                ),
-              ],
+          child: CitusEdgeRing(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 22, color: theme.colorScheme.primary),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

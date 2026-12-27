@@ -288,6 +288,7 @@ final class Sidebar extends StatelessWidget {
         label: 'Inbox',
         bold: true,
         badge: counts.inboxUnread,
+        badgeIsUnread: true,
         selected: here == const InboxLocation(),
         onTap: () => _go(const InboxLocation()),
       ),
@@ -368,6 +369,7 @@ final class Sidebar extends StatelessWidget {
                 indent: 1,
                 label: 'Inbox',
                 badge: counts.perAccountUnread[account.id] ?? 0,
+                badgeIsUnread: true,
                 selected: here == InboxLocation(accountId: account.id),
                 onTap: () => _go(InboxLocation(accountId: account.id)),
               ),
@@ -388,6 +390,7 @@ final class Sidebar extends StatelessWidget {
                   badge: mailbox.specialUse == null
                       ? counts.folderUnread[mailbox.id] ?? 0
                       : 0,
+                  badgeIsUnread: true,
                   selected: here == FolderLocation(mailbox.id, account.id),
                   onTap: () => _go(FolderLocation(mailbox.id, account.id)),
                 ),

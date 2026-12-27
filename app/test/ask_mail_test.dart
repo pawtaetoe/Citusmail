@@ -21,6 +21,7 @@ import 'package:mail_ai/testing.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'support/focus_ring.dart';
 import 'support/test_app.dart';
 
 /// "Ask your mail": a question typed in search is answered from the few
@@ -550,6 +551,16 @@ void main() {
       expect(find.byKey(ValueKey('ask-source-${hotel.id}')), findsNothing);
       expect(find.textContaining('to Anthropic.'), findsOneWidget);
       expect(find.textContaining('Sent your question and '), findsOneWidget);
+
+      await expectKeyboardRing(
+        tester,
+        find
+            .descendant(
+              of: find.byKey(ValueKey('ask-source-${flight.id}')),
+              matching: find.byType(Text),
+            )
+            .first,
+      );
 
       await tester.tap(find.byKey(ValueKey('ask-source-${flight.id}')));
       await settle(tester);

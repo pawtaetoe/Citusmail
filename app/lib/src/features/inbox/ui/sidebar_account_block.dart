@@ -133,7 +133,7 @@ final class SidebarAccountBlock extends StatelessWidget {
           // The row lights up with it: the ring says which has the focus.
           builder: (context, menu) => CitusFocusRing(
             child: IconButton(
-              tooltip: 'Account',
+              tooltip: 'Options for $email',
               icon: Icon(
                 AppIcons.moreHorizontal,
                 size: SidebarSize.icon,
@@ -156,8 +156,8 @@ final class SidebarAccountBlock extends StatelessWidget {
 }
 
 /// The accounts' sync status in one line: "All accounts up to date", or
-/// how many accounts need looking at. A single account's problem is not
-/// repeated here: its block shows it.
+/// how many accounts need looking at (being offline needs nothing done). A
+/// single account's problem is not repeated here: its block shows it.
 final class SidebarSyncSummary extends StatelessWidget {
   const SidebarSyncSummary({
     super.key,
@@ -186,7 +186,11 @@ final class SidebarSyncSummary extends StatelessWidget {
       for (final a in accounts)
         if (a.needsSignIn ||
             attention.contains(a.id) ||
-            eventOf(a.id) is AccountSyncFailed)
+            switch (eventOf(a.id)) {
+              AccountSyncFailed(:final failure) =>
+                failure.kind != SyncFailureKind.network,
+              _ => false,
+            })
           a,
     ];
     final checking = accounts.any((a) => eventOf(a.id) is AccountSyncStarted);

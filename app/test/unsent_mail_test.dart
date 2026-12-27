@@ -129,7 +129,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.byTooltip('Account'));
+      await tester.tap(find.byTooltip(RegExp('^Options for ')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove account'));
       await tester.pumpAndSettle();

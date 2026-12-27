@@ -487,6 +487,78 @@ final class _MessageTileState extends State<MessageTile> {
     int more,
   ) {
     final theme = Theme.of(context);
+    final nameStyle = theme.textTheme.titleSmall?.copyWith(
+      fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
+    );
+    Widget lines(Widget? time, {bool timeBelow = false}) => _lines(
+      context,
+      unread,
+      showActions,
+      who,
+      more,
+      nameStyle,
+      time,
+      timeBelow: timeBelow,
+    );
+
+    final until = _c.snoozedUntil(_m);
+    if (until == null) return lines(null);
+    // In the Snoozed list: when it comes back.
+    final snooze = MailText.snoozeColor(theme.brightness);
+    final label = SnoozeSheet.describe(context, until);
+    final style = theme.textTheme.labelMedium?.copyWith(
+      color: snooze,
+      fontWeight: FontWeight.w600,
+    );
+    final time = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(AppIcons.snooze, size: 14, color: snooze),
+        const SizedBox(width: 4),
+        Text(label, style: style),
+      ],
+    );
+    double widthOf(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    // What else the first line holds, and a sender of some letters.
+    final others =
+        (_m.flags.flagged ? 18 : 0) +
+        (_m.hasAttachments ? 18 : 0) +
+        18 +
+        widthOf(label, style) +
+        (more > 0 ? widthOf(' +$more', nameStyle) + 8 : 0) +
+        4 * MediaQuery.textScalerOf(context).scale(nameStyle?.fontSize ?? 14);
+    return LayoutBuilder(
+      builder: (context, box) => lines(time, timeBelow: box.maxWidth < others),
+    );
+  }
+
+  /// The row's three lines. [time] ends the first, or, [timeBelow], takes
+  /// the preview's line (the subject's where a code is shown), so the row
+  /// is no taller.
+  Widget _lines(
+    BuildContext context,
+    bool unread,
+    bool showActions,
+    String who,
+    int more,
+    TextStyle? nameStyle,
+    Widget? time, {
+    required bool timeBelow,
+  }) {
+    final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
     final snooze = MailText.snoozeColor(theme.brightness);
@@ -494,9 +566,15 @@ final class _MessageTileState extends State<MessageTile> {
     final unreadDate = widget.checked || widget.open
         ? colors.onPrimaryContainer
         : colors.primary;
-    final nameStyle = theme.textTheme.titleSmall?.copyWith(
-      fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
-    );
+    // Scaled down rather than cut off, where even a whole line is short.
+    final below = timeBelow
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: time,
+          )
+        : null;
+    final code = _m.shownCode;
     final firstLine = Row(
       children: [
         if (_m.flags.flagged) ...[
@@ -545,17 +623,8 @@ final class _MessageTileState extends State<MessageTile> {
                   padding: const EdgeInsets.only(right: 4),
                   child: Icon(AppIcons.attachment, size: 14, color: muted),
                 ),
-              if (_c.snoozedUntil(_m) case final until?) ...[
-                // In the Snoozed list: when it comes back.
-                Icon(AppIcons.snooze, size: 14, color: snooze),
-                const SizedBox(width: 4),
-                Text(
-                  SnoozeSheet.describe(context, until),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: snooze,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              if (time != null) ...[
+                if (!timeBelow) time,
               ] else ...[
                 if (_m.backFromSnooze)
                   Padding(
@@ -589,33 +658,37 @@ final class _MessageTileState extends State<MessageTile> {
           ),
         ),
         ExcludeSemantics(
-          child: Text(
-            MailText.subject(_m),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: unread ? colors.onSurface : muted,
-              fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
-              height: 1.35,
-            ),
-          ),
+          child: code != null && below != null
+              ? below
+              : Text(
+                  MailText.subject(_m),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: unread ? colors.onSurface : muted,
+                    fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                    height: 1.35,
+                  ),
+                ),
         ),
-        if (_m.shownCode case final code?)
+        if (code != null)
           _CodeLine(
             code: code,
             style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
           )
         else
           ExcludeSemantics(
-            child: Text(
-              _m.snippet ?? ' ',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: muted,
-                height: 1.35,
-              ),
-            ),
+            child:
+                below ??
+                Text(
+                  _m.snippet ?? ' ',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: muted,
+                    height: 1.35,
+                  ),
+                ),
           ),
       ],
     );

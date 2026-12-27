@@ -77,11 +77,14 @@ final class SidebarSectionHeading extends StatelessWidget {
   );
 }
 
-/// An unread count, right-aligned in its row. Large ones read "999+".
+/// A count, right-aligned in its row. Large ones read "999+".
 final class SidebarCount extends StatelessWidget {
-  const SidebarCount(this.count, {super.key});
+  const SidebarCount(this.count, {super.key, this.unread = false});
 
   final int count;
+
+  /// Screen readers hear the whole number and "unread".
+  final bool unread;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +101,7 @@ final class SidebarCount extends StatelessWidget {
         count: count,
         builder: (context, count) => Text(
           count > 999 ? '999+' : '$count',
+          semanticsLabel: unread ? '$count unread' : null,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.labelMedium
               ?.copyWith(color: colors.onBadge, fontWeight: FontWeight.w600),
@@ -154,6 +158,7 @@ final class SidebarEntry extends StatelessWidget {
     required this.onTap,
     this.indent = 0,
     this.badge = 0,
+    this.badgeIsUnread = false,
     this.selected = false,
     this.bold = false,
     this.detail,
@@ -172,6 +177,7 @@ final class SidebarEntry extends StatelessWidget {
   final Color? dot;
   final int indent;
   final int badge;
+  final bool badgeIsUnread;
   final bool selected;
   final bool bold;
   final VoidCallback onTap;
@@ -261,7 +267,7 @@ final class SidebarEntry extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                       ),
-                    if (badge > 0) SidebarCount(badge),
+                    if (badge > 0) SidebarCount(badge, unread: badgeIsUnread),
                   ],
                 ),
               ),

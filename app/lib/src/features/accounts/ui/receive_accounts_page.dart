@@ -322,8 +322,8 @@ final class _ReceiveAccountsPageState extends State<ReceiveAccountsPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Open $appName on your phone → Settings → Send accounts to a '
-          'computer, and scan this code.',
+          'Open $appName on your phone → Settings → Devices & sync → Send '
+          'accounts to a computer, and scan this code.',
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 12),

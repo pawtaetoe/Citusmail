@@ -20,6 +20,7 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
 import 'support/appointment_mail.dart';
+import 'support/focus_ring.dart';
 import 'support/test_app.dart';
 import 'support/today_mail.dart';
 
@@ -257,6 +258,21 @@ void main() {
           bills: [_bill()],
         );
   }
+
+  testWidgets('a piece shows keyboard focus', (tester) async {
+    everything();
+    await show(tester);
+    await findings(tester);
+    await expectKeyboardRing(
+      tester,
+      find
+          .descendant(
+            of: find.byType(InboxSummaryLine),
+            matching: find.byType(Text),
+          )
+          .first,
+    );
+  });
 
   testWidgets('what is true, in order, at most four', (tester) async {
     everything();

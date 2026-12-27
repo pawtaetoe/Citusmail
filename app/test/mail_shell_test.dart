@@ -840,7 +840,7 @@ void main() {
       expect(find.text(folder), findsOneWidget, reason: folder);
     }
     // Its menu is there.
-    await tester.tap(find.byTooltip('Account'));
+    await tester.tap(find.byTooltip(RegExp('^Options for ')));
     await tester.pumpAndSettle();
     expect(find.text('New folder'), findsOneWidget);
     expect(find.text('Update password'), findsOneWidget);

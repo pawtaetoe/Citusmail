@@ -7,7 +7,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/widgets/ui/ui_tokens.dart';
+import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../state/read_by.dart';
 import 'email_page.dart';
@@ -42,25 +42,28 @@ final class ReadReceiptLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final read in reads)
-            InkWell(
-              borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
-              onTap: read.report == null ? null : () => _open(context, read),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(AppIcons.markAllRead, size: 16, color: muted),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        _text(context, read),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: muted,
+            CitusFocusRing(
+              radius: CitusTokens.radiusItem,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
+                onTap: read.report == null ? null : () => _open(context, read),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(AppIcons.markAllRead, size: 16, color: muted),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          _text(context, read),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: muted,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

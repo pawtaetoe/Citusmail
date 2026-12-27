@@ -113,7 +113,7 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
             ListTile(
               contentPadding: const EdgeInsets.only(left: 72, right: 16),
               title: const Text('Screened-out mail goes to'),
-              subtitle: const Text('Never deleted, never Junk'),
+              subtitle: const Text('Never deleted, never Spam'),
               trailing: CitusSelect<ScreenOutPlace>(
                 value: data.screenOutPlace,
                 options: const [

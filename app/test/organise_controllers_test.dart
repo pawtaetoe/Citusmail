@@ -182,9 +182,9 @@ void main() {
       expect(choice.fromAddress, 1);
     });
 
-    test('blocking moves their mail to Junk, with Undo', () {
+    test('blocking moves their mail to Spam, with Undo', () {
       c.blocking.block(BlockKind.address, 'carol@x.example');
-      expect(c.lastNotice, 'Blocked carol@x.example. Moved 1 to Junk.');
+      expect(c.lastNotice, 'Blocked carol@x.example. Moved 1 to Spam.');
       expect(inInbox('Lunch?'), isFalse);
       expect(c.blocking.blockFor(c.message('Hello there')), isNull);
       c.undoLast();

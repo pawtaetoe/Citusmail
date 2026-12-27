@@ -115,7 +115,7 @@ void main() {
 
   testWidgets('creating a folder offline says so', (tester) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Account'));
+    await tester.tap(find.byTooltip(RegExp('^Options for ')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('New folder'));
     await tester.pumpAndSettle();
@@ -160,7 +160,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Account'));
+    await tester.tap(find.byTooltip(RegExp('^Options for ')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('New folder'));
     await tester.pumpAndSettle();
