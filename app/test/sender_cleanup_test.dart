@@ -59,9 +59,10 @@ void main() {
     int opened = 0,
     int pinned = 0,
     int daysAgo = 1,
+    StoredMailbox? into,
   }) {
     final now = DateTime.now().toUtc();
-    app.store.messages.upsertSummaries(inbox.id, [
+    app.store.messages.upsertSummaries((into ?? inbox).id, [
       for (var i = 0; i < count; i++)
         MessageSummary(
           uid: uid + i,
@@ -307,6 +308,112 @@ void main() {
     await settle(tester);
     expect(inInbox('weekly@paper.example'), 1);
     expect(find.byKey(paper), findsNothing);
+  });
+
+  group('an account without a Trash folder', () {
+    const megaStore = 'deals@megastore.example';
+
+    /// A second account with only an inbox.
+    StoredMailbox addInboxOnlyAccount() {
+      const server = 'mail.citusmail.test';
+      final bob = app.store.accounts.add(
+        NewAccount(
+          email: 'bob@citusmail.test',
+          username: 'bob@citusmail.test',
+          imap: ServerSettings(
+            host: server,
+            port: 993,
+            security: ConnectionSecurity.implicitTls,
+          ),
+          smtp: ServerSettings(
+            host: server,
+            port: 465,
+            security: ConnectionSecurity.implicitTls,
+          ),
+        ),
+      );
+      final box = app.store.mailboxes.replaceAll(bob.id, [
+        ImapMailboxInfo(
+          encodedName: 'INBOX',
+          delimiter: '/',
+          attributes: const {},
+        ),
+      ]).single;
+      app.store.mailboxes.saveSyncState(
+        box.id,
+        const MailboxSyncState(uidValidity: 1, uidNext: 100),
+      );
+      return box;
+    }
+
+    int inBobsInbox(StoredMailbox box) =>
+        app.store.messages.uids(box.id).length;
+
+    Future<void> deleteAll(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('What to do with MegaStore'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete all'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Delete all never mentions Trash, and asks before deleting '
+        'for good', (tester) async {
+      final bobs = addInboxOnlyAccount();
+      seed(megaStore, 'MegaStore', uid: 300, count: 3, into: bobs);
+      await openCleanUp(tester);
+
+      await deleteAll(tester);
+      expect(
+        find.textContaining(
+          'All 3 emails are deleted forever, from every folder.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('to Trash'), findsNothing);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete forever?'), findsOneWidget);
+      expect(find.textContaining('These 3 messages'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(inBobsInbox(bobs), 3);
+      expect(app.store.outbox.all(bobs.accountId), isEmpty);
+
+      await deleteAll(tester);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Deleted'), findsOneWidget);
+      expect(inBobsInbox(bobs), 0);
+    });
+
+    testWidgets('next to one with Trash: both are said, and only what goes '
+        'for good is counted', (tester) async {
+      final bobs = addInboxOnlyAccount();
+      seed(megaStore, 'MegaStore', uid: 300, count: 3);
+      seed(megaStore, 'MegaStore', uid: 300, count: 2, into: bobs);
+      await openCleanUp(tester);
+
+      await deleteAll(tester);
+      expect(
+        find.textContaining(
+          'All 5 emails go to Trash, from every folder, or are deleted '
+          'forever where an account has no Trash folder.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('These 2 messages'), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Moved 3 to Trash, deleted 2 forever'), findsOneWidget);
+      expect(inInbox(megaStore), 0);
+      expect(inBobsInbox(bobs), 0);
+    });
   });
 
   group('older mail than the card counts', () {

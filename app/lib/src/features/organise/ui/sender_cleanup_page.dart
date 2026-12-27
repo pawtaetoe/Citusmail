@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
+import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import '../../../app/app.dart' show appName;
@@ -12,6 +13,7 @@ import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/delete_confirm.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/motion/motion.dart';
@@ -156,6 +158,7 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
   /// Every message from them that this page counts (any folder but Sent,
   /// Drafts, Trash and Junk) goes to Trash, or, when the user chooses,
   /// only what came in the period the cards count; Undo puts it back.
+  /// Without a Trash folder it goes for good, which is asked again.
   Future<void> _delete(List<SenderGroup> groups) async {
     final scope = SenderCleanupModel.scopeOf(
       _model.allMail(groups),
@@ -165,21 +168,37 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
       _notice('Only pinned emails from ${_who(groups)} are left.');
       return;
     }
+    final total = scope.all.length;
+    final forever = _foreverCount(scope.all);
+    final they = scope.hasChoice ? 'They' : 'All ${_emails(total)}';
     final choice = await _ScopeDialog.show(
       context,
-      title: 'Delete ${_emails(scope.all.length)} from ${_who(groups)}?',
+      title: 'Delete ${_emails(total)} from ${_who(groups)}?',
       scope: scope,
-      what: scope.all.length == 1
-          ? 'It goes to Trash, from every folder.'
-          : scope.hasChoice
-          ? 'They go to Trash, from every folder.'
-          : 'All ${_emails(scope.all.length)} go to Trash, from every folder.',
-      confirm: 'Move to Trash',
+      what: switch (forever) {
+        0 when total == 1 => 'It goes to Trash, from every folder.',
+        0 => '$they go to Trash, from every folder.',
+        _ when total == 1 => 'It is deleted forever, from every folder.',
+        _ when forever == total =>
+          '$they are deleted forever, from every folder.',
+        _ =>
+          '$they go to Trash, from every folder, or are deleted forever '
+              'where an account has no Trash folder.',
+      },
+      confirm: forever == 0 ? 'Move to Trash' : 'Delete',
     );
     if (choice == null || !mounted) return;
+    final mail = choice == _Scope.recent ? scope.recent : scope.all;
+    final gone = _foreverCount(mail);
+    if (gone > 0 && !await confirmDeleteForever(context, count: gone)) return;
+    if (!mounted) return;
     _clearSelection();
-    _c.delete(choice == _Scope.recent ? scope.recent : scope.all);
+    _c.delete(mail);
   }
+
+  /// How many of [mail] deleting removes for good.
+  int _foreverCount(List<StoredMessage> mail) =>
+      mail.where(_c.deletesForever).length;
 
   void _keep(List<SenderGroup> groups) {
     final keys = [for (final g in groups) g.key];
@@ -679,6 +698,7 @@ final class _HowDialog extends StatelessWidget {
         'anywhere.\n\n'
         'Archive all moves the sender\'s mail in your Inbox to Archive. '
         'Delete all moves the sender\'s mail to Trash, from every folder. '
+        'If an account has no Trash folder, it is deleted forever. '
         'When some of it is older than 3 months, you choose: only the last '
         '3 months, or all of it. Pinned emails stay where they are and '
         'aren\'t counted. Keep takes a sender off this page; you can list '

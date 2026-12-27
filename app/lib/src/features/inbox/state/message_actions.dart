@@ -322,15 +322,19 @@ final class MessageActions {
   /// Moves to Trash (or deletes for good when already in Trash, or the
   /// account has none; the caller confirms that).
   void delete(List<StoredMessage> messages) {
-    final forever = messages.every(deletesForever);
+    final forever = messages.where(deletesForever).length;
+    final toTrash = messages.length - forever;
     remove(
       [(messages: messages, target: null)],
-      forever
-          ? 'Deleted'
-          : (messages.length == 1
-                ? 'Moved to Trash'
-                : 'Moved ${grouped(messages.length)} to Trash'),
-      doing: forever ? 'Deleting' : 'Moving to Trash',
+      switch ((toTrash, forever)) {
+        (0, _) => 'Deleted',
+        (1, 0) => 'Moved to Trash',
+        (_, 0) => 'Moved ${grouped(toTrash)} to Trash',
+        _ =>
+          'Moved ${grouped(toTrash)} to Trash, '
+              'deleted ${grouped(forever)} forever',
+      },
+      doing: forever == 0 ? 'Moving to Trash' : 'Deleting',
     );
   }
 

@@ -110,6 +110,33 @@ void main() {
       expect(c.lastNotice, 'Deleted');
     });
 
+    test('some to Trash and some for good: the notice says both', () {
+      final trash = c.store.mailboxes
+          .replaceAll(c.accountId, [
+            for (final name in ['INBOX', 'Trash'])
+              ImapMailboxInfo(
+                encodedName: name,
+                delimiter: '/',
+                attributes: {if (name == 'Trash') r'\Trash'},
+              ),
+          ])
+          .firstWhere((b) => b.specialUse == SpecialUse.trash);
+      c.store.mailboxes.saveSyncState(
+        trash.id,
+        const MailboxSyncState(uidValidity: 1, uidNext: 100),
+      );
+      c.store.messages.upsertSummaries(trash.id, [
+        MessageSummary(
+          uid: 9,
+          receivedAt: DateTime.utc(2026, 10, 21),
+          subject: 'Thrown away',
+          from: const MailAddress(localPart: 'erin', domain: 'x.example'),
+        ),
+      ]);
+      c.actions.delete([c.message('Lunch?'), c.message('Thrown away')]);
+      expect(c.lastNotice, 'Moved 1 to Trash, deleted 1 forever');
+    });
+
     test('"Not spam" moves Junk mail back to the inbox', () {
       c.store.messages.upsertSummaries(c.box('Junk').id, [
         MessageSummary(
