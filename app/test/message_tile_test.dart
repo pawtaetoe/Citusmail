@@ -5,8 +5,10 @@
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
@@ -20,13 +22,13 @@ void main() {
   tearDown(() => app.dispose());
 
   /// The inbox on a phone (rows swipe there).
-  Future<void> show(WidgetTester tester) async {
+  Future<void> show(WidgetTester tester, {TargetPlatform? platform}) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: CitusmailTheme.light(),
+        theme: CitusmailTheme.light().copyWith(platform: platform),
         home: MailShell(
           notifications: false,
           services: app.services,
@@ -149,6 +151,82 @@ void main() {
       expect(find.text('Lunch?'), findsNothing);
       semantics.dispose();
     });
+  });
+
+  testWidgets('hovering a row moves no text, at any width or text size', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show(tester, platform: TargetPlatform.linux);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+
+    final subject = find.text('Lunch?');
+    final tile = find.ancestor(of: subject, matching: find.byType(MessageTile));
+    List<Rect> rects() => [
+      tester.getRect(tile),
+      tester.getRect(find.text('Carol')),
+      tester.getRect(subject),
+    ];
+
+    for (final scale in [1.0, 1.25, 1.5, 1.75, 2.0]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      for (var width = 320.0; width <= 2560; width += 160) {
+        final at = 'width $width, text $scale';
+        tester.view.physicalSize = Size(width, 1400);
+        await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        final rest = rects();
+
+        await mouse.moveTo(rest.first.bottomLeft + const Offset(20, -8));
+        await tester.pumpAndSettle();
+        final archive = find.descendant(
+          of: tile,
+          matching: find.byTooltip('Archive (E)'),
+        );
+
+        expect(tester.takeException(), isNull, reason: at);
+        expect(rects(), rest, reason: at);
+        expect(archive.hitTestable(), findsOneWidget, reason: at);
+        expect(
+          tester.getRect(archive).bottom,
+          // At most the subject line's leading.
+          lessThanOrEqualTo(rest.last.top + 4 * scale),
+          reason: at,
+        );
+      }
+    }
+  });
+
+  testWidgets('a row menu takes arrows, Enter and Escape', (tester) async {
+    await show(tester, platform: TargetPlatform.linux);
+    tester.view.physicalSize = const Size(1400, 900);
+    await tester.pumpAndSettle();
+    Future<void> openMenu() async {
+      await tester.tap(find.text('Lunch?'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Peek'), findsOneWidget);
+    }
+
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    await openMenu();
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('Peek'), findsNothing);
+
+    await openMenu();
+    await press(LogicalKeyboardKey.arrowDown);
+    // Not settled: the opened message keeps loading.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Peek'), findsNothing);
+    expect(find.byKey(const ValueKey('open-row-bar')), findsOneWidget);
   });
 
   testWidgets('a swipe to delete forever stays and says how', (tester) async {

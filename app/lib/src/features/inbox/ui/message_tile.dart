@@ -269,69 +269,98 @@ final class _MessageTileState extends State<MessageTile> {
                               ),
                             ),
                           ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Unread: a dot beside the avatar, and bold text.
-                              SizedBox(
-                                width: 10,
-                                height: 36,
-                                child: unread
-                                    ? dot
-                                    : _dotFading &&
-                                          !CitusMotion.reduced(context)
-                                    ? FadeAway(child: dot)
-                                    : null,
-                              ),
-                              // A 48 square to tap (the avatar is 36, at the
-                              // top of it), so selecting is easy to hit.
-                              if (showCheckbox)
-                                SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Align(
-                                    alignment: Alignment.topCenter,
-                                    child: SizedBox.square(
-                                      dimension: 36,
-                                      child: Checkbox(
-                                        value: widget.checked,
-                                        onChanged: (_) => _toggleSelected(),
-                                        semanticLabel: 'Select',
-                                      ),
-                                    ),
+                        Stack(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Unread: a dot beside the avatar, and bold text.
+                                  SizedBox(
+                                    width: 10,
+                                    height: 36,
+                                    child: unread
+                                        ? dot
+                                        : _dotFading &&
+                                              !CitusMotion.reduced(context)
+                                        ? FadeAway(child: dot)
+                                        : null,
                                   ),
-                                )
-                              else
-                                // A tap on the avatar selects (touch).
-                                Semantics(
-                                  button: true,
-                                  label: 'Select ${MailText.sender(_m)}',
-                                  excludeSemantics: true,
-                                  onTap: _select,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: _select,
-                                    child: SizedBox(
+                                  // A 48 square to tap (the avatar is 36, at the
+                                  // top of it), so selecting is easy to hit.
+                                  if (showCheckbox)
+                                    SizedBox(
                                       width: 48,
                                       height: 48,
                                       child: Align(
                                         alignment: Alignment.topCenter,
-                                        child: Avatar(
-                                          name: MailText.sender(_m),
-                                          address: _m.from?.address ?? '',
+                                        child: SizedBox.square(
+                                          dimension: 36,
+                                          child: Checkbox(
+                                            value: widget.checked,
+                                            onChanged: (_) => _toggleSelected(),
+                                            semanticLabel: 'Select',
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    // A tap on the avatar selects (touch).
+                                    Semantics(
+                                      button: true,
+                                      label: 'Select ${MailText.sender(_m)}',
+                                      excludeSemantics: true,
+                                      onTap: _select,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: _select,
+                                        child: SizedBox(
+                                          width: 48,
+                                          height: 48,
+                                          child: Align(
+                                            alignment: Alignment.topCenter,
+                                            child: Avatar(
+                                              name: MailText.sender(_m),
+                                              address: _m.from?.address ?? '',
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: _text(context, unread, showActions),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // Over the first line, so hovering moves no text.
+                            if (showActions)
+                              PositionedDirectional(
+                                top: 0,
+                                end: 8,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    // The row's tint and hover, made opaque.
+                                    color: Color.alphaBlend(
+                                      theme.hoverColor,
+                                      Color.alphaBlend(
+                                        background,
+                                        listColors.background,
+                                      ),
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      CitusTokens.radiusControl,
+                                    ),
+                                  ),
+                                  child: _QuickActions(
+                                    message: _m,
+                                    controller: _c,
                                   ),
                                 ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: _text(context, unread, showActions),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
                       ],
                     ),
@@ -394,7 +423,7 @@ final class _MessageTileState extends State<MessageTile> {
     );
   }
 
-  /// Sender and date (or hover actions), subject, preview. Unread: the
+  /// Sender and date (hidden on hover), subject, preview. Unread: the
   /// sender and subject in semibold ink; read: the subject drops to
   /// regular weight and the muted colour, so unread mail stands out at a
   /// glance.
@@ -405,7 +434,7 @@ final class _MessageTileState extends State<MessageTile> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // At least the hover buttons' height; taller with larger text.
+        // At least a badge's height; taller with larger text.
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 22),
           child: Row(
@@ -424,48 +453,57 @@ final class _MessageTileState extends State<MessageTile> {
                   ),
                 ),
               ),
-              if (showActions)
-                _QuickActions(message: _m, controller: _c)
-              else ...[
-                if (_m.hasAttachments)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Icon(AppIcons.attachment, size: 14, color: muted),
-                  ),
-                if (_c.snoozedUntil(_m) case final until?) ...[
-                  // In the Snoozed list: when it comes back.
-                  const Icon(
-                    AppIcons.snooze,
-                    size: 14,
-                    color: MailText.snoozeColor,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    SnoozeSheet.describe(context, until),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: MailText.snoozeColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ] else ...[
-                  if (_m.backFromSnooze)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 6),
-                      child: CitusBadge(
-                        'Snoozed',
-                        icon: AppIcons.snooze,
-                        tint: MailText.snoozeColor,
+              // Keeps its space on hover, so the sender doesn't reflow.
+              Visibility.maintain(
+                visible: !showActions,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_m.hasAttachments)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Icon(
+                          AppIcons.attachment,
+                          size: 14,
+                          color: muted,
+                        ),
                       ),
-                    ),
-                  Text(
-                    MailText.listDate(context, _m.listedAt),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: unread ? colors.primary : muted,
-                      fontWeight: unread ? FontWeight.w600 : null,
-                    ),
-                  ),
-                ],
-              ],
+                    if (_c.snoozedUntil(_m) case final until?) ...[
+                      // In the Snoozed list: when it comes back.
+                      const Icon(
+                        AppIcons.snooze,
+                        size: 14,
+                        color: MailText.snoozeColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        SnoozeSheet.describe(context, until),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: MailText.snoozeColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ] else ...[
+                      if (_m.backFromSnooze)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 6),
+                          child: CitusBadge(
+                            'Snoozed',
+                            icon: AppIcons.snooze,
+                            tint: MailText.snoozeColor,
+                          ),
+                        ),
+                      Text(
+                        MailText.listDate(context, _m.listedAt),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: unread ? colors.primary : muted,
+                          fontWeight: unread ? FontWeight.w600 : null,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
