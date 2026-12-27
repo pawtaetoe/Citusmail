@@ -233,14 +233,18 @@ final class CitusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = CitusTokens.of(context);
-    var style = styleFor(
-      theme.colorScheme,
-      theme.textTheme,
-      tokens,
-      variant,
-      size: size,
-      iconOnly: _iconOnly,
-    ).copyWith(animationDuration: CitusMotion.of(context, CitusMotion.short));
+    var style =
+        styleFor(
+          theme.colorScheme,
+          theme.textTheme,
+          tokens,
+          variant,
+          size: size,
+          iconOnly: _iconOnly,
+        ).copyWith(
+          animationDuration: CitusMotion.of(context, CitusMotion.short),
+          backgroundBuilder: CitusEdgeRing.none,
+        );
     if (flush) {
       style = style.copyWith(
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
@@ -301,6 +305,7 @@ final class CitusButton extends StatelessWidget {
       CitusButtonVariant.destructive ||
       CitusButtonVariant.accent => FilledButton(
         style: style,
+        clipBehavior: Clip.none,
         onPressed: pressed,
         onLongPress: longPress,
         focusNode: focusNode,
@@ -309,6 +314,7 @@ final class CitusButton extends StatelessWidget {
       ),
       CitusButtonVariant.outline => OutlinedButton(
         style: style,
+        clipBehavior: Clip.none,
         onPressed: pressed,
         onLongPress: longPress,
         focusNode: focusNode,
@@ -317,6 +323,7 @@ final class CitusButton extends StatelessWidget {
       ),
       _ => TextButton(
         style: style,
+        clipBehavior: Clip.none,
         onPressed: pressed,
         onLongPress: longPress,
         focusNode: focusNode,

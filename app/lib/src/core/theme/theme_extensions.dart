@@ -15,6 +15,7 @@ final class SidebarColors extends ThemeExtension<SidebarColors> {
     required this.badge,
     required this.onBadge,
     required this.indicator,
+    required this.ring,
     required this.problem,
     required this.synced,
   });
@@ -29,6 +30,9 @@ final class SidebarColors extends ThemeExtension<SidebarColors> {
 
   /// The bar beside the place shown.
   final Color indicator;
+
+  /// The keyboard focus ring (3:1 on [background]).
+  final Color ring;
 
   /// Sync problems (readable on [background]).
   final Color problem;

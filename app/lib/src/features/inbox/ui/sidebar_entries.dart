@@ -134,9 +134,11 @@ final class SidebarRowBox extends StatelessWidget {
         hoverColor: colors.hover,
         focusColor: colors.selected,
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: SidebarSize.rowOf(context)),
-          child: child,
+        child: CitusEdgeRing(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: SidebarSize.rowOf(context)),
+            child: child,
+          ),
         ),
       ),
     );

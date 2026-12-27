@@ -340,6 +340,7 @@ final class CitusSelectTrigger extends StatelessWidget {
           : tokens.tapTargetSize,
       splashFactory: tokens.dense ? NoSplash.splashFactory : null,
       animationDuration: CitusMotion.of(context, CitusMotion.short),
+      backgroundBuilder: CitusEdgeRing.none,
     );
     final shown = label ?? hint ?? '';
     final row = Row(
@@ -378,6 +379,7 @@ final class CitusSelectTrigger extends StatelessWidget {
       child: TextButton(
         key: buttonKey,
         style: style,
+        clipBehavior: Clip.none,
         onPressed: onPressed,
         child: row,
       ),

@@ -244,110 +244,122 @@ final class _MessageTileState extends State<MessageTile> {
                     onTap: _tap,
                     onLongPress: _peek,
                     onSecondaryTapUp: (d) => _openMenu(d.globalPosition),
-                    child: Stack(
-                      // Rows share one height (the list builds them fast that
-                      // way); a row with less to show sits in the middle of its
-                      // slot, so short rows don't leave a gap above the next
-                      // section.
-                      alignment: AlignmentDirectional.centerStart,
-                      children: [
-                        // The open row: a bar at its left, as in the sidebar,
-                        // so it is marked by more than its tint.
-                        if (widget.open)
-                          Positioned(
-                            key: const ValueKey('open-row-bar'),
-                            left: 0,
-                            top: 9,
-                            bottom: 9,
-                            child: Container(
-                              width: 3,
-                              decoration: BoxDecoration(
-                                color: listColors.indicator,
-                                borderRadius: BorderRadius.circular(
-                                  CitusTokens.radiusMark,
+                    child: CitusEdgeRing(
+                      child: Stack(
+                        // Rows share one height (the list builds them fast that
+                        // way); a row with less to show sits in the middle of its
+                        // slot, so short rows don't leave a gap above the next
+                        // section.
+                        alignment: AlignmentDirectional.centerStart,
+                        children: [
+                          // The open row: a bar at its left, as in the sidebar,
+                          // so it is marked by more than its tint.
+                          if (widget.open)
+                            Positioned(
+                              key: const ValueKey('open-row-bar'),
+                              left: 0,
+                              top: 9,
+                              bottom: 9,
+                              child: Container(
+                                width: 3,
+                                decoration: BoxDecoration(
+                                  color: listColors.indicator,
+                                  borderRadius: BorderRadius.circular(
+                                    CitusTokens.radiusMark,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        Stack(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(0, 10, 12, 10),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Unread: a dot beside the avatar, and bold text.
-                                  SizedBox(
-                                    width: 10,
-                                    height: 36,
-                                    child: unread
-                                        ? dot
-                                        : _dotFading &&
-                                              !CitusMotion.reduced(context)
-                                        ? FadeAway(child: dot)
-                                        : null,
-                                  ),
-                                  // A 48 square to tap (the avatar is 36, at the
-                                  // top of it), so selecting is easy to hit.
-                                  if (showCheckbox)
+                          Stack(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  0,
+                                  10,
+                                  12,
+                                  10,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Unread: a dot beside the avatar, and bold text.
                                     SizedBox(
-                                      width: 48,
-                                      height: 48,
-                                      child: Align(
-                                        alignment: Alignment.topCenter,
-                                        child: SizedBox.square(
-                                          dimension: 36,
-                                          child: Checkbox(
-                                            value: widget.checked,
-                                            onChanged: (_) => _toggleSelected(),
-                                            semanticLabel: 'Select',
+                                      width: 10,
+                                      height: 36,
+                                      child: unread
+                                          ? dot
+                                          : _dotFading &&
+                                                !CitusMotion.reduced(context)
+                                          ? FadeAway(child: dot)
+                                          : null,
+                                    ),
+                                    // A 48 square to tap (the avatar is 36, at the
+                                    // top of it), so selecting is easy to hit.
+                                    if (showCheckbox)
+                                      SizedBox(
+                                        width: 48,
+                                        height: 48,
+                                        child: Align(
+                                          alignment: Alignment.topCenter,
+                                          child: SizedBox.square(
+                                            dimension: 36,
+                                            child: Checkbox(
+                                              value: widget.checked,
+                                              onChanged: (_) =>
+                                                  _toggleSelected(),
+                                              semanticLabel: 'Select',
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    )
-                                  else
-                                    // A tap on the avatar selects (touch).
-                                    Semantics(
-                                      button: true,
-                                      label: 'Select ${MailText.sender(_m)}',
-                                      excludeSemantics: true,
-                                      onTap: _select,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
+                                      )
+                                    else
+                                      // A tap on the avatar selects (touch).
+                                      Semantics(
+                                        button: true,
+                                        label: 'Select ${MailText.sender(_m)}',
+                                        excludeSemantics: true,
                                         onTap: _select,
-                                        child: SizedBox(
-                                          width: 48,
-                                          height: 48,
-                                          child: Align(
-                                            alignment: Alignment.topCenter,
-                                            child: Avatar(
-                                              name: MailText.sender(_m),
-                                              address: _m.from?.address ?? '',
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: _select,
+                                          child: SizedBox(
+                                            width: 48,
+                                            height: 48,
+                                            child: Align(
+                                              alignment: Alignment.topCenter,
+                                              child: Avatar(
+                                                name: MailText.sender(_m),
+                                                address: _m.from?.address ?? '',
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: _text(
+                                        context,
+                                        unread,
+                                        showActions,
+                                      ),
                                     ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: _text(context, unread, showActions),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Over the first line, so hovering moves no text.
-                            if (showActions)
-                              PositionedDirectional(
-                                top: 0,
-                                end: 8,
-                                child: _QuickActions(
-                                  message: _m,
-                                  controller: _c,
+                                  ],
                                 ),
                               ),
-                          ],
-                        ),
-                      ],
+                              // Over the first line, so hovering moves no text.
+                              if (showActions)
+                                PositionedDirectional(
+                                  top: 0,
+                                  end: 8,
+                                  child: _QuickActions(
+                                    message: _m,
+                                    controller: _c,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

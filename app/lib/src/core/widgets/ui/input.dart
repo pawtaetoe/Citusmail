@@ -105,9 +105,9 @@ final class CitusInput extends StatelessWidget {
       border: border(tokens.input),
       enabledBorder: border(tokens.input),
       disabledBorder: border(tokens.border),
-      focusedBorder: border(colors.primary, 1.5),
+      focusedBorder: border(colors.primary, CitusTokens.ringWidth),
       errorBorder: border(colors.error),
-      focusedErrorBorder: border(colors.error, 1.5),
+      focusedErrorBorder: border(colors.error, CitusTokens.ringWidth),
     );
   }
 

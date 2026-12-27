@@ -147,14 +147,15 @@ final class _Remove extends StatelessWidget {
       padding: const EdgeInsets.only(left: CitusSpace.xs),
       child: Tooltip(
         message: tooltip ?? 'Remove',
-        child: CitusFocusRing(
-          radius: CitusTokens.radiusMark,
-          child: InkResponse(
-            onTap: onPressed,
-            radius: size / 2,
-            highlightShape: BoxShape.rectangle,
-            borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
-            hoverColor: tokens.hover,
+        child: InkResponse(
+          onTap: onPressed,
+          radius: size / 2,
+          highlightShape: BoxShape.rectangle,
+          borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
+          hoverColor: tokens.hover,
+          // Inside: the chip clips what is around the ×.
+          child: CitusEdgeRing(
+            radius: CitusTokens.radiusMark,
             child: SizedBox.square(
               dimension: size,
               child: Icon(

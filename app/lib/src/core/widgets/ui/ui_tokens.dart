@@ -59,7 +59,8 @@ final class CitusTokens extends ThemeExtension<CitusTokens> {
       mutedForeground: colors.onSurfaceVariant,
       hover: colors.onSurface.withValues(alpha: light ? 0.06 : 0.08),
       pressed: colors.onSurface.withValues(alpha: light ? 0.1 : 0.12),
-      ring: colors.primary.withValues(alpha: 0.4),
+      // Solid: at least 3:1 against every surface (WCAG 1.4.11).
+      ring: colors.primary,
       popover: light ? colors.surfaceContainerLowest : colors.surfaceContainer,
       popoverForeground: colors.onSurface,
       shadow: [
@@ -99,7 +100,7 @@ final class CitusTokens extends ThemeExtension<CitusTokens> {
   /// it, so the corners run parallel.
   static const radiusPopover = radiusItem + popoverPadding;
 
-  // The focus ring: 2px, in [ring], 2px clear of the control.
+  // The focus ring: 2px, in [ring], 2px clear of a control or inside a row.
   static const ringWidth = 2.0;
   static const ringOffset = 2.0;
 

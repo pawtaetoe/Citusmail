@@ -144,7 +144,7 @@ final class SidebarAccountBlock extends StatelessWidget {
                 minimumSize: Size.square(SidebarSize.rowOf(context)),
                 padding: EdgeInsets.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
+              ).copyWith(backgroundBuilder: CitusEdgeRing.none),
               onPressed: menu.toggleOpen,
             ),
           ),

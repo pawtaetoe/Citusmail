@@ -99,6 +99,7 @@ final class Sidebar extends StatelessWidget {
           badge: CitusPalette.citrus,
           onBadge: CitusPalette.onCitrus,
           indicator: colors.primary,
+          ring: colors.primary,
           problem: colors.error,
           synced: StatusColors.of(context).success,
         ),
@@ -126,62 +127,65 @@ final class Sidebar extends StatelessWidget {
     // Under the list (on a phone's Folders tab, at its end).
     final footer = _footer(context, colors, accounts, attention);
 
-    return Material(
-      color: colors.background,
-      child: SafeArea(
-        right: false,
-        child: IconTheme(
-          data: IconThemeData(color: colors.muted, size: 20),
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: colors.text),
-            child: FocusTraversalGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _header(context, colors),
-                  if (onCompose case final compose?) _composeButton(compose),
-                  Expanded(
-                    // Enter and Space work the focused row here, instead of
-                    // reaching the mail shortcuts (Enter opens a message).
-                    child: Shortcuts(
-                      shortcuts: const {
-                        SingleActivator(LogicalKeyboardKey.enter):
-                            ActivateIntent(),
-                        SingleActivator(LogicalKeyboardKey.numpadEnter):
-                            ActivateIntent(),
-                        SingleActivator(LogicalKeyboardKey.space):
-                            ActivateIntent(),
-                      },
-                      child: ListView(
-                        padding: const EdgeInsets.only(top: 2, bottom: 8),
-                        children: [
-                          ..._places(context, counts, here),
-                          ..._accountBlocks(
-                            context,
-                            accounts,
-                            counts,
-                            here,
-                            attention,
-                          ),
-                          // Pages about your mail, apart from the places to
-                          // read it.
-                          SidebarFeaturePanel(
-                            memory: controller.sidebarOpenSet(
-                              SidebarOpenSet.groups,
+    return CitusRingColor(
+      color: colors.ring,
+      child: Material(
+        color: colors.background,
+        child: SafeArea(
+          right: false,
+          child: IconTheme(
+            data: IconThemeData(color: colors.muted, size: 20),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: colors.text),
+              child: FocusTraversalGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _header(context, colors),
+                    if (onCompose case final compose?) _composeButton(compose),
+                    Expanded(
+                      // Enter and Space work the focused row here, instead of
+                      // reaching the mail shortcuts (Enter opens a message).
+                      child: Shortcuts(
+                        shortcuts: const {
+                          SingleActivator(LogicalKeyboardKey.enter):
+                              ActivateIntent(),
+                          SingleActivator(LogicalKeyboardKey.numpadEnter):
+                              ActivateIntent(),
+                          SingleActivator(LogicalKeyboardKey.space):
+                              ActivateIntent(),
+                        },
+                        child: ListView(
+                          padding: const EdgeInsets.only(top: 2, bottom: 8),
+                          children: [
+                            ..._places(context, counts, here),
+                            ..._accountBlocks(
+                              context,
+                              accounts,
+                              counts,
+                              here,
+                              attention,
                             ),
-                            groups: sidebarFeatureGroups(
-                              controller,
-                              asTab: asTab,
+                            // Pages about your mail, apart from the places to
+                            // read it.
+                            SidebarFeaturePanel(
+                              memory: controller.sidebarOpenSet(
+                                SidebarOpenSet.groups,
+                              ),
+                              groups: sidebarFeatureGroups(
+                                controller,
+                                asTab: asTab,
+                              ),
+                              onOpen: (page) => _push(context, page),
                             ),
-                            onOpen: (page) => _push(context, page),
-                          ),
-                          if (asTab) ...footer,
-                        ],
+                            if (asTab) ...footer,
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  if (!asTab) ...footer,
-                ],
+                    if (!asTab) ...footer,
+                  ],
+                ),
               ),
             ),
           ),

@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/citusmail_theme.dart';
 import 'button.dart';
+import 'focus_ring.dart';
 import 'ui_tokens.dart';
 
 /// A popover menu under whatever [builder] makes (its trigger): a
@@ -419,6 +420,9 @@ final class CitusMenuItem extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       splashFactory: NoSplash.splashFactory,
+      // The wash alone is too faint to find the keyboard by.
+      backgroundBuilder: (context, states, child) =>
+          CitusEdgeRing(radius: CitusTokens.radiusItem, child: child!),
     );
   }
 
@@ -533,7 +537,8 @@ final class CitusPopover extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(CitusTokens.popoverPadding),
-          child: child,
+          // Over the sidebar too, a popover has the theme's ring.
+          child: CitusRingColor(color: null, child: child),
         ),
       ),
     );

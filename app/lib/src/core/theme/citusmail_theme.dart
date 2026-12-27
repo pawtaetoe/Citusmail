@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/ui/button.dart';
+import '../widgets/ui/focus_ring.dart';
 import '../widgets/ui/input.dart';
 import '../widgets/ui/menu.dart';
 import '../widgets/ui/ui_tokens.dart';
@@ -126,8 +127,12 @@ abstract final class CitusmailTheme {
       colors,
       CitusDensity.forPlatform(platform),
     );
-    ButtonStyle button(CitusButtonVariant variant) =>
-        CitusButton.styleFor(colors, text, tokens, variant);
+    ButtonStyle button(CitusButtonVariant variant) => CitusButton.styleFor(
+      colors,
+      text,
+      tokens,
+      variant,
+    ).copyWith(backgroundBuilder: CitusEdgeRing.forButton);
     final menu = CitusMenu.styleFor(colors, tokens);
     final menuItem = CitusMenuItem.styleFor(colors, text, tokens);
     final input = CitusInput.decorationTheme(colors, text, tokens);
@@ -220,6 +225,8 @@ abstract final class CitusmailTheme {
           minimumSize: WidgetStatePropertyAll(Size.square(tokens.height())),
           shape: const WidgetStatePropertyAll(controlShape),
           overlayColor: wash,
+          backgroundBuilder: (context, states, child) =>
+              CitusEdgeRing(child: child!),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -479,6 +486,7 @@ abstract final class CitusmailTheme {
           badge: CitusPalette.citrus,
           onBadge: CitusPalette.onCitrus,
           indicator: CitusPalette.citrus,
+          ring: CitusPalette.lagoonLight,
           problem: CitusPalette.problemOnSpruce,
           synced: CitusPalette.syncedOnSpruce,
         ),

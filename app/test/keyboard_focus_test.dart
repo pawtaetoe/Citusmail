@@ -1,0 +1,359 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:citusmail/src/core/theme/app_icons.dart';
+import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
+import 'package:citusmail/src/features/discover/state/tip_log.dart';
+import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
+import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
+import 'package:citusmail/src/features/inbox/ui/sidebar_fold.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/app_fonts.dart';
+import 'support/many_accounts.dart';
+import 'support/test_app.dart';
+
+/// Keyboard focus is a solid 2px ring on every kind of control (WCAG
+/// 2.4.7, and 3:1 by 1.4.11), for the keyboard only, moving nothing.
+void main() {
+  late TestApp app;
+  setUpAll(loadAppFonts);
+  setUp(() async {
+    app = await TestApp.create();
+    seedManyAccounts(app.store);
+  });
+  tearDown(() => app.dispose());
+
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+  }
+
+  final boundary = GlobalKey();
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Future<void> show(
+    WidgetTester tester,
+    Widget home, {
+    required bool dark,
+  }) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    TipLog(app.store).enabled = false;
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundary,
+        child: MaterialApp(
+          theme: CitusmailTheme.light(platform: TargetPlatform.linux),
+          darkTheme: CitusmailTheme.dark(platform: TargetPlatform.linux),
+          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          home: home,
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  Widget shell() => MailShell(
+    notifications: false,
+    services: app.services,
+    onAddAccount: () {},
+    onAccountsChanged: () {},
+  );
+
+  // The window's pixels, as RGBA.
+  Future<ByteData> pixels(WidgetTester tester) async {
+    final render =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final data = await tester.runAsync(() async {
+      final image = await render.toImage();
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      return bytes;
+    });
+    return data!;
+  }
+
+  // Pixels around [area] that turned into [color] since [before].
+  int turned(ByteData before, ByteData after, Rect area, Color color) {
+    final around = area.inflate(5);
+    final want = [color.r, color.g, color.b].map((c) => (c * 255).round());
+    var count = 0;
+    for (var y = math.max(0, around.top.floor()); y < around.bottom; y++) {
+      for (var x = math.max(0, around.left.floor()); x < around.right; x++) {
+        final at = (y * 1440 + x) * 4;
+        var i = 0;
+        final matches = want.every(
+          (c) => (after.getUint8(at + i++) - c).abs() <= 3,
+        );
+        if (matches && before.getUint32(at) != after.getUint32(at)) count++;
+      }
+    }
+    return count;
+  }
+
+  FocusNode nodeOf(WidgetTester tester, Finder inside) {
+    final widget = tester.widget(inside.first);
+    return widget is EditableText
+        ? widget.focusNode
+        : Focus.of(tester.element(inside.first));
+  }
+
+  // Focuses as the keyboard does: a key, then the focus.
+  Future<void> focus(WidgetTester tester, Finder inside) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    nodeOf(tester, inside).requestFocus();
+    await settle(tester);
+  }
+
+  // [inside] is under the control's focus node; [area] is its box.
+  Future<void> expectRing(
+    WidgetTester tester,
+    String what,
+    Finder inside,
+    Finder area,
+    Color color,
+  ) async {
+    final rect = tester.getRect(area.first);
+    final within = tester.getRect(inside.first);
+    final before = await pixels(tester);
+    await focus(tester, inside);
+    expect(tester.getRect(area.first), rect, reason: '$what moved');
+    expect(tester.getRect(inside.first), within, reason: '$what moved');
+    // Most of a 2px line all the way round, so none of it is cut off.
+    expect(
+      turned(before, await pixels(tester), rect, color),
+      greaterThan(2.5 * (rect.width + rect.height)),
+      reason: what,
+    );
+  }
+
+  Finder inSidebar(Finder finder) =>
+      find.descendant(of: find.byType(Sidebar), matching: finder);
+  Finder rowContent() => find.descendant(
+    of: find.byType(MessageTile).at(1),
+    matching: find.byType(Stack),
+  );
+  Finder boxOf(Finder inside, Type type) =>
+      find.ancestor(of: inside, matching: find.byType(type)).first;
+
+  for (final dark in [false, true]) {
+    final name = dark ? 'dark' : 'light';
+    final theme = dark
+        ? CitusmailTheme.dark(platform: TargetPlatform.linux)
+        : CitusmailTheme.light(platform: TargetPlatform.linux);
+    final colors = theme.colorScheme;
+    final primary = colors.primary;
+    const onSidebar = CitusPalette.lagoonLight;
+
+    test('$name: the ring is 3:1 against what it sits on', () {
+      final tokens = theme.extension<CitusTokens>()!;
+      final list = theme.extension<ListColors>()!;
+      final sidebar = theme.extension<SidebarColors>()!;
+      for (final (what, ring, background) in [
+        ('surface', tokens.ring, colors.surface),
+        ('card', tokens.ring, colors.surfaceContainerLowest),
+        ('muted', tokens.ring, colors.surfaceContainer),
+        ('list', tokens.ring, list.background),
+        ('open row', tokens.ring, list.selected),
+        ('popover', tokens.ring, tokens.popover),
+        (
+          'menu item',
+          tokens.ring,
+          Color.alphaBlend(tokens.hover, tokens.popover),
+        ),
+        ('sidebar', sidebar.ring, sidebar.background),
+        (
+          'sidebar row shown',
+          sidebar.ring,
+          Color.alphaBlend(sidebar.selected, sidebar.background),
+        ),
+        (
+          'sidebar row under the pointer',
+          sidebar.ring,
+          Color.alphaBlend(sidebar.hover, sidebar.background),
+        ),
+        // Inside a filled button the ring is in the text's colour.
+        ('filled button', colors.onPrimary, primary),
+      ]) {
+        final seen = Color.alphaBlend(ring, background);
+        expect(
+          contrast(seen, background),
+          greaterThanOrEqualTo(3),
+          reason: what,
+        );
+      }
+    });
+
+    testWidgets('$name: rows, sidebar and menu items', (tester) async {
+      await show(tester, shell(), dark: dark);
+
+      await expectRing(
+        tester,
+        'message row',
+        rowContent(),
+        find.byType(MessageTile).at(1),
+        primary,
+      );
+      final inbox = inSidebar(find.text('Inbox'));
+      await expectRing(
+        tester,
+        'sidebar row',
+        inbox,
+        boxOf(inbox, InkWell),
+        onSidebar,
+      );
+      // The first account header's text, by its tooltip.
+      final account = find.descendant(
+        of: inSidebar(find.byType(SidebarFoldHeader)).first,
+        matching: find.byType(Tooltip),
+      );
+      await expectRing(
+        tester,
+        'account row',
+        account,
+        boxOf(account, InkWell),
+        onSidebar,
+      );
+      final gear = inSidebar(find.byIcon(AppIcons.settings));
+      await expectRing(
+        tester,
+        'sidebar button',
+        gear,
+        boxOf(gear, TextButton),
+        onSidebar,
+      );
+      final dots = inSidebar(find.byIcon(AppIcons.moreHorizontal));
+      await expectRing(
+        tester,
+        'account menu button',
+        dots,
+        boxOf(dots, IconButton),
+        onSidebar,
+      );
+
+      await tester.tap(dots.first, kind: PointerDeviceKind.mouse);
+      await settle(tester);
+      final item = find.text('Remove account');
+      await expectRing(
+        tester,
+        'menu item',
+        item,
+        boxOf(item, MenuItemButton),
+        primary,
+      );
+    });
+
+    testWidgets('$name: buttons, chips and fields', (tester) async {
+      await show(
+        tester,
+        Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 24,
+              children: [
+                CitusButton(onPressed: () {}, child: const Text('Send')),
+                IconButton(
+                  onPressed: () {},
+                  icon: const Icon(AppIcons.settings),
+                ),
+                TextButton(onPressed: () {}, child: const Text('Cancel')),
+                FilledButton(onPressed: () {}, child: const Text('Confirm')),
+                CitusChip(label: const Text('Unread'), onSelected: (_) {}),
+                CitusChip(label: const Text('sam@x.example'), onDeleted: () {}),
+                const SizedBox(width: 320, child: CitusInput(hint: 'Name')),
+              ],
+            ),
+          ),
+        ),
+        dark: dark,
+      );
+
+      for (final (what, inside, area, color) in [
+        ('button', find.text('Send'), find.byType(CitusButton), primary),
+        (
+          'icon button',
+          find.byIcon(AppIcons.settings),
+          find.byType(IconButton),
+          primary,
+        ),
+        (
+          'dialog text button',
+          find.text('Cancel'),
+          boxOf(find.text('Cancel'), TextButton),
+          primary,
+        ),
+        (
+          'dialog filled button',
+          find.text('Confirm'),
+          boxOf(find.text('Confirm'), FilledButton),
+          colors.onPrimary,
+        ),
+        (
+          'chip',
+          find.text('Unread'),
+          boxOf(find.text('Unread'), CitusChip),
+          primary,
+        ),
+        (
+          'chip remove',
+          find.byIcon(AppIcons.close),
+          boxOf(find.byIcon(AppIcons.close), InkResponse),
+          primary,
+        ),
+        ('field', find.byType(EditableText), find.byType(TextField), primary),
+      ]) {
+        await expectRing(tester, what, inside, area, color);
+      }
+    });
+  }
+
+  testWidgets('a mouse or a tap leaves no ring, the next key does', (
+    tester,
+  ) async {
+    final primary = CitusmailTheme.light().colorScheme.primary;
+    await show(tester, shell(), dark: false);
+    final area = find.byType(MessageTile).at(1);
+    final rect = tester.getRect(area);
+
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.tapAt(const Offset(1, 1), kind: kind);
+      await settle(tester);
+      final before = await pixels(tester);
+      // Focus that arrives without a key, as after a click opens a menu.
+      nodeOf(tester, rowContent()).requestFocus();
+      await settle(tester);
+      // A few blended pixels in the wash may land on it; a ring is over 1000.
+      expect(turned(before, await pixels(tester), rect, primary), lessThan(20));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+      await settle(tester);
+      expect(
+        turned(before, await pixels(tester), rect, primary),
+        greaterThan(2.5 * (rect.width + rect.height)),
+      );
+    }
+  });
+}

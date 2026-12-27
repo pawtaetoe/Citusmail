@@ -49,10 +49,7 @@ void main() {
       final phone = CitusmailTheme.dark(platform: TargetPlatform.android);
       expect(desktop.extension<CitusTokens>()!.height(), 36);
       expect(phone.extension<CitusTokens>()!.height(), 44);
-      expect(
-        phone.extension<CitusTokens>()!.ring,
-        phone.colorScheme.primary.withValues(alpha: 0.4),
-      );
+      expect(phone.extension<CitusTokens>()!.ring, phone.colorScheme.primary);
     });
 
     test('popover corners run parallel to their items', () {

@@ -2,14 +2,16 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'ui_tokens.dart';
 
 /// A ring around [child] while something in it has keyboard focus: 2px
-/// in the theme's ring colour (primary, faded), 2px clear of its edge,
-/// following its [radius]. Only for the keyboard (Tab, arrows): a tap or
-/// a click leaves no ring, unless [always] (text fields, where the ring
+/// in the theme's ring colour (or [CitusRingColor]'s), 2px clear of its
+/// edge, following its [radius]. Only for the keyboard: after a tap or
+/// a click there is none, unless [always] (text fields, where the ring
 /// says where typing goes).
 final class CitusFocusRing extends StatefulWidget {
   const CitusFocusRing({
@@ -33,64 +35,174 @@ final class CitusFocusRing extends StatefulWidget {
 
 final class _CitusFocusRingState extends State<CitusFocusRing> {
   bool _focused = false;
-  bool _keyboard = _isKeyboard;
-
-  static bool get _isKeyboard =>
-      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
   @override
-  void initState() {
-    super.initState();
-    FocusManager.instance.addHighlightModeListener(_modeChanged);
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onFocusChange: (focused) {
+      if (focused != _focused) setState(() => _focused = focused);
+    },
+    child: _Ring(
+      shown: _focused,
+      always: widget.always,
+      radius: widget.radius,
+      inset: -(CitusTokens.ringOffset + CitusTokens.ringWidth),
+      child: widget.child,
+    ),
+  );
+}
+
+/// The ring inside the edge of a row or item, where one around it would
+/// be cut off. It goes under the control's own focus node, and shows
+/// while that node itself has keyboard focus (not a button within).
+final class CitusEdgeRing extends StatelessWidget {
+  const CitusEdgeRing({
+    super.key,
+    required this.child,
+    this.radius = CitusTokens.radiusControl,
+  }) : _onFill = false;
+
+  const CitusEdgeRing._onFill({required this.child})
+    : radius = CitusTokens.radiusControl,
+      _onFill = true;
+
+  final Widget child;
+  final double radius;
+
+  // In the text's colour, clear of the edge: shows on a filled button.
+  final bool _onFill;
+
+  /// For Material's own buttons (dialogs, pickers, notices).
+  static Widget forButton(
+    BuildContext context,
+    Set<WidgetState> states,
+    Widget? child,
+  ) => CitusEdgeRing._onFill(child: child!);
+
+  /// For a button that has its ring already.
+  static Widget none(
+    BuildContext context,
+    Set<WidgetState> states,
+    Widget? child,
+  ) => child!;
+
+  @override
+  Widget build(BuildContext context) => _Ring(
+    shown: Focus.maybeOf(context)?.hasPrimaryFocus ?? false,
+    radius: radius,
+    inset: _onFill ? CitusTokens.ringOffset : 0,
+    color: _onFill ? DefaultTextStyle.of(context).style.color : null,
+    child: child,
+  );
+}
+
+/// The ring's colour on a surface where the theme's would not show (the
+/// dark sidebar); null goes back to the theme's (a menu over it).
+final class CitusRingColor extends InheritedWidget {
+  const CitusRingColor({super.key, required this.color, required super.child});
+
+  final Color? color;
+
+  static Color of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CitusRingColor>()?.color ??
+      CitusTokens.of(context).ring;
+
+  @override
+  bool updateShouldNotify(CitusRingColor old) => old.color != color;
+}
+
+// Whether the last input was a key, not a tap or a click. Flutter's
+// highlight mode counts a mouse as a keyboard, so it can't tell.
+// It listens only while a ring is mounted.
+final class _LastInput extends ValueNotifier<bool> {
+  _LastInput._() : super(true);
+
+  static final instance = _LastInput._();
+
+  @override
+  void addListener(VoidCallback listener) {
+    if (!hasListeners) {
+      value =
+          FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+      HardwareKeyboard.instance.addHandler(_key);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
+    }
+    super.addListener(listener);
   }
 
   @override
-  void dispose() {
-    FocusManager.instance.removeHighlightModeListener(_modeChanged);
-    super.dispose();
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (hasListeners) return;
+    HardwareKeyboard.instance.removeHandler(_key);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
   }
 
-  void _modeChanged(FocusHighlightMode mode) {
-    final keyboard = mode == FocusHighlightMode.traditional;
-    if (keyboard != _keyboard && mounted) setState(() => _keyboard = keyboard);
+  bool _key(KeyEvent event) {
+    if (event is KeyDownEvent) value = true;
+    return false;
   }
+
+  void _pointer(PointerEvent event) {
+    if (event is PointerDownEvent) value = false;
+  }
+}
+
+// Paints the ring [inset] from the child's edge (negative: outside it).
+final class _Ring extends StatelessWidget {
+  const _Ring({
+    required this.shown,
+    required this.radius,
+    required this.inset,
+    required this.child,
+    this.always = false,
+    this.color,
+  });
+
+  final bool shown;
+  final bool always;
+  final double radius;
+  final double inset;
+  final Color? color;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final shown = _focused && (_keyboard || widget.always);
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      includeSemantics: false,
-      onFocusChange: (focused) {
-        if (focused != _focused) setState(() => _focused = focused);
-      },
-      child: CustomPaint(
-        foregroundPainter: shown
-            ? _RingPainter(
-                color: CitusTokens.of(context).ring,
-                radius: widget.radius,
-              )
+    final ring = color ?? CitusRingColor.of(context);
+    return ValueListenableBuilder(
+      valueListenable: _LastInput.instance,
+      child: child,
+      builder: (context, keyboard, child) => CustomPaint(
+        foregroundPainter: shown && (keyboard || always)
+            ? _RingPainter(color: ring, radius: radius, inset: inset)
             : null,
-        child: widget.child,
+        child: child,
       ),
     );
   }
 }
 
 final class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.color, required this.radius});
+  const _RingPainter({
+    required this.color,
+    required this.radius,
+    required this.inset,
+  });
 
   final Color color;
   final double radius;
+  final double inset;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const inset = CitusTokens.ringOffset + CitusTokens.ringWidth / 2;
+    const half = CitusTokens.ringWidth / 2;
+    final centre = inset + half;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        (Offset.zero & size).inflate(inset),
-        Radius.circular(radius + inset),
+        (Offset.zero & size).deflate(centre),
+        Radius.circular(radius - centre),
       ),
       Paint()
         ..style = PaintingStyle.stroke
@@ -101,5 +213,5 @@ final class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter old) =>
-      old.color != color || old.radius != radius;
+      old.color != color || old.radius != radius || old.inset != inset;
 }
