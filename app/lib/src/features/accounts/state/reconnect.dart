@@ -51,6 +51,20 @@ final class Reconnector {
   bool needsAppPasswordGuide(Account account) =>
       !googleSignIn && account.oauthProvider == OAuthProvider.google.id;
 
+  /// Why an OAuth [account] can't reconnect: a server that isn't its
+  /// provider's, which would get the token or app password. Else null.
+  static String? serverProblem(Account account) {
+    final provider = switch (account.oauthProvider) {
+      final id? => OAuthProvider.byId(id),
+      null => null,
+    };
+    final imap = account.imap.host, smtp = account.smtp.host;
+    if (provider == null || provider.servesHosts(imap, smtp)) return null;
+    final other = imap.toLowerCase() == provider.imapHost ? smtp : imap;
+    return '$other isn\'t a ${provider.name} mail server. '
+        'Remove this account and add it again.';
+  }
+
   /// Whether [account] is on Gmail's servers (the guide can help).
   static bool isGmail(Account account) =>
       KnownProvider.forImapHost(account.imap.host) == KnownProvider.gmail;
@@ -62,6 +76,13 @@ final class Reconnector {
     Account account,
     String code,
   ) async {
+    if (serverProblem(account) case final problem?) {
+      return VerificationResult.failure(
+        ServerRole.imap,
+        VerificationProblem.server,
+        problem,
+      );
+    }
     final settings = settingsOf(account);
     final result = await _verify(settings, code);
     if (!result.succeeded) return result;
@@ -126,11 +147,7 @@ final class Reconnector {
       return 'This copy of $appName can\'t sign in to '
           '${account.oauthProvider ?? 'this provider'} accounts.';
     }
-    // Not the provider's servers: its token would go to them.
-    if (!provider.servesHosts(account.imap.host, account.smtp.host)) {
-      return '${account.imap.host} isn\'t a ${provider.name} mail server. '
-          'Remove this account and add it again.';
-    }
+    if (serverProblem(account) case final problem?) return problem;
     final OAuthTokens tokens;
     try {
       tokens = (await _browserSignIn.run(

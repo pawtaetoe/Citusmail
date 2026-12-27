@@ -681,8 +681,16 @@ void main() {
           id: const AccountId(8),
           email: 'me@gmail.com',
           username: 'me@gmail.com',
-          imap: _account.imap,
-          smtp: _account.smtp,
+          imap: ServerSettings(
+            host: 'imap.gmail.com',
+            port: 993,
+            security: ConnectionSecurity.implicitTls,
+          ),
+          smtp: ServerSettings(
+            host: 'smtp.gmail.com',
+            port: 587,
+            security: ConnectionSecurity.startTls,
+          ),
           sortOrder: 1,
           createdAt: DateTime.utc(2026),
           oauthProvider: 'google',
@@ -705,6 +713,87 @@ void main() {
         );
       },
     );
+
+    for (final provider in OAuthProvider.all) {
+      Account on({String? imapHost, String? smtpHost}) => Account(
+        id: const AccountId(9),
+        email: 'me@${provider.id}.example',
+        username: 'me@${provider.id}.example',
+        imap: ServerSettings(
+          host: imapHost ?? provider.imapHost,
+          port: 993,
+          security: ConnectionSecurity.implicitTls,
+        ),
+        smtp: ServerSettings(
+          host: smtpHost ?? provider.smtpHost,
+          port: provider.smtpPort,
+          security: ConnectionSecurity.startTls,
+        ),
+        sortOrder: 0,
+        createdAt: DateTime.utc(2026),
+        oauthProvider: provider.id,
+      );
+      _Secrets saved(Account account, {required Duration left}) => _Secrets()
+        ..values[account.keychainKey] = OAuthTokens(
+          accessToken: 'AT-1',
+          refreshToken: 'RT-1',
+          expiresAt: DateTime.now().toUtc().add(left),
+        ).toJson();
+
+      test('${provider.name}: its own servers get the token', () async {
+        final account = on();
+        final secrets = saved(account, left: const Duration(hours: 1));
+        expect(await credentials(secrets).passwordFor(account), 'AT-1');
+      });
+
+      for (final (which, account) in [
+        ('incoming', on(imapHost: 'imap.other.example')),
+        ('outgoing', on(smtpHost: 'smtp.other.example')),
+      ]) {
+        for (final (state, left) in [
+          ('a fresh', const Duration(hours: 1)),
+          ('an expired', -const Duration(hours: 1)),
+        ]) {
+          test('${provider.name}: $state token is refused to an account saved '
+              'with another $which server', () async {
+            reply = jsonEncode({'access_token': 'AT-2', 'expires_in': 3600});
+            final secrets = saved(account, left: left);
+            final kept = {...secrets.values};
+            await expectLater(
+              credentials(secrets).passwordFor(account),
+              throwsA(
+                isA<ImapAuthenticationException>().having(
+                  (e) => e.toString(),
+                  'text',
+                  allOf(
+                    isNot(contains(account.email)),
+                    isNot(contains('other.example')),
+                    isNot(contains('AT-')),
+                    isNot(contains('RT-')),
+                  ),
+                ),
+              ),
+            );
+            expect(requests, isEmpty, reason: 'not renewed either');
+            expect(secrets.values, kept);
+          });
+        }
+      }
+
+      test('${provider.name}: a renewal under way for its own servers is not '
+          'shared with other ones', () async {
+        reply = jsonEncode({'access_token': 'AT-2', 'expires_in': 3600});
+        status = 200;
+        final account = on();
+        final c = credentials(saved(account, left: const Duration(minutes: 1)));
+        final own = c.passwordFor(account);
+        await expectLater(
+          c.passwordFor(on(imapHost: 'imap.other.example')),
+          throwsA(isA<ImapAuthenticationException>()),
+        );
+        expect(await own, 'AT-2');
+      });
+    }
 
     test('a revoked sign-in asks to sign in again', () async {
       status = 400;

@@ -22,6 +22,7 @@ import 'support/test_app.dart';
 Account _account({
   String email = 'me@gmail.com',
   String imapHost = 'imap.gmail.com',
+  String smtpHost = 'smtp.gmail.com',
   String? oauthProvider,
 }) => Account(
   id: const AccountId(3),
@@ -33,7 +34,7 @@ Account _account({
     security: ConnectionSecurity.implicitTls,
   ),
   smtp: ServerSettings(
-    host: 'smtp.gmail.com',
+    host: smtpHost,
     port: 587,
     security: ConnectionSecurity.startTls,
   ),
@@ -193,7 +194,10 @@ void main() {
           final f = _Fake(own: OAuthRegistration('own-client'));
           expect(
             await f.reconnector.signInAgain(account),
-            contains('isn\'t a ${provider.name} mail server'),
+            startsWith(
+              '${which == 'incoming' ? 'imap' : 'smtp'}.other.example isn\'t a '
+              '${provider.name} mail server',
+            ),
           );
           expect(f.signedInWith, isEmpty);
           expect(f.verified, isEmpty);
@@ -409,6 +413,54 @@ void main() {
       expect(f.movedToPassword, [(google.id, 'abcdefghijklmnop')]);
       expect(fixed, isTrue);
       expect(find.text('Reconnect Gmail'), findsNothing);
+    });
+
+    for (final (which, account) in [
+      (
+        'incoming',
+        _account(imapHost: 'imap.other.example', oauthProvider: 'google'),
+      ),
+      (
+        'outgoing',
+        _account(smtpHost: 'smtp.other.example', oauthProvider: 'google'),
+      ),
+    ]) {
+      test('an app password goes to no other $which server', () async {
+        final f = _Fake(googleSignIn: false);
+        final result = await f.reconnector.useAppPassword(
+          account,
+          'abcdefghijklmnop',
+        );
+        expect(result.succeeded, isFalse);
+        expect(result.message, contains('isn\'t a Google mail server'));
+        expect(f.verified, isEmpty);
+        expect(f.movedToPassword, isEmpty);
+        expect(f.saved, isEmpty);
+      });
+    }
+
+    testWidgets('no app password is asked for another server', (tester) async {
+      final f = _Fake(googleSignIn: false);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ReconnectDialog(
+            account: _account(
+              imapHost: 'imap.other.example',
+              oauthProvider: 'google',
+            ),
+            reconnector: f.reconnector,
+          ),
+        ),
+      );
+      expect(
+        find.text(
+          'imap.other.example isn\'t a Google mail server. '
+          'Remove this account and add it again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Reconnect with an app password'), findsNothing);
+      expect(find.text('Close'), findsOneWidget);
     });
 
     test('the store and keychain move from tokens to the password', () async {

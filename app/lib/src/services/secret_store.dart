@@ -103,10 +103,21 @@ final class KeychainCredentials implements CredentialProvider {
 
   @override
   Future<String> passwordFor(Account account) async {
-    if (account.usesOAuth) {
-      return _renewing[account.id] ??= _accessToken(account).whenComplete(() {
-        _renewing.remove(account.id);
-      });
+    if (account.oauthProvider case final id?) {
+      final provider = OAuthProvider.byId(id);
+      // Tokens go only to the provider's own servers. Checked on every use,
+      // also before joining a renewal under way.
+      if (provider != null &&
+          !provider.servesHosts(account.imap.host, account.smtp.host)) {
+        throw ImapAuthenticationException(
+          'this account\'s servers aren\'t ${provider.name}\'s: remove it '
+          'and add it again',
+        );
+      }
+      return _renewing[account.id] ??= _accessToken(account, provider)
+          .whenComplete(() {
+            _renewing.remove(account.id);
+          });
     }
     final password = await _secrets.read(account.keychainKey);
     if (password == null || password.isEmpty) {
@@ -117,11 +128,7 @@ final class KeychainCredentials implements CredentialProvider {
     return password;
   }
 
-  Future<String> _accessToken(Account account) async {
-    final provider = switch (account.oauthProvider) {
-      final id? => OAuthProvider.byId(id),
-      null => null,
-    };
+  Future<String> _accessToken(Account account, OAuthProvider? provider) async {
     final stored = OAuthTokens.fromJson(
       await _secrets.read(account.keychainKey),
     );

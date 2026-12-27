@@ -121,12 +121,14 @@ public issue. We aim to reply within 7 days.
     secret are kept in the keychain, and each account remembers which
     client signed it in, because its refresh token only works with that
     one. Access and refresh tokens live only in the keychain; IMAP and SMTP use them with
-    SASL XOAUTH2 over TLS. A new password or sign-in for a saved account
-    is checked with a real login before it replaces the old one, and an
-    account signs in again only with the client that signed it in (or,
-    with no earlier tokens, the build's or the user's own). Only the
-    OAuth package and the pairing listener (rule 15) may open a listening
-    socket (CI enforces this).
+    SASL XOAUTH2 over TLS. Before each use the account's servers are
+    checked: a token is neither renewed nor sent to a mail server for an
+    account with a server that isn't the provider's own. A new password
+    or sign-in for a saved account is checked with a real login before
+    it replaces the old one, and an account signs in again only with the
+    client that signed it in (or, with no earlier tokens, the build's or
+    the user's own). Only the OAuth package and the pairing listener
+    (rule 15) may open a listening socket (CI enforces this).
 
 13. **Rules on the mail server change only the app's own script.** When
     the user turns them on, ManageSieve (RFC 5804) is used over TLS only

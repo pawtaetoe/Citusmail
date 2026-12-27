@@ -254,37 +254,49 @@ class _ReconnectDialogState extends State<ReconnectDialog> {
   }
 
   /// A Google sign-in this build doesn't offer: why, and the way back in.
-  Widget _guideDialog(BuildContext context) => CitusDialog(
-    title: const Text('Reconnect Gmail'),
-    width: 400,
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(_account.email, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        if (_account.needsSignIn) ...[
-          _server(context),
-          const SizedBox(height: 8),
+  Widget _guideDialog(BuildContext context) {
+    // The guide would send the app password to these servers.
+    final problem = Reconnector.serverProblem(_account);
+    return CitusDialog(
+      title: const Text('Reconnect Gmail'),
+      width: 400,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_account.email, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          if (_account.needsSignIn) ...[
+            _server(context),
+            const SizedBox(height: 8),
+          ],
+          if (problem != null)
+            Text(
+              problem,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            )
+          else ...[
+            const Text(guideNotice),
+            const SizedBox(height: 8),
+            const Text('Your mail stays as it is.'),
+          ],
         ],
-        const Text(guideNotice),
-        const SizedBox(height: 8),
-        const Text('Your mail stays as it is.'),
+      ),
+      actions: [
+        CitusButton(
+          variant: CitusButtonVariant.outline,
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(problem == null ? 'Not now' : 'Close'),
+        ),
+        if (problem == null)
+          CitusButton(
+            key: const Key('reconnect-with-app-password'),
+            onPressed: _openGuide,
+            child: const Text('Reconnect with an app password'),
+          ),
       ],
-    ),
-    actions: [
-      CitusButton(
-        variant: CitusButtonVariant.outline,
-        onPressed: () => Navigator.pop(context, false),
-        child: const Text('Not now'),
-      ),
-      CitusButton(
-        key: const Key('reconnect-with-app-password'),
-        onPressed: _openGuide,
-        child: const Text('Reconnect with an app password'),
-      ),
-    ],
-  );
+    );
+  }
 
   /// Where the password or sign-in goes. An account from another device
   /// brings its servers with it: shown before anything is typed, so one
