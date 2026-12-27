@@ -339,6 +339,13 @@ void main() {
     await tester.tap(find.text('Forgot PIN?'));
     await tester.pumpAndSettle();
     expect(find.textContaining('removes your accounts'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Emails not sent yet, scheduled emails and drafts saved only on this '
+        'device are lost.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(resets, 0);

@@ -244,9 +244,10 @@ final class _LockScreenState extends State<LockScreen> {
       title: 'Reset $appName?',
       message:
           'Without the PIN, the only way in is to start over. This removes '
-          'your accounts and the mail stored on this device. Your mail stays '
-          'on your mail server, and comes back when you add your accounts '
-          'again.',
+          'your accounts and the mail stored on this device. Emails not sent '
+          'yet, scheduled emails and drafts saved only on this device are '
+          'lost. Your other mail stays on your mail server, and comes back '
+          'when you add your accounts again.',
       confirm: 'Reset',
       destructive: true,
     );
