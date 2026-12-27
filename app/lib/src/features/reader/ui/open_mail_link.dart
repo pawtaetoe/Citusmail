@@ -21,7 +21,9 @@ Future<void> openMailLink(
   url,
   onMailto: controller.composeTo,
   trust: trust,
-  safety: controller.services.linkSafety.check,
+  safety: controller.services.linkSafety.enabled
+      ? controller.services.linkSafety.check
+      : null,
   offline: controller.offline.value.offline,
   virusTotal: controller.services.virusTotal.enabled
       ? controller.services.virusTotal.link

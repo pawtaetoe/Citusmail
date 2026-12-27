@@ -26,6 +26,9 @@ abstract final class LinkOpener {
   /// came from a message's data rather than its text, such as a tracking
   /// or booking page, gets the same warning as it would in the reader.
   ///
+  /// [safety] is given only while Google Safe Browsing is on: with no
+  /// verdict from it, the dialog says the link wasn't checked.
+  ///
   /// [offline]: no account can connect. The checks on the device still
   /// run; Google Safe Browsing's confirmation and VirusTotal need a
   /// connection, and the dialog says so rather than waiting for them.
@@ -51,10 +54,17 @@ abstract final class LinkOpener {
     // Google Safe Browsing, when the user turned it on: checked on the
     // device, so this is quick unless a match must be confirmed (which
     // needs a connection: offline, it isn't tried).
-    if (safety != null && !offline) {
+    String? notChecked;
+    if (safety != null && offline) {
+      notChecked =
+          'You\'re offline, so Google Safe Browsing can\'t check this link. '
+          'It needs a connection.';
+    } else if (safety != null) {
       final verdict = await safety(link);
       if (!context.mounted) return;
-      if (verdict?.threat case final threat?) {
+      if (verdict == null) {
+        notChecked = 'Google Safe Browsing couldn\'t check this link.';
+      } else if (verdict.threat case final threat?) {
         level = TrustLevel.danger;
         reasons.add(threatReason(threat));
       }
@@ -72,10 +82,6 @@ abstract final class LinkOpener {
     }
     if (link.scheme == 'http') reasons.add('This link is not encrypted.');
     final risky = level != TrustLevel.ok;
-    final needsConnection = offline && safety != null
-        ? 'You\'re offline, so Google Safe Browsing can\'t check this link. '
-              'It needs a connection.'
-        : null;
     // Opened without the parameters that only report the click.
     final (link: cleaned, :removed) = LinkCleaner.clean(link);
 
@@ -113,9 +119,9 @@ abstract final class LinkOpener {
               else
                 for (final reason in reasons) Text(reason),
             ],
-            if (needsConnection != null) ...[
+            if (notChecked != null) ...[
               const SizedBox(height: 12),
-              Text(needsConnection),
+              Text(notChecked),
             ],
             // Only for a link the checks flagged, and only when asked.
             if (risky && virusTotal != null) ...[

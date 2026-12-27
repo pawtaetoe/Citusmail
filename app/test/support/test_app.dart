@@ -43,10 +43,16 @@ final class MemorySecrets implements SecretStore {
   // Runs before each write; a test throws here to refuse it.
   void Function(String key)? onWrite;
 
+  // Runs before each read; a test holds one back here.
+  Future<void> Function(String key)? onRead;
+
   final _values = <String, String>{};
 
   @override
-  Future<String?> read(String key) async => _values[key];
+  Future<String?> read(String key) async {
+    if (onRead case final wait?) await wait(key);
+    return _values[key];
+  }
 
   @override
   Future<void> write(String key, String value) async {

@@ -145,7 +145,8 @@ public issue. We aim to reply within 7 days.
     matching SHA-256 fingerprint, to confirm. Lists are verified against
     Google's checksum and downloaded afresh when they don't match. All
     requests go through the hardened `mail_web` client. If a check can't
-    be made in time, the link opens with the usual on-device warnings.
+    be made, the app says so, and the link or unsubscribe page still
+    opens with the usual on-device warnings.
     VirusTotal, also opt-in, uses the user's own key and is only offered
     for what the on-device checks flagged, one tap at a time: files are
     looked up by SHA-256 and never uploaded, links are looked up and never

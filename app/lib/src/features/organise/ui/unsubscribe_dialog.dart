@@ -3,12 +3,14 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
+import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
 import 'package:mail_unsubscribe/mail_unsubscribe.dart';
 
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../reader/ui/link_opener.dart';
@@ -49,11 +51,42 @@ final class _UnsubscribeDialogState extends State<UnsubscribeDialog> {
   /// Why the last attempt failed.
   String? _problem;
 
+  /// Safe Browsing's check of the page [_method] opens, started when the
+  /// page is offered. Null: no page, or the checks are off.
+  Future<SafeBrowsingVerdict?>? _pageCheck;
+
+  /// The page's check gave no answer, and the dialog says so.
+  bool _notChecked = false;
+  static const _notCheckedText =
+      'Google Safe Browsing couldn\'t check this page.';
+
   /// The sender's email text can run past the window.
   final _scroll = ScrollController();
 
   UnsubscribePlan get _plan => widget.reader.unsubscribe;
   String get _name => _plan.listName;
+
+  @override
+  void initState() {
+    super.initState();
+    _startPageCheck();
+  }
+
+  void _startPageCheck() {
+    _notChecked = false;
+    _pageCheck = switch (_method) {
+      WebPageMethod(:final url)
+          when widget.controller.services.linkSafety.enabled =>
+        _checkPage(url),
+      _ => null,
+    };
+  }
+
+  Future<SafeBrowsingVerdict?> _checkPage(Uri url) async {
+    final verdict = await widget.controller.services.linkSafety.check(url);
+    if (verdict == null && mounted) setState(() => _notChecked = true);
+    return verdict;
+  }
 
   @override
   void dispose() {
@@ -81,6 +114,10 @@ final class _UnsubscribeDialogState extends State<UnsubscribeDialog> {
             const SizedBox(height: 12),
           ],
           Text(_explanation(), style: text.bodyMedium),
+          if (_notChecked) ...[
+            const SizedBox(height: 8),
+            Text(_notCheckedText, style: text.bodyMedium),
+          ],
           if (widget.reader.trust.level == TrustLevel.caution &&
               _plan.warnings.isEmpty) ...[
             const SizedBox(height: 8),
@@ -151,17 +188,24 @@ final class _UnsubscribeDialogState extends State<UnsubscribeDialog> {
     return '\n\nSubject: $subject\nMessage:\n$body';
   }
 
-  /// Opens an unsubscribe page unless Safe Browsing lists it.
-  /// Returns whether a browser took it.
+  /// Opens an unsubscribe page unless Safe Browsing lists it, waiting for
+  /// a check still running. Returns whether a browser took it.
   Future<bool> _openPage(Uri url) async {
-    final verdict = await widget.controller.services.linkSafety.check(url);
-    if (!mounted) return false;
-    if (verdict?.threat case final threat?) {
-      setState(
-        () => _problem =
-            '${LinkOpener.threatReason(threat)} The page wasn\'t opened.',
-      );
-      return false;
+    if (_pageCheck case final check?) {
+      final told = _notChecked;
+      final verdict = await check;
+      if (!mounted) return false;
+      if (verdict?.threat case final threat?) {
+        setState(
+          () => _problem =
+              '${LinkOpener.threatReason(threat)} The page wasn\'t opened.',
+        );
+        return false;
+      }
+      // Tapped before the answer: the dialog closes before it can say so.
+      if (verdict == null && !told) {
+        ScaffoldMessenger.of(context).showNotice(_notCheckedText);
+      }
     }
     return LinkOpener.launch(context, url);
   }
@@ -192,7 +236,10 @@ final class _UnsubscribeDialogState extends State<UnsubscribeDialog> {
     setState(() {
       _busy = false;
       _problem = next == null ? problem : '$problem ${_fallbackHint(next)}';
-      if (next != null) _method = next;
+      if (next != null) {
+        _method = next;
+        _startPageCheck();
+      }
     });
   }
 
