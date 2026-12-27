@@ -410,20 +410,28 @@ abstract final class CitusmailTheme {
         ),
         textStyle: text.bodyMedium,
       ),
-      // Switches: a lagoon track when on, a quiet one when off, a white
-      // thumb, no outline.
+      // Switches: a lagoon track when on; when off, a quiet one whose
+      // outline and thumb still reach 3:1 (faded if it can't be used).
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? colors.onPrimary
-              : (light ? Colors.white : colors.onSurfaceVariant),
+              : states.contains(WidgetState.disabled)
+              ? colors.outline.withValues(alpha: 0.5)
+              : colors.outline,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? colors.primary
               : colors.surfaceContainerHighest,
         ),
-        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : states.contains(WidgetState.disabled)
+              ? colors.outline.withValues(alpha: 0.5)
+              : colors.outline,
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

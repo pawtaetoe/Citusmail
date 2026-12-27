@@ -180,113 +180,117 @@ final class _SenderCard extends StatelessWidget {
         selected: picked,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Avatar(name: name, address: sender.address, size: 40),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          if (sender.name != null)
+          child: CitusEdgeRing.inset(
+            radius: CitusTokens.radiusCard,
+            color: CitusTokens.of(context).ring,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Avatar(name: name, address: sender.address, size: 40),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              sender.address,
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            if (sender.name != null)
+                              Text(
+                                sender.address,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            Text(
+                              [
+                                count == 1 ? '1 email' : '$count emails',
+                                MailText.listDate(
+                                  context,
+                                  sender.latest.receivedAt,
+                                ),
+                              ].join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colors.onSurfaceVariant,
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+                      _MoreMenu(sender: sender, controller: controller),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          MailText.subject(first),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: first.flags.seen
+                                ? FontWeight.w500
+                                : FontWeight.w700,
+                          ),
+                        ),
+                        if (preview != null && preview.isNotEmpty) ...[
+                          const SizedBox(height: 2),
                           Text(
-                            [
-                              count == 1 ? '1 email' : '$count emails',
-                              MailText.listDate(
-                                context,
-                                sender.latest.receivedAt,
-                              ),
-                            ].join(' · '),
-                            maxLines: 1,
+                            preview,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
+                            style: theme.textTheme.bodyMedium?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
                           ),
                         ],
-                      ),
+                      ],
                     ),
-                    _MoreMenu(sender: sender, controller: controller),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
                     children: [
-                      Text(
-                        MailText.subject(first),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: first.flags.seen
-                              ? FontWeight.w500
-                              : FontWeight.w700,
+                      CitusButton(
+                        variant: CitusButtonVariant.link,
+                        // On the edge of the preview above it.
+                        flush: true,
+                        onPressed: onRead,
+                        child: Text(
+                          count == 1 ? 'Read it' : 'Read the first email',
                         ),
                       ),
-                      if (preview != null && preview.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          preview,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                      const Spacer(),
+                      if (showActions) ...[
+                        CitusButton(
+                          variant: CitusButtonVariant.outline,
+                          onPressed: () => controller.screenOut(sender),
+                          child: const Text('Screen out'),
                         ),
+                        const SizedBox(width: 8),
+                        CitusButton(
+                          onPressed: () => controller.letIn(sender),
+                          child: const Text('Let in'),
+                        ),
+                        const SizedBox(width: 8),
                       ],
                     ],
                   ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    CitusButton(
-                      variant: CitusButtonVariant.link,
-                      // On the edge of the preview above it.
-                      flush: true,
-                      onPressed: onRead,
-                      child: Text(
-                        count == 1 ? 'Read it' : 'Read the first email',
-                      ),
-                    ),
-                    const Spacer(),
-                    if (showActions) ...[
-                      CitusButton(
-                        variant: CitusButtonVariant.outline,
-                        onPressed: () => controller.screenOut(sender),
-                        child: const Text('Screen out'),
-                      ),
-                      const SizedBox(width: 8),
-                      CitusButton(
-                        onPressed: () => controller.letIn(sender),
-                        child: const Text('Let in'),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

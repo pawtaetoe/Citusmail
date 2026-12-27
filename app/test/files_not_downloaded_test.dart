@@ -228,7 +228,19 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Can\'t reach the server'), findsOneWidget);
+    // It leaves by itself, Retry and all.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsNothing);
 
+    await tester.tap(find.textContaining('notes.txt'));
+    await tester.pump();
+    harness.calls.removeLast().completeError(
+      const SyncWorkerException(
+        SyncFailure(SyncFailureKind.network, 'invented'),
+      ),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Retry'));
     await tester.pump();
     expect(harness.calls, hasLength(2));

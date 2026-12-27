@@ -518,6 +518,52 @@ void main() {
       await tester.pumpAndSettle();
       expect(signOffs().defaultFor(alice.email, reply: false), isNull);
     });
+
+    testWidgets('the delete notice leaves by itself', (tester) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('More for Short'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted "Short".'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Deleted "Short".'), findsNothing);
+    });
+
+    testWidgets('a click beside the editor asks before dropping changes', (
+      tester,
+    ) async {
+      await show(tester);
+      Future<void> clickBeside() async {
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('Cheers,\nRobin'));
+      await tester.pumpAndSettle();
+      await clickBeside();
+      expect(find.byType(SignOffEditor), findsNothing, reason: 'unchanged');
+
+      await tester.tap(find.text('Cheers,\nRobin'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('sign-off-text')),
+        'Cheers!\nRobin',
+      );
+      await tester.pump();
+      await clickBeside();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cheers!\nRobin'), findsOneWidget);
+
+      await clickBeside();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SignOffEditor), findsNothing);
+      expect(signOffs().byId(casual.id)!.text, 'Cheers,\nRobin');
+    });
   });
 
   testWidgets('the editor: long names and texts say so, Add stays off', (

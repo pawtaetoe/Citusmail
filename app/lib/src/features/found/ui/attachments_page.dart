@@ -407,77 +407,80 @@ final class _FileTile extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-        child: Row(
-          children: [
-            FileThumbnail(file: file, model: model),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          file.file.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
+      child: CitusEdgeRing(
+        radius: CitusTokens.radiusCard,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Row(
+            children: [
+              FileThumbnail(file: file, model: model),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            file.file.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                      if (risky != null) ...[
-                        const SizedBox(width: 6),
-                        Tooltip(
-                          message: risky.reason,
-                          child: Icon(
-                            TrustStyle.of(context, risky.level).icon,
-                            size: 16,
-                            color: TrustStyle.of(
-                              context,
-                              risky.level,
-                            ).foreground,
+                        if (risky != null) ...[
+                          const SizedBox(width: 6),
+                          Tooltip(
+                            message: risky.reason,
+                            child: Icon(
+                              TrustStyle.of(context, risky.level).icon,
+                              size: 16,
+                              color: TrustStyle.of(
+                                context,
+                                risky.level,
+                              ).foreground,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${MailText.size(file.file.size)} · ${MailText.sender(m)} · '
-                    '${MailText.listDate(context, m.receivedAt)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: muted,
-                  ),
-                  Text(
-                    MailText.subject(m),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: muted,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 4),
-            if (saving)
-              const Padding(
-                padding: EdgeInsets.all(12),
-                child: SizedBox.square(
-                  dimension: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${MailText.size(file.file.size)} · ${MailText.sender(m)} · '
+                      '${MailText.listDate(context, m.receivedAt)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                    Text(
+                      MailText.subject(m),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                  ],
                 ),
-              )
-            else
-              CitusButton.icon(
-                tooltip: file.downloaded ? 'Save to Downloads' : 'Save to Downloads (downloads the email; it stays unread)',
-                icon: AppIcons.save,
-                onPressed: onSave,
               ),
-          ],
+              const SizedBox(width: 4),
+              if (saving)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  ),
+                )
+              else
+                CitusButton.icon(
+                  tooltip: file.downloaded ? 'Save to Downloads' : 'Save to Downloads (downloads the email; it stays unread)',
+                  icon: AppIcons.save,
+                  onPressed: onSave,
+                ),
+            ],
+          ),
         ),
       ),
     );

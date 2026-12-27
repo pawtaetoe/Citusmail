@@ -205,6 +205,14 @@ Future<bool> confirmDialog(
   return confirmed ?? false;
 }
 
+// Before leaving an editor with unsaved text.
+Future<bool> confirmDiscardChanges(BuildContext context) => confirmDialog(
+  context,
+  title: 'Discard changes?',
+  cancel: 'Keep editing',
+  confirm: 'Discard',
+);
+
 /// Tells something and waits for OK: [title], an optional [message].
 Future<void> noticeDialog(
   BuildContext context, {

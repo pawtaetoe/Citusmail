@@ -9,6 +9,7 @@ import '../../../core/state/validation.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/motion/undo_snack_bar.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
@@ -94,6 +95,16 @@ final class _SignOffEditorState extends State<SignOffEditor> {
 
   bool get _ready => _checkedName.isValid && _checkedText.isValid;
 
+  bool get _changed =>
+      _name.text != (widget.initial?.name ?? '') ||
+      _text.text != (widget.initial?.text ?? widget.example) ||
+      _separator != (widget.initial?.separator ?? false);
+
+  Future<void> _leave() async {
+    if (!await confirmDiscardChanges(context) || !mounted) return;
+    Navigator.pop(context);
+  }
+
   void _done() {
     final (name, text) = (_checkedName.valueOrNull, _checkedText.valueOrNull);
     if (name == null || text == null) return;
@@ -109,7 +120,7 @@ final class _SignOffEditorState extends State<SignOffEditor> {
   Widget build(BuildContext context) {
     final editing = widget.initial != null;
     final named = !widget.offerSaveForLater || _save;
-    return CitusDialog(
+    final dialog = CitusDialog(
       title: Text(editing ? 'Edit sign-off' : 'New sign-off'),
       width: 420,
       content: Column(
@@ -194,6 +205,14 @@ final class _SignOffEditorState extends State<SignOffEditor> {
         ),
       ],
     );
+    // A click beside it, Back and Escape ask; Cancel says it itself.
+    return PopScope(
+      canPop: !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: dialog,
+    );
   }
 }
 
@@ -258,23 +277,14 @@ final class _SignOffsPageState extends State<SignOffsPage> {
   void _delete(SignOff signOff) {
     _signOffs.remove(signOff);
     setState(() {});
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Deleted "${signOff.name}".'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              // Newer than the removal, so other devices get it back too.
-              _signOffs.restore(
-                signOff.copyWith(changedAt: DateTime.now().toUtc()),
-              );
-              if (mounted) setState(() {});
-            },
-          ),
-        ),
-      );
+    ScaffoldMessenger.of(context).showUndo(
+      content: Text('Deleted "${signOff.name}".'),
+      onUndo: () {
+        // Newer than the removal, so other devices get it back too.
+        _signOffs.restore(signOff.copyWith(changedAt: DateTime.now().toUtc()));
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   void _reorder(List<SignOff> list, int from, int to) {

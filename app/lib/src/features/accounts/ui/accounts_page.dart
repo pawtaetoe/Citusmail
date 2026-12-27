@@ -358,49 +358,53 @@ final class _AccountTile extends StatelessWidget {
       child: InkWell(
         key: ValueKey('account-${a.company}'),
         onTap: onSelect,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-          child: Row(
-            children: [
-              Opacity(
-                opacity: a.closed ? 0.6 : 1,
-                child: Avatar(name: a.name, address: a.company),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      a.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    if (a.addresses.isNotEmpty)
+        child: CitusEdgeRing.inset(
+          radius: CitusTokens.radiusCard,
+          color: CitusTokens.of(context).ring,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            child: Row(
+              children: [
+                Opacity(
+                  opacity: a.closed ? 0.6 : 1,
+                  child: Avatar(name: a.name, address: a.company),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        a.addresses.length == 1
-                            ? a.addresses.first
-                            : '${a.addresses.first} +${a.addresses.length - 1}',
+                        a.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.titleSmall,
                       ),
-                    Text(AccountWords.summary(a), style: muted),
-                    if (tags.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [for (final t in tags) CitusBadge(t)],
+                      if (a.addresses.isNotEmpty)
+                        Text(
+                          a.addresses.length == 1
+                              ? a.addresses.first
+                              : '${a.addresses.first} +${a.addresses.length - 1}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
                         ),
-                      ),
-                  ],
+                      Text(AccountWords.summary(a), style: muted),
+                      if (tags.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [for (final t in tags) CitusBadge(t)],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(AppIcons.chevron),
-            ],
+                const Icon(AppIcons.chevron),
+              ],
+            ),
           ),
         ),
       ),

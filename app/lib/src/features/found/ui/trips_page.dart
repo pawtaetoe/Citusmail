@@ -408,96 +408,100 @@ final class _TimelineRow extends StatelessWidget {
     return InkWell(
       key: ValueKey('booking-${b.key}'),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                width: 36,
-                child: Column(
-                  children: [
-                    Container(
-                      width: 2,
-                      height: 8,
-                      color: first ? Colors.transparent : line,
-                    ),
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: b.cancelled || muted
-                            ? colors.surfaceContainerHighest
-                            : colors.primaryContainer,
-                      ),
-                      child: Icon(
-                        BookingText.icon(b.kind),
-                        size: 18,
-                        color: b.cancelled || muted
-                            ? colors.onSurfaceVariant
-                            : colors.onPrimaryContainer,
-                      ),
-                    ),
-                    Expanded(
-                      child: Container(
-                        width: 2,
-                        color: last ? Colors.transparent : line,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+      // Inside the border of the card around the bookings.
+      child: CitusEdgeRing.inset(
+        color: CitusTokens.of(context).ring,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: 36,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        BookingText.when(context, b.start),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                      Container(
+                        width: 2,
+                        height: 8,
+                        color: first ? Colors.transparent : line,
                       ),
-                      Text(
-                        BookingText.title(b),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          decoration: b.cancelled
-                              ? TextDecoration.lineThrough
-                              : null,
-                          color: muted || b.cancelled
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: b.cancelled || muted
+                              ? colors.surfaceContainerHighest
+                              : colors.primaryContainer,
+                        ),
+                        child: Icon(
+                          BookingText.icon(b.kind),
+                          size: 18,
+                          color: b.cancelled || muted
                               ? colors.onSurfaceVariant
-                              : null,
+                              : colors.onPrimaryContainer,
                         ),
                       ),
-                      if (detail.isNotEmpty)
-                        Text(
-                          detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          color: last ? Colors.transparent : line,
                         ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-              if (badge && b.cancelled)
-                const Center(
-                  child: CitusBadge('Cancelled', tone: BadgeTone.danger),
-                )
-              else if (badge && b.changed)
-                const Center(
-                  child: CitusBadge('Changed', tone: BadgeTone.warning),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          BookingText.when(context, b.start),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          BookingText.title(b),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            decoration: b.cancelled
+                                ? TextDecoration.lineThrough
+                                : null,
+                            color: muted || b.cancelled
+                                ? colors.onSurfaceVariant
+                                : null,
+                          ),
+                        ),
+                        if (detail.isNotEmpty)
+                          Text(
+                            detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              const Center(child: Icon(AppIcons.chevron)),
-            ],
+                if (badge && b.cancelled)
+                  const Center(
+                    child: CitusBadge('Cancelled', tone: BadgeTone.danger),
+                  )
+                else if (badge && b.changed)
+                  const Center(
+                    child: CitusBadge('Changed', tone: BadgeTone.warning),
+                  ),
+                const Center(child: Icon(AppIcons.chevron)),
+              ],
+            ),
           ),
         ),
       ),

@@ -4,6 +4,7 @@
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'ui_tokens.dart';
@@ -62,24 +63,29 @@ final class CitusEdgeRing extends StatelessWidget {
     super.key,
     required this.child,
     this.radius = CitusTokens.radiusControl,
-  }) : _onFill = false;
+  }) : color = null,
+       _inset = false;
 
-  const CitusEdgeRing._onFill({required this.child})
-    : radius = CitusTokens.radiusControl,
-      _onFill = true;
+  // Clear of the edge, in [color] or else the text's: shows on a filled
+  // control, or inside a border.
+  const CitusEdgeRing.inset({
+    super.key,
+    required this.child,
+    this.radius = CitusTokens.radiusControl,
+    this.color,
+  }) : _inset = true;
 
   final Widget child;
   final double radius;
-
-  // In the text's colour, clear of the edge: shows on a filled button.
-  final bool _onFill;
+  final Color? color;
+  final bool _inset;
 
   /// For Material's own buttons (dialogs, pickers, notices).
   static Widget forButton(
     BuildContext context,
     Set<WidgetState> states,
     Widget? child,
-  ) => CitusEdgeRing._onFill(child: child!);
+  ) => CitusEdgeRing.inset(child: child!);
 
   /// For a button that has its ring already.
   static Widget none(
@@ -92,10 +98,138 @@ final class CitusEdgeRing extends StatelessWidget {
   Widget build(BuildContext context) => _Ring(
     shown: Focus.maybeOf(context)?.hasPrimaryFocus ?? false,
     radius: radius,
-    inset: _onFill ? CitusTokens.ringOffset : 0,
-    color: _onFill ? DefaultTextStyle.of(context).style.color : null,
+    inset: _inset ? CitusTokens.ringOffset : 0,
+    color: _inset ? color ?? DefaultTextStyle.of(context).style.color : null,
     child: child,
   );
+}
+
+/// The ring inside whichever [ListTile] (switch, checkbox and radio rows
+/// too) has keyboard focus, anywhere under [child]. The theme has no way
+/// to give a tile one, so this goes once, above the app's navigator.
+final class CitusRowRing extends StatefulWidget {
+  const CitusRowRing({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<CitusRowRing> createState() => _CitusRowRingState();
+}
+
+typedef _RowBox = ({Rect row, Rect clip, Color color});
+
+final class _CitusRowRingState extends State<CitusRowRing> {
+  final _box = ValueNotifier<_RowBox?>(null);
+  bool _waiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_track);
+    _LastInput.instance.addListener(_track);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_track);
+    _LastInput.instance.removeListener(_track);
+    _box.dispose();
+    super.dispose();
+  }
+
+  void _track() {
+    _follow();
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  // Measures after the next frame's layout.
+  void _follow() {
+    if (_waiting) return;
+    _waiting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _waiting = false;
+      if (!mounted) return;
+      _box.value = _measure();
+      // A shown ring moves with its row; this schedules no frames.
+      if (_box.value != null) _follow();
+    });
+  }
+
+  _RowBox? _measure() {
+    if (!_LastInput.instance.value) return null;
+    final tile = _focusedTile();
+    final row = tile?.findRenderObject();
+    final here = context.findRenderObject();
+    if (tile == null || row is! RenderBox || here is! RenderBox) return null;
+    if (!row.attached || !row.hasSize) return null;
+    Rect inHere(RenderBox box) => MatrixUtils.transformRect(
+      box.getTransformTo(here),
+      Offset.zero & box.size,
+    );
+    // Cut off where its lists cut the row off.
+    var clip = Offset.zero & here.size;
+    for (
+      var view = RenderAbstractViewport.maybeOf(row.parent);
+      view != null;
+      view = RenderAbstractViewport.maybeOf(view.parent)
+    ) {
+      if (view case final RenderBox box) clip = clip.intersect(inHere(box));
+    }
+    final ring = tile.getInheritedWidgetOfExactType<CitusRingColor>()?.color;
+    return (
+      row: inHere(row),
+      clip: clip,
+      color: ring ?? CitusTokens.of(tile).ring,
+    );
+  }
+
+  // The tile whose own ink has the focus, not a button inside it.
+  Element? _focusedTile() {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused == null || !focused.mounted) return null;
+    Element? tile;
+    var inInk = false;
+    focused.visitAncestorElements((element) {
+      if (inInk) {
+        if (element.widget is ListTile) tile = element;
+        return false;
+      }
+      inInk = element.widget is InkWell;
+      return true;
+    });
+    return tile;
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: _RowRingPainter(_box),
+    child: widget.child,
+  );
+}
+
+final class _RowRingPainter extends CustomPainter {
+  _RowRingPainter(this.box) : super(repaint: box);
+
+  final ValueNotifier<_RowBox?> box;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shown = box.value;
+    if (shown == null) return;
+    canvas
+      ..save()
+      ..clipRect(shown.clip)
+      ..translate(shown.row.left, shown.row.top);
+    _RingPainter(
+      color: shown.color,
+      radius: CitusTokens.radiusControl,
+      inset: 0,
+    ).paint(canvas, shown.row.size);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RowRingPainter old) => old.box != box;
 }
 
 /// The ring's colour on a surface where the theme's would not show (the

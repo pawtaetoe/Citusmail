@@ -211,51 +211,53 @@ final class _SectionHeaderRow extends StatelessWidget {
         label: '$name, ${count.total} messages, ${count.unread} unread',
         child: InkWell(
           onTap: () => controller.list.toggleSection(section),
-          child: ConstrainedBox(
-            // Larger text makes it taller.
-            constraints: BoxConstraints(
-              minHeight: _minHeight + textScaler.scale(36) - 36,
-            ),
-            child: Padding(
-              // The icon sits over the avatars, the name over the senders.
-              // 2 above and below: "mark all read" gets its full 48.
-              padding: const EdgeInsets.fromLTRB(22, 2, 6, 2),
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  var widest = _width(context, name, nameStyle);
-                  if (count.unread > 0) {
-                    final counted = _width(
-                      context,
-                      '${count.unread} new',
-                      countStyle,
+          child: CitusEdgeRing(
+            child: ConstrainedBox(
+              // Larger text makes it taller.
+              constraints: BoxConstraints(
+                minHeight: _minHeight + textScaler.scale(36) - 36,
+              ),
+              child: Padding(
+                // The icon sits over the avatars, the name over the senders.
+                // 2 above and below: "mark all read" gets its full 48.
+                padding: const EdgeInsets.fromLTRB(22, 2, 6, 2),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    var widest = _width(context, name, nameStyle);
+                    if (count.unread > 0) {
+                      final counted = _width(
+                        context,
+                        '${count.unread} new',
+                        countStyle,
+                      );
+                      if (counted > widest) widest = counted;
+                    }
+                    final beside =
+                        widest <=
+                        box.maxWidth - _iconWidth - _iconGap - actionsWidth;
+                    final title = Row(
+                      children: [
+                        icon,
+                        const SizedBox(width: _iconGap),
+                        Expanded(child: titles),
+                        if (beside) ...actions,
+                      ],
                     );
-                    if (counted > widest) widest = counted;
-                  }
-                  final beside =
-                      widest <=
-                      box.maxWidth - _iconWidth - _iconGap - actionsWidth;
-                  final title = Row(
-                    children: [
-                      icon,
-                      const SizedBox(width: _iconGap),
-                      Expanded(child: titles),
-                      if (beside) ...actions,
-                    ],
-                  );
-                  if (beside) return title;
-                  // No room beside the name: the actions go below it.
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      title,
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: actions,
-                      ),
-                    ],
-                  );
-                },
+                    if (beside) return title;
+                    // No room beside the name: the actions go below it.
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        title,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: actions,
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -288,65 +290,73 @@ final class ScreenerEntry extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 8, 6, 8),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 36,
-                  child: Icon(
-                    MailText.sectionIcon(SmartSection.screener),
-                    size: 18,
-                    color: MailText.sectionColor(SmartSection.screener, colors),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text('Screener', style: theme.textTheme.titleSmall),
-                          const SizedBox(width: 10),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.primaryContainer,
-                              borderRadius: BorderRadius.circular(
-                                CitusTokens.radiusControl,
-                              ),
-                            ),
-                            child: Text(
-                              '$waiting',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colors.onPrimaryContainer,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
+          child: CitusEdgeRing(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 8, 6, 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 36,
+                    child: Icon(
+                      MailText.sectionIcon(SmartSection.screener),
+                      size: 18,
+                      color: MailText.sectionColor(
+                        SmartSection.screener,
+                        colors,
                       ),
-                      Text(
-                        '$who for your OK',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text('Screener', style: theme.textTheme.titleSmall),
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.primaryContainer,
+                                borderRadius: BorderRadius.circular(
+                                  CitusTokens.radiusControl,
+                                ),
+                              ),
+                              child: Text(
+                                '$waiting',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colors.onPrimaryContainer,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        Text(
+                          '$who for your OK',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Icon(AppIcons.chevron, color: colors.onSurfaceVariant),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Icon(
+                      AppIcons.chevron,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

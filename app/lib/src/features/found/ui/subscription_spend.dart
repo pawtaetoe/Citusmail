@@ -209,51 +209,53 @@ final class SubscriptionSpend extends StatelessWidget {
           InkWell(
             borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
             onTap: part.s == null ? null : () => onSelect(part.s!),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-              child: Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: part.color,
-                      borderRadius: BorderRadius.circular(
-                        CitusTokens.radiusMark,
+            child: CitusEdgeRing(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: part.color,
+                        borderRadius: BorderRadius.circular(
+                          CitusTokens.radiusMark,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      part.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        part.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium,
+                      ),
                     ),
-                  ),
-                  if (part.s case final sub? when _thisWeek(sub))
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: CitusBadge('this week', tone: BadgeTone.accent),
-                    ),
-                  Text(
-                    '${Prices.format(Money(part.minor, c))} a year',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: Text(
-                      pct(part.minor),
-                      textAlign: TextAlign.end,
-                      style: muted?.copyWith(
+                    if (part.s case final sub? when _thisWeek(sub))
+                      const Padding(
+                        padding: EdgeInsets.only(right: 8),
+                        child: CitusBadge('this week', tone: BadgeTone.accent),
+                      ),
+                    Text(
+                      '${Prices.format(Money(part.minor, c))} a year',
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                  ),
-                ],
+                    SizedBox(
+                      width: 44,
+                      child: Text(
+                        pct(part.minor),
+                        textAlign: TextAlign.end,
+                        style: muted?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

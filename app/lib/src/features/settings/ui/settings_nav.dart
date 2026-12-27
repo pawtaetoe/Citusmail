@@ -2,9 +2,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/spacing.dart';
 import '../../../core/widgets/ui/ui.dart';
 import 'settings_catalog.dart';
 
@@ -28,21 +31,25 @@ final class SettingsSearchButton extends StatelessWidget {
           key: const ValueKey('settings-search'),
           borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Icon(AppIcons.search, size: 20, color: colors.onSurfaceVariant),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    'Search settings',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.onSurfaceVariant),
+          child: CitusEdgeRing(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Icon(
+                    AppIcons.search,
+                    size: 20,
+                    color: colors.onSurfaceVariant,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      'Search settings',
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -69,22 +76,49 @@ final class SettingsRail extends StatelessWidget {
   /// Rows on a short window, before the groups become a list.
   static const _compactRow = 36.0;
 
+  // What a row holds beside its name: insets, icon and gaps.
+  static const _besideName = 8 + 14 + 20 + 12 + 14 + 8.0;
+
   @override
-  Widget build(BuildContext context) {
-    // A list only when it doesn't fit even with shorter rows (a short
-    // window), so the page has one scrolling part.
-    double height(double row) =>
-        64 + (SettingsCatalog.sections.length + 1) * (row + 2);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final room = constraints.maxHeight;
-        final row = room >= height(_row) ? _row : _compactRow;
-        final children = _children(context, row);
-        return room >= height(row)
-            ? Column(children: children)
-            : ListView(children: children);
-      },
-    );
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      // A list only when it doesn't fit even with shorter rows (a short
+      // window), so the page has one scrolling part.
+      final style = Theme.of(context).textTheme.labelLarge;
+      final names = [
+        for (final s in SettingsCatalog.sections)
+          _nameHeight(context, s.shortTitle, style, constraints.maxWidth),
+      ];
+      // The search box grows with its text too; one row is to spare.
+      final search = 40 + MediaQuery.textScalerOf(context).scale(24);
+      double height(double row) => names.fold(
+        search + row + 2,
+        (sum, name) => sum + math.max(row, name) + 2,
+      );
+      final room = constraints.maxHeight;
+      final row = room >= height(_row) ? _row : _compactRow;
+      final children = _children(context, row);
+      return room >= height(row)
+          ? Column(children: children)
+          : ListView(children: children);
+    },
+  );
+
+  // Larger text wraps a name onto more lines.
+  double _nameHeight(
+    BuildContext context,
+    String name,
+    TextStyle? style,
+    double width,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: name, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: math.max(0, width - _besideName));
+    final height = painter.height;
+    painter.dispose();
+    return height + 2 * CitusSpace.xs;
   }
 
   List<Widget> _children(BuildContext context, double row) {
@@ -107,27 +141,33 @@ final class SettingsRail extends StatelessWidget {
               key: ValueKey('settings-rail-${s.id}'),
               borderRadius: BorderRadius.circular(row / 2),
               onTap: () => onSelect(s.id),
-              child: SizedBox(
-                height: row,
-                child: Row(
-                  children: [
-                    const SizedBox(width: 14),
-                    Icon(s.icon, size: 20, color: colors.onSurfaceVariant),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        s.shortTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: s.id == current
-                              ? colors.onSecondaryContainer
-                              : colors.onSurface,
-                        ),
-                      ),
+              child: CitusEdgeRing(
+                radius: row / 2,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: row),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: CitusSpace.xs,
                     ),
-                    const SizedBox(width: 14),
-                  ],
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 14),
+                        Icon(s.icon, size: 20, color: colors.onSurfaceVariant),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            s.shortTitle,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: s.id == current
+                                  ? colors.onSecondaryContainer
+                                  : colors.onSurface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),

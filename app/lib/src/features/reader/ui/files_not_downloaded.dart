@@ -8,6 +8,7 @@ import 'package:mail_view/mail_view.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/motion/undo_snack_bar.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/attachment_download.dart';
 import 'trust_banner.dart';
@@ -123,21 +124,17 @@ final class _FilesNotDownloadedState extends State<FilesNotDownloaded> {
       case AttachmentFetchFailed(:final problem):
         // Gone means another email is open, or this one now shows whole.
         if (!mounted) return;
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(problem.message),
-              action: problem.canRetry
-                  ? SnackBarAction(
-                      label: 'Retry',
-                      onPressed: () {
-                        if (mounted) _fetch(fileName, number);
-                      },
-                    )
-                  : null,
-            ),
-          );
+        messenger.showNotice(
+          problem.message,
+          action: problem.canRetry
+              ? SnackBarAction(
+                  label: 'Retry',
+                  onPressed: () {
+                    if (mounted) _fetch(fileName, number);
+                  },
+                )
+              : null,
+        );
     }
   }
 }

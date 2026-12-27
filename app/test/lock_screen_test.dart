@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:citusmail/src/app/app.dart';
+import 'package:citusmail/src/core/widgets/ui/focus_ring.dart';
 import 'package:citusmail/src/features/security/state/app_lock.dart';
 import 'package:citusmail/src/features/security/ui/lock_screen.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
@@ -74,6 +75,8 @@ void main() {
     await enterPin(tester, '482910');
     await until(tester, () => lockedTitle().evaluate().isEmpty);
     expect(find.text('Hello there'), findsOneWidget);
+    // Rows get their keyboard ring from the app, above every page.
+    expect(find.byType(CitusRowRing), findsOneWidget);
 
     // "Lock now" covers everything again, pages included.
     await tester.tap(find.byTooltip('Settings'));

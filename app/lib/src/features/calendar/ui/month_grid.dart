@@ -324,6 +324,10 @@ final class DayCell extends StatelessWidget {
           1 => ', 1 thing on',
           final n => ', $n things on',
         }}';
+    // On the picked day's fill the ring is in the number's colour.
+    Widget ringed(Widget child) => picked
+        ? CitusEdgeRing.inset(color: colors.onPrimary, child: child)
+        : CitusEdgeRing(child: child);
     if (items == null) {
       return Semantics(
         button: true,
@@ -335,24 +339,26 @@ final class DayCell extends StatelessWidget {
           focusNode: focusNode,
           borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: () => onTap(day),
-          child: Container(
-            margin: const EdgeInsets.all(2),
-            decoration: decoration,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(child: FittedBox(child: number)),
-                Container(
-                  width: 5,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: busy
-                        ? (picked ? colors.onPrimary : colors.primary)
-                        : Colors.transparent,
+          child: ringed(
+            Container(
+              margin: const EdgeInsets.all(2),
+              decoration: decoration,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(child: FittedBox(child: number)),
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: busy
+                          ? (picked ? colors.onPrimary : colors.primary)
+                          : Colors.transparent,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -381,17 +387,21 @@ final class DayCell extends StatelessWidget {
                 borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
                 onTap: () => onTap(day),
                 // A faint edge, so each day's items read as its own.
-                child: Ink(
-                  decoration: picked || isToday
-                      ? decoration
-                      : BoxDecoration(
-                          border: Border.all(
-                            color: colors.outlineVariant.withValues(alpha: 0.5),
+                child: ringed(
+                  Ink(
+                    decoration: picked || isToday
+                        ? decoration
+                        : BoxDecoration(
+                            border: Border.all(
+                              color: colors.outlineVariant.withValues(
+                                alpha: 0.5,
+                              ),
+                            ),
+                            borderRadius: BorderRadius.circular(
+                              CitusTokens.radiusControl,
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(
-                            CitusTokens.radiusControl,
-                          ),
-                        ),
+                  ),
                 ),
               ),
             ),
@@ -431,18 +441,20 @@ final class DayCell extends StatelessWidget {
                         CitusTokens.radiusMark,
                       ),
                       onTap: () => onTap(day),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Text(
-                            '+$more more',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: picked
-                                  ? colors.onPrimary
-                                  : colors.onSurfaceVariant,
+                      child: ringed(
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              '+$more more',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: picked
+                                    ? colors.onPrimary
+                                    : colors.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
@@ -519,26 +531,29 @@ final class ItemChip extends StatelessWidget {
               child: InkWell(
                 key: ValueKey('calendar-chip-${item.key}'),
                 onTap: onOpen,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    children: [
-                      Icon(iconOf(item), size: 12, color: foreground),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: foreground,
-                            decoration: cancelled
-                                ? TextDecoration.lineThrough
-                                : null,
+                child: CitusEdgeRing(
+                  radius: CitusTokens.radiusMark,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        Icon(iconOf(item), size: 12, color: foreground),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: foreground,
+                              decoration: cancelled
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

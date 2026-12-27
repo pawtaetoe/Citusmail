@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/citusmail_theme.dart';
+import 'focus_ring.dart';
 import 'ui_tokens.dart';
 
 /// A card: a raised surface with a hairline and 12dp corners, no shadow,
@@ -39,7 +40,17 @@ final class CitusCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final tokens = CitusTokens.of(context);
     Widget content = Padding(padding: padding, child: child);
-    if (onTap != null) content = InkWell(onTap: onTap, child: content);
+    if (onTap != null) {
+      content = InkWell(
+        onTap: onTap,
+        // Inside the border, which is drawn over the content.
+        child: CitusEdgeRing.inset(
+          radius: CitusTokens.radiusCard,
+          color: tokens.ring,
+          child: content,
+        ),
+      );
+    }
     return Card(
       margin: margin,
       color: color ?? (muted ? colors.surfaceContainerHigh : null),

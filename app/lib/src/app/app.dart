@@ -68,7 +68,8 @@ class _CitusmailAppState extends State<CitusmailApp> {
       builder: (context, child) => CompactNotices(
         child: LockGate(
           host: _lockHost,
-          child: child ?? const SizedBox.shrink(),
+          // Under the lock, which covers it like the pages.
+          child: CitusRowRing(child: child ?? const SizedBox.shrink()),
         ),
       ),
       home: _StartupGate(

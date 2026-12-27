@@ -131,7 +131,7 @@ abstract final class SettingsCatalog {
     SettingEntry(
       SettingId.notifyServices,
       'notifications',
-      'Also for Notifications',
+      'Also for mail from services',
       words: ['bank', 'services', 'github', 'automated'],
     ),
     SettingEntry(

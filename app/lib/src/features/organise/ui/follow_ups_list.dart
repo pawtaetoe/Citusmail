@@ -248,120 +248,122 @@ final class FollowUpTile extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: message == null ? null : () => controller.open(message),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
-              child: Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 36,
-                    child: Avatar(
-                      name: first?.displayName ?? first?.address ?? '?',
-                      address: first?.address ?? '',
+            child: CitusEdgeRing(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 36,
+                      child: Avatar(
+                        name: first?.displayName ?? first?.address ?? '?',
+                        address: first?.address ?? '',
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                'To $who',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: returned
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'To $who',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: returned
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (returned) ...[
-                              const SizedBox(width: 8),
-                              const NoReplyBadge(),
+                              if (returned) ...[
+                                const SizedBox(width: 8),
+                                const NoReplyBadge(),
+                              ],
                             ],
-                          ],
-                        ),
-                        Text(
-                          FollowUpWords.subject(_f),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        Row(
-                          children: [
-                            Icon(
-                              returned ? AppIcons.sent : AppIcons.reminder,
-                              size: 13,
-                              color: returned ? muted : accent,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                when,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: returned ? muted : accent,
+                          ),
+                          Text(
+                            FollowUpWords.subject(_f),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          Row(
+                            children: [
+                              Icon(
+                                returned ? AppIcons.sent : AppIcons.reminder,
+                                size: 13,
+                                color: returned ? muted : accent,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  when,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: returned ? muted : accent,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (returned)
+                      CitusButton(
+                        variant: CitusButtonVariant.link,
+                        onPressed: () => controller.endFollowUp(_f),
+                        child: const Text('Done'),
+                      )
+                    else
+                      CitusButton.icon(
+                        tooltip: 'Cancel reminder',
+                        icon: AppIcons.close,
+                        onPressed: () => controller.endFollowUp(_f),
+                      ),
+                    CitusMenuButton(
+                      tooltip: 'Reminder options',
+                      items: [
+                        for (final (action, icon, label)
+                            in returned
+                                ? const [
+                                    (
+                                      _Action.remindAgain,
+                                      AppIcons.remind,
+                                      'Remind me again…',
+                                    ),
+                                    (
+                                      _Action.notNeeded,
+                                      AppIcons.notNeeded,
+                                      'Not needed',
+                                    ),
+                                  ]
+                                : const [
+                                    (
+                                      _Action.changeTime,
+                                      AppIcons.reminder,
+                                      'Change time…',
+                                    ),
+                                    (
+                                      _Action.cancel,
+                                      AppIcons.remindOff,
+                                      'Cancel reminder',
+                                    ),
+                                  ])
+                          CitusMenuItem(
+                            icon: icon,
+                            onSelected: () => _act(context, action),
+                            child: Text(label),
+                          ),
                       ],
                     ),
-                  ),
-                  if (returned)
-                    CitusButton(
-                      variant: CitusButtonVariant.link,
-                      onPressed: () => controller.endFollowUp(_f),
-                      child: const Text('Done'),
-                    )
-                  else
-                    CitusButton.icon(
-                      tooltip: 'Cancel reminder',
-                      icon: AppIcons.close,
-                      onPressed: () => controller.endFollowUp(_f),
-                    ),
-                  CitusMenuButton(
-                    tooltip: 'Reminder options',
-                    items: [
-                      for (final (action, icon, label)
-                          in returned
-                              ? const [
-                                  (
-                                    _Action.remindAgain,
-                                    AppIcons.remind,
-                                    'Remind me again…',
-                                  ),
-                                  (
-                                    _Action.notNeeded,
-                                    AppIcons.notNeeded,
-                                    'Not needed',
-                                  ),
-                                ]
-                              : const [
-                                  (
-                                    _Action.changeTime,
-                                    AppIcons.reminder,
-                                    'Change time…',
-                                  ),
-                                  (
-                                    _Action.cancel,
-                                    AppIcons.remindOff,
-                                    'Cancel reminder',
-                                  ),
-                                ])
-                        CitusMenuItem(
-                          icon: icon,
-                          onSelected: () => _act(context, action),
-                          child: Text(label),
-                        ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

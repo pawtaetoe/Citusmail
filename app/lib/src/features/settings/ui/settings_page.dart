@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:mail_ai/mail_ai.dart';
@@ -535,9 +536,9 @@ final class _SettingsPageState extends State<SettingsPage> {
       _find(
         SettingId.notifyServices,
         SwitchListTile(
-          title: const Text('Also for Notifications'),
+          title: const Text('Also for mail from services'),
           subtitle: const SettingExplained(
-            about: 'Also for Notifications',
+            about: 'Also for mail from services',
             'Mail from services such as your bank or GitHub',
             more:
                 'Emails from services such as GitHub, your bank or a '
@@ -1296,45 +1297,62 @@ final class _SettingsPageState extends State<SettingsPage> {
     title: 'Settings',
     maxWidth: 1080,
     boundBody: true,
-    body: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          width: 256,
-          child: SettingsRail(
-            current: _current,
-            onSearch: _search,
-            onSelect: _jump,
-          ),
-        ),
-        const VerticalDivider(width: 1),
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _scrolled,
-            child: SingleChildScrollView(
-              key: _content,
-              controller: _scroll,
-              padding: const EdgeInsets.only(bottom: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, s) in SettingsCatalog.sections.indexed) ...[
-                    KeyedSubtree(
-                      key: _key('section:${s.id}'),
-                      child: SettingGroup(
-                        s.title,
-                        description: s.description,
-                        first: i == 0,
-                      ),
-                    ),
-                    ..._tiles(s.id),
-                  ],
-                ],
-              ),
+    body: LayoutBuilder(
+      builder: (context, constraints) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            // Grows with the text, up to a share of the page.
+            width: math.min(
+              MediaQuery.textScalerOf(context).scale(_railWidth),
+              math.max(_railWidth, constraints.maxWidth * _railShare),
+            ),
+            child: SettingsRail(
+              current: _current,
+              onSearch: _search,
+              onSelect: _jump,
             ),
           ),
+          const VerticalDivider(width: 1),
+          Expanded(child: _everySetting(context)),
+        ],
+      ),
+    ),
+  );
+
+  static const _railWidth = 256.0;
+  static const _railShare = 0.4;
+
+  Widget _everySetting(BuildContext context) => ListTileTheme.merge(
+    // A row's contents sit as far from one end of its box as the other.
+    contentPadding: const EdgeInsets.symmetric(horizontal: CitusSpace.l),
+    child: NotificationListener<ScrollNotification>(
+      onNotification: _scrolled,
+      child: SingleChildScrollView(
+        key: _content,
+        controller: _scroll,
+        // Clear of the line, so a row's box never touches it.
+        padding: const EdgeInsetsDirectional.only(
+          start: CitusSpace.s,
+          bottom: CitusSpace.xl,
         ),
-      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, s) in SettingsCatalog.sections.indexed) ...[
+              KeyedSubtree(
+                key: _key('section:${s.id}'),
+                child: SettingGroup(
+                  s.title,
+                  description: s.description,
+                  first: i == 0,
+                ),
+              ),
+              ..._tiles(s.id),
+            ],
+          ],
+        ),
+      ),
     ),
   );
 }

@@ -13,6 +13,7 @@ import '../../../core/state/validation.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/motion/undo_snack_bar.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -44,6 +45,14 @@ final class _VacationPageState extends State<VacationPage> {
   bool _tried = false;
   bool _saving = false;
 
+  // The form as loaded or last saved; null without a form.
+  (String, String, bool, DateTime?, DateTime?)? _saved;
+
+  (String, String, bool, DateTime?, DateTime?) get _typed =>
+      (_subject.text, _message.text, _on, _start, _end);
+
+  bool get _changed => _saved != null && _typed != _saved;
+
   static const _subjectRule = TextInput(empty: 'Write a subject.');
   static const _messageRule = TextInput(
     empty: 'Write the reply.',
@@ -70,7 +79,10 @@ final class _VacationPageState extends State<VacationPage> {
 
   Future<void> _load() async {
     final account = _account;
-    setState(() => _state = const Loading());
+    setState(() {
+      _state = const Loading();
+      _saved = null;
+    });
     // Gmail has no ManageSieve: nothing to ask.
     if (_gmail) return;
     final next = await _read(account);
@@ -85,6 +97,9 @@ final class _VacationPageState extends State<VacationPage> {
       _on = reply?.on ?? true;
       _start = reply?.start;
       _end = reply?.end;
+      if (next.valueOrNull?.support == VacationSupport.available) {
+        _saved = _typed;
+      }
     });
   }
 
@@ -99,10 +114,12 @@ final class _VacationPageState extends State<VacationPage> {
     }
   }
 
-  void _pickAccount(Account account) {
+  Future<void> _pickAccount(Account account) async {
     if (account == _account) return;
+    if (_changed && !await confirmDiscardChanges(context)) return;
+    if (!mounted) return;
     _account = account;
-    _load();
+    await _load();
   }
 
   Validated<String> get _checkedSubject => _subjectRule(_subject.text);
@@ -130,6 +147,8 @@ final class _VacationPageState extends State<VacationPage> {
     );
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final sent = _typed;
+    var saved = false;
     String notice;
     try {
       await widget.services.vacation.write(
@@ -137,15 +156,24 @@ final class _VacationPageState extends State<VacationPage> {
         reply,
         zone: DateTime.now().timeZoneOffset,
       );
+      saved = true;
       notice = _on ? 'Out-of-office reply saved.' : 'Out-of-office reply off.';
+    } on MailProtocolException {
+      notice = 'Your mail server refused the reply.';
     } on MailException {
       notice = 'Could not save the reply. Check the connection and try again.';
     }
     if (!mounted) return;
-    setState(() => _saving = false);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(notice)));
+    setState(() {
+      _saving = false;
+      if (saved) _saved = sent;
+    });
+    messenger.showNotice(notice);
+  }
+
+  Future<void> _leave() async {
+    if (!await confirmDiscardChanges(context) || !mounted) return;
+    Navigator.pop(context);
   }
 
   Future<void> _pickDate({required bool first}) async {
@@ -166,29 +194,35 @@ final class _VacationPageState extends State<VacationPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PageScaffold(
-    title: 'Out-of-office reply',
-    boundBody: true,
-    body: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_accounts.length > 1)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: CitusSelect<Account>(
-                label: 'Account',
-                value: _account,
-                options: [
-                  for (final a in _accounts) CitusSelectOption(a, a.email),
-                ],
-                onChanged: _saving ? null : _pickAccount,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_changed,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _leave();
+    },
+    child: PageScaffold(
+      title: 'Out-of-office reply',
+      boundBody: true,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_accounts.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: CitusSelect<Account>(
+                  label: 'Account',
+                  value: _account,
+                  options: [
+                    for (final a in _accounts) CitusSelectOption(a, a.email),
+                  ],
+                  onChanged: _saving ? null : _pickAccount,
+                ),
               ),
             ),
-          ),
-        Expanded(child: _body()),
-      ],
+          Expanded(child: _body()),
+        ],
+      ),
     ),
   );
 

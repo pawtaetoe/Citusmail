@@ -8,11 +8,15 @@ import 'dart:ui' as ui;
 import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/core/widgets/ui/ui.dart';
+import 'package:citusmail/src/features/calendar/ui/month_grid.dart';
 import 'package:citusmail/src/features/discover/state/tip_log.dart';
+import 'package:citusmail/src/features/inbox/ui/list_section_header.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar_fold.dart';
+import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
+import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -66,6 +70,8 @@ void main() {
           theme: CitusmailTheme.light(platform: TargetPlatform.linux),
           darkTheme: CitusmailTheme.dark(platform: TargetPlatform.linux),
           themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+          // As the app does (app.dart).
+          builder: (context, child) => CitusRowRing(child: child!),
           home: home,
         ),
       ),
@@ -328,6 +334,193 @@ void main() {
       }
     });
   }
+
+  for (final dark in [false, true]) {
+    final name = dark ? 'dark' : 'light';
+    final theme = dark
+        ? CitusmailTheme.dark(platform: TargetPlatform.linux)
+        : CitusmailTheme.light(platform: TargetPlatform.linux);
+    final primary = theme.colorScheme.primary;
+
+    testWidgets('$name: tile and card rows', (tester) async {
+      await show(
+        tester,
+        Scaffold(
+          body: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              ListTile(title: const Text('Plain'), onTap: () {}),
+              SwitchListTile(
+                title: const Text('Switch'),
+                value: true,
+                onChanged: (_) {},
+              ),
+              CheckboxListTile(
+                title: const Text('Check'),
+                value: true,
+                onChanged: (_) {},
+              ),
+              RadioGroup<int>(
+                groupValue: 1,
+                onChanged: (_) {},
+                child: const RadioListTile(title: Text('Radio'), value: 1),
+              ),
+              CitusCard(onTap: () {}, child: const Text('Card')),
+              ListTile(
+                title: const Text('With a button'),
+                onTap: () {},
+                trailing: IconButton(
+                  onPressed: () {},
+                  icon: const Icon(AppIcons.settings),
+                ),
+              ),
+            ],
+          ),
+        ),
+        dark: dark,
+      );
+
+      for (final (what, type) in [
+        ('Plain', ListTile),
+        ('Switch', ListTile),
+        ('Check', ListTile),
+        ('Radio', ListTile),
+        ('Card', Card),
+      ]) {
+        final text = find.text(what);
+        await expectRing(tester, what, text, boxOf(text, type), primary);
+      }
+
+      // A button in a row has its own ring, and the row none.
+      final row = boxOf(find.text('With a button'), ListTile);
+      final before = await pixels(tester);
+      await focus(tester, find.byIcon(AppIcons.settings));
+      final rect = tester.getRect(row);
+      expect(
+        turned(before, await pixels(tester), rect, primary),
+        lessThan(2 * (rect.width + rect.height)),
+      );
+    });
+
+    testWidgets('$name: settings sections and section headers', (tester) async {
+      await show(
+        tester,
+        SettingsPage(services: app.services, isAndroid: false),
+        dark: dark,
+      );
+      for (final what in [
+        'settings-search',
+        'settings-rail-${SettingsCatalog.sections.first.id}',
+        'settings-rail-${SettingsCatalog.sections.last.id}',
+      ]) {
+        final row = find.byKey(ValueKey(what));
+        final inside = find.descendant(of: row, matching: find.byType(Icon));
+        await expectRing(tester, what, inside, row, primary);
+      }
+
+      await show(tester, shell(), dark: dark);
+      final header = find.byType(SectionHeader).first;
+      final icon = find.descendant(of: header, matching: find.byType(Icon));
+      await expectRing(
+        tester,
+        'section header',
+        icon,
+        boxOf(icon, InkWell),
+        primary,
+      );
+    });
+
+    testWidgets('$name: calendar days, the picked one too', (tester) async {
+      final today = DateTime(2026, 11, 10);
+      await show(
+        tester,
+        Scaffold(
+          body: SizedBox(
+            width: 420,
+            height: 100,
+            child: Row(
+              children: [
+                for (final picked in [false, true])
+                  Expanded(
+                    child: DayCell(
+                      key: ValueKey(picked),
+                      day: today.add(Duration(days: picked ? 1 : 0)),
+                      today: DateTime(2026, 11),
+                      busy: false,
+                      picked: picked,
+                      focusNode: FocusNode(),
+                      now: today,
+                      onTap: (_) {},
+                      onOpen: (_) {},
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        dark: dark,
+      );
+      for (final (picked, color) in [
+        (false, primary),
+        (true, theme.colorScheme.onPrimary),
+      ]) {
+        final number = find.descendant(
+          of: find.byKey(ValueKey(picked)),
+          matching: find.byType(FittedBox),
+        );
+        final box = boxOf(number, InkWell);
+        final before = await pixels(tester);
+        await focus(tester, number);
+        final rect = tester.getRect(box);
+        expect(
+          turned(before, await pixels(tester), rect, color),
+          greaterThan(2 * (rect.width + rect.height)),
+          reason: 'picked: $picked',
+        );
+      }
+    });
+  }
+
+  testWidgets('a row ring goes with its row, and not past its list', (
+    tester,
+  ) async {
+    final primary = CitusmailTheme.light().colorScheme.primary;
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await show(
+      tester,
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.only(top: 200),
+          child: ListView(
+            controller: scroll,
+            children: [
+              for (var i = 0; i < 40; i++)
+                ListTile(title: Text('Row $i'), onTap: () {}),
+            ],
+          ),
+        ),
+      ),
+      dark: false,
+    );
+    final before = await pixels(tester);
+    await focus(tester, find.text('Row 2'));
+    final row = boxOf(find.text('Row 2'), ListTile);
+    scroll.jumpTo(60);
+    await settle(tester);
+    final rect = tester.getRect(row);
+    expect(
+      turned(before, await pixels(tester), rect, primary),
+      greaterThan(2.5 * (rect.width + rect.height)),
+      reason: 'follows the row',
+    );
+    // Half above the list's top: nothing of the ring is drawn over there.
+    scroll.jumpTo(tester.getRect(row).top - 200 + 60 + 20);
+    await settle(tester);
+    final data = await pixels(tester);
+    final above = Rect.fromLTRB(0, 100, 1440, 194);
+    expect(turned(before, data, above, primary), 0);
+  });
 
   testWidgets('a mouse or a tap leaves no ring, the next key does', (
     tester,

@@ -225,8 +225,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: SettingsPage(services: app.services)),
     );
-    await tester.scrollUntilVisible(find.text('Also for Notifications'), 200);
-    await tester.tap(find.text('Also for Notifications'));
+    await tester.scrollUntilVisible(
+      find.text('Also for mail from services'),
+      200,
+    );
+    await tester.tap(find.text('Also for mail from services'));
     await tester.pump();
     expect(app.services.settings.notifyNotificationsSection, isFalse);
     expect(

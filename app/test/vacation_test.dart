@@ -12,6 +12,7 @@ import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
+import 'support/second_account.dart';
 import 'support/test_app.dart';
 
 /// Answers with [state], or throws [failure]; keeps what was written.
@@ -175,10 +176,120 @@ void main() {
         find.byKey(const ValueKey('vacation-message')),
         'Away.',
       );
+      responder.failure = const MailConnectionException('down');
+      await save(tester);
+      expect(find.textContaining('Check the connection'), findsOneWidget);
+      expect(find.text('Away.'), findsOneWidget);
+    });
+
+    testWidgets('a refused save does not blame the connection', (tester) async {
+      await show(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('vacation-message')),
+        'Away.',
+      );
       responder.failure = const MailProtocolException('NO');
       await save(tester);
-      expect(find.textContaining('Could not save the reply'), findsOneWidget);
+      expect(find.text('Your mail server refused the reply.'), findsOneWidget);
+    });
+
+    // Opens the page over another one, so that Back has somewhere to go.
+    Future<void> open(WidgetTester tester) async {
+      await show(
+        tester,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => VacationPage(services: app.services),
+              ),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(
+        find.byKey(const ValueKey('vacation-message')),
+        text,
+      );
+      await tester.pump();
+    }
+
+    testWidgets('Back with nothing changed closes at once', (tester) async {
+      await open(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(VacationPage), findsNothing);
+      expect(find.text('Discard changes?'), findsNothing);
+    });
+
+    testWidgets('Back with typed text asks first', (tester) async {
+      await open(tester);
+      await type(tester, 'Away.');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
       expect(find.text('Away.'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VacationPage), findsNothing);
+      expect(responder.written, isEmpty);
+    });
+
+    testWidgets('a failed save still asks, a saved one does not', (
+      tester,
+    ) async {
+      await open(tester);
+      await type(tester, 'Away.');
+      responder.failure = const MailProtocolException('NO');
+      await save(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+
+      responder.failure = null;
+      await save(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(VacationPage), findsNothing);
+    });
+
+    testWidgets('another account asks before dropping typed text', (
+      tester,
+    ) async {
+      addSecondAccount(app.store, subjects: const []);
+      await show(tester);
+      await type(tester, 'Away.');
+      Future<void> pick() async {
+        await tester.tap(find.text('alice@citusmail.test'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('bob@citusmail.test').last);
+        await tester.pumpAndSettle();
+      }
+
+      await pick();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Away.'), findsOneWidget);
+      expect(responder.reads, ['alice@citusmail.test']);
+
+      await pick();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(responder.reads.last, 'bob@citusmail.test');
+      expect(find.text('Away.'), findsNothing);
     });
 
     testWidgets('a failed read offers to try again', (tester) async {
