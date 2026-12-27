@@ -57,33 +57,63 @@ final class PinsElsewhere extends StatelessWidget {
 
 /// An accordion header that stays at the top while its section scrolls:
 /// name, unread count, the senders of a collapsed section, "mark all read".
-final class SectionHeader extends SliverPersistentHeaderDelegate {
-  SectionHeader(this.state, this.controller, this.textScaler);
+/// As tall as what it holds, so nothing is cut off with larger text.
+final class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.state, this.controller, {super.key});
 
   final SectionState state;
   final MailController controller;
 
-  /// Larger text makes the header taller, so its two lines still fit.
-  final TextScaler textScaler;
+  @override
+  Widget build(BuildContext context) {
+    final rule = Theme.of(context).colorScheme.outlineVariant;
+    // Built once, not on every scroll.
+    final header = _SectionHeaderRow(state, controller);
+    return SliverLayoutBuilder(
+      builder: (context, sliver) => PinnedHeaderSliver(
+        // A rule only while the header floats over its messages.
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: sliver.scrollOffset > 0 ? rule : Colors.transparent,
+              ),
+            ),
+          ),
+          child: header,
+        ),
+      ),
+    );
+  }
+}
 
-  static const height = 52.0;
+final class _SectionHeaderRow extends StatelessWidget {
+  const _SectionHeaderRow(this.state, this.controller);
 
-  double get _height => height + textScaler.scale(36) - 36;
+  final SectionState state;
+  final MailController controller;
+
+  static const _minHeight = 52.0;
+  static const _iconWidth = 36.0;
+  static const _iconGap = 12.0;
+  static const _chevronPadding = 8.0;
+
+  /// The width of [text] on one line.
+  static double _width(BuildContext context, String text, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
 
   @override
-  double get minExtent => _height;
-  @override
-  double get maxExtent => _height;
-
-  @override
-  bool shouldRebuild(SectionHeader old) => true;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final section = state.section;
@@ -100,103 +130,132 @@ final class SectionHeader extends SliverPersistentHeaderDelegate {
         : senders.isEmpty
         ? total
         : senders;
+    final name = MailText.section(section);
+    final nameStyle = theme.textTheme.titleSmall;
+    final countStyle = theme.textTheme.labelMedium?.copyWith(
+      color: colors.primary,
+      fontWeight: FontWeight.w600,
+    );
+    final textScaler = MediaQuery.textScalerOf(context);
+
+    final icon = SizedBox(
+      width: _iconWidth,
+      child: Icon(
+        MailText.sectionIcon(section),
+        size: 18,
+        color: MailText.sectionColor(section, colors),
+      ),
+    );
+    final titles = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // The count moves under the name when both don't fit.
+        Wrap(
+          spacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(name, style: nameStyle),
+            if (count.unread > 0)
+              CountSwitcher(
+                count: count.unread,
+                builder: (context, unread) =>
+                    Text('$unread new', style: countStyle),
+              ),
+          ],
+        ),
+        if (summary != null)
+          Text(
+            summary,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              height: 1.3,
+            ),
+          ),
+      ],
+    );
+    final actions = <Widget>[
+      // Its own node, so the fold button doesn't announce it.
+      if (count.unread > 0)
+        Semantics(
+          container: true,
+          child: CitusButton.icon(
+            tooltip: 'Mark all $name as read',
+            icon: AppIcons.markAllRead,
+            onPressed: () => controller.markSectionRead(section),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: _chevronPadding),
+        child: AnimatedRotation(
+          turns: state.expanded ? 0.5 : 0,
+          duration: CitusMotion.of(context, CitusMotion.fold),
+          curve: CitusMotion.standard,
+          child: Icon(AppIcons.expand, color: colors.onSurfaceVariant),
+        ),
+      ),
+    ];
+    // The button and the chevron, at their widest.
+    final actionsWidth =
+        (count.unread > 0 ? kMinInteractiveDimension : 0) +
+        2 * _chevronPadding +
+        (IconTheme.of(context).size ?? 24);
+
     return Material(
       color: ListColors.of(context).background,
       child: Semantics(
         button: true,
         expanded: state.expanded,
-        label:
-            '${MailText.section(section)}, ${count.total} messages, ${count.unread} unread',
+        label: '$name, ${count.total} messages, ${count.unread} unread',
         child: InkWell(
           onTap: () => controller.list.toggleSection(section),
-          child: DecoratedBox(
-            // A rule only while the header floats over its messages.
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: overlapsContent
-                      ? colors.outlineVariant
-                      : Colors.transparent,
-                ),
-              ),
+          child: ConstrainedBox(
+            // Larger text makes it taller.
+            constraints: BoxConstraints(
+              minHeight: _minHeight + textScaler.scale(36) - 36,
             ),
             child: Padding(
               // The icon sits over the avatars, the name over the senders.
               // 2 above and below: "mark all read" gets its full 48.
               padding: const EdgeInsets.fromLTRB(22, 2, 6, 2),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 36,
-                    child: Icon(
-                      MailText.sectionIcon(section),
-                      size: 18,
-                      color: MailText.sectionColor(section, colors),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                MailText.section(section),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall,
-                              ),
-                            ),
-                            if (count.unread > 0) ...[
-                              const SizedBox(width: 10),
-                              CountSwitcher(
-                                count: count.unread,
-                                builder: (context, unread) => Text(
-                                  '$unread new',
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: colors.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        if (summary != null)
-                          Text(
-                            summary,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
-                              height: 1.3,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (count.unread > 0)
-                    CitusButton.icon(
-                      tooltip: 'Mark all ${MailText.section(section)} as read',
-                      icon: AppIcons.markAllRead,
-                      onPressed: () => controller.markSectionRead(section),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: AnimatedRotation(
-                      turns: state.expanded ? 0.5 : 0,
-                      duration: CitusMotion.of(context, CitusMotion.fold),
-                      curve: CitusMotion.standard,
-                      child: Icon(
-                        AppIcons.expand,
-                        color: colors.onSurfaceVariant,
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  var widest = _width(context, name, nameStyle);
+                  if (count.unread > 0) {
+                    final counted = _width(
+                      context,
+                      '${count.unread} new',
+                      countStyle,
+                    );
+                    if (counted > widest) widest = counted;
+                  }
+                  final beside =
+                      widest <=
+                      box.maxWidth - _iconWidth - _iconGap - actionsWidth;
+                  final title = Row(
+                    children: [
+                      icon,
+                      const SizedBox(width: _iconGap),
+                      Expanded(child: titles),
+                      if (beside) ...actions,
+                    ],
+                  );
+                  if (beside) return title;
+                  // No room beside the name: the actions go below it.
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      title,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: actions,
                       ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
             ),
           ),

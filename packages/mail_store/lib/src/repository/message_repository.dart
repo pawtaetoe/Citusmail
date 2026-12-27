@@ -495,6 +495,43 @@ final class MessageRepository {
       .map((r) => _address(r['name'] as String?, r['address'] as String)!)
       .toList(growable: false);
 
+  /// Who those of [ids] that the user sent went to: To, Cc, then Bcc.
+  /// Sent means in Sent or Drafts, or from that account's own address
+  /// outside its Inbox and Spam. Other ids are left out; a sent message
+  /// with no recipient has an empty list.
+  Map<MessageId, List<MailAddress>> sentRecipients(Iterable<MessageId> ids) {
+    final sent = <MessageId, List<MailAddress>>{};
+    for (final chunk in chunks([
+      for (final id in ids) id.value,
+    ], maxBoundValues)) {
+      final rows = _db.select(
+        'SELECT m.id AS id, a.name AS name, a.address AS address '
+        'FROM messages m '
+        'JOIN mailboxes b ON b.id = m.mailbox_id '
+        'JOIN accounts c ON c.id = b.account_id '
+        'LEFT JOIN message_addresses a ON a.message_id = m.id '
+        "AND a.kind IN ('to', 'cc', 'bcc') "
+        'WHERE m.id IN (${_placeholders(chunk.length)}) '
+        "AND (b.special_use IN ('sent', 'drafts') OR ("
+        "upper(b.encoded_name) != 'INBOX' "
+        "AND b.special_use IS NOT 'junk' "
+        'AND m.from_address = c.email COLLATE NOCASE)) '
+        "ORDER BY m.id, CASE a.kind WHEN 'to' THEN 0 WHEN 'cc' THEN 1 "
+        'ELSE 2 END, a.position',
+        chunk,
+      );
+      for (final row in rows) {
+        final to = sent[MessageId(row['id'] as int)] ??= [];
+        final address = _address(
+          row['name'] as String?,
+          row['address'] as String?,
+        );
+        if (address != null) to.add(address);
+      }
+    }
+    return sent;
+  }
+
   /// Addresses matching [text] (in the address or name) for recipient
   /// suggestions: people the user has written to first, then people who
   /// wrote to them (not newsletters or notifications). Most used first.

@@ -26,7 +26,11 @@ abstract final class MailText {
   };
 
   /// Snoozed mail: the time it comes back, the "Snoozed" badge.
-  static const snoozeColor = Color(0xFFD6409F);
+  /// Reaches 4.5:1 as text on the list, a selected row and its badge.
+  static Color snoozeColor(Brightness brightness) =>
+      brightness == Brightness.light
+      ? const Color(0xFF951868)
+      : const Color(0xFFFAA8D8);
 
   static IconData sectionIcon(SmartSection section) => switch (section) {
     SmartSection.pinned => AppIcons.pins,
@@ -44,7 +48,7 @@ abstract final class MailText {
         SmartSection.pinned => pinColor,
         SmartSection.codes => const Color(0xFF0B8AA8),
         SmartSection.screener => const Color(0xFF0090FF),
-        SmartSection.snoozed => snoozeColor,
+        SmartSection.snoozed => snoozeColor(colors.brightness),
         SmartSection.important => const Color(0xFFF5A524),
         SmartSection.general => colors.primary,
         SmartSection.notifications => const Color(0xFF30A46C),
@@ -91,9 +95,13 @@ abstract final class MailText {
   /// Who a message is from, for lists.
   static String sender(StoredMessage message) {
     final from = message.from;
-    if (from == null) return '(no sender)';
-    final name = from.displayName?.trim();
-    return name == null || name.isEmpty ? from.address : name;
+    return from == null ? '(no sender)' : person(from);
+  }
+
+  /// A person's name for lists, or their address without one.
+  static String person(MailAddress address) {
+    final name = address.displayName?.trim();
+    return name == null || name.isEmpty ? address.address : name;
   }
 
   static String subject(StoredMessage message) {

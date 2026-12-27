@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/foundation.dart';
+import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
@@ -60,9 +61,13 @@ final class ServerSearchState {
   final int found;
 }
 
-/// What a flat list read: its messages and, for a search, the typos
-/// corrected.
-typedef _FlatRead = ({List<StoredMessage> messages, String? correction});
+/// What a flat list read: its messages, the recipients of those the user
+/// sent and, for a search, the typos corrected.
+typedef _FlatRead = ({
+  List<StoredMessage> messages,
+  Map<MessageId, List<MailAddress>> sentTo,
+  String? correction,
+});
 
 /// What the message list shows, loaded a page at a time. Every query reads
 /// an index, so the cost depends on what is on screen, not on the size of
@@ -150,6 +155,10 @@ final class MessageListModel extends ChangeNotifier {
 
   /// Every other view: one list.
   List<StoredMessage> messages = const [];
+
+  /// Recipients of those of [messages] that the user sent, read with each
+  /// page (see [MessageRepository.sentRecipients]).
+  Map<MessageId, List<MailAddress>> sentTo = const {};
 
   /// Search: what was searched for instead, when some of [messages] were
   /// found with typos corrected ("receive" for "recieve").
@@ -368,11 +377,10 @@ final class MessageListModel extends ChangeNotifier {
       _showFlat(location, switch (location) {
         OutboxLocation() ||
         FollowUpsLocation() ||
-        DeviceDraftsLocation() => (messages: const [], correction: null),
-        SnoozedLocation() => (
-          messages: [for (final s in snoozed) s.message],
-          correction: null,
-        ),
+        DeviceDraftsLocation() => _read(_store, const []),
+        SnoozedLocation() => _read(_store, [
+          for (final s in snoozed) s.message,
+        ]),
         _ => _readFlat(_store, location, _wanted, DateTime.now()),
       });
     }
@@ -383,15 +391,26 @@ final class MessageListModel extends ChangeNotifier {
   void _showFlat(MailLocation location, _FlatRead read) {
     searchCorrection = read.correction;
     messages = read.messages;
+    sentTo = read.sentTo;
     if (location is SearchLocation) {
       localResults = messages.length;
-      if (_serverFound.isNotEmpty) messages = _withServerFound(messages);
+      if (_serverFound.isNotEmpty) {
+        messages = _withServerFound(messages);
+        _addSentTo(messages.skip(localResults));
+      }
     }
     if (location is SearchLocation ||
         location is SnoozedLocation ||
         location is FollowUpsLocation) {
       reachedEnd = true;
     }
+  }
+
+  void _addSentTo(Iterable<StoredMessage> more) {
+    sentTo = {
+      ...sentTo,
+      ..._store.messages.sentRecipients([for (final m in more) m.id]),
+    };
   }
 
   /// [_readFlat] as a [StoreTask] (it holds only plain values).
@@ -411,13 +430,13 @@ final class MessageListModel extends ChangeNotifier {
   ) {
     switch (location) {
       case SearchLocation(:final text, exact: true, :final choices):
-        return (
-          messages: store.messages.search(
+        return _read(
+          store,
+          store.messages.search(
             text,
             limit: searchLimit,
             filters: choices.filtersAt(now),
           ),
-          correction: null,
         );
       case SearchLocation(:final text, :final choices):
         final found = store.messages.searchForgiving(
@@ -425,14 +444,24 @@ final class MessageListModel extends ChangeNotifier {
           limit: searchLimit,
           filters: choices.filtersAt(now),
         );
-        return (messages: found.messages, correction: found.correctedText);
+        return _read(store, found.messages, correction: found.correctedText);
       default:
-        return (
-          messages: store.messages.list(_query(location, limit: wanted)),
-          correction: null,
+        return _read(
+          store,
+          store.messages.list(_query(location, limit: wanted)),
         );
     }
   }
+
+  static _FlatRead _read(
+    MailStore store,
+    List<StoredMessage> messages, {
+    String? correction,
+  }) => (
+    messages: messages,
+    sentTo: store.messages.sentRecipients([for (final m in messages) m.id]),
+    correction: correction,
+  );
 
   /// [local] results, then those only the servers found, newest first
   /// (still on the device: not deleted since).
@@ -537,6 +566,7 @@ final class MessageListModel extends ChangeNotifier {
     // A read after a sync still running would drop this page.
     _generation++;
     messages = [...messages, ...page];
+    _addSentTo(page);
     notifyListeners();
     return true;
   }

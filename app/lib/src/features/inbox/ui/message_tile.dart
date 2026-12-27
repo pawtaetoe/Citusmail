@@ -16,6 +16,7 @@ import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../../organise/ui/move_dialog.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../state/mail_controller.dart';
 import 'peek.dart';
@@ -94,6 +95,55 @@ final class _MessageTileState extends State<MessageTile> {
   StoredMessage get _m => widget.message;
   MailController get _c => widget.controller;
 
+  /// Whom the row names: the sender, or for mail the user sent the first
+  /// recipient, with how many more there are.
+  ({
+    String name,
+    String address,
+    String line,
+    int more,
+    String spoken,
+    String select,
+  })
+  get _who {
+    final sent = _c.list.sentTo[_m.id];
+    if (sent == null) {
+      final name = MailText.sender(_m);
+      return (
+        name: name,
+        address: _m.from?.address ?? '',
+        line: name,
+        more: 0,
+        spoken: 'From $name',
+        select: 'Select $name',
+      );
+    }
+    if (sent.isEmpty) {
+      return (
+        name: '', // No initials for nobody: the avatar shows "?".
+        address: '',
+        line: '(no recipient)',
+        more: 0,
+        spoken: 'No recipient',
+        select: 'Select message with no recipient',
+      );
+    }
+    final name = MailText.person(sent.first);
+    final more = sent.length - 1;
+    return (
+      name: name,
+      address: sent.first.address,
+      line: 'To: $name',
+      more: more,
+      spoken: switch (more) {
+        0 => 'To $name',
+        1 => 'To $name and 1 other',
+        _ => 'To $name and $more others',
+      },
+      select: 'Select message to $name',
+    );
+  }
+
   // The swipes and hover buttons, for screen readers.
   static const _peekAction = CustomSemanticsAction(label: 'Peek');
   static const _archiveAction = CustomSemanticsAction(label: 'Archive');
@@ -168,6 +218,7 @@ final class _MessageTileState extends State<MessageTile> {
         : Colors.transparent;
 
     final canArchive = _canArchive;
+    final who = _who;
     final dot = Center(
       child: Container(
         width: 7,
@@ -193,7 +244,7 @@ final class _MessageTileState extends State<MessageTile> {
       label: [
         if (unread) 'Unread',
         if (_m.flags.flagged) 'Pinned',
-        'From ${MailText.sender(_m)}',
+        who.spoken,
         MailText.subject(_m),
         if (_m.shownCode case final code?) 'Code $code',
         if (_c.snoozedUntil(_m) case final until?)
@@ -203,6 +254,10 @@ final class _MessageTileState extends State<MessageTile> {
         else
           MailText.listDate(context, _m.receivedAt),
         if (_m.hasAttachments) 'Has attachments',
+        // The preview, unless the code is shown in its place.
+        if (_m.shownCode == null)
+          if (_m.snippet?.trim() case final preview? when preview.isNotEmpty)
+            preview,
       ].join('. '),
       // A right click opens the row's menu where it was clicked.
       child: CitusMenu(
@@ -316,7 +371,7 @@ final class _MessageTileState extends State<MessageTile> {
                                       // A tap on the avatar selects (touch).
                                       Semantics(
                                         button: true,
-                                        label: 'Select ${MailText.sender(_m)}',
+                                        label: who.select,
                                         excludeSemantics: true,
                                         onTap: _select,
                                         child: GestureDetector(
@@ -328,8 +383,8 @@ final class _MessageTileState extends State<MessageTile> {
                                             child: Align(
                                               alignment: Alignment.topCenter,
                                               child: Avatar(
-                                                name: MailText.sender(_m),
-                                                address: _m.from?.address ?? '',
+                                                name: who.name,
+                                                address: who.address,
                                               ),
                                             ),
                                           ),
@@ -341,6 +396,8 @@ final class _MessageTileState extends State<MessageTile> {
                                         context,
                                         unread,
                                         showActions,
+                                        who.line,
+                                        who.more,
                                       ),
                                     ),
                                   ],
@@ -420,108 +477,129 @@ final class _MessageTileState extends State<MessageTile> {
     );
   }
 
-  /// Sender and date (hidden on hover), subject, preview. Unread: the
-  /// sender and subject in semibold ink; read: the subject drops to
-  /// regular weight and the muted colour, so unread mail stands out at a
-  /// glance.
-  Widget _text(BuildContext context, bool unread, bool showActions) {
+  /// Sender or recipient and date (hidden on hover), subject, preview.
+  /// Unread: the name and subject in semibold ink; read: the subject drops
+  /// to regular weight and the muted colour, so unread mail stands out at a
+  /// glance. The row's label says it all, so screen readers skip the texts.
+  Widget _text(
+    BuildContext context,
+    bool unread,
+    bool showActions,
+    String who,
+    int more,
+  ) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final snooze = MailText.snoozeColor(theme.brightness);
+    // On a tinted row the primary colour is too pale for text.
+    final unreadDate = widget.checked || widget.open
+        ? colors.onPrimaryContainer
+        : colors.primary;
+    final nameStyle = theme.textTheme.titleSmall?.copyWith(
+      fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
+    );
+    final firstLine = Row(
       children: [
-        // At least a badge's height; taller with larger text.
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 22),
+        if (_m.flags.flagged) ...[
+          const Icon(AppIcons.pinOn, size: 14, color: MailText.pinColor),
+          const SizedBox(width: 4),
+        ],
+        Expanded(
           child: Row(
             children: [
-              if (_m.flags.flagged) ...[
-                const Icon(AppIcons.pinOn, size: 14, color: MailText.pinColor),
-                const SizedBox(width: 4),
-              ],
-              Expanded(
+              Flexible(
                 child: Text(
-                  MailText.sender(_m),
+                  who,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
-                  ),
+                  style: nameStyle,
                 ),
               ),
-              // On hover, an unseen copy of the buttons ends the sender early.
-              if (showActions)
-                Visibility(
-                  visible: false,
-                  maintainState: true,
-                  maintainAnimation: true,
-                  maintainSize: true,
-                  child: Align(
-                    widthFactor: 1,
-                    heightFactor: 0,
-                    child: _QuickActions(message: _m, controller: _c),
-                  ),
-                )
-              else
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_m.hasAttachments)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 4),
-                        child: Icon(
-                          AppIcons.attachment,
-                          size: 14,
-                          color: muted,
-                        ),
-                      ),
-                    if (_c.snoozedUntil(_m) case final until?) ...[
-                      // In the Snoozed list: when it comes back.
-                      const Icon(
-                        AppIcons.snooze,
-                        size: 14,
-                        color: MailText.snoozeColor,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        SnoozeSheet.describe(context, until),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: MailText.snoozeColor,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ] else ...[
-                      if (_m.backFromSnooze)
-                        const Padding(
-                          padding: EdgeInsets.only(right: 6),
-                          child: CitusBadge(
-                            'Snoozed',
-                            icon: AppIcons.snooze,
-                            tint: MailText.snoozeColor,
-                          ),
-                        ),
-                      Text(
-                        MailText.listDate(context, _m.listedAt),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: unread ? colors.primary : muted,
-                          fontWeight: unread ? FontWeight.w600 : null,
-                        ),
-                      ),
-                    ],
-                  ],
+              // Apart, so a long name never cuts it off.
+              if (more > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(' +$more', style: nameStyle),
                 ),
             ],
           ),
         ),
-        Text(
-          MailText.subject(_m),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: unread ? colors.onSurface : muted,
-            fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
-            height: 1.35,
+        // On hover, an unseen copy of the buttons ends the sender early.
+        if (showActions)
+          Visibility(
+            visible: false,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            child: Align(
+              widthFactor: 1,
+              heightFactor: 0,
+              child: _QuickActions(message: _m, controller: _c),
+            ),
+          )
+        else
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_m.hasAttachments)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(AppIcons.attachment, size: 14, color: muted),
+                ),
+              if (_c.snoozedUntil(_m) case final until?) ...[
+                // In the Snoozed list: when it comes back.
+                Icon(AppIcons.snooze, size: 14, color: snooze),
+                const SizedBox(width: 4),
+                Text(
+                  SnoozeSheet.describe(context, until),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: snooze,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ] else ...[
+                if (_m.backFromSnooze)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: CitusBadge(
+                      'Snoozed',
+                      icon: AppIcons.snooze,
+                      tint: snooze,
+                    ),
+                  ),
+                Text(
+                  MailText.listDate(context, _m.listedAt),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: unread ? unreadDate : muted,
+                    fontWeight: unread ? FontWeight.w600 : null,
+                  ),
+                ),
+              ],
+            ],
+          ),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // At least a badge's height; taller with larger text.
+        ExcludeSemantics(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 22),
+            child: firstLine,
+          ),
+        ),
+        ExcludeSemantics(
+          child: Text(
+            MailText.subject(_m),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: unread ? colors.onSurface : muted,
+              fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+              height: 1.35,
+            ),
           ),
         ),
         if (_m.shownCode case final code?)
@@ -530,13 +608,15 @@ final class _MessageTileState extends State<MessageTile> {
             style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
           )
         else
-          Text(
-            _m.snippet ?? ' ',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: muted,
-              height: 1.35,
+          ExcludeSemantics(
+            child: Text(
+              _m.snippet ?? ' ',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: muted,
+                height: 1.35,
+              ),
             ),
           ),
       ],
@@ -589,6 +669,11 @@ final class _MessageTileState extends State<MessageTile> {
           () => SnoozeSheet.show(context, _c, [_m]),
           AppIcons.snooze,
         ),
+      item(
+        'Move to folder…',
+        () => MoveDialog.show(context, _c, [_m]),
+        AppIcons.move,
+      ),
       if (!_c.deletesForever(_m))
         item('Move to Trash', () => _c.delete([_m]), AppIcons.delete),
       const CitusMenuSeparator(),

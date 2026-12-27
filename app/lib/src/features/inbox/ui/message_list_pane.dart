@@ -363,14 +363,7 @@ final class _MessagesState extends State<_Messages> {
               for (final section in list.sections)
                 SliverMainAxisGroup(
                   slivers: [
-                    SliverPersistentHeader(
-                      pinned: true,
-                      delegate: SectionHeader(
-                        section,
-                        _c,
-                        MediaQuery.textScalerOf(context),
-                      ),
-                    ),
+                    SectionHeader(section, _c),
                     if (section.section == SmartSection.codes) ?codesOffer,
                     // Folds smoothly; only the part on screen moves.
                     FoldingSliver(

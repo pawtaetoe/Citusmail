@@ -1,0 +1,600 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/avatar.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
+import 'package:citusmail/src/features/inbox/state/mail_location.dart';
+import 'package:citusmail/src/features/inbox/state/message_list_model.dart';
+import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
+import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mail_protocol/mail_protocol.dart';
+import 'package:mail_store/mail_store.dart';
+
+import 'support/app_fonts.dart';
+import 'support/test_app.dart';
+
+MailAddress _address(String address, [String? name]) => MailAddress(
+  displayName: name,
+  localPart: address.split('@').first,
+  domain: address.split('@').last,
+);
+
+final _me = _address('alice@citusmail.test', 'Alice Example');
+final _priya = _address('priya@studio.example', 'Priya Raman');
+final _sam = _address('sam@x.example', 'Sam');
+
+void main() {
+  late TestApp app;
+
+  setUpAll(loadAppFonts);
+  setUp(() async => app = await TestApp.create());
+  tearDown(() => app.dispose());
+
+  StoredMailbox box(String name, [AccountId? account]) => app.store.mailboxes
+      .forAccount(account ?? app.store.accounts.all().first.id)
+      .firstWhere((b) => b.encodedName == name);
+
+  StoredMessage add(
+    String folder, {
+    required int uid,
+    required String subject,
+    MailAddress? from,
+    List<MailAddress> to = const [],
+    List<MailAddress> cc = const [],
+    List<MailAddress> bcc = const [],
+    String? messageId,
+    String? snippet,
+    MessageCategory category = MessageCategory.general,
+    Set<String> flags = const {r'\Seen'},
+    DateTime? at,
+    AccountId? account,
+  }) {
+    final mailbox = box(folder, account);
+    app.store.messages.upsertSummaries(mailbox.id, [
+      MessageSummary(
+        uid: uid,
+        receivedAt: at ?? DateTime.utc(2026, 10, 21, 8, uid % 60),
+        subject: subject,
+        from: from ?? _me,
+        to: to,
+        cc: cc,
+        bcc: bcc,
+        messageId: messageId,
+        snippet: snippet,
+        category: category,
+        flags: MessageFlags.fromImap(flags.toList()),
+      ),
+    ]);
+    return app.store.messages.byUid(mailbox.id, uid)!;
+  }
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<MailController> show(
+    WidgetTester tester, {
+    Size size = const Size(1400, 900),
+    TargetPlatform platform = TargetPlatform.linux,
+    bool dark = false,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final theme = dark
+        ? CitusmailTheme.dark(platform: platform)
+        : CitusmailTheme.light(platform: platform);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: MailShell(
+          notifications: false,
+          services: app.services,
+          onAddAccount: () {},
+          onAccountsChanged: () {},
+        ),
+      ),
+    );
+    await settle(tester);
+    return tester
+        .widget<MessageListPane>(find.byType(MessageListPane).first)
+        .controller;
+  }
+
+  Future<void> goTo(
+    WidgetTester tester,
+    MailController controller,
+    MailLocation location,
+  ) async {
+    controller.goTo(location);
+    await settle(tester);
+  }
+
+  Future<void> openFolder(
+    WidgetTester tester,
+    MailController controller,
+    String name, [
+    AccountId? account,
+  ]) {
+    final mailbox = box(name, account);
+    return goTo(
+      tester,
+      controller,
+      FolderLocation(mailbox.id, mailbox.accountId),
+    );
+  }
+
+  Finder tileOf(String subject) =>
+      find.ancestor(of: find.text(subject), matching: find.byType(MessageTile));
+
+  Finder inTile(String subject, Finder matching) =>
+      find.descendant(of: tileOf(subject), matching: matching);
+
+  String labelOf(WidgetTester tester, Pattern start) => tester
+      .getSemantics(find.bySemanticsLabel(start))
+      .getSemanticsData()
+      .label;
+
+  group('mail the user sent', () {
+    testWidgets('a Sent row names who it went to, not the user', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      add(
+        'Sent',
+        uid: 10,
+        subject: 'Budget',
+        to: [_priya],
+        cc: [_sam],
+        bcc: [_address('bo@x.example')],
+      );
+      add('Sent', uid: 11, subject: 'Note to self', to: [_me]);
+      add('Sent', uid: 12, subject: 'Hidden copy', bcc: [_sam]);
+      final controller = await show(tester);
+      await openFolder(tester, controller, 'Sent');
+
+      expect(inTile('Budget', find.text('To: Priya Raman')), findsOneWidget);
+      expect(inTile('Budget', find.text(' +2')), findsOneWidget);
+      expect(inTile('Budget', find.text('Alice Example')), findsNothing);
+      expect(
+        tester.widget<Avatar>(inTile('Budget', find.byType(Avatar))).address,
+        'priya@studio.example',
+      );
+      expect(
+        labelOf(tester, RegExp(r'^To Priya Raman and 2 others\. Budget\.')),
+        isNot(contains('From')),
+      );
+      expect(
+        find.bySemanticsLabel('Select message to Priya Raman'),
+        findsOneWidget,
+      );
+      expect(
+        inTile('Note to self', find.text('To: Alice Example')),
+        findsOneWidget,
+      );
+      expect(inTile('Hidden copy', find.text('To: Sam')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a draft with no recipient says so', (tester) async {
+      final semantics = tester.ensureSemantics();
+      add('Drafts', uid: 1, subject: 'Unfinished');
+      final controller = await show(tester);
+      await openFolder(tester, controller, 'Drafts');
+
+      expect(inTile('Unfinished', find.text('(no recipient)')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'^No recipient\. Unfinished\.')),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('outside Sent, only mail from that account names recipients', (
+      tester,
+    ) async {
+      final work = app.store.accounts.add(
+        NewAccount(
+          email: 'alice@work.example',
+          username: 'alice@work.example',
+          imap: ServerSettings(
+            host: 'mail.work.example',
+            port: 993,
+            security: ConnectionSecurity.implicitTls,
+          ),
+          smtp: ServerSettings(
+            host: 'mail.work.example',
+            port: 465,
+            security: ConnectionSecurity.implicitTls,
+          ),
+        ),
+      );
+      app.store.mailboxes.replaceAll(work.id, [
+        ImapMailboxInfo(
+          encodedName: 'Archive',
+          delimiter: '/',
+          attributes: const {r'\Archive'},
+        ),
+      ]);
+      add('Archive', uid: 1, subject: 'Filed reply', to: [_priya]);
+      // From one of the user's accounts to another: received mail there.
+      add(
+        'Archive',
+        uid: 2,
+        subject: 'Forwarded home',
+        to: [_address('alice@work.example')],
+        account: work.id,
+      );
+      add('Junk', uid: 1, subject: 'Spoofed', to: [_me]);
+      add('INBOX', uid: 30, subject: 'Reminder to myself', to: [_me]);
+      final controller = await show(tester);
+
+      expect(
+        inTile('Reminder to myself', find.text('Alice Example')),
+        findsOneWidget,
+      );
+      expect(inTile('Lunch?', find.text('Carol')), findsOneWidget);
+      await openFolder(tester, controller, 'Archive');
+      expect(
+        inTile('Filed reply', find.text('To: Priya Raman')),
+        findsOneWidget,
+      );
+      await openFolder(tester, controller, 'Archive', work.id);
+      expect(
+        inTile('Forwarded home', find.text('Alice Example')),
+        findsOneWidget,
+      );
+      await openFolder(tester, controller, 'Junk');
+      expect(inTile('Spoofed', find.text('Alice Example')), findsOneWidget);
+    });
+
+    testWidgets('pins and search results across folders follow the rule', (
+      tester,
+    ) async {
+      add(
+        'Sent',
+        uid: 10,
+        subject: 'Pinned quote',
+        to: [_priya],
+        flags: const {r'\Seen', r'\Flagged'},
+      );
+      final controller = await show(tester);
+
+      await goTo(tester, controller, const PinsLocation());
+      expect(
+        inTile('Pinned quote', find.text('To: Priya Raman')),
+        findsOneWidget,
+      );
+      expect(inTile('Keep this', find.text('Dave')), findsOneWidget);
+      await goTo(tester, controller, const SearchLocation('quote'));
+      expect(
+        inTile('Pinned quote', find.text('To: Priya Raman')),
+        findsOneWidget,
+      );
+    });
+
+    test('pages loaded later name their recipients too', () {
+      for (var i = 0; i < MessageListModel.flatPage + 5; i++) {
+        add(
+          'Sent',
+          uid: 100 + i,
+          subject: 'Mail $i',
+          to: [_priya],
+          at: DateTime.utc(2026, 5, 1, 0, i),
+        );
+      }
+      final sent = box('Sent');
+      final list = MessageListModel(app.store)
+        ..show(FolderLocation(sent.id, sent.accountId));
+      addTearDown(list.dispose);
+      expect(list.loadMoreStored(), isTrue);
+
+      expect(list.messages.length, greaterThan(MessageListModel.flatPage));
+      expect(list.messages.every((m) => list.sentTo.containsKey(m.id)), isTrue);
+    });
+
+    testWidgets(
+      'a long recipient keeps "+N" whole at any width and text size',
+      (tester) async {
+        add(
+          'Sent',
+          uid: 10,
+          subject: 'Budget',
+          to: [
+            _address(
+              'eleonore@club.example',
+              'Éléonore Ångström-Ñúñez of the Very Long Committee for Affairs',
+            ),
+            for (var i = 0; i < 12; i++) _address('p$i@x.example'),
+          ],
+        );
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final controller = await show(tester);
+        await openFolder(tester, controller, 'Sent');
+
+        for (final scale in [1.0, 1.25, 1.5, 1.75, 2.0]) {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          for (var width = 320.0; width <= 2560; width += 80) {
+            final at = 'width $width, text $scale';
+            tester.view.physicalSize = Size(width, 900);
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull, reason: at);
+            final more = inTile('Budget', find.text(' +12'));
+            final text = tester.renderObject<RenderParagraph>(more);
+            expect(
+              text.getMaxIntrinsicWidth(double.infinity),
+              lessThanOrEqualTo(text.size.width + 0.5),
+              reason: at,
+            );
+            expect(
+              tester.getRect(more).right,
+              lessThanOrEqualTo(tester.getRect(tileOf('Budget')).right),
+              reason: at,
+            );
+          }
+        }
+      },
+    );
+  });
+
+  testWidgets('the row menu moves to a folder', (tester) async {
+    await show(tester);
+    await tester.tap(find.text('Lunch?'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Move to folder…'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Move to'), findsOneWidget);
+    expect(find.text('Projects'), findsWidgets);
+  });
+
+  group('screen readers', () {
+    testWidgets('a row is read once, preview included', (tester) async {
+      final semantics = tester.ensureSemantics();
+      add(
+        'INBOX',
+        uid: 30,
+        subject: 'Sign in',
+        from: _address('no-reply@bank.example', 'Bank'),
+        category: MessageCategory.codes,
+      );
+      await show(tester);
+
+      final hello = labelOf(tester, RegExp(r'From Stranger Danger\.'));
+      expect(hello, isNot(contains('\n')));
+      expect(hello, endsWith('. Visible body text.'));
+      expect(
+        labelOf(tester, RegExp(r'^Pinned\. From Dave\.')),
+        isNot(contains('\n')),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('the code line can still be copied', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final inbox = box('INBOX');
+      app.store.messages.upsertSummaries(inbox.id, [
+        MessageSummary(
+          uid: 31,
+          receivedAt: DateTime.utc(2026, 10, 22),
+          subject: 'Your code',
+          from: _address('no-reply@bank.example', 'Bank'),
+          category: MessageCategory.codes,
+          code: '482913',
+        ),
+      ]);
+      await show(tester);
+
+      expect(
+        find.semantics.byPredicate((node) => node.tooltip == 'Copy code'),
+        findsOne,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('"mark all read" is its own button, not the fold button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+
+      final markAll = find.semantics.byPredicate(
+        (node) => node.tooltip == 'Mark all General as read',
+      );
+      expect(markAll, findsOne);
+      expect(markAll.evaluate().single.label, isEmpty);
+      semantics.dispose();
+    });
+  });
+
+  for (final dark in [false, true]) {
+    final theme = dark ? 'dark' : 'light';
+
+    testWidgets('snoozed time and badge reach 4.5:1 in $theme', (tester) async {
+      final message = add(
+        'INBOX',
+        uid: 40,
+        subject: 'Later',
+        from: _sam,
+        messageId: 'later@x.example',
+      );
+      final controller = await show(tester, dark: dark);
+      controller.snooze(
+        [message],
+        DateTime.now().add(const Duration(days: 3)),
+        'Snoozed',
+      );
+      await goTo(tester, controller, const SnoozedLocation());
+
+      final context = tester.element(tileOf('Later'));
+      final list = ListColors.of(context);
+      final hover = Theme.of(context).hoverColor;
+      // The time is the first line's last text.
+      final time = tester
+          .widgetList<Text>(inTile('Later', find.byType(Text)))
+          .firstWhere(
+            (t) =>
+                t.data != 'Sam' &&
+                t.data != 'Later' &&
+                t.style?.fontWeight == FontWeight.w600 &&
+                t.data!.length > 3,
+          );
+      final color = time.style!.color!;
+      for (final under in [
+        list.background,
+        list.selected,
+        Color.alphaBlend(hover, list.background),
+      ]) {
+        expect(_contrast(color, under), greaterThanOrEqualTo(4.5));
+        // The "Snoozed" badge: the colour on a 14% wash of itself.
+        expect(
+          _contrast(
+            color,
+            Color.alphaBlend(color.withValues(alpha: 0.14), under),
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    });
+
+    testWidgets('an unread date on a checked row reaches 4.5:1 in $theme', (
+      tester,
+    ) async {
+      final message = add(
+        'INBOX',
+        uid: 41,
+        subject: 'Fresh',
+        from: _sam,
+        flags: const {},
+        at: DateTime.utc(2025, 3, 4, 12),
+      );
+      final controller = await show(tester, dark: dark);
+      controller.toggleSelected(message);
+      await tester.pumpAndSettle();
+
+      final date = tester.widget<Text>(
+        inTile('Fresh', find.textContaining('2025')),
+      );
+      final list = ListColors.of(tester.element(tileOf('Fresh')));
+      expect(
+        _contrast(date.style!.color!, list.checked),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+  }
+
+  group('section headers', () {
+    setUp(() {
+      var uid = 100;
+      for (final category in [
+        MessageCategory.general,
+        MessageCategory.notifications,
+        MessageCategory.newsletters,
+        MessageCategory.codes,
+      ]) {
+        for (var i = 0; i < 120; i++) {
+          add(
+            'INBOX',
+            uid: uid++,
+            subject: '${category.name} $i',
+            from: _priya,
+            category: category,
+            flags: const {},
+          );
+        }
+      }
+    });
+
+    for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
+      testWidgets('names are whole at any width and text size on '
+          '${platform.name}', (tester) async {
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await show(tester, platform: platform);
+
+        for (final scale in [1.0, 1.25, 1.5, 1.75, 2.0]) {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          for (var width = 320.0; width <= 2560; width += 40) {
+            final at = 'width $width, text $scale';
+            tester.view.physicalSize = Size(width, 4000);
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull, reason: at);
+            var seen = 0;
+            for (final name in [
+              'Pinned',
+              'Verification',
+              'General',
+              'Notifications',
+              'Newsletters',
+            ]) {
+              final header = find.descendant(
+                of: find.byType(MessageListPane),
+                matching: find.text(name),
+              );
+              for (final element in header.evaluate()) {
+                final text = element.renderObject! as RenderParagraph;
+                seen++;
+                expect(text.didExceedMaxLines, isFalse, reason: '$name $at');
+                // One line: the word is not broken either.
+                expect(
+                  text.getMaxIntrinsicWidth(double.infinity),
+                  lessThanOrEqualTo(text.size.width + 0.5),
+                  reason: '$name $at',
+                );
+              }
+            }
+            expect(seen, greaterThanOrEqualTo(4), reason: at);
+          }
+        }
+      });
+    }
+
+    testWidgets('a header stays at the top while its mail scrolls', (
+      tester,
+    ) async {
+      final controller = await show(tester, size: const Size(1400, 500));
+      for (var i = 0; i < 3; i++) {
+        controller.list.showMoreInSection(SmartSection.general);
+      }
+      await tester.pumpAndSettle();
+      final scroll = find.descendant(
+        of: find.byType(MessageListPane),
+        matching: find.byType(CustomScrollView),
+      );
+      final header = find.descendant(
+        of: scroll,
+        matching: find.text('General'),
+      );
+      await tester.scrollUntilVisible(
+        find.text('general 60'),
+        300,
+        scrollable: find.descendant(
+          of: scroll,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final top = tester.getTopLeft(scroll).dy;
+      expect(tester.getTopLeft(header).dy - top, inInclusiveRange(0, 30));
+    });
+  });
+}
+
+// WCAG relative contrast of two opaque colours.
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (x > y ? x + 0.05 : y + 0.05) / (x > y ? y + 0.05 : x + 0.05);
+}
