@@ -8,12 +8,14 @@ import 'dart:io';
 import 'package:citusmail/main.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/accounts/state/setup_controller.dart';
+import 'package:citusmail/src/features/accounts/ui/account_forms.dart';
 import 'package:citusmail/src/features/accounts/ui/setup_page.dart';
 import 'package:citusmail/src/services/app_services.dart';
 import 'package:citusmail/src/services/secret_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
@@ -618,6 +620,217 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextFormField, 'Server'), findsWidgets);
       expectThemeBorders();
+    });
+  });
+
+  group('setup keeps what was typed', () {
+    final typed = DiscoveredSettings(
+      email: 'me@foglane.cc',
+      imap: const ServerCandidate(
+        'mail.typed.example',
+        1993,
+        ConnectionSecurity.implicitTls,
+      ),
+      smtp: const ServerCandidate(
+        'send.typed.example',
+        1465,
+        ConnectionSecurity.startTls,
+      ),
+      username: 'robin',
+      source: DiscoverySource.manual,
+    );
+
+    VerificationResult failure(VerificationProblem problem) =>
+        VerificationResult.failure(ServerRole.imap, problem, 'x');
+
+    Future<Script> pumpFailed(
+      WidgetTester tester,
+      VerificationProblem problem, {
+      Size size = const Size(900, 1200),
+      double text = 1,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final s = Script()
+        ..discovery = const DiscoveryResult(null)
+        ..verifications.add(failure(problem));
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(text)),
+            child: child!,
+          ),
+          home: SetupPage(controller: s.controller, onDone: (_) {}),
+        ),
+      );
+      await s.controller.start(
+        email: 'me@foglane.cc',
+        password: 'first-pw',
+        displayName: 'Robin',
+        askMozillaConsent: noMozilla,
+      );
+      await s.controller.useSettings(typed);
+      await tester.pumpAndSettle();
+      return s;
+    }
+
+    Future<void> tap(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      // The busy spinner never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    for (final (problem, button, label) in [
+      (VerificationProblem.credentials, 'Enter the password again', 'Password'),
+      (
+        VerificationProblem.appPasswordRequired,
+        'Enter an app password',
+        'App password',
+      ),
+    ]) {
+      testWidgets('$button asks only for that, and checks the same settings', (
+        tester,
+      ) async {
+        final s = await pumpFailed(tester, problem);
+        await tap(tester, button);
+        expect(
+          find.widgetWithText(TextFormField, 'Email address'),
+          findsNothing,
+        );
+        final field = find.widgetWithText(TextFormField, label);
+        final input = tester.widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        );
+        expect(input.controller.text, isEmpty, reason: 'old one dropped');
+        expect(input.obscureText, isTrue);
+
+        await tester.enterText(field, 'second-pw');
+        await tester.pump();
+        await tap(tester, 'Check and continue');
+        expect(s.verified, hasLength(2));
+        expect(s.verified.last.$1, same(typed));
+        expect(s.verified.last.$2, 'second-pw');
+        expect(s.saved.single.$1, same(typed));
+        expect(s.saved.single.$3, 'Robin');
+      });
+    }
+
+    testWidgets('after a refused password, edited settings ask for it before '
+        'any check', (tester) async {
+      final s = await pumpFailed(tester, VerificationProblem.credentials);
+      await tap(tester, 'Enter the password again');
+      await tap(tester, 'Edit settings');
+      expect(find.text('mail.typed.example'), findsOneWidget);
+      await tap(tester, 'Check and continue');
+      expect(s.verified, hasLength(1), reason: 'no empty password sent');
+      expect(find.widgetWithText(TextFormField, 'Password'), findsOneWidget);
+      // System Back keeps the settings too.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('mail.typed.example'), findsOneWidget);
+    });
+
+    testWidgets('Start over from the password step forgets everything', (
+      tester,
+    ) async {
+      final s = await pumpFailed(tester, VerificationProblem.credentials);
+      await tap(tester, 'Enter the password again');
+      await tap(tester, 'Start over');
+      expect(s.controller.state, isA<EnteringCredentials>());
+      await s.controller.useSettings(typed);
+      expect(s.verified, hasLength(1));
+    });
+
+    for (final problem in VerificationProblem.values) {
+      final retries = switch (problem) {
+        VerificationProblem.network ||
+        VerificationProblem.busy ||
+        VerificationProblem.webLoginRequired ||
+        VerificationProblem.imapDisabled ||
+        VerificationProblem.server => true,
+        _ => false,
+      };
+      testWidgets('${problem.name}: Try again is '
+          '${retries ? 'offered, with the same settings' : 'not offered'}', (
+        tester,
+      ) async {
+        final s = await pumpFailed(tester, problem);
+        if (!retries) {
+          expect(find.text('Try again'), findsNothing);
+          return;
+        }
+        await tap(tester, 'Try again');
+        expect(s.verified.last.$1, same(typed));
+        expect(s.verified.last.$2, 'first-pw');
+        expect(s.saved.single.$1, same(typed));
+      });
+    }
+
+    testWidgets('a failed sign-in is announced', (tester) async {
+      await pumpFailed(tester, VerificationProblem.network);
+      expect(
+        tester.getSemantics(find.textContaining('Couldn\'t reach')),
+        isSemantics(isLiveRegion: true),
+      );
+    });
+
+    testWidgets('a form error is announced', (tester) async {
+      final s = await pumpFailed(tester, VerificationProblem.network);
+      s.controller.restart();
+      await s.controller.start(
+        email: 'me@foglane.cc',
+        password: '',
+        askMozillaConsent: noMozilla,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text('Enter your password.')),
+        isSemantics(isLiveRegion: true),
+      );
+    });
+
+    testWidgets('an own client ID error is announced', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: OwnClientForm(
+                provider: OAuthProvider.google,
+                error: 'That didn\'t work.',
+                onSubmit: (_) {},
+                onBack: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('That didn\'t work.')),
+        isSemantics(isLiveRegion: true),
+      );
+    });
+
+    testWidgets('the password step fits every width and text size', (
+      tester,
+    ) async {
+      await pumpFailed(tester, VerificationProblem.credentials);
+      await tap(tester, 'Enter the password again');
+      for (final text in [1.0, 1.5, 2.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        for (var width = 320.0; width <= 2560; width += 80) {
+          for (final height in [360.0, 900.0]) {
+            tester.view.physicalSize = Size(width, height);
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: '$width $text');
+          }
+        }
+      }
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
     });
   });
 

@@ -83,6 +83,16 @@ final class VerificationFailed extends SetupState {
   String? get suggestedHost => hostingServer ?? result.suggestedHost;
 }
 
+/// Asking for the password alone, keeping the settings.
+final class EnteringPassword extends SetupState {
+  const EnteringPassword(this.settings, {this.appPassword = false});
+
+  final DiscoveredSettings settings;
+
+  /// Whether the server wants an app password.
+  final bool appPassword;
+}
+
 /// A Gmail or Google Workspace address: the guided app password setup
 /// instead of a password field and server settings.
 final class SettingUpGmail extends SetupState {

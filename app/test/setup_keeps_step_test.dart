@@ -68,6 +68,33 @@ void main() {
     expect(find.byType(SetupPage), findsOneWidget);
   });
 
+  testWidgets('the page\'s own Back asks before leaving the server settings', (
+    tester,
+  ) async {
+    final controller = await showManualSettings(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Server').first,
+      'mail.example.org',
+    );
+    Future<void> back() async {
+      await tester.ensureVisible(find.text('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+    }
+
+    await back();
+    expect(find.text('Leave the server settings?'), findsOneWidget);
+    await tester.tap(find.text('Stay'));
+    await tester.pumpAndSettle();
+    expect(find.text('mail.example.org'), findsOneWidget);
+
+    await back();
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+    expect(controller.state, isA<EnteringCredentials>());
+  });
+
   testWidgets('the server settings fit beside the first-run welcome', (
     tester,
   ) async {

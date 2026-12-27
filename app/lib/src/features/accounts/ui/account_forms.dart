@@ -17,6 +17,146 @@ import '../state/account_fields.dart';
 import '../state/setup_controller.dart';
 import 'setup_review.dart';
 
+/// Why a form's last try failed, announced to screen readers.
+final class _FormError extends StatelessWidget {
+  const _FormError(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: Text(
+      text,
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    ),
+  );
+}
+
+/// A password, hidden until asked to show it.
+final class _PasswordField extends StatefulWidget {
+  const _PasswordField({
+    required this.controller,
+    required this.onSubmitted,
+    this.label = 'Password',
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSubmitted;
+  final String label;
+  final bool autofocus;
+
+  @override
+  State<_PasswordField> createState() => _PasswordFieldState();
+}
+
+final class _PasswordFieldState extends State<_PasswordField> {
+  bool _show = false;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    controller: widget.controller,
+    autofocus: widget.autofocus,
+    obscureText: !_show,
+    autofillHints: const [AutofillHints.password],
+    autocorrect: false,
+    enableSuggestions: false,
+    decoration: InputDecoration(
+      labelText: widget.label,
+      suffixIcon: IconButton(
+        tooltip: _show ? 'Hide password' : 'Show password',
+        icon: Icon(_show ? AppIcons.hidePassword : AppIcons.showPassword),
+        onPressed: () => setState(() => _show = !_show),
+      ),
+    ),
+    validator: (v) => (v ?? '').isEmpty ? 'Enter your password' : null,
+    onFieldSubmitted: (_) => widget.onSubmitted(),
+  );
+}
+
+/// The password alone, to check the same settings again.
+final class PasswordForm extends StatefulWidget {
+  const PasswordForm({
+    super.key,
+    required this.email,
+    required this.appPassword,
+    required this.onSubmit,
+    required this.onEdit,
+    required this.onRestart,
+  });
+
+  final String email;
+  final bool appPassword;
+  final void Function(String password) onSubmit;
+  final VoidCallback onEdit;
+  final VoidCallback onRestart;
+
+  @override
+  State<PasswordForm> createState() => _PasswordFormState();
+}
+
+final class _PasswordFormState extends State<PasswordForm> {
+  final _password = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // "Check and continue" follows what is typed.
+    _password.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_password.text.isNotEmpty) widget.onSubmit(_password.text);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        widget.appPassword
+            ? 'Enter an app password'
+            : 'Enter the password again',
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 8),
+      Text('For ${widget.email}. Your server settings are kept.'),
+      const SizedBox(height: 24),
+      _PasswordField(
+        controller: _password,
+        label: widget.appPassword ? 'App password' : 'Password',
+        autofocus: true,
+        onSubmitted: _submit,
+      ),
+      const SizedBox(height: 24),
+      CitusButton(
+        onPressed: _password.text.isEmpty ? null : _submit,
+        child: const Text('Check and continue'),
+      ),
+      const SizedBox(height: 8),
+      CitusButton(
+        variant: CitusButtonVariant.outline,
+        onPressed: widget.onEdit,
+        child: const Text('Edit settings'),
+      ),
+      const SizedBox(height: 8),
+      CitusButton(
+        variant: CitusButtonVariant.outline,
+        onPressed: widget.onRestart,
+        child: const Text('Start over'),
+      ),
+    ],
+  );
+}
+
 final class CredentialsForm extends StatefulWidget {
   const CredentialsForm({
     super.key,
@@ -69,7 +209,6 @@ final class _CredentialsFormState extends State<CredentialsForm> {
   late final _email = TextEditingController(text: widget.initialEmail);
   final _password = TextEditingController();
   final _name = TextEditingController();
-  bool _showPassword = false;
 
   /// The provider the typed address must sign in with, if any.
   OAuthProvider? _provider;
@@ -222,29 +361,7 @@ final class _CredentialsFormState extends State<CredentialsForm> {
             ),
           ] else ...[
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _password,
-              obscureText: !_showPassword,
-              autofillHints: const [AutofillHints.password],
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                labelText: 'Password',
-                suffixIcon: IconButton(
-                  tooltip: _showPassword ? 'Hide password' : 'Show password',
-                  icon: Icon(
-                    _showPassword
-                        ? AppIcons.hidePassword
-                        : AppIcons.showPassword,
-                  ),
-                  onPressed: () =>
-                      setState(() => _showPassword = !_showPassword),
-                ),
-              ),
-              validator: (v) =>
-                  (v ?? '').isEmpty ? 'Enter your password' : null,
-              onFieldSubmitted: (_) => _submit(),
-            ),
+            _PasswordField(controller: _password, onSubmitted: _submit),
           ],
           const SizedBox(height: 16),
           TextFormField(
@@ -257,10 +374,7 @@ final class _CredentialsFormState extends State<CredentialsForm> {
           ),
           if (widget.error != null) ...[
             const SizedBox(height: 16),
-            Text(
-              widget.error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            _FormError(widget.error!),
           ],
           const SizedBox(height: 24),
           CitusButton(
@@ -462,10 +576,7 @@ final class _OwnClientFormState extends State<OwnClientForm> {
         if ((_clientId.text.trim().isEmpty ? null : _problem) ?? widget.error
             case final error?) ...[
           const SizedBox(height: 16),
-          Text(
-            error,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
+          _FormError(error),
         ],
         const SizedBox(height: 24),
         CitusButton(

@@ -35,34 +35,39 @@ final class SetupNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: warning ? scheme.errorContainer : scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            warning ? AppIcons.warning : AppIcons.info,
-            color: warning
-                ? scheme.onErrorContainer
-                : scheme.onSecondaryContainer,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: warning
-                    ? scheme.onErrorContainer
-                    : scheme.onSecondaryContainer,
+    // Screen readers announce a warning as it appears.
+    return Semantics(
+      container: warning,
+      liveRegion: warning,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: warning ? scheme.errorContainer : scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              warning ? AppIcons.warning : AppIcons.info,
+              color: warning
+                  ? scheme.onErrorContainer
+                  : scheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: warning
+                      ? scheme.onErrorContainer
+                      : scheme.onSecondaryContainer,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -121,6 +126,8 @@ final class SetupFailed extends StatelessWidget {
     required this.result,
     required this.onEdit,
     required this.onRestart,
+    required this.onRetry,
+    required this.onPasswordAgain,
     this.hostingServer,
     this.suggestedHost,
     this.onUseSuggested,
@@ -136,7 +143,24 @@ final class SetupFailed extends StatelessWidget {
   final String? suggestedHost;
   final VoidCallback onEdit;
   final VoidCallback onRestart;
+  final VoidCallback onRetry;
+  final VoidCallback onPasswordAgain;
   final VoidCallback? onUseSuggested;
+
+  /// Problems that can pass without changing what was typed.
+  bool get _retryable => switch (result.problem) {
+    VerificationProblem.network ||
+    VerificationProblem.busy ||
+    VerificationProblem.webLoginRequired ||
+    VerificationProblem.imapDisabled ||
+    VerificationProblem.server ||
+    null => true,
+    VerificationProblem.credentials ||
+    VerificationProblem.appPasswordRequired ||
+    VerificationProblem.imapDisabledByAdmin ||
+    VerificationProblem.certificate ||
+    VerificationProblem.security => false,
+  };
 
   @override
   Widget build(BuildContext context) => Column(
@@ -162,14 +186,18 @@ final class SetupFailed extends StatelessWidget {
         ),
         const SizedBox(height: 8),
       ],
+      if (_retryable) ...[
+        CitusButton(onPressed: onRetry, child: const Text('Try again')),
+        const SizedBox(height: 8),
+      ],
       if (result.problem == VerificationProblem.appPasswordRequired)
         CitusButton(
-          onPressed: onRestart,
+          onPressed: onPasswordAgain,
           child: const Text('Enter an app password'),
         )
       else if (result.problem == VerificationProblem.credentials)
         CitusButton(
-          onPressed: onRestart,
+          onPressed: onPasswordAgain,
           child: const Text('Enter the password again'),
         )
       else

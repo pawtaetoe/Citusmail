@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../app/app.dart' show appName;
@@ -153,6 +154,9 @@ class _SetupPageState extends State<SetupPage> {
         if (leave != true || !mounted) return;
         if (widget.controller.state != state) return;
         widget.controller.restart();
+      // Back to the server settings, so they aren't lost.
+      case EnteringPassword(:final settings):
+        widget.controller.editSettings(settings);
       case _:
         widget.controller.restart();
     }
@@ -240,7 +244,15 @@ class _SetupPageState extends State<SetupPage> {
           prefill: prefill,
           notice: notice,
           onSubmit: controller.useSettings,
-          onBack: controller.restart,
+          onBack: () => unawaited(_back(controller.state)),
+        ),
+        EnteringPassword(:final settings, :final appPassword) => PasswordForm(
+          key: const ValueKey('password'),
+          email: settings.email,
+          appPassword: appPassword,
+          onSubmit: (password) => controller.usePassword(settings, password),
+          onEdit: () => controller.editSettings(settings),
+          onRestart: controller.restart,
         ),
         Verifying() => const BusyIndicator(
           'Signing in to check the settings…',
@@ -261,6 +273,12 @@ class _SetupPageState extends State<SetupPage> {
             suggestedHost: suggestedHost,
             onEdit: () => controller.editSettings(settings),
             onRestart: controller.restart,
+            onRetry: () => controller.useSettings(settings),
+            onPasswordAgain: () => controller.enterPasswordAgain(
+              settings,
+              appPassword:
+                  result.problem == VerificationProblem.appPasswordRequired,
+            ),
             onUseSuggested: suggestedHost == null
                 ? null
                 : () => controller.useSuggestedHost(

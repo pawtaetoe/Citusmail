@@ -341,8 +341,7 @@ final class SetupController extends ChangeNotifier {
     required Future<bool> Function(String domain) askMozillaConsent,
   }) async {
     _remember(email, displayName);
-    _password =
-        KnownProvider.forEmail(_email)?.normalizePassword(password) ?? password;
+    _password = _normalized(password);
     // Gmail: the guide, with no lookup. A code already typed is checked
     // straight away.
     if (KnownProvider.forEmail(_email) case final known?
@@ -403,8 +402,36 @@ final class SetupController extends ChangeNotifier {
     );
   }
 
+  String _normalized(String password) =>
+      KnownProvider.forEmail(_email)?.normalizePassword(password) ?? password;
+
+  /// Drops a refused password; the settings and name stay.
+  void enterPasswordAgain(
+    DiscoveredSettings settings, {
+    bool appPassword = false,
+  }) {
+    _password = '';
+    _set(EnteringPassword(settings, appPassword: appPassword));
+  }
+
+  /// Checks [settings] again with a newly typed password.
+  Future<void> usePassword(DiscoveredSettings settings, String password) {
+    _password = _normalized(password);
+    return useSettings(settings);
+  }
+
   /// The user confirmed the found settings (or typed them).
   Future<void> useSettings(DiscoveredSettings settings) async {
+    // Dropped above, then settings edited: ask before any check.
+    if (_password.isEmpty) {
+      final known = KnownProvider.forEmail(_email);
+      return _set(
+        EnteringPassword(
+          settings,
+          appPassword: known?.needsAppPassword ?? false,
+        ),
+      );
+    }
     _set(Verifying(settings));
     final result = await _verify(settings, _password);
     if (!result.succeeded) {
