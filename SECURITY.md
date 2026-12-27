@@ -76,7 +76,9 @@ public issue. We aim to reply within 7 days.
    nothing encrypted answered; its answer is used only when it names
    servers of the user's own domain or of the domain's mail host (by MX
    record), each then checked with a real TLS connection, and the user
-   is told where the settings came from.
+   is told where the settings came from and cautioned to check them. So
+   is a user whose settings file came over https from the mail host that
+   the MX record names, as DNS answers can be forged.
 9. **Requests to servers named inside mail go through `packages/mail_web`
    only** (CI enforces this). That client uses https on port 443 to
    public addresses only: names that resolve into a private network

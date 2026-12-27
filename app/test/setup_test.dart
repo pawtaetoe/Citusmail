@@ -391,6 +391,53 @@ void main() {
       expect(find.text('I\'ve checked, continue'), findsOneWidget);
     });
 
+    testWidgets('warns about settings from a mail host that DNS named', (
+      tester,
+    ) async {
+      final s = await pump(tester);
+      s.discovery = DiscoveryResult(
+        DiscoveredSettings(
+          email: 'me@foglane.cc',
+          imap: const ServerCandidate(
+            'imap.mailhost.example',
+            993,
+            ConnectionSecurity.implicitTls,
+          ),
+          smtp: const ServerCandidate(
+            'smtp.mailhost.example',
+            465,
+            ConnectionSecurity.implicitTls,
+          ),
+          username: 'me@foglane.cc',
+          source: DiscoverySource.httpsAutoconfig,
+          mailHostDomain: 'mailhost.example',
+        ),
+      );
+      await s.controller.start(
+        email: 'me@foglane.cc',
+        password: 'pw',
+        askMozillaConsent: noMozilla,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('For me@foglane.cc, from your domain\'s mail host.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Your domain\'s mail records led to these settings, and someone on '
+          'your network could have changed those records. Check the server '
+          'names below before continuing.',
+        ),
+        findsOneWidget,
+      );
+      // The file itself came over HTTPS.
+      expect(find.textContaining('unencrypted connection'), findsNothing);
+      expect(find.text('Incoming (IMAP): imap.mailhost.example'), findsOne);
+      expect(find.text('I\'ve checked, continue'), findsOneWidget);
+      expect(s.verified, isEmpty, reason: 'the password is not sent yet');
+    });
+
     testWidgets('a certificate for another name offers to use that name', (
       tester,
     ) async {

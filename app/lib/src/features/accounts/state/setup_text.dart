@@ -24,7 +24,10 @@ abstract final class SetupText {
     DiscoveryStep.autodiscover => 'Asking your domain\'s Exchange server…',
   };
 
-  static String source(DiscoverySource source) => switch (source) {
+  static String source(DiscoveredSettings s) => switch (s.source) {
+    // Named by DNS: not called secure beside the caution.
+    DiscoverySource.httpsAutoconfig when s.mailHostDomain != null =>
+      'from your domain\'s mail host',
     DiscoverySource.httpsAutoconfig => 'from your provider (secure connection)',
     DiscoverySource.dnsSrv => 'from your domain\'s DNS records',
     DiscoverySource.httpAutoconfig => 'from your provider\'s settings file',
@@ -41,6 +44,11 @@ abstract final class SetupText {
     SetupWarning warning,
     DiscoveredSettings s,
   ) => switch (warning) {
+    // The file came over HTTPS, the name of its host didn't.
+    SetupWarning.unauthenticatedSource
+        when s.source == DiscoverySource.httpsAutoconfig =>
+      'Your domain\'s mail records led to these settings, and someone on your network could have changed '
+          'those records. Check the server names below before continuing.',
     SetupWarning.unauthenticatedSource =>
       'These settings came over an unencrypted connection, so someone on your network could have changed '
           'them. Check the server names below before continuing.',

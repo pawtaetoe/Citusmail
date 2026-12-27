@@ -45,8 +45,8 @@ enum DiscoverySource {
 
 /// Something the user should look at before the settings are used.
 enum SetupWarning {
-  /// Found over an unencrypted channel (HTTP or DNS): someone on the
-  /// network could have changed it.
+  /// Found over an unencrypted channel (HTTP or DNS), or on a mail host
+  /// that only DNS named: someone on the network could have changed it.
   unauthenticatedSource,
 
   /// A server is outside the email address's domain, so the password would
@@ -123,8 +123,13 @@ final class DiscoveredSettings {
     bool inside(String host) =>
         isWithinDomain(host, domain) ||
         (mailHostDomain != null && isWithinDomain(host, mailHostDomain));
+    // HTTPS proves only that a host's own file is from the host that DNS
+    // named. Mozilla's entry for that host can't be the forger's.
+    final namedByDns =
+        source == DiscoverySource.httpsAutoconfig && mailHostDomain != null;
     return [
-      if (!source.authenticated) SetupWarning.unauthenticatedSource,
+      if (!source.authenticated || namedByDns)
+        SetupWarning.unauthenticatedSource,
       if (source != DiscoverySource.manual &&
           source != DiscoverySource.builtIn &&
           source != DiscoverySource.mailHost &&

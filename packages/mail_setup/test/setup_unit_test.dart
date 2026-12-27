@@ -611,8 +611,9 @@ void main() {
       expect(s.imap.host, 'imap.privateemail.example');
       expect(s.smtp.host, 'smtp.privateemail.example');
       expect(s.mailHostDomain, 'privateemail.example');
-      expect(s.warnings, isEmpty, reason: 'the MX names that host');
-      expect(s.needsConfirmation, isFalse);
+      // DNS isn't authenticated: a forged MX could name any host.
+      expect(s.warnings, [SetupWarning.unauthenticatedSource]);
+      expect(s.needsConfirmation, isTrue);
     });
 
     test('the mail host\'s base domain follows the public suffix list', () {
