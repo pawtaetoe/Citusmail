@@ -74,6 +74,41 @@ void main() {
       }
     });
 
+    for (final (written, money) in [
+      // Four digits or more without a separator, currency first.
+      ('Total: \$1500.00', const Money(150000, r'$')),
+      ('\$12345', const Money(1234500, r'$')),
+      ('USD 1500', const Money(150000, 'USD')),
+      ('¥15000', const Money(1500000, 'JPY')),
+      ('€1500,50', const Money(150050, 'EUR')),
+      ('\$1500.5', const Money(150050, r'$')),
+      ('\$1000000', const Money(100000000, r'$')),
+      ('\$1000001', null),
+      // A date or a reference after the amount is not part of it.
+      ('\$10 2026-10-01', const Money(1000, r'$')),
+      ('\$200\n2813-4113', const Money(20000, r'$')),
+      // Three digits or fewer, or separators.
+      ('\$999', const Money(99900, r'$')),
+      ('\$150.00', const Money(15000, r'$')),
+      ('\$1,500', const Money(150000, r'$')),
+      ('\$1,234,567.89', null),
+      ('\$234,567.89', const Money(23456789, r'$')),
+      ('€1.234,56', const Money(123456, 'EUR')),
+      ('€4,99', const Money(499, 'EUR')),
+      ('SEK 1 500,00', const Money(150000, 'SEK')),
+      ('Paid \$1500.', const Money(150000, r'$')),
+      // The currency after the number.
+      ('1500 USD', const Money(150000, 'USD')),
+      ('1500.00 USD', const Money(150000, 'USD')),
+      ('1500,50 €', const Money(150050, 'EUR')),
+      ('1.234,56 EUR', const Money(123456, 'EUR')),
+      ('12345€', const Money(1234500, 'EUR')),
+    ]) {
+      test('"$written" is read as $money', () {
+        expect(SubscriptionFinder.amountIn(written), money);
+      });
+    }
+
     test('the total wins over other amounts', () {
       expect(
         SubscriptionFinder.amountIn(

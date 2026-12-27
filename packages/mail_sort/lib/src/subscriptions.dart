@@ -1083,8 +1083,9 @@ abstract final class SubscriptionFinder {
     'TWD',
   };
 
+  // The groups never stop inside a run of digits ("$1500" isn't $150).
   static final _number =
-      r'(\d{1,3}(?:[,.\s]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)';
+      r'(\d{1,3}(?:[,.\s]\d{3})*(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?)';
 
   /// The same with the currency after it. It starts within the first 15
   /// digits of a run and has at most seven groups, so that a long run of

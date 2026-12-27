@@ -18,11 +18,16 @@ int _best(int runs, void Function() work) {
 }
 
 /// Eight times the length takes about eight times as long; were the length
-/// squared, 64 times. Between them, with room for a busy machine.
-void _expectLinear(void Function(int length) work, {int from = 2000}) {
+/// squared, 64 times. Between them, with room for a busy machine; more
+/// [longRuns] make a stalled one count less.
+void _expectLinear(
+  void Function(int length) work, {
+  int from = 2000,
+  int longRuns = 1,
+}) {
   work(from);
   final short = _best(3, () => work(from));
-  final long = _best(1, () => work(from * 8));
+  final long = _best(longRuns, () => work(from * 8));
   expect(long, lessThan(short * 24 + 250000));
 }
 
@@ -98,6 +103,13 @@ void main() {
         _expectLinear(
           (n) => SubscriptionFinder.amountIn('Total: ${run * (n ~/ 4)}x'),
           from: 1000,
+        );
+      });
+      test('of $what after a currency', () {
+        _expectLinear(
+          (n) => SubscriptionFinder.amountIn('Total: \$${run * (n ~/ 4)}4567x'),
+          from: 1000,
+          longRuns: 10,
         );
       });
     }
