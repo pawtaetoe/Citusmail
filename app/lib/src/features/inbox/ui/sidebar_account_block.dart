@@ -82,14 +82,18 @@ final class SidebarAccountBlock extends StatelessWidget {
     final (status, problem) = needsAttention
         ? (_attentionOf(account), true)
         : _statusOf(account, event);
-    final name = account.displayName ?? account.email;
+    final email = account.email;
+    final name = account.displayName ?? email;
+    final named = name != email;
     return SidebarFold(
       memory: memory,
       id: '${account.id.value}',
       header: (open, toggle) => SidebarFoldHeader(
         title: name,
-        what: 'folders of $name',
-        tooltip: name == account.email ? name : '$name <${account.email}>',
+        // Accounts often share the sender's name.
+        detail: named ? email : null,
+        what: 'folders of ${named ? '$name, $email' : email}',
+        tooltip: named ? '$name <$email>' : email,
         open: open,
         onToggle: toggle,
         // While folded; open, its Inbox shows it.
@@ -126,20 +130,23 @@ final class SidebarAccountBlock extends StatelessWidget {
               child: const Text('Remove account'),
             ),
           ],
-          builder: (context, menu) => IconButton(
-            tooltip: 'Account',
-            icon: Icon(
-              AppIcons.moreHorizontal,
-              size: SidebarSize.icon,
-              color: colors.muted,
+          // The row lights up with it: the ring says which has the focus.
+          builder: (context, menu) => CitusFocusRing(
+            child: IconButton(
+              tooltip: 'Account',
+              icon: Icon(
+                AppIcons.moreHorizontal,
+                size: SidebarSize.icon,
+                color: colors.muted,
+              ),
+              style: IconButton.styleFrom(
+                fixedSize: Size.square(SidebarSize.rowOf(context)),
+                minimumSize: Size.square(SidebarSize.rowOf(context)),
+                padding: EdgeInsets.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: menu.toggleOpen,
             ),
-            style: IconButton.styleFrom(
-              fixedSize: Size.square(SidebarSize.rowOf(context)),
-              minimumSize: Size.square(SidebarSize.rowOf(context)),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            onPressed: menu.toggleOpen,
           ),
         ),
       ),

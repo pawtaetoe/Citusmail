@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
-import '../../../core/widgets/ui/ui.dart';
 import '../state/sidebar_open_set.dart';
 import 'sidebar_entries.dart';
 
@@ -98,9 +97,9 @@ final class _FoldState extends State<SidebarFold> {
 }
 
 /// The header of a [SidebarFold]: a turning chevron, then [leading] (an
-/// account's status dot), the title (cut short, with a tooltip, when
-/// long), a problem on a second line, and a count. Screen readers hear
-/// "Show …" or "Hide …"; Enter or Space folds it.
+/// account's status dot), the title (an account's in full, on more lines
+/// when long), a detail and a problem below it, a count and [trailing].
+/// Screen readers hear "Show …" or "Hide …"; Enter or Space folds it.
 final class SidebarFoldHeader extends StatelessWidget {
   const SidebarFoldHeader({
     super.key,
@@ -109,6 +108,7 @@ final class SidebarFoldHeader extends StatelessWidget {
     required this.open,
     required this.onToggle,
     this.tooltip,
+    this.detail,
     this.leading,
     this.problem,
     this.onProblem,
@@ -130,6 +130,9 @@ final class SidebarFoldHeader extends StatelessWidget {
   /// Null when it doesn't fold: then it is a plain heading.
   final VoidCallback? onToggle;
   final String? tooltip;
+
+  /// Muted, under [title] (the address of an account shown by name).
+  final String? detail;
   final Widget? leading;
   final String? problem;
 
@@ -137,7 +140,7 @@ final class SidebarFoldHeader extends StatelessWidget {
   final VoidCallback? onProblem;
   final int badge;
 
-  /// Beside the header, outside the folding part (an account's menu).
+  /// At the end of the row, with a tap of its own (an account's menu).
   final Widget? trailing;
 
   @override
@@ -145,34 +148,35 @@ final class SidebarFoldHeader extends StatelessWidget {
     final colors = SidebarColors.of(context);
     final foldable = onToggle != null;
     final problem = this.problem;
-    final row = ConstrainedBox(
-      constraints: BoxConstraints(minHeight: SidebarSize.rowOf(context)),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          SidebarSize.start,
-          4,
-          trailing == null ? SidebarSize.end : 0,
-          4,
-        ),
-        child: Row(
-          children: [
-            if (foldable) ...[
-              AnimatedRotation(
-                turns: open ? 0 : -0.25,
-                duration: CitusMotion.of(context, SidebarSize.fold),
-                child: Icon(
-                  AppIcons.expand,
-                  size: SidebarSize.icon,
-                  color: colors.muted,
-                ),
+    final row = Padding(
+      padding: EdgeInsets.fromLTRB(
+        SidebarSize.start,
+        SidebarSize.inset,
+        // Keeps the count clear of the button's hover and focus ring.
+        trailing == null ? SidebarSize.end : SidebarSize.inset,
+        SidebarSize.inset,
+      ),
+      child: Row(
+        children: [
+          if (foldable) ...[
+            AnimatedRotation(
+              turns: open ? 0 : -0.25,
+              duration: CitusMotion.of(context, SidebarSize.fold),
+              child: Icon(
+                AppIcons.expand,
+                size: SidebarSize.icon,
+                color: colors.muted,
               ),
-              const SizedBox(width: SidebarSize.iconGap - 4),
-            ],
-            if (leading case final leading?) ...[
-              leading,
-              const SizedBox(width: 8),
-            ],
-            Expanded(
+            ),
+            const SizedBox(width: SidebarSize.iconGap - 4),
+          ],
+          if (leading case final leading?) ...[
+            leading,
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: _WithCount(
+              count: badge,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,61 +185,135 @@ final class SidebarFoldHeader extends StatelessWidget {
                     message: tooltip ?? title,
                     excludeFromSemantics: true,
                     waitDuration: const Duration(milliseconds: 600),
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: heading
-                          ? SidebarSectionHeading.style(context)
-                          : Theme.of(context).textTheme.labelLarge
+                    child: heading
+                        ? Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: SidebarSectionHeading.style(context),
+                          )
+                        : _AccountText(
+                            title,
+                            style: Theme.of(context).textTheme.labelLarge
                                 ?.copyWith(color: colors.text),
-                    ),
+                          ),
                   ),
+                  if (detail case final detail?)
+                    _AccountText(
+                      detail,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.muted),
+                    ),
                   if (problem != null)
                     _ProblemLine(text: problem, onTap: onProblem),
                 ],
               ),
             ),
-            if (badge > 0) SidebarCount(badge),
-          ],
-        ),
-      ),
-    );
-    final value = [if (badge > 0) '$badge unread', ?problem].join(', ');
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              container: true,
-              button: foldable,
-              header: !foldable,
-              expanded: foldable ? open : null,
-              label: foldable ? '${open ? 'Hide' : 'Show'} $what' : title,
-              value: value.isEmpty ? null : value,
-              excludeSemantics: true,
-              onTap: onToggle,
-              child: Material(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-                clipBehavior: Clip.antiAlias,
-                child: foldable
-                    ? InkWell(
-                        hoverColor: colors.hover,
-                        focusColor: colors.selected,
-                        onTap: onToggle,
-                        child: row,
-                      )
-                    : row,
-              ),
-            ),
           ),
-          ?trailing,
         ],
       ),
     );
+    final value = [if (badge > 0) '$badge unread', ?problem].join(', ');
+    final name = [title, ?detail].join(', ');
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Semantics(
+        container: true,
+        button: foldable,
+        header: !foldable,
+        expanded: foldable ? open : null,
+        label: foldable ? '${open ? 'Hide' : 'Show'} $what' : name,
+        value: value.isEmpty ? null : value,
+        onTap: onToggle,
+        child: SidebarRowBox(
+          onTap: onToggle,
+          child: Row(
+            children: [
+              Expanded(child: ExcludeSemantics(child: row)),
+              // A node of its own, so its name isn't added to the header's.
+              if (trailing case final trailing?)
+                Semantics(container: true, child: trailing),
+            ],
+          ),
+        ),
+      ),
+    );
   }
+}
+
+/// A row's text with its [count] beside it, or below it where large text
+/// would leave the words too little room.
+final class _WithCount extends StatelessWidget {
+  const _WithCount({required this.count, required this.child});
+
+  final int count;
+  final Widget child;
+
+  /// The least room for both, in letter heights: a "999+" count and a
+  /// name of some 15 letters.
+  static const _room = 11;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count == 0) return child;
+    final end = SidebarCount(count);
+    final letter = MediaQuery.textScalerOf(context)
+        .scale(Theme.of(context).textTheme.labelLarge?.fontSize ?? 14);
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxWidth >= _room * letter
+          ? Row(
+              children: [
+                Expanded(child: child),
+                end,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                child,
+                Align(alignment: Alignment.centerRight, child: end),
+              ],
+            ),
+    );
+  }
+}
+
+/// An account's name or address, always in full: an address too long for
+/// one line has its domain on a line of its own, where it stands out.
+final class _AccountText extends StatelessWidget {
+  const _AccountText(this.text, {required this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  /// After a dot or underscore, where a long part may go on below.
+  static final _breaks = RegExp('(?<=[._])');
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final line = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final fits = line.width <= constraints.maxWidth;
+      line.dispose();
+      return Text.rich(
+        TextSpan(
+          text: fits
+              ? text
+              : text.replaceAll(_breaks, '\u200B').replaceFirst('@', '\n@'),
+          // Without the breaks.
+          semanticsLabel: text,
+        ),
+        style: style,
+      );
+    },
+  );
 }
 
 /// A problem under a [SidebarFoldHeader]'s title; with [onTap], a tap
@@ -251,8 +329,6 @@ final class _ProblemLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final line = Text(
       text,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(color: SidebarColors.of(context).problem),
     );

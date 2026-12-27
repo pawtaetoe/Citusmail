@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:async';
+import 'dart:math' show min;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
@@ -345,6 +346,10 @@ final class _MailShellState extends State<MailShell> {
     widget.onAccountsChanged();
   }
 
+  /// Where the sidebar stops growing, at normal text size: an ordinary
+  /// address (some 20 letters) and a "999+" count fit on one line.
+  static const _sidebarFullWidth = 340.0;
+
   @override
   Widget build(BuildContext context) => MailKeyboardShortcuts(
     controller: _controller,
@@ -387,12 +392,21 @@ final class _MailShellState extends State<MailShell> {
           leading: wide ? null : menu,
         );
 
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final Widget body;
         if (wide) {
+          final listWidth = (width * 0.30).clamp(360.0, 440.0);
           body = Row(
             children: [
-              SizedBox(width: 248, child: sidebar()),
-              SizedBox(width: (width * 0.30).clamp(360, 440), child: list),
+              SizedBox(
+                // Grows with the window and the text, never past the list.
+                width: min(
+                  min(width * 0.26, _sidebarFullWidth) * textScale,
+                  listWidth,
+                ),
+                child: sidebar(),
+              ),
+              SizedBox(width: listWidth, child: list),
               const VerticalDivider(width: 1),
               Expanded(child: ReaderPane(controller: _controller)),
             ],
@@ -410,7 +424,11 @@ final class _MailShellState extends State<MailShell> {
           key: _scaffold,
           drawer: wide
               ? null
-              : Drawer(width: 290, child: sidebar(inDrawer: true)),
+              : Drawer(
+                  // Leaves room beside it for a tap that closes it.
+                  width: min(_sidebarFullWidth * textScale, width * 0.8),
+                  child: sidebar(inDrawer: true),
+                ),
           body: SafeArea(left: false, child: body),
         );
       },

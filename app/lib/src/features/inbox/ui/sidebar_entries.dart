@@ -32,6 +32,9 @@ abstract final class SidebarSize {
   /// From the row's edge to its count.
   static const end = 10.0;
 
+  /// Above and below what a row holds.
+  static const inset = 6.0;
+
   /// How long folding takes: enough to see where things went.
   static const fold = CitusMotion.fold;
 }
@@ -104,6 +107,42 @@ final class SidebarCount extends StatelessWidget {
   }
 }
 
+/// The box of every entry and folding header: one shape, one least height
+/// and one look for hover, focus and [selected]. Without [onTap] it is
+/// only the box.
+final class SidebarRowBox extends StatelessWidget {
+  const SidebarRowBox({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.selected = false,
+  });
+
+  final VoidCallback? onTap;
+  final Widget child;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = SidebarColors.of(context);
+    return Material(
+      color: selected ? colors.selected : Colors.transparent,
+      borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
+      // Not clipped: a button at the row's end has its focus ring around it.
+      child: InkWell(
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
+        hoverColor: colors.hover,
+        focusColor: colors.selected,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: SidebarSize.rowOf(context)),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// A place to go: an icon, a label and an unread count.
 final class SidebarEntry extends StatelessWidget {
   const SidebarEntry({
@@ -143,99 +182,88 @@ final class SidebarEntry extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: selected,
-        child: Material(
-          color: selected ? colors.selected : Colors.transparent,
-          borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            hoverColor: colors.hover,
-            focusColor: colors.selected,
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: SidebarSize.rowOf(context),
-              ),
-              child: Stack(
-                alignment: AlignmentDirectional.centerStart,
-                children: [
-                  // Where you are, without relying on colour alone.
-                  if (selected)
-                    Positioned(
-                      left: 0,
-                      top: 9,
-                      bottom: 9,
-                      child: Container(
-                        width: 3,
-                        decoration: BoxDecoration(
-                          color: colors.indicator,
-                          borderRadius: BorderRadius.circular(
-                            CitusTokens.radiusMark,
-                          ),
-                        ),
+        child: SidebarRowBox(
+          selected: selected,
+          onTap: onTap,
+          child: Stack(
+            alignment: AlignmentDirectional.centerStart,
+            children: [
+              // Where you are, without relying on colour alone.
+              if (selected)
+                Positioned(
+                  left: 0,
+                  top: 9,
+                  bottom: 9,
+                  child: Container(
+                    width: 3,
+                    decoration: BoxDecoration(
+                      color: colors.indicator,
+                      borderRadius: BorderRadius.circular(
+                        CitusTokens.radiusMark,
                       ),
                     ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      SidebarSize.start + indent * SidebarSize.indent,
-                      6,
-                      SidebarSize.end,
-                      6,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          icon,
-                          size: SidebarSize.icon,
-                          color: selected ? colors.text : colors.muted,
-                        ),
-                        const SizedBox(width: SidebarSize.iconGap),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(
-                                      color: colors.text,
-                                      fontWeight: bold || selected
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                    ),
-                              ),
-                              if (detail != null)
-                                Text(
-                                  detail!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: detailColor ?? colors.muted,
-                                      ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (dot != null)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsetsDirectional.only(start: 8),
-                            decoration: BoxDecoration(
-                              color: dot,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        if (badge > 0) SidebarCount(badge),
-                      ],
-                    ),
                   ),
-                ],
+                ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  SidebarSize.start + indent * SidebarSize.indent,
+                  SidebarSize.inset,
+                  SidebarSize.end,
+                  SidebarSize.inset,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: SidebarSize.icon,
+                      color: selected ? colors.text : colors.muted,
+                    ),
+                    const SizedBox(width: SidebarSize.iconGap),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: colors.text,
+                                  fontWeight: bold || selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                          ),
+                          if (detail != null)
+                            Text(
+                              detail!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: detailColor ?? colors.muted,
+                                  ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (dot != null)
+                      Container(
+                        width: 8,
+                        height: 8,
+                        margin: const EdgeInsetsDirectional.only(start: 8),
+                        decoration: BoxDecoration(
+                          color: dot,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    if (badge > 0) SidebarCount(badge),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
