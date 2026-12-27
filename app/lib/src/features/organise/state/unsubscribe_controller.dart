@@ -131,7 +131,10 @@ final class UnsubscribeController {
   }) {
     final earlier = archiveList ? sameList(r) : const <StoredMessage>[];
     if (earlier.isNotEmpty) {
-      _actions.archive(earlier, done: '$done. Archived ${earlier.length}.');
+      _actions.archive(
+        earlier,
+        done: (archived) => '$done. Archived $archived.',
+      );
     } else {
       _notify(done);
     }

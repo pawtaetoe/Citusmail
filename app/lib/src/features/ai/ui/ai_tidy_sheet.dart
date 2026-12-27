@@ -27,18 +27,21 @@ final class AiTidyButton extends StatelessWidget {
 
   final MailController controller;
 
+  static const label = 'Ask AI to tidy';
+
+  /// Whether it shows now: the feature is on, and works in this view.
+  static bool isShown(MailController controller) =>
+      controller.services.ai.isOn(AiTidy.featureId) &&
+      AiTidy.worksIn(controller.location.value);
+
   @override
   Widget build(BuildContext context) {
-    final ai = controller.services.ai;
     return ValueListenableBuilder(
-      valueListenable: ai.changes,
+      valueListenable: controller.services.ai.changes,
       builder: (context, _, _) {
-        if (!ai.isOn(AiTidy.featureId) ||
-            !AiTidy.worksIn(controller.location.value)) {
-          return const SizedBox.shrink();
-        }
+        if (!isShown(controller)) return const SizedBox.shrink();
         return CitusButton.icon(
-          tooltip: 'Ask AI to tidy',
+          tooltip: label,
           icon: AppIcons.assistant,
           onPressed: () => AiTidySheet.show(context, controller),
         );

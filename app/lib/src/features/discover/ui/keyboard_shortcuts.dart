@@ -164,11 +164,15 @@ final class MailKeyboardShortcuts extends StatelessWidget {
   }
 
   /// Delete by keyboard never deletes for good (that needs the button and
-  /// a confirmation).
+  /// a confirmation): it says so instead.
   void _delete() {
     final messages = controller.targets;
-    if (messages.isEmpty || messages.any(controller.deletesForever)) return;
-    controller.delete(messages);
+    if (messages.isEmpty) return;
+    if (messages.any(controller.deletesForever)) {
+      controller.explainDeleteForever(messages);
+    } else {
+      controller.delete(messages);
+    }
   }
 
   /// With [controller], on a wide window: the command bar too.

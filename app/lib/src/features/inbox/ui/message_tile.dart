@@ -169,9 +169,7 @@ final class _MessageTileState extends State<MessageTile> {
 
   /// A swipe to delete where it would be forever: that needs the reader's
   /// confirmation, so the row stays and says how.
-  void _explainDeleteForever() => _c.onNotice?.call(
-    'To delete it forever, open it and choose Delete forever.',
-  );
+  void _explainDeleteForever() => _c.explainDeleteForever([_m], toOpen: true);
 
   bool get _touch => switch (Theme.of(context).platform) {
     TargetPlatform.android || TargetPlatform.iOS => true,

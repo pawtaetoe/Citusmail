@@ -2,7 +2,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
@@ -29,20 +33,21 @@ final class MessageSelectionControls extends StatelessWidget {
       child: SelectionBar(
         controller: controller,
         count: selected.length,
-        fit: true,
+        everydayFirst: true,
       ),
     ),
   );
 }
 
-/// Shown while messages are selected: what can be done to all of them.
+/// Shown while messages are selected: what can be done to all of them, in
+/// as many buttons as fit beside the count; the rest are under "More".
 final class SelectionBar extends StatelessWidget {
   const SelectionBar({
     super.key,
     required this.controller,
     required this.count,
     this.withTidy = false,
-    this.fit = false,
+    this.everydayFirst = false,
   });
 
   final MailController controller;
@@ -52,8 +57,28 @@ final class SelectionBar extends StatelessWidget {
   /// header's place; on phones the header above keeps it).
   final bool withTidy;
 
-  /// Phones: as many actions as fit, the rest under "More".
-  final bool fit;
+  /// Phones: "Select all" comes last, after the everyday actions, also
+  /// when there is room for all.
+  final bool everydayFirst;
+
+  static const _padding = EdgeInsets.fromLTRB(4, 0, 8, 0);
+
+  /// Asks first where [targets] or some of them would go for good.
+  Future<void> _delete(
+    BuildContext context,
+    List<StoredMessage> targets,
+  ) async {
+    final forever = targets.where(controller.deletesForever).length;
+    if (forever > 0 &&
+        !await confirmDeleteForever(
+          context,
+          count: forever,
+          toTrash: targets.length - forever,
+        )) {
+      return;
+    }
+    controller.delete(targets);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,31 +88,28 @@ final class SelectionBar extends StatelessWidget {
     final snoozed = controller.location.value is SnoozedLocation;
     final canSnooze = targets.isNotEmpty && targets.every(controller.canSnooze);
     final oneAccount = targets.map((m) => m.accountId).toSet().length == 1;
-    // In Trash, or an account without one: deleting is for good, so ask.
-    final forever = targets.any(controller.deletesForever);
+    // In Trash, or an account without one: deleting is for good.
+    final forever = targets.where(controller.deletesForever).length;
+    final allForever = forever > 0 && forever == targets.length;
     final selectAll = SelectionAction(
       'Select all shown',
       AppIcons.selectAll,
       controller.selectAllVisible,
     );
-    // On phones, the everyday actions come first.
-    final actions = [
-      if (!fit) selectAll,
+    final everyday = [
       SelectionAction(
         'Archive (E)',
         AppIcons.archive,
         () => controller.archive(targets),
       ),
       SelectionAction(
-        forever ? 'Delete forever' : 'Move to Trash (#)',
-        forever ? AppIcons.deleteForever : AppIcons.delete,
-        () async {
-          if (forever &&
-              !await confirmDeleteForever(context, count: targets.length)) {
-            return;
-          }
-          controller.delete(targets);
-        },
+        allForever
+            ? 'Delete forever'
+            : forever > 0
+            ? 'Delete'
+            : 'Move to Trash (#)',
+        allForever ? AppIcons.deleteForever : AppIcons.delete,
+        () => unawaited(_delete(context, targets)),
       ),
       if (snoozed)
         SelectionAction(
@@ -117,64 +139,77 @@ final class SelectionBar extends StatelessWidget {
           AppIcons.move,
           () => MoveDialog.show(context, controller, targets),
         ),
-      if (fit) selectAll,
     ];
-    Widget bar(List<Widget> buttons) => Container(
-      color: ListColors.of(context).checked,
-      padding: const EdgeInsets.fromLTRB(4, 0, 8, 0),
-      child: Row(
-        children: [
-          CitusButton.icon(
-            tooltip: 'Cancel selection (Esc)',
-            icon: AppIcons.close,
-            onPressed: controller.clearSelection,
-          ),
-          Expanded(
-            child: Text(
-              '$count selected',
-              maxLines: fit ? 1 : null,
-              overflow: fit ? TextOverflow.ellipsis : null,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          ...buttons,
-        ],
-      ),
-    );
-    if (!fit) {
-      return bar([
-        for (final action in actions) action.button(),
-        if (withTidy) AiTidyButton(controller: controller),
-      ]);
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Cancel and the count (wider with larger text) first, then a
-        // button for each action that fits, one of them More if not all
-        // do.
-        const button = 48.0;
-        final count = MediaQuery.textScalerOf(context).scale(96);
-        final room = ((constraints.maxWidth - 12 - button - count) / button)
-            .floor();
-        final shown = room >= actions.length
-            ? actions
-            : actions.take((room - 1).clamp(0, actions.length)).toList();
-        final more = actions.skip(shown.length).toList();
-        return bar([
-          for (final action in shown) action.button(),
-          if (more.isNotEmpty)
-            CitusMenuButton(
-              items: [
-                for (final action in more)
-                  CitusMenuItem(
-                    icon: action.icon,
-                    onSelected: action.onPressed,
-                    child: Text(action.label),
+    // The tidy button comes and goes with its setting.
+    return ValueListenableBuilder(
+      valueListenable: controller.services.ai.changes,
+      builder: (context, _, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          // Cancel, the count (wider with larger text) and the tidy button
+          // first, then a button for each action that fits, one of them
+          // More if not all do. With room for one button, that is More.
+          final tokens = CitusTokens.of(context);
+          final button = tokens.dense
+              ? tokens.height()
+              : kMinInteractiveDimension;
+          final tidy = withTidy && AiTidyButton.isShown(controller);
+          final countRoom = MediaQuery.textScalerOf(context).scale(96);
+          final slots =
+              ((constraints.maxWidth - _padding.horizontal - countRoom) /
+                      button)
+                  .floor() -
+              1;
+          final tidyBeside = tidy && slots > 1;
+          final room = tidyBeside ? slots - 1 : slots;
+          final all = room > everyday.length;
+          final actions = [
+            if (!everydayFirst && all) selectAll,
+            ...everyday,
+            if (everydayFirst || !all) selectAll,
+            if (tidy && !tidyBeside)
+              SelectionAction(
+                AiTidyButton.label,
+                AppIcons.assistant,
+                () => unawaited(AiTidySheet.show(context, controller)),
+              ),
+          ];
+          final shown = all ? actions.length : max(0, room - 1);
+          return Container(
+            color: ListColors.of(context).checked,
+            padding: _padding,
+            child: Row(
+              children: [
+                CitusButton.icon(
+                  tooltip: 'Cancel selection (Esc)',
+                  icon: AppIcons.close,
+                  onPressed: controller.clearSelection,
+                ),
+                Expanded(
+                  child: Text(
+                    '$count selected',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
+                ),
+                for (final action in actions.take(shown)) action.button(),
+                if (!all)
+                  CitusMenuButton(
+                    items: [
+                      for (final action in actions.skip(shown))
+                        CitusMenuItem(
+                          icon: action.icon,
+                          onSelected: action.onPressed,
+                          child: Text(action.label),
+                        ),
+                    ],
+                  ),
+                if (tidyBeside) AiTidyButton(controller: controller),
               ],
             ),
-        ]);
-      },
+          );
+        },
+      ),
     );
   }
 }

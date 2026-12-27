@@ -535,9 +535,11 @@ final class MailController {
       messageActions.notSpam(messages);
 
   /// Archives into each account's Archive folder (skipping messages already
-  /// there or in accounts without one).
-  void archive(List<StoredMessage> messages, {String? done}) =>
-      messageActions.archive(messages, done: done);
+  /// there or in accounts without one, and says how many of those stayed).
+  void archive(
+    List<StoredMessage> messages, {
+    String Function(int archived)? done,
+  }) => messageActions.archive(messages, done: done);
 
   void moveTo(List<StoredMessage> messages, StoredMailbox target) =>
       messageActions.moveTo(messages, target);
@@ -545,6 +547,12 @@ final class MailController {
   /// Moves to Trash (or deletes for good when already in Trash, or the
   /// account has none; the caller confirms that).
   void delete(List<StoredMessage> messages) => messageActions.delete(messages);
+
+  /// Says which button deletes [messages], where that is for good.
+  void explainDeleteForever(
+    List<StoredMessage> messages, {
+    bool toOpen = false,
+  }) => messageActions.explainDeleteForever(messages, toOpen: toOpen);
 
   /// "Always move mail from this sender here", then moves this message.
   void moveAlways(StoredMessage message, StoredMailbox target) =>

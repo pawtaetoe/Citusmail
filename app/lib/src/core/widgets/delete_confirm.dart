@@ -9,16 +9,28 @@ import 'ui/dialog.dart';
 
 /// Asks before deleting [count] messages for good (in Trash, or on an
 /// account with no Trash folder, where the server deletes at once).
+/// [toTrash] more, deleted with them, only go to Trash: it says so.
 Future<bool> confirmDeleteForever(
   BuildContext context, {
   int count = 1,
-}) => confirmDialog(
-  context,
-  title: 'Delete forever?',
-  message: count == 1
-      ? 'This message will be deleted from the server and can\'t be '
-            'recovered.'
-      : 'These ${grouped(count)} messages will be deleted from the server and '
-            'can\'t be recovered.',
-  confirm: 'Delete',
-);
+  int toTrash = 0,
+}) {
+  final total = grouped(count + toTrash);
+  return confirmDialog(
+    context,
+    title: toTrash == 0 ? 'Delete forever?' : 'Delete $total messages?',
+    message: switch ((count, toTrash)) {
+      (1, 0) =>
+        'This message will be deleted from the server and can\'t be '
+            'recovered.',
+      (_, 0) =>
+        'These $total messages will be deleted from the server and can\'t '
+            'be recovered.',
+      _ =>
+        '${grouped(count)} of these $total messages will be deleted from the '
+            'server and can\'t be recovered. The other '
+            '${toTrash == 1 ? 'one goes' : '${grouped(toTrash)} go'} to Trash.',
+    },
+    confirm: 'Delete',
+  );
+}

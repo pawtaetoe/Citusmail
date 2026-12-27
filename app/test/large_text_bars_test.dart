@@ -88,7 +88,9 @@ void main() {
     expect(tester.getSize(barOf('1 selected')).height, 48);
   });
 
-  testWidgets('large text: the header and selection bar grow', (tester) async {
+  testWidgets('large text: the header and selection bar show it whole', (
+    tester,
+  ) async {
     await show(tester, const Size(1400, 900), text: 2);
     expect(tester.takeException(), isNull);
     expectNoClippedText(tester, barOf('Inbox'));
@@ -98,8 +100,19 @@ void main() {
     expect(tester.takeException(), isNull);
     final bar = barOf('1 selected');
     expectNoClippedText(tester, bar);
-    // titleSmall doubled: more than the 48 px it had.
-    expect(tester.getSize(bar).height, greaterThan(48));
+    // The count stays on one line, so the list below doesn't jump.
+    final count = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('1 selected'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(
+      count.size.height,
+      count.getMinIntrinsicHeight(double.infinity),
+      reason: 'one line',
+    );
+    expect(tester.getSize(bar).height, greaterThanOrEqualTo(48));
   });
 
   testWidgets('large text on a phone: the selection controls grow', (

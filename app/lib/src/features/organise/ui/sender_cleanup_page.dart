@@ -151,7 +151,7 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
     _clearSelection();
     _c.archive(
       mail,
-      done: 'Archived ${_emails(mail.length)} from ${_who(groups)}',
+      done: (archived) => 'Archived ${_emails(archived)} from ${_who(groups)}',
     );
   }
 

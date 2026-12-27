@@ -76,21 +76,24 @@ final class MessageActions {
     );
   }
 
+  /// Marks all unread mail of [section] as read, however much there is.
   void markSectionRead(SmartSection section) {
     final accountId = _location.location.value.accountId;
-    final unread = [
-      for (final m in _store.messages.list(
-        MessageQuery(
-          inboxesOnly: true,
-          accountIds: accountId == null ? null : [accountId],
-          section: section,
-          unreadOnly: true,
-          limit: 500,
-        ),
-      ))
-        // Shown in "New since you were away" instead.
-        if (!_list.isAway(m)) m,
-    ];
+    var query = MessageQuery(
+      inboxesOnly: true,
+      accountIds: accountId == null ? null : [accountId],
+      section: section,
+      unreadOnly: true,
+      limit: 500, // The most one page holds.
+    );
+    final unread = <StoredMessage>[];
+    List<StoredMessage> page;
+    do {
+      page = _store.messages.list(query);
+      // Shown in "New since you were away" instead.
+      unread.addAll(page.where((m) => !_list.isAway(m)));
+      if (page.isNotEmpty) query = query.after(page.last);
+    } while (page.length == query.limit);
     markAllRead(unread);
   }
 
@@ -281,34 +284,56 @@ final class MessageActions {
   }
 
   /// Archives into each account's Archive folder (skipping messages already
-  /// there or in accounts without one).
-  void archive(List<StoredMessage> messages, {String? done}) {
+  /// there or in accounts without one, and says how many of those stayed).
+  /// [done] words the notice for the number archived.
+  void archive(
+    List<StoredMessage> messages, {
+    String Function(int archived)? done,
+  }) {
+    if (messages.isEmpty) return;
     final byAccount = <AccountId, List<StoredMessage>>{};
+    final noArchive = <StoredMessage>[];
     var alreadyArchived = 0;
     for (final m in messages) {
       final archive = archiveFor(m);
-      if (archive == null) continue;
-      if (archive.id == m.mailboxId) {
+      if (archive == null) {
+        noArchive.add(m);
+      } else if (archive.id == m.mailboxId) {
         alreadyArchived++;
       } else {
         byAccount.putIfAbsent(m.accountId, () => []).add(m);
       }
     }
+    final oneWithout = noArchive.map((m) => m.accountId).toSet().length == 1;
+    final stayed = switch (noArchive.length) {
+      0 => '',
+      1 => '1 stayed: its account has no Archive folder.',
+      final n when oneWithout =>
+        '${grouped(n)} stayed: their account has no Archive folder.',
+      final n => '${grouped(n)} stayed: their accounts have no Archive folder.',
+    };
     if (byAccount.isEmpty) {
-      _notify(
-        alreadyArchived > 0
-            ? 'Already in Archive.'
-            : 'There is no Archive folder for this account.',
-      );
+      _notify(switch ((alreadyArchived, noArchive.length)) {
+        (0, _) =>
+          'There is no Archive folder for '
+              '${oneWithout ? 'this account' : 'these accounts'}.',
+        (_, 0) => 'Already in Archive.',
+        (final n, _) => '${grouped(n)} already in Archive. $stayed',
+      });
       return;
     }
     final count = byAccount.values.fold(0, (sum, g) => sum + g.length);
+    final archived =
+        done?.call(count) ??
+        (count == 1 && noArchive.isEmpty
+            ? 'Archived'
+            : 'Archived ${grouped(count)}');
     remove(
       [
         for (final MapEntry(key: accountId, value: group) in byAccount.entries)
           (messages: group, target: archiveFolder(accountId)!),
       ],
-      done ?? (count == 1 ? 'Archived' : 'Archived ${grouped(count)}'),
+      stayed.isEmpty ? archived : '$archived. $stayed',
       doing: 'Archiving',
     );
   }
@@ -335,6 +360,26 @@ final class MessageActions {
               'deleted ${grouped(forever)} forever',
       },
       doing: forever == 0 ? 'Moving to Trash' : 'Deleting',
+    );
+  }
+
+  /// A swipe or a key never deletes for good, as that needs a confirmation:
+  /// says which button deletes [messages], where at least one would go for
+  /// good. With [toOpen], the button shows once the message is open.
+  void explainDeleteForever(
+    List<StoredMessage> messages, {
+    bool toOpen = false,
+  }) {
+    final total = messages.length;
+    final forever = messages.where(deletesForever).length;
+    _notify(
+      toOpen
+          ? 'To delete it forever, open it and choose Delete forever.'
+          : forever < total
+          ? '${grouped(forever)} of these ${grouped(total)} messages would be '
+                'deleted forever. To delete them all, use the Delete button.'
+          : 'To delete ${total == 1 ? 'it' : 'them'} forever, use the '
+                'Delete forever button.',
     );
   }
 

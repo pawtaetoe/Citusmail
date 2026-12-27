@@ -6,6 +6,7 @@
 // on their own: the actions and folder controllers without the mail
 // screen.
 
+import 'package:citusmail/src/core/text/numbers.dart';
 import 'package:citusmail/src/features/inbox/state/mail_location.dart';
 import 'package:citusmail/src/features/organise/state/folder_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import 'support/controllers.dart';
+import 'support/second_account.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -89,6 +91,110 @@ void main() {
       c.actions.archive([filed]);
       expect(c.lastNotice, 'Already in Archive.');
       expect(c.store.messages.byId(filed.id), isNotNull);
+    });
+
+    test('archiving nothing says nothing', () {
+      c.actions.archive(const []);
+      expect(c.notices, isEmpty);
+    });
+
+    group('archiving mail of an account with no Archive folder', () {
+      late StoredMessage lunch;
+      late StoredMessage deals;
+      setUp(() {
+        lunch = c.message('Lunch?');
+        deals = c.message('Weekly deals');
+      });
+
+      bool stored(StoredMessage m) => c.store.messages.byId(m.id) != null;
+
+      test('one stays: the notice says so; Undo brings back the other', () {
+        final bobs = addSecondAccount(app.store, subjects: ['Choir']);
+        c.actions.archive([lunch, ...bobs]);
+        expect(
+          c.lastNotice,
+          'Archived 1. 1 stayed: its account has no Archive folder.',
+        );
+        expect(stored(lunch), isFalse);
+        expect(stored(bobs.single), isTrue);
+        c.undoLast();
+        expect(
+          c.store.messages
+              .list(const MessageQuery.inbox())
+              .map((m) => m.subject),
+          containsAll(['Lunch?', 'Choir']),
+        );
+      });
+
+      test('a caller\'s own notice counts only what was archived', () {
+        final bobs = addSecondAccount(app.store, subjects: ['Choir']);
+        c.actions.archive([
+          lunch,
+          deals,
+          ...bobs,
+        ], done: (archived) => 'Archived $archived emails from Shop');
+        expect(
+          c.lastNotice,
+          'Archived 2 emails from Shop. '
+          '1 stayed: its account has no Archive folder.',
+        );
+      });
+
+      test('several stay, of one account', () {
+        final bobs = addSecondAccount(app.store, subjects: ['Choir', 'Tea']);
+        c.actions.archive([lunch, deals, ...bobs]);
+        expect(
+          c.lastNotice,
+          'Archived 2. 2 stayed: their account has no Archive folder.',
+        );
+      });
+
+      test('several stay, of several accounts', () {
+        final bobs = addSecondAccount(app.store, subjects: ['Choir']);
+        final cleos = addSecondAccount(
+          app.store,
+          email: 'cleo@citusmail.test',
+          subjects: ['Tea'],
+        );
+        c.actions.archive([lunch, ...bobs, ...cleos]);
+        expect(
+          c.lastNotice,
+          'Archived 1. 2 stayed: their accounts have no Archive folder.',
+        );
+      });
+
+      test('all stay: one account, then two', () {
+        final bobs = addSecondAccount(app.store, subjects: ['Choir']);
+        final cleos = addSecondAccount(
+          app.store,
+          email: 'cleo@citusmail.test',
+          subjects: ['Tea'],
+        );
+        c.actions.archive(bobs);
+        expect(c.lastNotice, 'There is no Archive folder for this account.');
+        c.actions.archive([...bobs, ...cleos]);
+        expect(c.lastNotice, 'There is no Archive folder for these accounts.');
+        expect([...bobs, ...cleos].every(stored), isTrue);
+      });
+
+      test('one is in Archive already, one stays', () {
+        c.store.messages.upsertSummaries(c.box('Archive').id, [
+          MessageSummary(
+            uid: 8,
+            receivedAt: DateTime.utc(2026, 10, 21),
+            subject: 'Filed away',
+            from: const MailAddress(localPart: 'erin', domain: 'x.example'),
+          ),
+        ]);
+        final filed = c.message('Filed away');
+        final bobs = addSecondAccount(app.store, subjects: ['Choir']);
+        c.actions.archive([filed, ...bobs]);
+        expect(
+          c.lastNotice,
+          '1 already in Archive. '
+          '1 stayed: its account has no Archive folder.',
+        );
+      });
     });
 
     test('the open message leaving opens the next one', () async {
@@ -260,6 +366,47 @@ void main() {
             .inboxFromList(c.accountId, fromAddress: 'deals@shop.test')
             .any((m) => m.flags.seen),
         isFalse,
+      );
+    });
+
+    /// [count] unread messages of the General section, a minute apart but
+    /// for every third, which shares its time with the one before.
+    void seedGeneral(int count) {
+      final now = DateTime.now().toUtc();
+      c.store.messages.upsertSummaries(c.box('INBOX').id, [
+        for (var i = 0; i < count; i++)
+          MessageSummary(
+            uid: 20000 + i,
+            receivedAt: now.subtract(
+              Duration(minutes: 10 + (i % 3 == 2 ? i - 1 : i)),
+            ),
+            subject: 'Note $i',
+            from: const MailAddress(localPart: 'erin', domain: 'x.example'),
+          ),
+      ]);
+    }
+
+    int unread(SmartSection section) =>
+        c.store.messages.sectionCounts()[section]?.unread ?? 0;
+
+    test('a section with over 500 unread is marked read whole; Undo', () async {
+      seedGeneral(1203);
+      final before = unread(SmartSection.general);
+      final others = unread(SmartSection.newsletters);
+      expect(before, greaterThanOrEqualTo(1203));
+      expect(others, greaterThan(0));
+
+      c.actions.markSectionRead(SmartSection.general);
+      await until(() => c.notices.isNotEmpty);
+      expect(c.lastNotice, 'Marked as read (${grouped(before)})');
+      expect(unread(SmartSection.general), 0);
+      expect(unread(SmartSection.newsletters), others, reason: 'untouched');
+
+      c.undoLast();
+      await until(
+        () =>
+            c.actions.working.value == null &&
+            unread(SmartSection.general) == before,
       );
     });
 
