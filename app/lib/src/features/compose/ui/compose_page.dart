@@ -616,13 +616,18 @@ final class _ComposePageState extends State<ComposePage> {
                   const CitusSeparator(indent: CitusSpace.l, spacing: 4),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextField(
-                      controller: _subject,
-                      onChanged: _c.setSubject,
-                      textInputAction: TextInputAction.next,
-                      onSubmitted: (_) => _bodyFocus.requestFocus(),
-                      decoration: CitusmailTheme.bareField(hintText: 'Subject'),
-                      style: theme.textTheme.titleSmall,
+                    child: CitusFocusRing(
+                      always: true,
+                      child: TextField(
+                        controller: _subject,
+                        onChanged: _c.setSubject,
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (_) => _bodyFocus.requestFocus(),
+                        decoration: CitusmailTheme.bareField(
+                          hintText: 'Subject',
+                        ),
+                        style: theme.textTheme.titleSmall,
+                      ),
                     ),
                   ),
                   const Divider(),
@@ -730,20 +735,23 @@ final class _ComposePageState extends State<ComposePage> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: SliverList.list(
                       children: [
-                        TextField(
-                          controller: _body,
-                          focusNode: _bodyFocus,
-                          autofocus: draft.to.isNotEmpty,
-                          onChanged: _c.setBody,
-                          minLines: 4,
-                          maxLines: null,
-                          keyboardType: TextInputType.multiline,
-                          textAlignVertical: TextAlignVertical.top,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            height: 1.45,
-                          ),
-                          decoration: CitusmailTheme.bareField(
-                            hintText: 'Write your message',
+                        CitusFocusRing(
+                          always: true,
+                          child: TextField(
+                            controller: _body,
+                            focusNode: _bodyFocus,
+                            autofocus: draft.to.isNotEmpty,
+                            onChanged: _c.setBody,
+                            minLines: 4,
+                            maxLines: null,
+                            keyboardType: TextInputType.multiline,
+                            textAlignVertical: TextAlignVertical.top,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              height: 1.45,
+                            ),
+                            decoration: CitusmailTheme.bareField(
+                              hintText: 'Write your message',
+                            ),
                           ),
                         ),
                         SignOffBlock(
@@ -753,17 +761,23 @@ final class _ComposePageState extends State<ComposePage> {
                           onSelected: _pickSignOff,
                         ),
                         if (_quote.text.isNotEmpty)
-                          TextField(
-                            key: const ValueKey('compose-quote'),
-                            controller: _quote,
-                            onChanged: _c.setQuote,
-                            maxLines: null,
-                            keyboardType: TextInputType.multiline,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              height: 1.45,
-                              color: theme.colorScheme.onSurfaceVariant,
+                          CitusFocusRing(
+                            always: true,
+                            child: Semantics(
+                              label: 'Quoted text',
+                              child: TextField(
+                                key: const ValueKey('compose-quote'),
+                                controller: _quote,
+                                onChanged: _c.setQuote,
+                                maxLines: null,
+                                keyboardType: TextInputType.multiline,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  height: 1.45,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                decoration: CitusmailTheme.bareField(),
+                              ),
                             ),
-                            decoration: CitusmailTheme.bareField(),
                           ),
                       ],
                     ),

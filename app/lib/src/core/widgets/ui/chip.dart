@@ -31,9 +31,13 @@ final class CitusChip extends StatelessWidget {
     this.onSelected,
     this.background,
     this.foreground,
+    this.wrapLabel = false,
   });
 
   final Widget label;
+
+  /// Shows the label whole, over more lines if needed (an address).
+  final bool wrapLabel;
   final IconData? icon;
 
   /// A widget before the label instead of [icon] (a small avatar).
@@ -106,14 +110,18 @@ final class CitusChip extends StatelessWidget {
               children: [
                 if (lead != null) ...[lead, const SizedBox(width: 6)],
                 Flexible(
-                  child: DefaultTextStyle.merge(
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w500,
-                      color: foreground,
+                  child: Padding(
+                    // Air around a label of two lines; one stays as tall.
+                    padding: EdgeInsets.symmetric(vertical: wrapLabel ? 2 : 0),
+                    child: DefaultTextStyle.merge(
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: foreground,
+                      ),
+                      maxLines: wrapLabel ? null : 1,
+                      overflow: wrapLabel ? null : TextOverflow.ellipsis,
+                      child: label,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    child: label,
                   ),
                 ),
                 if (onDeleted != null) _Remove(onDeleted!, deleteTooltip),
@@ -145,23 +153,28 @@ final class _Remove extends StatelessWidget {
     final size = tokens.dense ? 22.0 : 28.0;
     return Padding(
       padding: const EdgeInsets.only(left: CitusSpace.xs),
-      child: Tooltip(
-        message: tooltip ?? 'Remove',
-        child: InkResponse(
-          onTap: onPressed,
-          radius: size / 2,
-          highlightShape: BoxShape.rectangle,
-          borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
-          hoverColor: tokens.hover,
-          // Inside: the chip clips what is around the ×.
-          child: CitusEdgeRing(
-            radius: CitusTokens.radiusMark,
-            child: SizedBox.square(
-              dimension: size,
-              child: Icon(
-                AppIcons.close,
-                size: tokens.dense ? 14 : 16,
-                color: tokens.mutedForeground,
+      // A node of its own: merged into the chip's, "Remove" would be lost.
+      child: Semantics(
+        container: true,
+        button: true,
+        child: Tooltip(
+          message: tooltip ?? 'Remove',
+          child: InkResponse(
+            onTap: onPressed,
+            radius: size / 2,
+            highlightShape: BoxShape.rectangle,
+            borderRadius: BorderRadius.circular(CitusTokens.radiusMark),
+            hoverColor: tokens.hover,
+            // Inside: the chip clips what is around the ×.
+            child: CitusEdgeRing(
+              radius: CitusTokens.radiusMark,
+              child: SizedBox.square(
+                dimension: size,
+                child: Icon(
+                  AppIcons.close,
+                  size: tokens.dense ? 14 : 16,
+                  color: tokens.mutedForeground,
+                ),
               ),
             ),
           ),

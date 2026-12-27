@@ -491,7 +491,10 @@ final class ComposeController extends ChangeNotifier {
   );
 
   void toggleCopies() {
-    showCopies = !showCopies;
+    // Never hidden while they hold anything: it would be sent unseen.
+    showCopies =
+        !showCopies ||
+        [cc, bcc].any((l) => l.addresses.isNotEmpty || l.pending.isNotEmpty);
     notifyListeners();
   }
 

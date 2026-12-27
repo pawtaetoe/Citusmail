@@ -431,7 +431,10 @@ void main() {
       );
       expect(body.controller!.text, "Yes, I'd love to come!");
       expect(find.text('Re: Dinner on Friday'), findsWidgets);
-      expect(find.widgetWithText(CitusChip, 'Carol'), findsOneWidget);
+      expect(
+        find.widgetWithText(CitusChip, 'Carol <carol@x.example>'),
+        findsOneWidget,
+      );
       // Above the quote, as any reply.
       final quote = tester.widget<TextField>(
         find.byKey(const ValueKey('compose-quote')),

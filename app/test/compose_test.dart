@@ -89,7 +89,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(CitusChip),
-          matching: find.text('Carol'),
+          matching: find.text('Carol <carol@x.example>'),
         ),
         findsOneWidget,
         reason: 'the picked address became a chip',
@@ -114,7 +114,10 @@ void main() {
     // Typing an address and a comma makes a chip.
     await tester.enterText(toField(), 'Bob <bob@x.example>,');
     await tester.pump();
-    expect(find.widgetWithText(CitusChip, 'Bob'), findsOneWidget);
+    expect(
+      find.widgetWithText(CitusChip, 'Bob <bob@x.example>'),
+      findsOneWidget,
+    );
     await tester.enterText(field('Subject'), 'Plans');
     await tester.enterText(field('Write your message'), 'See you at 7.');
     await tester.tap(find.text('Send'));
@@ -138,7 +141,10 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(app.store.outbox.sends(), isEmpty);
-    expect(find.widgetWithText(CitusChip, 'Bob'), findsOneWidget);
+    expect(
+      find.widgetWithText(CitusChip, 'Bob <bob@x.example>'),
+      findsOneWidget,
+    );
     final body = tester.widget<TextField>(field('Write your message'));
     expect(body.controller!.text, 'See you at 7.');
   });
@@ -278,7 +284,10 @@ void main() {
     await settle(tester);
     await tester.tap(find.widgetWithText(CitusButton, 'Reply'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CitusChip, 'Stranger Danger'), findsOneWidget);
+    expect(
+      find.widgetWithText(CitusChip, 'Stranger Danger <stranger@x.example>'),
+      findsOneWidget,
+    );
     expect(find.text('Re: Hello there'), findsWidgets);
     // The reply is written above the quote.
     final body = tester.widget<TextField>(field('Write your message'));

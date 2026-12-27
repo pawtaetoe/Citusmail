@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -52,6 +53,7 @@ final class _RecipientFieldState extends State<RecipientField> {
   void initState() {
     super.initState();
     _text.text = widget.list.pending;
+    widget.list.addListener(_dropCommitted);
     _focus.addListener(() {
       // A window closing takes focus after its recipients are gone.
       if (!_focus.hasFocus && (_route?.isActive ?? true)) _commit();
@@ -66,9 +68,18 @@ final class _RecipientFieldState extends State<RecipientField> {
 
   @override
   void dispose() {
+    widget.list.removeListener(_dropCommitted);
     _text.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  // Text the list took as addresses elsewhere (Send) is now a chip: left
+  // here it would not be sent, or bring back a removed address.
+  void _dropCommitted() {
+    if (widget.list.pending.isEmpty && widget.list.invalid == null) {
+      _text.clear();
+    }
   }
 
   void _commit() {
@@ -131,23 +142,27 @@ final class _RecipientFieldState extends State<RecipientField> {
           crossAxisAlignment: WrapCrossAlignment.start,
           children: [
             for (final address in widget.list.addresses)
-              SizedBox(
-                height: line,
-                child: Align(
-                  widthFactor: 1,
-                  child: CitusChip(
-                    label: Text(
-                      address.displayName?.trim().isNotEmpty == true
-                          ? address.displayName!
-                          : address.address,
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: line),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Align(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: CitusChip(
+                      // Always with the address: a name alone can mislead.
+                      label: Text(address.named(address.displayName?.trim())),
+                      wrapLabel: true,
+                      tooltip: address.address,
+                      deleteTooltip: 'Remove ${address.address}',
+                      onDeleted: () => widget.list.remove(address),
                     ),
-                    tooltip: address.address,
-                    deleteTooltip: 'Remove ${address.address}',
-                    onDeleted: () => widget.list.remove(address),
                   ),
                 ),
               ),
             ConstrainedBox(
+              // Keeps its focus as chips come and go before it.
+              key: const ValueKey('recipient-input'),
               constraints: const BoxConstraints(minWidth: 160, maxWidth: 520),
               child: RawAutocomplete<MailAddress>(
                 textEditingController: _text,
@@ -159,21 +174,28 @@ final class _RecipientFieldState extends State<RecipientField> {
                 // chips' line while there is room.
                 fieldViewBuilder: (context, controller, focus, onSubmit) =>
                     IntrinsicWidth(
-                      child: TextField(
-                        controller: controller,
-                        focusNode: focus,
-                        autofocus: widget.autofocus,
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        onChanged: _onChanged,
-                        onSubmitted: (_) => _submit(onSubmit),
-                        style: ComposeFieldRow.textStyle(theme),
-                        decoration: ComposeFieldRow.fieldDecoration(
-                          tokens,
-                          errorText: widget.list.invalid == null
-                              ? null
-                              : widget.list.problem ?? 'Not an email address',
+                      child: CitusFocusRing(
+                        always: true,
+                        child: Semantics(
+                          label: widget.label,
+                          child: TextField(
+                            controller: controller,
+                            focusNode: focus,
+                            autofocus: widget.autofocus,
+                            keyboardType: TextInputType.emailAddress,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            onChanged: _onChanged,
+                            onSubmitted: (_) => _submit(onSubmit),
+                            style: ComposeFieldRow.textStyle(theme),
+                            decoration: ComposeFieldRow.fieldDecoration(
+                              tokens,
+                              errorText: widget.list.invalid == null
+                                  ? null
+                                  : widget.list.problem ??
+                                        'Not an email address',
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -263,8 +285,22 @@ final class ComposeFieldRow extends StatelessWidget {
   final Widget child;
   final Widget? trailing;
 
-  /// The width of the label column.
-  static const labelWidth = 56.0;
+  // The label column: at least this, more when large text needs it.
+  static const _minLabelWidth = 56.0;
+
+  static double _labelWidth(BuildContext context, TextStyle? style) {
+    var widest = _minLabelWidth;
+    for (final label in const ['From', 'To', 'Cc', 'Bcc']) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      widest = math.max(widest, painter.width + CitusSpace.s);
+      painter.dispose();
+    }
+    return widest;
+  }
 
   /// The height of a line of the header (and of each line of chips):
   /// a control's, plus a little air.
@@ -299,6 +335,8 @@ final class ComposeFieldRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = CitusTokens.of(context);
     final line = lineHeight(tokens);
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: tokens.mutedForeground);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: CitusSpace.l,
@@ -308,23 +346,28 @@ final class ComposeFieldRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: labelWidth,
+            width: _labelWidth(context, style),
             height: line,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: tokens.mutedForeground),
-              ),
+              child: Text(label, style: style),
             ),
           ),
-          Expanded(child: child),
-          if (trailing case final trailing?)
-            SizedBox(
-              height: line,
-              child: Align(widthFactor: 1, child: trailing),
-            ),
+          Expanded(
+            // Beside a short line; below once the addresses need the width.
+            child: trailing == null
+                ? child
+                : Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      child,
+                      SizedBox(
+                        height: line,
+                        child: Align(widthFactor: 1, child: trailing),
+                      ),
+                    ],
+                  ),
+          ),
         ],
       ),
     );
