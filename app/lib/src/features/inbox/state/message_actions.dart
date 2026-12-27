@@ -283,8 +283,7 @@ final class MessageActions {
     );
   }
 
-  /// Archives into each account's Archive folder (skipping messages already
-  /// there or in accounts without one, and says how many of those stayed).
+  /// Archives per account; says how many stayed for lack of a folder.
   /// [done] words the notice for the number archived.
   void archive(
     List<StoredMessage> messages, {
@@ -363,9 +362,8 @@ final class MessageActions {
     );
   }
 
-  /// A swipe or a key never deletes for good, as that needs a confirmation:
-  /// says which button deletes [messages], where at least one would go for
-  /// good. With [toOpen], the button shows once the message is open.
+  /// Swipes and keys never delete for good: says which button does.
+  /// [toOpen]: the button shows once the message is open.
   void explainDeleteForever(
     List<StoredMessage> messages, {
     bool toOpen = false,

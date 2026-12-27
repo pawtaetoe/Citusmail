@@ -213,6 +213,32 @@ Future<bool> confirmDiscardChanges(BuildContext context) => confirmDialog(
   confirm: 'Discard',
 );
 
+/// Asks before [child]'s route pops while [changed].
+final class DiscardChangesScope extends StatelessWidget {
+  const DiscardChangesScope({
+    super.key,
+    required this.changed,
+    required this.child,
+  });
+
+  final bool changed;
+  final Widget child;
+
+  Future<void> _leave(BuildContext context) async {
+    if (!await confirmDiscardChanges(context) || !context.mounted) return;
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !changed,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _leave(context);
+    },
+    child: child,
+  );
+}
+
 /// Tells something and waits for OK: [title], an optional [message].
 Future<void> noticeDialog(
   BuildContext context, {

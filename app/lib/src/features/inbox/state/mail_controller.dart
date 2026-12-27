@@ -534,8 +534,7 @@ final class MailController {
   void notSpam(List<StoredMessage> messages) =>
       messageActions.notSpam(messages);
 
-  /// Archives into each account's Archive folder (skipping messages already
-  /// there or in accounts without one, and says how many of those stayed).
+  /// See [MessageActions.archive].
   void archive(
     List<StoredMessage> messages, {
     String Function(int archived)? done,

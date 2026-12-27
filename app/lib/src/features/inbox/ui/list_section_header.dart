@@ -9,6 +9,7 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
+import '../../../core/widgets/text_size.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
@@ -55,9 +56,7 @@ final class PinsElsewhere extends StatelessWidget {
   );
 }
 
-/// An accordion header that stays at the top while its section scrolls:
-/// name, unread count, the senders of a collapsed section, "mark all read".
-/// As tall as what it holds, so nothing is cut off with larger text.
+/// A section's pinned accordion header, as tall as its content.
 final class SectionHeader extends StatelessWidget {
   const SectionHeader(this.state, this.controller, {super.key});
 
@@ -98,19 +97,6 @@ final class _SectionHeaderRow extends StatelessWidget {
   static const _iconWidth = 36.0;
   static const _iconGap = 12.0;
   static const _chevronPadding = 8.0;
-
-  /// The width of [text] on one line.
-  static double _width(BuildContext context, String text, TextStyle? style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -218,18 +204,18 @@ final class _SectionHeaderRow extends StatelessWidget {
                 minHeight: _minHeight + textScaler.scale(36) - 36,
               ),
               child: Padding(
-                // The icon sits over the avatars, the name over the senders.
-                // 2 above and below: "mark all read" gets its full 48.
+                // - Icon over the avatars, name over the senders.
+                // - 2 above and below leaves "mark all read" its 48.
                 padding: const EdgeInsets.fromLTRB(22, 2, 6, 2),
                 child: LayoutBuilder(
                   builder: (context, box) {
-                    var widest = _width(context, name, nameStyle);
+                    var widest = textSizeOf(context, name, nameStyle).width;
                     if (count.unread > 0) {
-                      final counted = _width(
+                      final counted = textSizeOf(
                         context,
                         '${count.unread} new',
                         countStyle,
-                      );
+                      ).width;
                       if (counted > widest) widest = counted;
                     }
                     final beside =

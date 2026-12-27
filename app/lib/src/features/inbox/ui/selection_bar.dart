@@ -39,8 +39,7 @@ final class MessageSelectionControls extends StatelessWidget {
   );
 }
 
-/// Shown while messages are selected: what can be done to all of them, in
-/// as many buttons as fit beside the count; the rest are under "More".
+/// Actions for the selection; those that don't fit are under "More".
 final class SelectionBar extends StatelessWidget {
   const SelectionBar({
     super.key,
@@ -57,8 +56,7 @@ final class SelectionBar extends StatelessWidget {
   /// header's place; on phones the header above keeps it).
   final bool withTidy;
 
-  /// Phones: "Select all" comes last, after the everyday actions, also
-  /// when there is room for all.
+  /// Phones: "Select all" comes last, even when all fit.
   final bool everydayFirst;
 
   static const _padding = EdgeInsets.fromLTRB(4, 0, 8, 0);
@@ -145,9 +143,8 @@ final class SelectionBar extends StatelessWidget {
       valueListenable: controller.services.ai.changes,
       builder: (context, _, _) => LayoutBuilder(
         builder: (context, constraints) {
-          // Cancel, the count (wider with larger text) and the tidy button
-          // first, then a button for each action that fits, one of them
-          // More if not all do. With room for one button, that is More.
+          // - Cancel, count and tidy take their room first.
+          // - Then a button per action that fits, one being More if needed.
           final tokens = CitusTokens.of(context);
           final button = tokens.dense
               ? tokens.height()

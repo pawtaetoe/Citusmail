@@ -171,11 +171,6 @@ final class _VacationPageState extends State<VacationPage> {
     messenger.showNotice(notice);
   }
 
-  Future<void> _leave() async {
-    if (!await confirmDiscardChanges(context) || !mounted) return;
-    Navigator.pop(context);
-  }
-
   Future<void> _pickDate({required bool first}) async {
     final today = DateUtils.dateOnly(DateTime.now());
     final current = first ? _start : _end;
@@ -194,11 +189,8 @@ final class _VacationPageState extends State<VacationPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_changed,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _leave();
-    },
+  Widget build(BuildContext context) => DiscardChangesScope(
+    changed: _changed,
     child: PageScaffold(
       title: 'Out-of-office reply',
       boundBody: true,

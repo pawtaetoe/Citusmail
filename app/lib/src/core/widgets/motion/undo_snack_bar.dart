@@ -33,7 +33,12 @@ extension ShowUndo on ScaffoldMessengerState {
   }) {
     hideCurrentSnackBar();
     return showSnackBar(
-      undoSnackBar(content: content, onUndo: onUndo, duration: duration),
+      undoSnackBar(
+        content: content,
+        onUndo: onUndo,
+        textScaler: MediaQuery.textScalerOf(context),
+        duration: duration,
+      ),
     );
   }
 }
@@ -43,8 +48,11 @@ extension ShowUndo on ScaffoldMessengerState {
 SnackBar undoSnackBar({
   required Widget content,
   required VoidCallback onUndo,
+  required TextScaler textScaler,
   Duration duration = const Duration(seconds: 4),
 }) => SnackBar(
+  // Flutter sizes "Undo" unscaled: large text moves it down sooner.
+  actionOverflowThreshold: 0.25 / math.max(1, textScaler.scale(14) / 14),
   content: Row(
     children: [
       Expanded(child: content),

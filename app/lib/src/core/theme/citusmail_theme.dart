@@ -136,6 +136,11 @@ abstract final class CitusmailTheme {
     final menu = CitusMenu.styleFor(colors, tokens);
     final menuItem = CitusMenuItem.styleFor(colors, text, tokens);
     final input = CitusInput.decorationTheme(colors, text, tokens);
+    // Faded when the switch can't be used.
+    Color switchOffInk(Set<WidgetState> states) =>
+        states.contains(WidgetState.disabled)
+        ? colors.outline.withValues(alpha: 0.5)
+        : colors.outline;
     // Dialogs and the pickers that open as dialogs.
     final dialogShape = RoundedRectangleBorder(
       borderRadius: const BorderRadius.all(
@@ -410,15 +415,12 @@ abstract final class CitusmailTheme {
         ),
         textStyle: text.bodyMedium,
       ),
-      // Switches: a lagoon track when on; when off, a quiet one whose
-      // outline and thumb still reach 3:1 (faded if it can't be used).
+      // Lagoon track when on; off, outline and thumb still reach 3:1.
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? colors.onPrimary
-              : states.contains(WidgetState.disabled)
-              ? colors.outline.withValues(alpha: 0.5)
-              : colors.outline,
+              : switchOffInk(states),
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -428,9 +430,7 @@ abstract final class CitusmailTheme {
         trackOutlineColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? Colors.transparent
-              : states.contains(WidgetState.disabled)
-              ? colors.outline.withValues(alpha: 0.5)
-              : colors.outline,
+              : switchOffInk(states),
         ),
       ),
       snackBarTheme: SnackBarThemeData(

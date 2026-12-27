@@ -100,11 +100,6 @@ final class _SignOffEditorState extends State<SignOffEditor> {
       _text.text != (widget.initial?.text ?? widget.example) ||
       _separator != (widget.initial?.separator ?? false);
 
-  Future<void> _leave() async {
-    if (!await confirmDiscardChanges(context) || !mounted) return;
-    Navigator.pop(context);
-  }
-
   void _done() {
     final (name, text) = (_checkedName.valueOrNull, _checkedText.valueOrNull);
     if (name == null || text == null) return;
@@ -206,13 +201,7 @@ final class _SignOffEditorState extends State<SignOffEditor> {
       ],
     );
     // A click beside it, Back and Escape ask; Cancel says it itself.
-    return PopScope(
-      canPop: !_changed,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leave();
-      },
-      child: dialog,
-    );
+    return DiscardChangesScope(changed: _changed, child: dialog);
   }
 }
 

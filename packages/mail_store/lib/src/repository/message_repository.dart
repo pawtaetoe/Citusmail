@@ -495,10 +495,9 @@ final class MessageRepository {
       .map((r) => _address(r['name'] as String?, r['address'] as String)!)
       .toList(growable: false);
 
-  /// Who those of [ids] that the user sent went to: To, Cc, then Bcc.
-  /// Sent means in Sent or Drafts, or from that account's own address
-  /// outside its Inbox and Spam. Other ids are left out; a sent message
-  /// with no recipient has an empty list.
+  /// Recipients (To, Cc, Bcc) of those of [ids] that the user sent.
+  /// - Sent: in Sent or Drafts, or own address outside Inbox and Spam.
+  /// - Others are left out; no recipient gives an empty list.
   Map<MessageId, List<MailAddress>> sentRecipients(Iterable<MessageId> ids) {
     final sent = <MessageId, List<MailAddress>>{};
     for (final chunk in chunks([

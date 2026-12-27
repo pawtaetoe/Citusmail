@@ -144,8 +144,7 @@ final class Sidebar extends StatelessWidget {
                     _header(context, colors),
                     if (onCompose case final compose?) _composeButton(compose),
                     Expanded(
-                      // Enter and Space work the focused row here, instead of
-                      // reaching the mail shortcuts (Enter opens a message).
+                      // Keeps Enter and Space from the mail shortcuts.
                       child: Shortcuts(
                         shortcuts: const {
                           SingleActivator(LogicalKeyboardKey.enter):
@@ -166,8 +165,7 @@ final class Sidebar extends StatelessWidget {
                               here,
                               attention,
                             ),
-                            // Pages about your mail, apart from the places to
-                            // read it.
+                            // Pages about your mail, not places to read it.
                             SidebarFeaturePanel(
                               memory: controller.sidebarOpenSet(
                                 SidebarOpenSet.groups,

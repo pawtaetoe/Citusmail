@@ -229,6 +229,7 @@ final class _MailShellState extends State<MailShell> {
       undoSnackBar(
         content: Text(text),
         onUndo: undo,
+        textScaler: MediaQuery.textScalerOf(context),
         duration: const Duration(seconds: 5),
       ),
     );
@@ -350,8 +351,7 @@ final class _MailShellState extends State<MailShell> {
     widget.onAccountsChanged();
   }
 
-  /// Where the sidebar stops growing, at normal text size: an ordinary
-  /// address (some 20 letters) and a "999+" count fit on one line.
+  /// Sidebar's cap at 100% text: a 20-letter address and "999+" fit.
   static const _sidebarFullWidth = 340.0;
 
   @override

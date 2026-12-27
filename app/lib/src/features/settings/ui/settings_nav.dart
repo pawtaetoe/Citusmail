@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/widgets/text_size.dart';
 import '../../../core/widgets/ui/ui.dart';
 import 'settings_catalog.dart';
 
@@ -82,8 +83,7 @@ final class SettingsRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      // A list only when it doesn't fit even with shorter rows (a short
-      // window), so the page has one scrolling part.
+      // A list only if shorter rows don't fit either: one scrolling part.
       final style = Theme.of(context).textTheme.labelLarge;
       final names = [
         for (final s in SettingsCatalog.sections)
@@ -111,14 +111,13 @@ final class SettingsRail extends StatelessWidget {
     TextStyle? style,
     double width,
   ) {
-    final painter = TextPainter(
-      text: TextSpan(text: name, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout(maxWidth: math.max(0, width - _besideName));
-    final height = painter.height;
-    painter.dispose();
-    return height + 2 * CitusSpace.xs;
+    final size = textSizeOf(
+      context,
+      name,
+      style,
+      maxWidth: math.max(0, width - _besideName),
+    );
+    return size.height + 2 * CitusSpace.xs;
   }
 
   List<Widget> _children(BuildContext context, double row) {

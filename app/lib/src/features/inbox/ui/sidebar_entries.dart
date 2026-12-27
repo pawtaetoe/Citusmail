@@ -111,9 +111,7 @@ final class SidebarCount extends StatelessWidget {
   }
 }
 
-/// The box of every entry and folding header: one shape, one least height
-/// and one look for hover, focus and [selected]. Without [onTap] it is
-/// only the box.
+/// Shared box of entries and fold headers; no [onTap], only the box.
 final class SidebarRowBox extends StatelessWidget {
   const SidebarRowBox({
     super.key,
@@ -196,22 +194,7 @@ final class SidebarEntry extends StatelessWidget {
           child: Stack(
             alignment: AlignmentDirectional.centerStart,
             children: [
-              // Where you are, without relying on colour alone.
-              if (selected)
-                Positioned(
-                  left: 0,
-                  top: 9,
-                  bottom: 9,
-                  child: Container(
-                    width: 3,
-                    decoration: BoxDecoration(
-                      color: colors.indicator,
-                      borderRadius: BorderRadius.circular(
-                        CitusTokens.radiusMark,
-                      ),
-                    ),
-                  ),
-                ),
+              if (selected) CitusCurrentBar(colors.indicator),
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   SidebarSize.start + indent * SidebarSize.indent,

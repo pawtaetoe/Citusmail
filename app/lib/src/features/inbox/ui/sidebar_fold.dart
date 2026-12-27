@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/text_size.dart';
 import '../state/sidebar_open_set.dart';
 import 'sidebar_entries.dart';
 
@@ -96,10 +97,9 @@ final class _FoldState extends State<SidebarFold> {
   }
 }
 
-/// The header of a [SidebarFold]: a turning chevron, then [leading] (an
-/// account's status dot), the title (an account's in full, on more lines
-/// when long), a detail and a problem below it, a count and [trailing].
-/// Screen readers hear "Show …" or "Hide …"; Enter or Space folds it.
+/// The header of a [SidebarFold].
+/// - Screen readers hear "Show …" or "Hide …".
+/// - Enter or Space folds it.
 final class SidebarFoldHeader extends StatelessWidget {
   const SidebarFoldHeader({
     super.key,
@@ -241,16 +241,14 @@ final class SidebarFoldHeader extends StatelessWidget {
   }
 }
 
-/// A row's text with its [count] beside it, or below it where large text
-/// would leave the words too little room.
+/// [count] beside the row's text, or below it where room is short.
 final class _WithCount extends StatelessWidget {
   const _WithCount({required this.count, required this.child});
 
   final int count;
   final Widget child;
 
-  /// The least room for both, in letter heights: a "999+" count and a
-  /// name of some 15 letters.
+  /// In letter heights: "999+" and a name of some 15 letters.
   static const _room = 11;
 
   @override
@@ -278,8 +276,7 @@ final class _WithCount extends StatelessWidget {
   }
 }
 
-/// An account's name or address, always in full: an address too long for
-/// one line has its domain on a line of its own, where it stands out.
+/// Shown in full; a long address puts its domain on its own line.
 final class _AccountText extends StatelessWidget {
   const _AccountText(this.text, {required this.style});
 
@@ -292,16 +289,12 @@ final class _AccountText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final line = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: DefaultTextStyle.of(context).style.merge(style),
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
+      final line = textSizeOf(
+        context,
+        text,
+        DefaultTextStyle.of(context).style.merge(style),
+      );
       final fits = line.width <= constraints.maxWidth;
-      line.dispose();
       return Text.rich(
         TextSpan(
           text: fits

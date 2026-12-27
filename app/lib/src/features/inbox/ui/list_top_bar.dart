@@ -112,8 +112,7 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                   child: TextField(
                     controller: widget.searchText,
                     focusNode: widget.searchFocus,
-                    // A tap anywhere else lets go of the search box, on touch
-                    // too (Flutter keeps focus on touch by default).
+                    // Flutter keeps focus on a touch outside by default.
                     onTapOutside: (_) => widget.searchFocus.unfocus(),
                     textInputAction: TextInputAction.search,
                     inputFormatters: [
@@ -131,8 +130,7 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                       suffixStyle: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      // While searching: the files in your mail, and a way
-                      // out.
+                      // While searching: files, and a way out.
                       suffixIcon: searching
                           ? Row(
                               mainAxisSize: MainAxisSize.min,
@@ -217,8 +215,7 @@ final class ViewHeader extends StatelessWidget {
     valueListenable: controller.location,
     builder: (context, location, _) => Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
-      // Title and status each stay whole: the status takes a second line
-      // when both don't fit.
+      // The status wraps under the title rather than cutting either.
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         runAlignment: WrapAlignment.center,
@@ -371,8 +368,7 @@ final class StatusLine extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (status is SyncRunning)
-                    // Turns every frame while mail is checked: only this
-                    // little square is painted again, not the list header.
+                    // Spins every frame: keep the header from repainting.
                     const RepaintBoundary(
                       child: SizedBox.square(
                         dimension: 12,

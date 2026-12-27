@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/text_size.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/mail_controller.dart';
 import 'mail_shell.dart';
@@ -280,40 +282,75 @@ final class _PeekCardState extends State<PeekCard> {
         const Divider(height: 1),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            children: [
+          child: _Actions([
+            _Action(
+              icon: AppIcons.openMessage,
+              label: 'Open',
+              onPressed: () => _then(() => unawaited(_c.open(m))),
+            ),
+            _Action(
+              icon: AppIcons.select,
+              label: selected ? 'Unselect' : 'Select',
+              onPressed: () => _then(() => _c.toggleSelected(m)),
+            ),
+            if (canArchive)
               _Action(
-                icon: AppIcons.openMessage,
-                label: 'Open',
-                onPressed: () => _then(() => unawaited(_c.open(m))),
+                icon: AppIcons.archive,
+                label: 'Archive',
+                onPressed: () => _then(() => _c.archive([m])),
               ),
-              _Action(
-                icon: AppIcons.select,
-                label: selected ? 'Unselect' : 'Select',
-                onPressed: () => _then(() => _c.toggleSelected(m)),
-              ),
-              if (canArchive)
-                _Action(
-                  icon: AppIcons.archive,
-                  label: 'Archive',
-                  onPressed: () => _then(() => _c.archive([m])),
-                ),
-              _Action(
-                icon: m.flags.flagged ? AppIcons.pinOn : AppIcons.pinOff,
-                label: m.flags.flagged ? 'Unpin' : 'Pin',
-                onPressed: () => _then(() => _c.togglePin([m])),
-              ),
-              _Action(
-                icon: m.flags.seen ? AppIcons.markUnread : AppIcons.markRead,
-                label: m.flags.seen ? 'Mark unread' : 'Mark read',
-                onPressed: () => _then(() => _c.toggleRead([m])),
-              ),
-            ],
-          ),
+            _Action(
+              icon: m.flags.flagged ? AppIcons.pinOn : AppIcons.pinOff,
+              label: m.flags.flagged ? 'Unpin' : 'Pin',
+              onPressed: () => _then(() => _c.togglePin([m])),
+            ),
+            _Action(
+              icon: m.flags.seen ? AppIcons.markUnread : AppIcons.markRead,
+              label: m.flags.seen ? 'Mark unread' : 'Mark read',
+              onPressed: () => _then(() => _c.toggleRead([m])),
+            ),
+          ]),
         ),
       ],
     );
   }
+}
+
+/// The actions in one row, or more where a label's word wouldn't fit.
+final class _Actions extends StatelessWidget {
+  const _Actions(this.actions);
+
+  final List<_Action> actions;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final style = DefaultTextStyle.of(context).style
+          .merge(Theme.of(context).textTheme.labelMedium);
+      final widest = [
+        for (final action in actions)
+          for (final word in action.label.split(' '))
+            textSizeOf(context, word, style).width,
+      ].reduce(math.max);
+      final fit = math.max(
+        1,
+        constraints.maxWidth ~/ (widest + 2 * _Action.side),
+      );
+      final perRow = (actions.length / (actions.length / fit).ceil()).ceil();
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var first = 0; first < actions.length; first += perRow)
+            Row(
+              children: [
+                for (var i = first; i < first + perRow; i++)
+                  i < actions.length ? actions[i] : const Spacer(),
+              ],
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// An icon with its name under it, sharing the row with the others.
@@ -323,6 +360,8 @@ final class _Action extends StatelessWidget {
     required this.label,
     required this.onPressed,
   });
+
+  static const side = 2.0;
 
   final IconData icon;
   final String label;
@@ -342,7 +381,10 @@ final class _Action extends StatelessWidget {
           onTap: onPressed,
           child: CitusEdgeRing(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+              padding: const EdgeInsets.symmetric(
+                vertical: 8,
+                horizontal: side,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

@@ -14,6 +14,7 @@ import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
+import '../../inbox/ui/mail_shell.dart';
 import '../../organise/ui/screener_page.dart';
 import '../state/setting_id.dart';
 import '../state/settings_data.dart';
@@ -304,7 +305,7 @@ Future<void> _showPanel(
   required String title,
   required List<Widget> children,
 }) {
-  final narrow = MediaQuery.sizeOf(context).width < 720;
+  final narrow = MediaQuery.sizeOf(context).width < MailShell.mediumWidth;
   Widget body(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/text_size.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/compose_controller.dart';
 
@@ -74,8 +75,7 @@ final class _RecipientFieldState extends State<RecipientField> {
     super.dispose();
   }
 
-  // Text the list took as addresses elsewhere (Send) is now a chip: left
-  // here it would not be sent, or bring back a removed address.
+  // Clears text committed elsewhere (Send), else it returns or goes unsent.
   void _dropCommitted() {
     if (widget.list.pending.isEmpty && widget.list.invalid == null) {
       _text.clear();
@@ -291,13 +291,8 @@ final class ComposeFieldRow extends StatelessWidget {
   static double _labelWidth(BuildContext context, TextStyle? style) {
     var widest = _minLabelWidth;
     for (final label in const ['From', 'To', 'Cc', 'Bcc']) {
-      final painter = TextPainter(
-        text: TextSpan(text: label, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      widest = math.max(widest, painter.width + CitusSpace.s);
-      painter.dispose();
+      final width = textSizeOf(context, label, style).width;
+      widest = math.max(widest, width + CitusSpace.s);
     }
     return widest;
   }

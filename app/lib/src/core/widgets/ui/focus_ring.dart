@@ -9,11 +9,8 @@ import 'package:flutter/services.dart';
 
 import 'ui_tokens.dart';
 
-/// A ring around [child] while something in it has keyboard focus: 2px
-/// in the theme's ring colour (or [CitusRingColor]'s), 2px clear of its
-/// edge, following its [radius]. Only for the keyboard: after a tap or
-/// a click there is none, unless [always] (text fields, where the ring
-/// says where typing goes).
+/// A keyboard focus ring around [child], following its [radius].
+/// [always]: also after a tap or click (text fields).
 final class CitusFocusRing extends StatefulWidget {
   const CitusFocusRing({
     super.key,
@@ -55,9 +52,7 @@ final class _CitusFocusRingState extends State<CitusFocusRing> {
   );
 }
 
-/// The ring inside the edge of a row or item, where one around it would
-/// be cut off. It goes under the control's own focus node, and shows
-/// while that node itself has keyboard focus (not a button within).
+/// A ring inside a row's edge. Goes under the control's own focus node.
 final class CitusEdgeRing extends StatelessWidget {
   const CitusEdgeRing({
     super.key,
@@ -66,8 +61,7 @@ final class CitusEdgeRing extends StatelessWidget {
   }) : color = null,
        _inset = false;
 
-  // Clear of the edge, in [color] or else the text's: shows on a filled
-  // control, or inside a border.
+  // For filled or bordered controls; [color] defaults to the text's.
   const CitusEdgeRing.inset({
     super.key,
     required this.child,
@@ -104,9 +98,7 @@ final class CitusEdgeRing extends StatelessWidget {
   );
 }
 
-/// The ring inside whichever [ListTile] (switch, checkbox and radio rows
-/// too) has keyboard focus, anywhere under [child]. The theme has no way
-/// to give a tile one, so this goes once, above the app's navigator.
+/// Rings the focused [ListTile] under [child]; tiles can't be themed one.
 final class CitusRowRing extends StatefulWidget {
   const CitusRowRing({super.key, required this.child});
 
@@ -232,8 +224,7 @@ final class _RowRingPainter extends CustomPainter {
   bool shouldRepaint(_RowRingPainter old) => old.box != box;
 }
 
-/// The ring's colour on a surface where the theme's would not show (the
-/// dark sidebar); null goes back to the theme's (a menu over it).
+/// Ring colour for a surface (dark sidebar); null restores the theme's.
 final class CitusRingColor extends InheritedWidget {
   const CitusRingColor({super.key, required this.color, required super.child});
 
@@ -247,9 +238,9 @@ final class CitusRingColor extends InheritedWidget {
   bool updateShouldNotify(CitusRingColor old) => old.color != color;
 }
 
-// Whether the last input was a key, not a tap or a click. Flutter's
-// highlight mode counts a mouse as a keyboard, so it can't tell.
-// It listens only while a ring is mounted.
+// Whether the last input was a key.
+// - Flutter's highlight mode counts a mouse as a keyboard.
+// - Listens only while a ring is mounted.
 final class _LastInput extends ValueNotifier<bool> {
   _LastInput._() : super(true);
 

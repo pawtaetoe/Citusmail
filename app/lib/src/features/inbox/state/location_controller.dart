@@ -99,8 +99,7 @@ final class LocationController {
   /// Searches for exactly what was typed, without correcting typos.
   void searchExactly(String text) => _search(text.trim(), exact: true);
 
-  /// Searches for [text], as typed so far, narrowed to [choices]; filters
-  /// alone (nothing typed) search too.
+  /// Searches [text] narrowed to [choices]; filters alone search too.
   void filter(SearchChoices choices, {required String text}) {
     goTo(
       text.isEmpty && choices.isEmpty

@@ -61,8 +61,7 @@ final class ServerSearchState {
   final int found;
 }
 
-/// What a flat list read: its messages, the recipients of those the user
-/// sent and, for a search, the typos corrected.
+/// What a flat list read; [correction] only for a search.
 typedef _FlatRead = ({
   List<StoredMessage> messages,
   Map<MessageId, List<MailAddress>> sentTo,
@@ -156,8 +155,7 @@ final class MessageListModel extends ChangeNotifier {
   /// Every other view: one list.
   List<StoredMessage> messages = const [];
 
-  /// Recipients of those of [messages] that the user sent, read with each
-  /// page (see [MessageRepository.sentRecipients]).
+  /// See [MessageRepository.sentRecipients].
   Map<MessageId, List<MailAddress>> sentTo = const {};
 
   /// Search: what was searched for instead, when some of [messages] were

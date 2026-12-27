@@ -15,6 +15,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/motion/motion.dart';
+import '../../../core/widgets/text_size.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../organise/ui/move_dialog.dart';
 import '../../organise/ui/snooze_sheet.dart';
@@ -95,8 +96,7 @@ final class _MessageTileState extends State<MessageTile> {
   StoredMessage get _m => widget.message;
   MailController get _c => widget.controller;
 
-  /// Whom the row names: the sender, or for mail the user sent the first
-  /// recipient, with how many more there are.
+  /// The sender, or for sent mail the first recipient.
   ({
     String name,
     String address,
@@ -299,29 +299,13 @@ final class _MessageTileState extends State<MessageTile> {
                     onSecondaryTapUp: (d) => _openMenu(d.globalPosition),
                     child: CitusEdgeRing(
                       child: Stack(
-                        // Rows share one height (the list builds them fast that
-                        // way); a row with less to show sits in the middle of its
-                        // slot, so short rows don't leave a gap above the next
-                        // section.
+                        // Rows share one height; a short one sits mid-slot.
                         alignment: AlignmentDirectional.centerStart,
                         children: [
-                          // The open row: a bar at its left, as in the sidebar,
-                          // so it is marked by more than its tint.
                           if (widget.open)
-                            Positioned(
+                            CitusCurrentBar(
+                              listColors.indicator,
                               key: const ValueKey('open-row-bar'),
-                              left: 0,
-                              top: 9,
-                              bottom: 9,
-                              child: Container(
-                                width: 3,
-                                decoration: BoxDecoration(
-                                  color: listColors.indicator,
-                                  borderRadius: BorderRadius.circular(
-                                    CitusTokens.radiusMark,
-                                  ),
-                                ),
-                              ),
                             ),
                           Stack(
                             children: [
@@ -346,8 +330,7 @@ final class _MessageTileState extends State<MessageTile> {
                                           ? FadeAway(child: dot)
                                           : null,
                                     ),
-                                    // A 48 square to tap (the avatar is 36, at the
-                                    // top of it), so selecting is easy to hit.
+                                    // 48 to tap; the 36 avatar sits at its top.
                                     if (showCheckbox)
                                       SizedBox(
                                         width: 48,
@@ -475,10 +458,7 @@ final class _MessageTileState extends State<MessageTile> {
     );
   }
 
-  /// Sender or recipient and date (hidden on hover), subject, preview.
-  /// Unread: the name and subject in semibold ink; read: the subject drops
-  /// to regular weight and the muted colour, so unread mail stands out at a
-  /// glance. The row's label says it all, so screen readers skip the texts.
+  /// Name, date, subject and preview; unread in semibold ink.
   Widget _text(
     BuildContext context,
     bool unread,
@@ -518,19 +498,11 @@ final class _MessageTileState extends State<MessageTile> {
         Text(label, style: style),
       ],
     );
-    double widthOf(String text, TextStyle? style) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: text,
-          style: DefaultTextStyle.of(context).style.merge(style),
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
+    double widthOf(String text, TextStyle? style) => textSizeOf(
+      context,
+      text,
+      DefaultTextStyle.of(context).style.merge(style),
+    ).width;
 
     // What else the first line holds, and a sender of some letters.
     final others =
@@ -545,9 +517,7 @@ final class _MessageTileState extends State<MessageTile> {
     );
   }
 
-  /// The row's three lines. [time] ends the first, or, [timeBelow], takes
-  /// the preview's line (the subject's where a code is shown), so the row
-  /// is no taller.
+  /// [timeBelow]: [time] takes the preview's line, or a code row's subject.
   Widget _lines(
     BuildContext context,
     bool unread,

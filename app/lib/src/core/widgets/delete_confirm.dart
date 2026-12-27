@@ -7,9 +7,8 @@ import 'package:flutter/material.dart';
 import '../text/numbers.dart';
 import 'ui/dialog.dart';
 
-/// Asks before deleting [count] messages for good (in Trash, or on an
-/// account with no Trash folder, where the server deletes at once).
-/// [toTrash] more, deleted with them, only go to Trash: it says so.
+/// Asks before deleting [count] messages for good.
+/// [toTrash] more, deleted with them, only go to Trash.
 Future<bool> confirmDeleteForever(
   BuildContext context, {
   int count = 1,

@@ -95,7 +95,11 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
       ..showSnackBar(
         undo == null
             ? SnackBar(content: Text(text))
-            : undoSnackBar(content: Text(text), onUndo: undo),
+            : undoSnackBar(
+                content: Text(text),
+                onUndo: undo,
+                textScaler: MediaQuery.textScalerOf(context),
+              ),
       );
   }
 
@@ -170,21 +174,11 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
     }
     final total = scope.all.length;
     final forever = _foreverCount(scope.all);
-    final they = scope.hasChoice ? 'They' : 'All ${_emails(total)}';
     final choice = await _ScopeDialog.show(
       context,
       title: 'Delete ${_emails(total)} from ${_who(groups)}?',
       scope: scope,
-      what: switch (forever) {
-        0 when total == 1 => 'It goes to Trash, from every folder.',
-        0 => '$they go to Trash, from every folder.',
-        _ when total == 1 => 'It is deleted forever, from every folder.',
-        _ when forever == total =>
-          '$they are deleted forever, from every folder.',
-        _ =>
-          '$they go to Trash, from every folder, or are deleted forever '
-              'where an account has no Trash folder.',
-      },
+      what: _whereTheyGo(scope.hasChoice, total: total, forever: forever),
       confirm: forever == 0 ? 'Move to Trash' : 'Delete',
     );
     if (choice == null || !mounted) return;
@@ -194,6 +188,25 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
     if (!mounted) return;
     _clearSelection();
     _c.delete(mail);
+  }
+
+  /// What the delete question says happens to the mail.
+  String _whereTheyGo(
+    bool hasChoice, {
+    required int total,
+    required int forever,
+  }) {
+    final they = hasChoice ? 'They' : 'All ${_emails(total)}';
+    return switch (forever) {
+      0 when total == 1 => 'It goes to Trash, from every folder.',
+      0 => '$they go to Trash, from every folder.',
+      _ when total == 1 => 'It is deleted forever, from every folder.',
+      _ when forever == total =>
+        '$they are deleted forever, from every folder.',
+      _ =>
+        '$they go to Trash, from every folder, or are deleted forever '
+            'where an account has no Trash folder.',
+    };
   }
 
   /// How many of [mail] deleting removes for good.

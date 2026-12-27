@@ -155,9 +155,9 @@ final class SidebarAccountBlock extends StatelessWidget {
   }
 }
 
-/// The accounts' sync status in one line: "All accounts up to date", or
-/// how many accounts need looking at (being offline needs nothing done). A
-/// single account's problem is not repeated here: its block shows it.
+/// Sync status of all accounts in one line.
+/// - Being offline needs nothing done, so isn't counted.
+/// - A single account's problem shows in its block, not here.
 final class SidebarSyncSummary extends StatelessWidget {
   const SidebarSyncSummary({
     super.key,
