@@ -387,9 +387,9 @@ final class MailController {
   /// Searches for exactly what was typed, without correcting typos.
   void searchExactly(String text) => locationController.searchExactly(text);
 
-  /// Narrows the search on screen to [choices] (filters alone search too).
-  void filterSearch(SearchChoices choices) =>
-      locationController.filter(choices);
+  /// Searches for [text] narrowed to [choices] (filters alone search too).
+  void filterSearch(SearchChoices choices, {required String text}) =>
+      locationController.filter(choices, text: text);
 
   /// Searches all of [accountId]'s mail on its server, for the search on
   /// screen.

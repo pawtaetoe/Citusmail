@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'support/app_fonts.dart';
 import 'support/settle.dart';
 import 'support/test_app.dart';
 
@@ -25,6 +26,8 @@ void main() {
 
   late TestApp app;
 
+  // Real letter widths: the status fits beside the title, as in the app.
+  setUpAll(loadAppFonts);
   setUp(() async => app = await TestApp.create());
   tearDown(() => app.dispose());
 

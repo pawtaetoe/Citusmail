@@ -16,6 +16,7 @@ import '../../found/ui/attachments_page.dart';
 import '../../organise/ui/folder_dialogs.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
+import 'search_field_controller.dart';
 
 final class TopBar extends StatefulWidget {
   const TopBar({
@@ -23,6 +24,7 @@ final class TopBar extends StatefulWidget {
     required this.controller,
     required this.onCompose,
     required this.searchFocus,
+    required this.searchText,
     this.leading,
     this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 4),
     this.height = 44,
@@ -31,6 +33,7 @@ final class TopBar extends StatefulWidget {
   final MailController controller;
   final VoidCallback? onCompose;
   final FocusNode searchFocus;
+  final SearchFieldController searchText;
   final Widget? leading;
   final EdgeInsets padding;
 
@@ -42,7 +45,12 @@ final class TopBar extends StatefulWidget {
 }
 
 final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
-  final _search = TextEditingController();
+  // Focused while anything in the search box is, "Files" included.
+  final _box = FocusNode(
+    debugLabel: 'search box',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
 
   /// Whether the on-screen keyboard was showing at the last change.
   bool _keyboardShown = false;
@@ -56,7 +64,7 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _search.dispose();
+    _box.dispose();
     super.dispose();
   }
 
@@ -92,67 +100,65 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
         ?widget.leading,
         Expanded(
           child: ListenableBuilder(
-            listenable: Listenable.merge([
-              widget.controller.location,
-              widget.searchFocus,
-            ]),
+            listenable: Listenable.merge([widget.controller.location, _box]),
             builder: (context, _) {
               final location = widget.controller.location.value;
-              if (location is! SearchLocation && _search.text.isNotEmpty) {
-                _search.clear();
-              }
-              final searching =
-                  location is SearchLocation || widget.searchFocus.hasFocus;
+              final searching = location is SearchLocation || _box.hasFocus;
               final theme = Theme.of(context);
-              return SizedBox(
-                height: widget.height,
-                child: TextField(
-                  controller: _search,
-                  focusNode: widget.searchFocus,
-                  // A tap anywhere else lets go of the search box, on touch
-                  // too (Flutter keeps focus on touch by default).
-                  onTapOutside: (_) => widget.searchFocus.unfocus(),
-                  textInputAction: TextInputAction.search,
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(
-                      SearchText.defaultMaxLength,
+              return Focus(
+                focusNode: _box,
+                child: SizedBox(
+                  height: widget.height,
+                  child: TextField(
+                    controller: widget.searchText,
+                    focusNode: widget.searchFocus,
+                    // A tap anywhere else lets go of the search box, on touch
+                    // too (Flutter keeps focus on touch by default).
+                    onTapOutside: (_) => widget.searchFocus.unfocus(),
+                    textInputAction: TextInputAction.search,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(
+                        SearchText.defaultMaxLength,
+                      ),
+                    ],
+                    onSubmitted: (_) =>
+                        widget.controller.search(widget.searchText.query),
+                    decoration: InputDecoration(
+                      hintText: 'Search mail',
+                      prefixIcon: const Icon(AppIcons.search, size: 20),
+                      // Teaches the shortcut where it is used.
+                      suffixText: searching ? null : '/',
+                      suffixStyle: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      // While searching: the files in your mail, and a way
+                      // out.
+                      suffixIcon: searching
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _FilesButton(
+                                  onPressed: () => _openFiles(context),
+                                ),
+                                if (location is SearchLocation)
+                                  IconButton(
+                                    tooltip: 'Clear search',
+                                    icon: const Icon(AppIcons.close, size: 18),
+                                    onPressed: () => widget.controller.goTo(
+                                      const InboxLocation(),
+                                    ),
+                                  )
+                                else
+                                  const SizedBox(width: 6),
+                              ],
+                            )
+                          : null,
+                      isDense: true,
+                      fillColor: theme.colorScheme.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                      ),
                     ),
-                  ],
-                  onSubmitted: (text) => widget.controller.search(
-                    const SearchText()(text).valueOrNull ?? '',
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Search mail',
-                    prefixIcon: const Icon(AppIcons.search, size: 20),
-                    // Teaches the shortcut where it is used.
-                    suffixText: searching ? null : '/',
-                    suffixStyle: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    // While searching: the files in your mail, and a way out.
-                    suffixIcon: searching
-                        ? Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _FilesButton(
-                                onPressed: () => _openFiles(context),
-                              ),
-                              if (location is SearchLocation)
-                                IconButton(
-                                  tooltip: 'Clear search',
-                                  icon: const Icon(AppIcons.close, size: 18),
-                                  onPressed: () => widget.controller.goTo(
-                                    const InboxLocation(),
-                                  ),
-                                )
-                              else
-                                const SizedBox(width: 6),
-                            ],
-                          )
-                        : null,
-                    isDense: true,
-                    fillColor: theme.colorScheme.surface,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                 ),
               );
@@ -211,11 +217,21 @@ final class ViewHeader extends StatelessWidget {
     valueListenable: controller.location,
     builder: (context, location, _) => Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
-      child: Row(
+      // Title and status each stay whole: the status takes a second line
+      // when both don't fit.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        runAlignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(child: _title(context, location)),
-          AiTidyButton(controller: controller),
-          StatusLine(controller: controller),
+          _title(context, location),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AiTidyButton(controller: controller),
+              Flexible(child: StatusLine(controller: controller)),
+            ],
+          ),
         ],
       ),
     ),
@@ -257,6 +273,7 @@ final class ViewHeader extends StatelessWidget {
         ? controller.mailboxById(location.mailboxId)
         : null;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         CitusButton.icon(
           // Phones: back to the tab it was opened from.
@@ -267,7 +284,7 @@ final class ViewHeader extends StatelessWidget {
         Flexible(
           child: Text(
             title,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: heading,
           ),
@@ -364,12 +381,9 @@ final class StatusLine extends StatelessWidget {
                 else if (icon != null)
                   Icon(icon, size: 14, color: color),
                 const SizedBox(width: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 240),
+                Flexible(
                   child: Text(
                     text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelMedium
                         ?.copyWith(color: color),
                   ),

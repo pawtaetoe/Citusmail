@@ -32,6 +32,7 @@ import 'message_tile.dart';
 import 'new_since_away_section.dart';
 import 'outbox_tile.dart';
 import 'search_correction_line.dart';
+import 'search_field_controller.dart';
 import 'search_filter_bar.dart';
 import 'selection_bar.dart';
 import 'server_search_line.dart';
@@ -44,6 +45,7 @@ final class MessageListPane extends StatelessWidget {
     required this.controller,
     required this.onCompose,
     required this.searchFocus,
+    required this.searchText,
     this.leading,
     this.controlsAtBottom = false,
     this.tabRoot,
@@ -72,54 +74,68 @@ final class MessageListPane extends StatelessWidget {
   /// Focused by the "/" shortcut.
   final FocusNode searchFocus;
 
+  /// The search field's words.
+  final SearchFieldController searchText;
+
   /// A menu button on narrow screens, where the sidebar is a drawer.
   final Widget? leading;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: ListColors.of(context).background,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (controlsAtBottom)
-          // At least 48 px, taller with large text.
+    child: LayoutBuilder(
+      builder: (context, pane) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (controlsAtBottom)
+            // At least 48 px, taller with large text.
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: ViewHeader(controller: controller, tabRoot: tabRoot),
+            )
+          else ...[
+            TopBar(
+              controller: controller,
+              onCompose: onCompose,
+              searchFocus: searchFocus,
+              searchText: searchText,
+              leading: leading,
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: ValueListenableBuilder(
+                valueListenable: controller.selection,
+                builder: (context, selected, _) => selected.isEmpty
+                    ? ViewHeader(controller: controller)
+                    : SelectionBar(
+                        controller: controller,
+                        count: selected.length,
+                        withTidy: true,
+                      ),
+              ),
+            ),
+          ],
+          // In a short pane the filters leave room for the mail.
           ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: ViewHeader(controller: controller, tabRoot: tabRoot),
-          )
-        else ...[
-          TopBar(
-            controller: controller,
-            onCompose: onCompose,
-            searchFocus: searchFocus,
-            leading: leading,
-          ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: ValueListenableBuilder(
-              valueListenable: controller.selection,
-              builder: (context, selected, _) => selected.isEmpty
-                  ? ViewHeader(controller: controller)
-                  : SelectionBar(
-                      controller: controller,
-                      count: selected.length,
-                      withTidy: true,
-                    ),
+            constraints: BoxConstraints(maxHeight: pane.maxHeight / 3),
+            child: SearchFilterBar(
+              controller: controller,
+              searchFocus: searchFocus,
+              searchText: searchText,
             ),
           ),
+          // After an update: what is new, once.
+          WhatsNewCard(controller: controller),
+          // Searching with the "Ask your mail" assistant on: its answer.
+          AskMailPanel(controller: controller),
+          SearchCorrectionLine(controller: controller),
+          // Little found on the device: search the servers too.
+          ServerSearchLine(controller: controller),
+          Expanded(
+            child: _Messages(controller: controller, endSpace: endSpace),
+          ),
         ],
-        SearchFilterBar(controller: controller, searchFocus: searchFocus),
-        // After an update: what is new, once.
-        WhatsNewCard(controller: controller),
-        // Searching with the "Ask your mail" assistant on: its answer.
-        AskMailPanel(controller: controller),
-        SearchCorrectionLine(controller: controller),
-        // Little found on the device: search the servers too.
-        ServerSearchLine(controller: controller),
-        Expanded(
-          child: _Messages(controller: controller, endSpace: endSpace),
-        ),
-      ],
+      ),
     ),
   );
 }
@@ -131,16 +147,19 @@ final class MessageSearchBar extends StatelessWidget {
     super.key,
     required this.controller,
     required this.searchFocus,
+    required this.searchText,
   });
 
   final MailController controller;
   final FocusNode searchFocus;
+  final SearchFieldController searchText;
 
   @override
   Widget build(BuildContext context) => TopBar(
     controller: controller,
     onCompose: null,
     searchFocus: searchFocus,
+    searchText: searchText,
     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
     height: 48,
   );

@@ -7,6 +7,7 @@ import 'package:citusmail/src/core/widgets/skeleton_rows.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/state/mail_location.dart';
 import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
+import 'package:citusmail/src/features/inbox/ui/search_field_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,6 +43,7 @@ void main() {
             controller: controller,
             onCompose: () {},
             searchFocus: searchFocus,
+            searchText: SearchFieldController(controller.location),
           ),
         ),
       ),

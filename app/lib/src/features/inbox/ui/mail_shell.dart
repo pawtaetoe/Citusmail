@@ -34,6 +34,7 @@ import '../state/mail_location.dart';
 import '../state/unsent_mail.dart';
 import 'message_list_pane.dart';
 import 'phone_home.dart';
+import 'search_field_controller.dart';
 import 'sidebar.dart';
 
 /// The main screen, laid out for the space available:
@@ -86,6 +87,8 @@ final class _MailShellState extends State<MailShell> {
   );
   final _scaffold = GlobalKey<ScaffoldState>();
   final _searchFocus = FocusNode(debugLabel: 'search');
+  // Held here: the words outlast a layout change and a hidden search box.
+  late final _searchText = SearchFieldController(_controller.location);
   final _shellFocus = FocusNode(debugLabel: 'mail shell');
   NewMailAnnouncer? _announcer;
 
@@ -174,6 +177,7 @@ final class _MailShellState extends State<MailShell> {
     widget.services.autoRead.stop();
     widget.services.offlineMail.stop();
     widget.services.aiSort.stop();
+    _searchText.dispose();
     _controller.dispose();
     _searchFocus.dispose();
     _shellFocus.dispose();
@@ -377,6 +381,7 @@ final class _MailShellState extends State<MailShell> {
           return PhoneHome(
             controller: _controller,
             searchFocus: _searchFocus,
+            searchText: _searchText,
             folders: sidebar(asTab: true),
           );
         }
@@ -389,6 +394,7 @@ final class _MailShellState extends State<MailShell> {
           controller: _controller,
           onCompose: wide ? null : _controller.compose,
           searchFocus: _searchFocus,
+          searchText: _searchText,
           leading: wide ? null : menu,
         );
 

@@ -39,46 +39,50 @@ final class EmptyState extends StatelessWidget {
     final hint = this.hint;
     final action = this.action;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(CitusSpace.xxl),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 48,
-                color: colors.onSurfaceVariant.withValues(alpha: iconAlpha),
-              ),
-              const SizedBox(height: CitusSpace.m),
-              Text(
-                text,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: FontWeight.w500,
+      // Scrolls when large text leaves less room than it needs.
+      child: SingleChildScrollView(
+        primary: false,
+        child: Padding(
+          padding: const EdgeInsets.all(CitusSpace.xxl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 48,
+                  color: colors.onSurfaceVariant.withValues(alpha: iconAlpha),
                 ),
-              ),
-              if (hint != null) ...[
-                const SizedBox(height: CitusSpace.xs),
+                const SizedBox(height: CitusSpace.m),
                 Text(
-                  hint,
+                  text,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
+                if (hint != null) ...[
+                  const SizedBox(height: CitusSpace.xs),
+                  Text(
+                    hint,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (action != null && onAction != null) ...[
+                  const SizedBox(height: CitusSpace.l),
+                  CitusButton(
+                    variant: CitusButtonVariant.outline,
+                    onPressed: onAction,
+                    child: Text(action),
+                  ),
+                ],
               ],
-              if (action != null && onAction != null) ...[
-                const SizedBox(height: CitusSpace.l),
-                CitusButton(
-                  variant: CitusButtonVariant.outline,
-                  onPressed: onAction,
-                  child: Text(action),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

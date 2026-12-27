@@ -99,11 +99,9 @@ final class LocationController {
   /// Searches for exactly what was typed, without correcting typos.
   void searchExactly(String text) => _search(text.trim(), exact: true);
 
-  /// Narrows the search on screen to [choices]; filters alone (nothing
-  /// typed) search too.
-  void filter(SearchChoices choices) {
-    final at = location.value;
-    final text = at is SearchLocation ? at.text : '';
+  /// Searches for [text], as typed so far, narrowed to [choices]; filters
+  /// alone (nothing typed) search too.
+  void filter(SearchChoices choices, {required String text}) {
     goTo(
       text.isEmpty && choices.isEmpty
           ? const InboxLocation()

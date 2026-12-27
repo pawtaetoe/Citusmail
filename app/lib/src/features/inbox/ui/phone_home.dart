@@ -20,6 +20,7 @@ import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import 'message_list_pane.dart';
 import 'offline_line.dart';
+import 'search_field_controller.dart';
 import 'selection_bar.dart';
 
 /// The tabs of the phone layout, in the navigation bar's order.
@@ -38,6 +39,7 @@ final class PhoneHome extends StatefulWidget {
     super.key,
     required this.controller,
     required this.searchFocus,
+    required this.searchText,
     required this.folders,
   });
 
@@ -45,6 +47,9 @@ final class PhoneHome extends StatefulWidget {
 
   /// The search field's focus (the "/" shortcut, a pull at the top).
   final FocusNode searchFocus;
+
+  /// The search field's words.
+  final SearchFieldController searchText;
 
   /// The Folders tab: the sidebar, laid out for it.
   final Widget folders;
@@ -299,6 +304,7 @@ final class _PhoneHomeState extends State<PhoneHome>
       controller: _c,
       onCompose: null,
       searchFocus: widget.searchFocus,
+      searchText: widget.searchText,
       controlsAtBottom: true,
       tabRoot: _rootOf(_tab),
       // The New message button floats over the end of the list.
@@ -328,6 +334,7 @@ final class _PhoneHomeState extends State<PhoneHome>
                   child: MessageSearchBar(
                     controller: _c,
                     searchFocus: widget.searchFocus,
+                    searchText: widget.searchText,
                   ),
                 ),
               ),

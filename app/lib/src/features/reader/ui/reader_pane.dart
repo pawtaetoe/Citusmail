@@ -491,6 +491,11 @@ final class _ReplyBar extends StatelessWidget {
         builder: (context, constraints) {
           final side = ReaderPane.sideMargin(constraints.maxWidth, least: 16);
           final narrow = constraints.maxWidth < 420;
+          const gap = 8.0;
+          // Phones: at least a third each; a longer label wraps the row.
+          final share = narrow
+              ? (constraints.maxWidth - side * 2 - gap * 2) / 3
+              : 0.0;
           Widget button(
             String label,
             String tooltip,
@@ -499,18 +504,23 @@ final class _ReplyBar extends StatelessWidget {
             bool main = false,
           }) {
             // Phones: the three share the width, without icons to fit.
-            final Widget child = CitusButton(
-              variant: main
-                  ? CitusButtonVariant.secondary
-                  : CitusButtonVariant.outline,
-              size: narrow ? CitusSize.sm : CitusSize.md,
-              icon: narrow ? null : icon,
-              expand: narrow,
-              tooltip: tooltip,
-              onPressed: onPressed,
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            return ConstrainedBox(
+              constraints: BoxConstraints(minWidth: share),
+              child: CitusButton(
+                variant: main
+                    ? CitusButtonVariant.secondary
+                    : CitusButtonVariant.outline,
+                size: narrow ? CitusSize.sm : CitusSize.md,
+                icon: narrow ? null : icon,
+                tooltip: tooltip,
+                onPressed: onPressed,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             );
-            return narrow ? Expanded(child: child) : child;
           }
 
           final buttons = [
@@ -536,13 +546,10 @@ final class _ReplyBar extends StatelessWidget {
           ];
           return Padding(
             padding: EdgeInsets.fromLTRB(side, 10, side, 10),
-            child: Row(
-              children: [
-                for (final (i, b) in buttons.indexed) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  b,
-                ],
-              ],
+            // Full width, so buttons that all fit still start at the column.
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(spacing: gap, runSpacing: gap, children: buttons),
             ),
           );
         },

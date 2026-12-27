@@ -12,6 +12,7 @@ import 'package:citusmail/src/features/discover/state/feature_id.dart';
 import 'package:citusmail/src/features/discover/ui/features.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
+import 'package:citusmail/src/features/inbox/ui/search_field_controller.dart';
 import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -629,6 +630,7 @@ void main() {
               controller: controller,
               onCompose: null,
               searchFocus: FocusNode(),
+              searchText: SearchFieldController(controller.location),
             ),
           ),
         ),

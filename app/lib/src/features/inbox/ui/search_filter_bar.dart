@@ -11,6 +11,7 @@ import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
+import 'search_field_controller.dart';
 
 /// Under the search field while searching: filters by sender, unread,
 /// attachments and date, alone or with what was typed.
@@ -19,12 +20,16 @@ final class SearchFilterBar extends StatefulWidget {
     super.key,
     required this.controller,
     required this.searchFocus,
+    required this.searchText,
   });
 
   final MailController controller;
 
   /// Focused, the bar shows before anything is searched.
   final FocusNode searchFocus;
+
+  /// What is typed, submitted or not: the filters search for it too.
+  final SearchFieldController searchText;
 
   @override
   State<SearchFilterBar> createState() => _SearchFilterBarState();
@@ -36,13 +41,19 @@ final class _SearchFilterBarState extends State<SearchFilterBar> {
 
   MailController get _c => widget.controller;
 
+  // A label too long for its row wraps rather than being cut.
+  Widget _label(String text) => Text(text, maxLines: 10);
+
+  void _filter(SearchChoices choices) =>
+      _c.filterSearch(choices, text: widget.searchText.query);
+
   Future<void> _pickFrom(SearchChoices choices) async {
     final from = await showDialog<String>(
       context: context,
       builder: (context) => _FromDialog(initial: choices.from ?? ''),
     );
     if (from == null) return;
-    _c.filterSearch(choices.withFrom(from.isEmpty ? null : from));
+    _filter(choices.withFrom(from.isEmpty ? null : from));
   }
 
   @override
@@ -64,39 +75,41 @@ final class _SearchFilterBarState extends State<SearchFilterBar> {
         child: Semantics(
           container: true,
           label: 'Search filters',
+          // Scrolls only when the pane is too short for every line.
           child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+            primary: false,
             padding: const EdgeInsets.fromLTRB(
               CitusSpace.l,
               CitusSpace.xs,
               CitusSpace.l,
               CitusSpace.xs,
             ),
-            child: Row(
+            // Wraps: every filter stays in reach of a mouse.
+            child: Wrap(
               spacing: CitusSpace.s,
+              runSpacing: CitusSpace.s,
               children: [
                 CitusChip(
                   icon: AppIcons.person,
-                  label: Text(from == null ? 'From…' : 'From $from'),
+                  label: _label(from == null ? 'From…' : 'From $from'),
                   tooltip: 'Only mail from a sender',
                   onPressed: () => _pickFrom(choices),
                   onDeleted: from == null
                       ? null
-                      : () => _c.filterSearch(choices.withFrom(null)),
+                      : () => _filter(choices.withFrom(null)),
                   deleteTooltip: 'Any sender',
                 ),
                 CitusChip(
-                  label: const Text('Unread'),
+                  label: _label('Unread'),
                   icon: AppIcons.markUnread,
                   selected: choices.unread,
-                  onSelected: (on) => _c.filterSearch(choices.withUnread(on)),
+                  onSelected: (on) => _filter(choices.withUnread(on)),
                 ),
                 CitusChip(
-                  label: const Text('Has attachment'),
+                  label: _label('Has attachment'),
                   icon: AppIcons.attachment,
                   selected: choices.hasAttachment,
-                  onSelected: (on) =>
-                      _c.filterSearch(choices.withAttachment(on)),
+                  onSelected: (on) => _filter(choices.withAttachment(on)),
                 ),
                 CitusMenu(
                   onOpen: () => setState(() => _menuOpen = true),
@@ -106,26 +119,24 @@ final class _SearchFilterBarState extends State<SearchFilterBar> {
                   items: [
                     CitusMenuItem(
                       checked: period == null,
-                      onSelected: () =>
-                          _c.filterSearch(choices.withPeriod(null)),
+                      onSelected: () => _filter(choices.withPeriod(null)),
                       child: const Text('Any time'),
                     ),
                     for (final p in SearchPeriod.values)
                       CitusMenuItem(
                         checked: period == p,
-                        onSelected: () =>
-                            _c.filterSearch(choices.withPeriod(p)),
+                        onSelected: () => _filter(choices.withPeriod(p)),
                         child: Text(p.label),
                       ),
                   ],
                   builder: (context, menu) => CitusChip(
                     icon: AppIcons.week,
-                    label: Text(period?.label ?? 'Any time'),
+                    label: _label(period?.label ?? 'Any time'),
                     tooltip: 'When it arrived',
                     onPressed: menu.toggleOpen,
                     onDeleted: period == null
                         ? null
-                        : () => _c.filterSearch(choices.withPeriod(null)),
+                        : () => _filter(choices.withPeriod(null)),
                     deleteTooltip: 'Any time',
                   ),
                 ),

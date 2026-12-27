@@ -10,12 +10,19 @@ import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/state/mail_location.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
+import 'package:citusmail/src/features/inbox/ui/search_filter_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/app_fonts.dart';
 import 'support/test_app.dart';
 
 void main() {
+  // Real letter widths, for the width and text size sweep.
+  setUpAll(loadAppFonts);
+
   group('choices', () {
     final now = DateTime(2026, 12, 19, 15);
 
@@ -197,5 +204,140 @@ void main() {
       await search(tester, 'parcel');
       expect(controller.location.value, const SearchLocation('parcel'));
     });
+
+    String typed(WidgetTester tester) =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    bool fieldFocused(WidgetTester tester) => tester
+        .widget<TextField>(find.byType(TextField))
+        .focusNode!
+        .hasPrimaryFocus;
+
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+    }
+
+    for (final (name, choose) in <(String, List<String>)>[
+      ('Unread', ['Unread']),
+      ('Has attachment', ['Has attachment']),
+      ('a date', ['Any time', 'Older than a year']),
+    ]) {
+      testWidgets('$name searches the words not yet submitted', (tester) async {
+        final controller = await show(tester);
+        await type(tester, ' parcel ');
+        for (final label in choose) {
+          await tapText(tester, label);
+        }
+        final at = controller.location.value as SearchLocation;
+        expect(at.text, 'parcel');
+        expect(at.choices.isEmpty, isFalse);
+        expect(typed(tester).trim(), 'parcel');
+      });
+    }
+
+    testWidgets('From searches the words not yet submitted', (tester) async {
+      final controller = await show(tester);
+      await type(tester, 'parcel');
+      await tapText(tester, 'From…');
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byType(TextField),
+        ),
+        'Parcel',
+      );
+      await tapText(tester, 'Show');
+      final at = controller.location.value as SearchLocation;
+      expect((at.text, at.choices.from), ('parcel', 'Parcel'));
+      expect(typed(tester), 'parcel');
+    });
+
+    testWidgets('a tap elsewhere keeps the typed words', (tester) async {
+      await show(tester);
+      await type(tester, 'parcel');
+      await tester.tapAt(const Offset(1200, 500));
+      await tester.pump();
+      expect(fieldFocused(tester), isFalse);
+      expect(typed(tester), 'parcel');
+    });
+
+    testWidgets('the field follows searches made elsewhere', (tester) async {
+      final controller = await show(tester);
+      controller.search('parcel');
+      await tester.pumpAndSettle();
+      expect(typed(tester), 'parcel');
+      await tapText(tester, 'Unread');
+      expect((controller.location.value as SearchLocation).text, 'parcel');
+      controller.goTo(const InboxLocation());
+      await tester.pumpAndSettle();
+      expect(typed(tester), '');
+    });
+
+    testWidgets('Tab goes through "Files" and on, not back', (tester) async {
+      await show(tester);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(find.text('Files'), findsOneWidget);
+      expect(fieldFocused(tester), isFalse);
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(fieldFocused(tester), isFalse);
+      }
+      expect(find.text('Files'), findsNothing);
+    });
+
+    for (final textScale in [1.0, 1.5, 2.0]) {
+      testWidgets('every filter in reach at any width, text $textScale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final controller = await show(tester);
+        controller.goTo(
+          SearchLocation(
+            '',
+            choices: const SearchChoices()
+                .withFrom('maximiliane.featherstonehaugh@northwind.example')
+                .withPeriod(SearchPeriod.olderThanYear),
+          ),
+        );
+        // Heights: a window and a short split screen, in turn.
+        for (var width = 320.0; width <= 2560; width += 20) {
+          tester.view.physicalSize = Size(width, width % 40 == 0 ? 900 : 420);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: 'width $width');
+          final pane = tester.getRect(find.byType(MessageListPane));
+          for (final label in [
+            'From maximiliane.featherstonehaugh@northwind.example',
+            'Unread',
+            'Has attachment',
+            'Older than a year',
+          ]) {
+            final chip = find.descendant(
+              of: find.byType(SearchFilterBar),
+              matching: find.text(label),
+            );
+            final rect = tester.getRect(chip);
+            expect(
+              rect.left >= pane.left && rect.right <= pane.right,
+              isTrue,
+              reason: '"$label" at width $width: $rect in $pane',
+            );
+            final text = tester.renderObject<RenderParagraph>(
+              find.descendant(of: chip, matching: find.byType(RichText)),
+            );
+            expect(
+              text.didExceedMaxLines,
+              isFalse,
+              reason: '"$label" cut at width $width',
+            );
+          }
+        }
+      });
+    }
   });
 }
