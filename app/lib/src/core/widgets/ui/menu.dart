@@ -152,20 +152,26 @@ final class _CitusMenuState extends State<CitusMenu>
           ignoring: _closing,
           child: ExcludeFocus(
             excluding: _closing,
-            child: FocusScope(
-              node: _panelScope,
-              skipTraversal: true,
-              child: Actions(
-                actions: {
-                  DismissIntent: DismissMenuAction(controller: _controller),
+            // Outside the scope: on opening, the scope itself has focus.
+            child: Actions(
+              actions: {
+                DismissIntent: DismissMenuAction(controller: _controller),
+              },
+              child: Shortcuts(
+                shortcuts: const {
+                  SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+                  // Before the mail window's Enter, which opens a message.
+                  SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.numpadEnter):
+                      ActivateIntent(),
+                  SingleActivator(LogicalKeyboardKey.arrowDown):
+                      DirectionalFocusIntent(TraversalDirection.down),
+                  SingleActivator(LogicalKeyboardKey.arrowUp):
+                      DirectionalFocusIntent(TraversalDirection.up),
                 },
-                child: Shortcuts(
-                  shortcuts: const {
-                    SingleActivator(LogicalKeyboardKey.arrowDown):
-                        DirectionalFocusIntent(TraversalDirection.down),
-                    SingleActivator(LogicalKeyboardKey.arrowUp):
-                        DirectionalFocusIntent(TraversalDirection.up),
-                  },
+                child: FocusScope(
+                  node: _panelScope,
+                  skipTraversal: true,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minWidth: widget.minWidth ?? 160,
