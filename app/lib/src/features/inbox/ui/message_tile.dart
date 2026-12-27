@@ -340,24 +340,9 @@ final class _MessageTileState extends State<MessageTile> {
                               PositionedDirectional(
                                 top: 0,
                                 end: 8,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    // The row's tint and hover, made opaque.
-                                    color: Color.alphaBlend(
-                                      theme.hoverColor,
-                                      Color.alphaBlend(
-                                        background,
-                                        listColors.background,
-                                      ),
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      CitusTokens.radiusControl,
-                                    ),
-                                  ),
-                                  child: _QuickActions(
-                                    message: _m,
-                                    controller: _c,
-                                  ),
+                                child: _QuickActions(
+                                  message: _m,
+                                  controller: _c,
                                 ),
                               ),
                           ],
@@ -453,10 +438,21 @@ final class _MessageTileState extends State<MessageTile> {
                   ),
                 ),
               ),
-              // Keeps its space on hover, so the sender doesn't reflow.
-              Visibility.maintain(
-                visible: !showActions,
-                child: Row(
+              // On hover, an unseen copy of the buttons ends the sender early.
+              if (showActions)
+                Visibility(
+                  visible: false,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: Align(
+                    widthFactor: 1,
+                    heightFactor: 0,
+                    child: _QuickActions(message: _m, controller: _c),
+                  ),
+                )
+              else
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_m.hasAttachments)
@@ -503,7 +499,6 @@ final class _MessageTileState extends State<MessageTile> {
                     ],
                   ],
                 ),
-              ),
             ],
           ),
         ),

@@ -157,18 +157,55 @@ void main() {
     tester,
   ) async {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const longName =
+        'Éléonore Ångström-Ñúñez of the Very Long Committee for Ünusual '
+        'Affairs and Other Matters';
+    const longSubject =
+        'ÉÅÑÔ: minutes of the annual meeting, with every appendix and the '
+        'corrections to last year';
+    final inbox = app.store.mailboxes.inbox(
+      app.store.accounts.all().single.id,
+    )!;
+    app.store.messages.upsertSummaries(inbox.id, [
+      MessageSummary(
+        uid: 20,
+        receivedAt: DateTime.utc(2026, 10, 20, 8),
+        subject: longSubject,
+        from: const MailAddress(
+          displayName: longName,
+          localPart: 'eleonore',
+          domain: 'club.example',
+        ),
+      ),
+    ]);
     await show(tester, platform: TargetPlatform.linux);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
 
-    final subject = find.text('Lunch?');
+    final sender = find.text(longName);
+    final subject = find.text(longSubject);
     final tile = find.ancestor(of: subject, matching: find.byType(MessageTile));
-    List<Rect> rects() => [
+    // The sender may narrow on hover, so only its corner and height.
+    List<Object> rects() => [
       tester.getRect(tile),
-      tester.getRect(find.text('Carol')),
+      tester.getTopLeft(sender),
+      tester.getSize(sender).height,
       tester.getRect(subject),
     ];
+    // Whether an opaque box in the row lies over the subject.
+    bool covered() => find
+        .descendant(of: tile, matching: find.byType(DecoratedBox))
+        .evaluate()
+        .any((element) {
+          final decoration = (element.widget as DecoratedBox).decoration;
+          final box = element.renderObject! as RenderBox;
+          return decoration is BoxDecoration &&
+              decoration.color?.a == 1 &&
+              (box.localToGlobal(Offset.zero) & box.size).overlaps(
+                tester.getRect(subject),
+              );
+        });
 
     for (final scale in [1.0, 1.25, 1.5, 1.75, 2.0]) {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -179,24 +216,69 @@ void main() {
         await tester.pumpAndSettle();
         final rest = rects();
 
-        await mouse.moveTo(rest.first.bottomLeft + const Offset(20, -8));
+        final row = rest.first as Rect;
+        await mouse.moveTo(row.bottomLeft + const Offset(20, -8));
         await tester.pumpAndSettle();
-        final archive = find.descendant(
-          of: tile,
-          matching: find.byTooltip('Archive (E)'),
-        );
+        // The unseen copy of the buttons can't be hit.
+        final archive = find
+            .descendant(of: tile, matching: find.byTooltip('Archive (E)'))
+            .hitTestable();
 
         expect(tester.takeException(), isNull, reason: at);
         expect(rects(), rest, reason: at);
-        expect(archive.hitTestable(), findsOneWidget, reason: at);
+        expect(archive, findsOneWidget, reason: at);
+        expect(
+          tester.getRect(sender).right,
+          lessThanOrEqualTo(tester.getRect(archive).left),
+          reason: at,
+        );
+        expect(covered(), isFalse, reason: at);
         expect(
           tester.getRect(archive).bottom,
           // At most the subject line's leading.
-          lessThanOrEqualTo(rest.last.top + 4 * scale),
+          lessThanOrEqualTo((rest.last as Rect).top + 4 * scale),
           reason: at,
         );
       }
     }
+  });
+
+  testWidgets('hover buttons are reached once by Tab and screen readers', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await show(tester, platform: TargetPlatform.linux);
+    tester.view.physicalSize = const Size(1400, 900);
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Lunch?')));
+    await tester.pumpAndSettle();
+
+    final unseen = find.byWidgetPredicate(
+      (w) => w is Visibility && !w.visible && w.maintainSize,
+    );
+    expect(unseen, findsOneWidget);
+    final hidden = unseen.evaluate().single;
+    bool isHidden(FocusNode node) {
+      var inside = false;
+      node.context?.visitAncestorElements((element) {
+        inside = element == hidden;
+        return !inside;
+      });
+      return inside;
+    }
+
+    expect(
+      FocusManager.instance.rootScope.traversalDescendants.where(isHidden),
+      isEmpty,
+    );
+    expect(
+      find.semantics.byPredicate((node) => node.tooltip == 'Archive (E)'),
+      findsOne,
+    );
+    semantics.dispose();
   });
 
   testWidgets('a row menu takes arrows, Enter and Escape', (tester) async {
