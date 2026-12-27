@@ -245,7 +245,9 @@ final class InvitationCard extends StatelessWidget {
             link,
             onMailto: controller.composeTo,
             trust: reader.trust,
-            safety: controller.services.linkSafety.check,
+            safety: controller.services.linkSafety.enabled
+                ? controller.services.linkSafety.check
+                : null,
             offline: controller.offline.value.offline,
           ),
           child: Text(switch (MeetingLinks.service(link)) {

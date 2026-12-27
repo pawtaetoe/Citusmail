@@ -76,7 +76,9 @@ public issue. We aim to reply within 7 days.
    nothing encrypted answered; its answer is used only when it names
    servers of the user's own domain or of the domain's mail host (by MX
    record), each then checked with a real TLS connection, and the user
-   is told where the settings came from.
+   is told where the settings came from and cautioned to check them. So
+   is a user whose settings file came over https from the mail host that
+   the MX record names, as DNS answers can be forged.
 9. **Requests to servers named inside mail go through `packages/mail_web`
    only** (CI enforces this). That client uses https on port 443 to
    public addresses only: names that resolve into a private network
@@ -119,12 +121,14 @@ public issue. We aim to reply within 7 days.
     secret are kept in the keychain, and each account remembers which
     client signed it in, because its refresh token only works with that
     one. Access and refresh tokens live only in the keychain; IMAP and SMTP use them with
-    SASL XOAUTH2 over TLS. A new password or sign-in for a saved account
-    is checked with a real login before it replaces the old one, and an
-    account signs in again only with the client that signed it in (or,
-    with no earlier tokens, the build's or the user's own). Only the
-    OAuth package and the pairing listener (rule 15) may open a listening
-    socket (CI enforces this).
+    SASL XOAUTH2 over TLS. Before each use the account's servers are
+    checked: a token is neither renewed nor sent to a mail server for an
+    account with a server that isn't the provider's own. A new password
+    or sign-in for a saved account is checked with a real login before
+    it replaces the old one, and an account signs in again only with the
+    client that signed it in (or, with no earlier tokens, the build's or
+    the user's own). Only the OAuth package and the pairing listener
+    (rule 15) may open a listening socket (CI enforces this).
 
 13. **Rules on the mail server change only the app's own script.** When
     the user turns them on, ManageSieve (RFC 5804) is used over TLS only
@@ -143,7 +147,8 @@ public issue. We aim to reply within 7 days.
     matching SHA-256 fingerprint, to confirm. Lists are verified against
     Google's checksum and downloaded afresh when they don't match. All
     requests go through the hardened `mail_web` client. If a check can't
-    be made in time, the link opens with the usual on-device warnings.
+    be made, the app says so, and the link or unsubscribe page still
+    opens with the usual on-device warnings.
     VirusTotal, also opt-in, uses the user's own key and is only offered
     for what the on-device checks flagged, one tap at a time: files are
     looked up by SHA-256 and never uploaded, links are looked up and never

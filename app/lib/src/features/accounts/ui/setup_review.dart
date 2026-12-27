@@ -86,7 +86,7 @@ final class ReviewSettings extends StatelessWidget {
     children: [
       Text('Settings found', style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 4),
-      Text('For ${settings.email}, ${SetupText.source(settings.source)}.'),
+      Text('For ${settings.email}, ${SetupText.source(settings)}.'),
       const SizedBox(height: 16),
       for (final warning in settings.warnings)
         SetupNotice(text: SetupText.warning(warning, settings), warning: true),

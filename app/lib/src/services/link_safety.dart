@@ -151,8 +151,8 @@ final class LinkSafety {
 
   /// What Google's lists say about [link]; null when the checks are off,
   /// the lists aren't there yet, or the confirmation couldn't be made in
-  /// time (the link is then opened the usual way, with the usual
-  /// warnings).
+  /// time. While the checks are on, null means the link wasn't checked,
+  /// and the caller says so.
   Future<SafeBrowsingVerdict?> check(Uri link) async {
     if (!enabled) return null;
     try {

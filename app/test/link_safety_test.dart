@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -10,6 +11,7 @@ import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/organise/ui/unsubscribe_dialog.dart';
 import 'package:citusmail/src/features/reader/ui/link_opener.dart';
+import 'package:citusmail/src/features/reader/ui/open_mail_link.dart';
 import 'package:citusmail/src/features/settings/ui/advanced_settings_page.dart';
 import 'package:citusmail/src/services/link_safety.dart';
 import 'package:citusmail/src/services/secret_store.dart';
@@ -19,6 +21,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_lookup/mail_lookup.dart';
 import 'package:mail_protocol/mail_protocol.dart';
+import 'package:mail_store/mail_store.dart';
+import 'package:mail_sync/mail_sync.dart';
 import 'package:mail_web/mail_web.dart';
 
 import 'support/test_app.dart';
@@ -146,6 +150,59 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
+  /// Answers the browser launcher's calls with [handler].
+  void onLaunch(
+    WidgetTester tester,
+    Future<Object?> Function(MethodCall call) handler,
+  ) {
+    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(launcher, handler);
+    addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
+  }
+
+  /// Opens the Unsubscribe dialog for [message].
+  Future<void> showDialogFor(WidgetTester tester, StoredMessage message) async {
+    final controller = MailController(app.services);
+    addTearDown(controller.dispose);
+    final ready = (await tester.runAsync(() => controller.readerFor(message)))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  UnsubscribeDialog.show(context, controller, ready),
+              child: const Text('list'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('list'));
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the Unsubscribe dialog of a list that unsubscribes on [page].
+  Future<void> showUnsubscribe(WidgetTester tester, Uri page) async {
+    final message = app.seedFixture(
+      'newsletters/web-link-only-unsubscribe.eml',
+      subject: 'Weekly',
+      uid: 80,
+    );
+    app.store.messages.saveBody(
+      message.id,
+      utf8.encode(
+        'From: News <news@${page.host}>\r\n'
+        'List-Unsubscribe: <$page>\r\n'
+        '\r\nHello\r\n',
+      ),
+      searchableText: 'Hello',
+    );
+    await showDialogFor(tester, message);
+  }
+
   test(
     'off by default; on with the user\'s own key; lists kept in a file',
     () async {
@@ -235,6 +292,168 @@ void main() {
     expect(find.text('Don\'t open'), findsOneWidget);
   });
 
+  const linkNotChecked = 'Google Safe Browsing couldn\'t check this link.';
+
+  const linkOffline =
+      'You\'re offline, so Google Safe Browsing can\'t check this link. '
+      'It needs a connection.';
+
+  for (final (what, on, offline, said) in [
+    ('on but without an answer', true, false, linkNotChecked),
+    ('off', false, false, null),
+    ('on while offline', true, true, linkOffline),
+    ('off while offline', false, true, null),
+  ]) {
+    testWidgets('a link opened with the check $what', (tester) async {
+      LinkSafety.setting.write(app.store.settings, on);
+      final controller = MailController(app.services);
+      addTearDown(controller.dispose);
+      if (offline) {
+        controller.syncStatusController.debugEvent(
+          AccountSyncFailed(
+            app.store.accounts.all().single.id,
+            const SyncFailure(SyncFailureKind.network, 'offline'),
+          ),
+        );
+      }
+      expect(controller.offline.value.offline, offline);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CitusmailTheme.light(),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => openMailLink(
+                context,
+                controller,
+                Uri.parse('https://shop.example/'),
+              ),
+              child: const Text('link'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('link'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open this link?'), findsOneWidget);
+      for (final line in [linkNotChecked, linkOffline]) {
+        expect(find.text(line), line == said ? findsOneWidget : findsNothing);
+      }
+    });
+  }
+
+  testWidgets('a checked link has nothing to say about the check', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => LinkOpener.open(
+              context,
+              Uri.parse('https://shop.example/'),
+              onMailto: (_) {},
+              safety: (_) async => const SafeBrowsingVerdict(null),
+            ),
+            child: const Text('link'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('link'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link?'), findsOneWidget);
+    expect(find.text(linkNotChecked), findsNothing);
+  });
+
+  const pageNotChecked = 'Google Safe Browsing couldn\'t check this page.';
+
+  testWidgets('an unsubscribe page that couldn\'t be checked says so before '
+      'it opens, at one tap', (tester) async {
+    final launched = <MethodCall>[];
+    onLaunch(tester, (call) async {
+      launched.add(call);
+      return true;
+    });
+    LinkSafety.setting.write(app.store.settings, true);
+    await showUnsubscribe(tester, Uri.parse('https://shop.example/leave'));
+    expect(find.text(pageNotChecked), findsOneWidget);
+    expect(launched, isEmpty);
+
+    await tester.tap(find.text('Open page'));
+    await tester.pumpAndSettle();
+    expect(launched, hasLength(1));
+    expect(find.byType(UnsubscribeDialog), findsNothing);
+  });
+
+  testWidgets('a tap on an unsubscribe page waits for its check, and a notice '
+      'says when it gave no answer', (tester) async {
+    final launched = <MethodCall>[];
+    onLaunch(tester, (call) async {
+      launched.add(call);
+      return true;
+    });
+    LinkSafety.setting.write(app.store.settings, true);
+    final keyRead = Completer<void>();
+    (app.services.secrets as MemorySecrets).onRead = (key) =>
+        key == LinkSafety.keychainKey ? keyRead.future : Future.value();
+    await showUnsubscribe(tester, Uri.parse('https://shop.example/leave'));
+    expect(find.text(pageNotChecked), findsNothing, reason: 'still checking');
+    await tester.tap(find.text('Open page'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(launched, isEmpty);
+
+    keyRead.complete();
+    await tester.pumpAndSettle();
+    expect(launched, hasLength(1));
+    expect(find.byType(UnsubscribeDialog), findsNothing);
+    expect(find.text(pageNotChecked), findsOneWidget);
+  });
+
+  testWidgets('a page offered after one-click fails is checked then', (
+    tester,
+  ) async {
+    LinkSafety.setting.write(app.store.settings, true);
+    final message = app.seedFixture(
+      'newsletters/one-click-unsubscribe.eml',
+      subject: 'Weekly',
+      uid: 80,
+    );
+    // Without the address for an unsubscribe email, the page is next.
+    app.store.messages.saveBody(
+      message.id,
+      utf8.encode(
+        utf8
+            .decode(app.store.messages.body(message.id)!)
+            .replaceFirst(RegExp(r',\r\n <mailto:[^>]*>'), ''),
+      ),
+      searchableText: 'Weekly',
+    );
+    await showDialogFor(tester, message);
+    expect(find.text(pageNotChecked), findsNothing);
+    await tester.tap(find.text('Unsubscribe'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open page'), findsOneWidget);
+    expect(find.text(pageNotChecked), findsOneWidget);
+  });
+
+  testWidgets('an unsubscribe page opens at once with the check off', (
+    tester,
+  ) async {
+    final launched = <MethodCall>[];
+    onLaunch(tester, (call) async {
+      launched.add(call);
+      return true;
+    });
+    await showUnsubscribe(tester, Uri.parse('https://shop.example/leave'));
+    expect(find.text(pageNotChecked), findsNothing);
+    await tester.tap(find.text('Open page'));
+    await tester.pumpAndSettle();
+    expect(launched, hasLength(1));
+    expect(find.byType(UnsubscribeDialog), findsNothing);
+    expect(find.text(pageNotChecked), findsNothing);
+  });
+
   group('with a site on Google\'s list', () {
     late _Google google;
     setUp(() async {
@@ -244,121 +463,66 @@ void main() {
     });
     tearDown(() => google.close());
 
-    testWidgets('a listed unsubscribe page is not opened', (tester) async {
-      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
-      final launched = <MethodCall>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(launcher, (
-        call,
+    for (final (moment, answered) in [
+      ('while its check runs', false),
+      ('after its check', true),
+    ]) {
+      testWidgets('a listed unsubscribe page tapped $moment is not opened', (
+        tester,
       ) async {
-        launched.add(call);
-        return true;
-      });
-      addTearDown(
-        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          launcher,
-          null,
-        ),
-      );
-      await tester.runAsync(
-        () => app.services.linkSafety.enable(
-          ownKey: 'AIzaSyD-0123456789abcdefghijklmnopqrstu',
-        ),
-      );
-      app.services.linkSafety.stop();
-
-      final message = app.seedFixture(
-        'newsletters/web-link-only-unsubscribe.eml',
-        subject: 'Weekly',
-        uid: 80,
-      );
-      app.store.messages.saveBody(
-        message.id,
-        utf8.encode(
-          'From: News <news@phish.example>\r\n'
-          'List-Unsubscribe: <https://phish.example/>\r\n'
-          '\r\nHello\r\n',
-        ),
-        searchableText: 'Hello',
-      );
-      final controller = MailController(app.services);
-      addTearDown(controller.dispose);
-      final ready = (await tester.runAsync(
-        () => controller.readerFor(message),
-      ))!;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: CitusmailTheme.light(),
-          home: Builder(
-            builder: (context) => TextButton(
-              onPressed: () =>
-                  UnsubscribeDialog.show(context, controller, ready),
-              child: const Text('list'),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('list'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open page'));
-      final refused = find.textContaining('The page wasn\'t opened.');
-      for (var i = 0; i < 40 && refused.evaluate().isEmpty; i++) {
+        final launched = <MethodCall>[];
+        onLaunch(tester, (call) async {
+          launched.add(call);
+          return true;
+        });
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          () => app.services.linkSafety.enable(
+            ownKey: 'AIzaSyD-0123456789abcdefghijklmnopqrstu',
+          ),
         );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(refused, findsOneWidget);
-      expect(launched, isEmpty);
-    });
+        app.services.linkSafety.stop();
+        // Lets the check's requests run, up to two seconds.
+        Future<void> pumpUntil(bool Function() done) async {
+          for (var i = 0; i < 40 && !done(); i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 50)),
+            );
+            await tester.pump(const Duration(milliseconds: 50));
+          }
+        }
+
+        final page = Uri.parse('https://phish.example/');
+        await showUnsubscribe(tester, page);
+        if (answered) {
+          // Asked after the dialog, so answered after it.
+          SafeBrowsingVerdict? verdict;
+          app.services.linkSafety.check(page).then((v) => verdict = v).ignore();
+          await pumpUntil(() => verdict != null);
+          expect(verdict?.threat, ThreatType.socialEngineering);
+        }
+        await tester.tap(find.text('Open page'));
+        final refused = find.textContaining('The page wasn\'t opened.');
+        await pumpUntil(() => refused.evaluate().isNotEmpty);
+        expect(refused, findsOneWidget);
+        expect(find.text(pageNotChecked), findsNothing);
+
+        // Asked again: still refused.
+        await tester.tap(find.text('Open page'));
+        await tester.pumpAndSettle();
+        expect(refused, findsOneWidget);
+        expect(launched, isEmpty);
+      });
+    }
   });
 
   testWidgets('a page the launcher can\'t open says so and frees the dialog', (
     tester,
   ) async {
-    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      launcher,
+    onLaunch(
+      tester,
       (call) async => throw PlatformException(code: 'Launch Error'),
     );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        launcher,
-        null,
-      ),
-    );
-    final message = app.seedFixture(
-      'newsletters/web-link-only-unsubscribe.eml',
-      subject: 'Weekly',
-      uid: 80,
-    );
-    app.store.messages.saveBody(
-      message.id,
-      utf8.encode(
-        'From: News <news@shop.example>\r\n'
-        'List-Unsubscribe: <https://shop.example/leave>\r\n'
-        '\r\nHello\r\n',
-      ),
-      searchableText: 'Hello',
-    );
-    final controller = MailController(app.services);
-    addTearDown(controller.dispose);
-    final ready = (await tester.runAsync(() => controller.readerFor(message)))!;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: CitusmailTheme.light(),
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () =>
-                  UnsubscribeDialog.show(context, controller, ready),
-              child: const Text('list'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('list'));
-    await tester.pumpAndSettle();
+    await showUnsubscribe(tester, Uri.parse('https://shop.example/leave'));
     await tester.tap(find.text('Open page'));
     await tester.pumpAndSettle();
     expect(find.text('No app could open this link.'), findsOneWidget);
