@@ -105,8 +105,9 @@ void main() {
     seedFirstTimers();
     await show(tester);
     expect(find.text('Screener'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
+    // The number is told once.
     expect(find.text('2 new senders are waiting for your OK'), findsOneWidget);
+    expect(find.text('2'), findsNothing);
     expect(find.text('Portfolio review?'), findsNothing);
     expect(find.text('Hello there'), findsOneWidget);
 

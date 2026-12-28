@@ -224,7 +224,8 @@ final class ViewHeader extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: controller.location,
     builder: (context, location, _) => Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+      // The controls stand over the headings' own.
+      padding: const EdgeInsets.fromLTRB(12, 0, 6, 0),
       // The status wraps under the title rather than cutting either.
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -236,7 +237,25 @@ final class ViewHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               AiTidyButton(controller: controller),
-              Flexible(child: StatusLine(controller: controller)),
+              if (location is InboxLocation)
+                CitusButton.icon(
+                  tooltip: 'Show unread mail',
+                  icon: AppIcons.markUnread,
+                  // This inbox, of one account or all.
+                  onPressed: () => controller.filterSearch(
+                    SearchChoices(
+                      inbox: (accountId: location.accountId),
+                      unread: true,
+                    ),
+                    text: '',
+                  ),
+                ),
+              Flexible(
+                child: StatusLine(
+                  controller: controller,
+                  iconOnly: tabRoot != null,
+                ),
+              ),
             ],
           ),
         ],
@@ -320,9 +339,18 @@ final class ViewHeader extends StatelessWidget {
 /// visible (and a tap checks again). With no account reachable, how many
 /// changes wait: "Offline · 3 changes will sync".
 final class StatusLine extends StatelessWidget {
-  const StatusLine({super.key, required this.controller});
+  const StatusLine({
+    super.key,
+    required this.controller,
+    this.iconOnly = false,
+  });
 
   final MailController controller;
+
+  /// Phones: while all is well, one button of a fixed size that turns into
+  /// a spinner, so checking for mail moves nothing. Problems still say what
+  /// is wrong.
+  final bool iconOnly;
 
   static String _othersFail(int others) => switch (others) {
     0 => '',
@@ -375,6 +403,18 @@ final class StatusLine extends StatelessWidget {
         ),
         SyncIdle() => ('', null, colors.onSurfaceVariant),
       };
+      final well =
+          status is SyncRunning || status is SyncIdle && !offline.offline;
+      if (iconOnly && well) {
+        return CitusButton.icon(
+          tooltip: status is SyncRunning
+              ? text
+              : ['Check for new mail', if (text.isNotEmpty) text].join('. '),
+          icon: AppIcons.retry,
+          loading: status is SyncRunning,
+          onPressed: controller.syncNow,
+        );
+      }
       if (text.isEmpty) return const SizedBox.shrink();
       // A refused login is fixed, not retried.
       final fix = switch (status) {

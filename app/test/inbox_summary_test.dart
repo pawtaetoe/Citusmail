@@ -113,12 +113,11 @@ void main() {
     );
 
     test('nothing true: no pieces', () {
-      expect(InboxSummary.compose(unread: 0, now: _now), isEmpty);
+      expect(InboxSummary.compose(now: _now), isEmpty);
     });
 
-    test('in order, at most four', () {
+    test('in order, at most three', () {
       final pieces = InboxSummary.compose(
-        unread: 3,
         code: code,
         found: FoundToday(
           deliveries: [_parcel('a')],
@@ -128,7 +127,6 @@ void main() {
         now: _now,
       );
       expect(pieces.map((p) => p.runtimeType), [
-        UnreadPiece,
         CodePiece,
         DeliveriesPiece,
         AppointmentPiece,
@@ -138,7 +136,6 @@ void main() {
     test('each only when true', () {
       expect(
         InboxSummary.compose(
-          unread: 0,
           found: FoundToday(bills: [_bill()]),
           now: _now,
         ).single,
@@ -146,7 +143,6 @@ void main() {
       );
       expect(
         InboxSummary.compose(
-          unread: 0,
           found: FoundToday(bills: [_bill()]),
           bills: false,
           now: _now,
@@ -157,7 +153,6 @@ void main() {
       // Over by now.
       expect(
         InboxSummary.compose(
-          unread: 0,
           found: FoundToday(appointments: [_dentist(time: '7.30am')]),
           now: _now,
         ),
@@ -165,7 +160,6 @@ void main() {
       );
       // The next of today's appointments and bookings.
       SummaryPiece next(int tableAt) => InboxSummary.compose(
-        unread: 0,
         found: FoundToday(
           appointments: [_dentist()],
           bookings: [_table(tableAt)],
@@ -176,7 +170,6 @@ void main() {
       expect(next(19), isA<AppointmentPiece>());
       // The soonest bill.
       final bill = InboxSummary.compose(
-        unread: 0,
         found: FoundToday(bills: [_bill(), _bill(days: 0)]),
         now: _now,
       ).single;
@@ -242,7 +235,10 @@ void main() {
   ];
 
   InboxSummaryLine lineWidget(WidgetTester tester) =>
-      tester.widget<InboxSummaryLine>(find.byType(InboxSummaryLine));
+      tester.widget<InboxSummaryLine>(
+        // Of no height when it has nothing to say.
+        find.byType(InboxSummaryLine, skipOffstage: false),
+      );
 
   Finder piece(String text) => find.descendant(
     of: find.byType(InboxSummaryLine),
@@ -275,38 +271,23 @@ void main() {
     );
   });
 
-  testWidgets('what is true, in order, at most four', (tester) async {
+  testWidgets('what is true, in order, at most three', (tester) async {
     everything();
     await show(tester);
-    // New mail and the code at once; today's findings a moment later.
-    expect(line(tester), ['5 unread', 'Code from Northwind']);
+    // The code at once; today's findings a moment later.
+    expect(line(tester), ['Code from Northwind']);
     await findings(tester);
     expect(line(tester), [
-      '5 unread',
       'Code from Northwind',
       'Parcel arriving today',
       'Bright Smile Dental at 3:30 PM',
     ]);
   });
 
-  testWidgets('follows the mail as it is read; nothing true, no line', (
-    tester,
-  ) async {
+  testWidgets('unread mail alone: no line', (tester) async {
     InboxSummary.find = (store, now, {required monthlyRenewals}) async =>
         FoundToday.none;
     await show(tester);
-    expect(line(tester), ['4 unread']);
-    final controller = lineWidget(tester).controller;
-    app.services.actions.markRead([message('Lunch?')]);
-    controller.refresh();
-    await tester.pump();
-    expect(line(tester), ['3 unread']);
-
-    app.services.actions.markRead([
-      for (final m in app.store.messages.list(const MessageQuery.inbox()))
-        if (!m.flags.seen) m,
-    ]);
-    controller.refresh();
     await findings(tester);
     expect(line(tester), isEmpty);
     expect(
@@ -331,15 +312,19 @@ void main() {
   testWidgets('only in the inbox, and not with the setting off', (
     tester,
   ) async {
+    seedToday(app.store, now: _now);
+    InboxSummary.find = (store, now, {required monthlyRenewals}) async =>
+        FoundToday.none;
+    const code = ['Code from Northwind'];
     await show(tester, size: const Size(1400, 900));
-    expect(line(tester), ['4 unread']);
+    expect(line(tester), code);
     final controller = lineWidget(tester).controller;
     await tester.tap(find.text('Archive'));
     await tester.pump();
     expect(find.byType(InboxSummaryLine), findsNothing);
     await tester.tap(find.byTooltip('Back to Inbox'));
     await tester.pump();
-    expect(line(tester), ['4 unread']);
+    expect(line(tester), code);
 
     app.services.settings.summaryLine = false;
     controller.refresh();
@@ -348,7 +333,7 @@ void main() {
     app.services.settings.summaryLine = true;
     controller.refresh();
     await tester.pump();
-    expect(line(tester), ['4 unread']);
+    expect(line(tester), code);
   });
 
   testWidgets('reading bookings automatically off: no findings', (
@@ -358,7 +343,7 @@ void main() {
     app.services.settings.autoRead = false;
     await show(tester);
     await findings(tester);
-    expect(line(tester), ['5 unread', 'Code from Northwind']);
+    expect(line(tester), ['Code from Northwind']);
   });
 
   testWidgets('bill reminders off: no bill', (tester) async {
@@ -366,11 +351,11 @@ void main() {
         FoundToday(bills: [_bill()]);
     await show(tester);
     await findings(tester);
-    expect(line(tester), ['4 unread', 'MyRepublic bill due tomorrow']);
+    expect(line(tester), ['MyRepublic bill due tomorrow']);
     app.services.settings.reminders = false;
     lineWidget(tester).controller.refresh();
     await tester.pump();
-    expect(line(tester), ['4 unread']);
+    expect(line(tester), isEmpty);
   });
 
   testWidgets('each piece goes where it belongs', (tester) async {
@@ -427,7 +412,7 @@ void main() {
 
     // Unread mail: its list, and no email opens (which would read it).
     final controller = lineWidget(tester).controller;
-    await tester.tap(piece('5 unread'));
+    await tester.tap(find.byTooltip('Show unread mail'));
     await tester.pump();
     expect(
       controller.location.value,
@@ -441,7 +426,7 @@ void main() {
     expect(controller.list.messages.every((m) => !m.flags.seen), isTrue);
   });
 
-  testWidgets('a large count has a thousands separator', (tester) async {
+  testWidgets('the unread list holds every one of a thousand', (tester) async {
     final box = app.store.mailboxes.inbox(app.store.accounts.all().first.id)!;
     app.store.messages.upsertSummaries(box.id, [
       for (var i = 0; i < 1000; i++)
@@ -452,12 +437,15 @@ void main() {
         ),
     ]);
     await show(tester);
-    expect(line(tester).first, matches(RegExp(r'^1,\d{3} unread$')));
-    final counted = int.parse(line(tester).first.replaceAll(RegExp(r'\D'), ''));
-
-    // The list holds all of them, a page at a time.
     final controller = lineWidget(tester).controller;
-    await tester.tap(piece(line(tester).first));
+    final counted = controller.list.sections.fold(
+      0,
+      (sum, section) => sum + section.count.unread,
+    );
+    expect(counted, 1004);
+
+    // All that the sections count, a page at a time.
+    await tester.tap(find.byTooltip('Show unread mail'));
     await tester.pump();
     while (controller.list.loadMoreStored()) {}
     expect(controller.list.messages, hasLength(counted));
@@ -486,7 +474,7 @@ void main() {
     Iterable<String?> subjects() =>
         controller.list.messages.map((m) => m.subject);
 
-    await tester.tap(piece('4 unread'));
+    await tester.tap(find.byTooltip('Show unread mail'));
     await tester.pumpAndSettle();
     expect(controller.list.messages, hasLength(4));
     expect(subjects(), isNot(contains('Unread elsewhere')));
@@ -497,7 +485,7 @@ void main() {
     // One account's inbox names it.
     controller.goTo(InboxLocation(accountId: account.id));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining(RegExp(r'^\d+ unread$')).first);
+    await tester.tap(find.byTooltip('Show unread mail'));
     await tester.pumpAndSettle();
     expect(find.text('In Inbox of ${account.email}'), findsOneWidget);
 
@@ -527,7 +515,6 @@ void main() {
     await show(tester);
     await findings(tester);
     for (final label in [
-      '5 unread. Show unread mail',
       'Copy the code from Northwind',
       'Parcel arriving today. Open Deliveries',
       'Bright Smile Dental at 3:30 PM. Open the appointment',
@@ -550,7 +537,7 @@ void main() {
       everything();
       await show(tester, size: Size(width, 800), textScale: 1.3);
       await findings(tester);
-      expect(line(tester), hasLength(4));
+      expect(line(tester), hasLength(3));
       expect(tester.takeException(), isNull);
     });
   }

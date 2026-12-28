@@ -9,7 +9,10 @@ import 'package:citusmail/src/core/widgets/skeleton_rows.dart';
 import 'package:citusmail/src/features/calendar/ui/calendar_view.dart';
 import 'package:citusmail/src/features/discover/ui/discover_page.dart';
 import 'package:citusmail/src/features/found/ui/deliveries_page.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
+import 'package:citusmail/src/features/inbox/ui/list_top_bar.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
 import 'package:citusmail/src/features/inbox/ui/phone_home.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
 import 'package:citusmail/src/features/organise/ui/sender_cleanup_page.dart';
@@ -19,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
+import 'package:mail_sync/mail_sync.dart';
 
 import 'support/event_mail.dart';
 import 'support/settle.dart';
@@ -367,6 +371,40 @@ void main() {
     expect(find.byKey(const ValueKey('skeleton-shimmer')), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('Nothing on the calendar'), findsOneWidget);
+  });
+
+  testWidgets('checking for mail moves nothing in the title row', (
+    tester,
+  ) async {
+    await show(tester);
+    final controller = tester
+        .widget<MessageListPane>(find.byType(MessageListPane))
+        .controller;
+    final row = find.byType(StatusLine);
+    controller.status.value = SyncIdle(DateTime(2026, 11, 3, 9, 40));
+    await tester.pump();
+    final idle = tester.getRect(row);
+    expect(find.textContaining('Updated'), findsNothing);
+    expect(
+      find.byTooltip(RegExp('^Check for new mail. Updated')),
+      findsOneWidget,
+    );
+
+    controller.status.value = const SyncRunning();
+    await tester.pump();
+    expect(tester.getRect(row), idle);
+    expect(find.byTooltip('Updating…'), findsOneWidget);
+
+    // What went wrong is still said in words.
+    controller.status.value = const SyncProblem(
+      SyncFailureKind.network,
+      'alice@citusmail.test',
+    );
+    await tester.pump();
+    expect(
+      find.descendant(of: row, matching: find.text('Offline')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the Inbox tab shows how many are unread', (tester) async {

@@ -14,6 +14,10 @@ String grouped(int n) {
   return out.toString();
 }
 
+/// A count on a badge or beside a name, where the size matters more than
+/// the number: large ones read "999+".
+String capped(int n) => n > 999 ? '999+' : '$n';
+
 /// "1 email", "7,080 emails": [n] of [one] (plural [many], else [one]
 /// with an s).
 String countOf(int n, String one, [String? many]) =>

@@ -9,12 +9,14 @@ import 'package:citusmail/src/core/widgets/avatar.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/state/mail_location.dart';
 import 'package:citusmail/src/features/inbox/state/message_list_model.dart';
+import 'package:citusmail/src/features/inbox/ui/inbox_heading.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
 import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
@@ -348,6 +350,22 @@ void main() {
         }
       },
     );
+  });
+
+  testWidgets('without a preview the two lines sit in the middle of the row', (
+    tester,
+  ) async {
+    add('INBOX', uid: 30, subject: 'No preview', from: _sam);
+    await show(tester);
+
+    final row = tester.getRect(tileOf('No preview'));
+    final above =
+        tester.getRect(inTile('No preview', find.text('Sam'))).top - row.top;
+    final below =
+        row.bottom -
+        tester.getRect(inTile('No preview', find.text('No preview'))).bottom;
+    expect(below - above, lessThan(10));
+    expect(row.height, tester.getSize(tileOf('Lunch?')).height);
   });
 
   testWidgets('the row menu moves to a folder', (tester) async {
@@ -690,6 +708,123 @@ void main() {
         }
       });
     }
+
+    Finder nameOf(String name) => find.descendant(
+      of: find.byType(MessageListPane),
+      matching: find.text(name),
+    );
+    Finder headerOf(String name) =>
+        find.ancestor(of: nameOf(name), matching: find.byType(InboxHeading));
+    Finder inHeader(String name, Finder what) =>
+        find.descendant(of: headerOf(name), matching: what);
+    int unreadIn(MailController c, SmartSection section) =>
+        c.list.sections.firstWhere((s) => s.section == section).count.unread;
+
+    testWidgets('folded: a count and no "mark all read" button', (
+      tester,
+    ) async {
+      final controller = await show(tester, size: const Size(1400, 4000));
+      final button = inHeader(
+        'Newsletters',
+        find.byTooltip('Mark all Newsletters as read'),
+      );
+      bool open() => controller.list.sections
+          .firstWhere((s) => s.section == SmartSection.newsletters)
+          .expanded;
+      if (open()) controller.list.toggleSection(SmartSection.newsletters);
+      await tester.pumpAndSettle();
+      // Those above, and the test inbox's own "Weekly deals".
+      expect(inHeader('Newsletters', find.text('121')), findsOneWidget);
+      expect(button, findsNothing);
+
+      await tester.tap(nameOf('Newsletters'));
+      await tester.pumpAndSettle();
+      expect(open(), isTrue);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(unreadIn(controller, SmartSection.newsletters), 0);
+      expect(button, findsNothing);
+      expect(open(), isTrue);
+    });
+
+    testWidgets('a count past 999 is capped', (tester) async {
+      final controller = await show(tester, size: const Size(1400, 4000));
+      for (var i = 0; i < 999 - 121; i++) {
+        add(
+          'INBOX',
+          uid: 5000 + i,
+          subject: 'More $i',
+          from: _priya,
+          category: MessageCategory.newsletters,
+          flags: const {},
+        );
+      }
+      controller.refresh();
+      await tester.pumpAndSettle();
+      expect(inHeader('Newsletters', find.text('999')), findsOneWidget);
+
+      add(
+        'INBOX',
+        uid: 6000,
+        subject: 'One more',
+        from: _priya,
+        category: MessageCategory.newsletters,
+        flags: const {},
+      );
+      controller.refresh();
+      await tester.pumpAndSettle();
+      expect(inHeader('Newsletters', find.text('999+')), findsOneWidget);
+    });
+
+    final ways = <String, Future<void> Function(WidgetTester)>{
+      'press and hold': (tester) => tester.longPress(nameOf('Newsletters')),
+      'right-click': (tester) =>
+          tester.tap(nameOf('Newsletters'), buttons: kSecondaryButton),
+      'the menu key': (tester) async {
+        Focus.of(tester.element(headerOf('Newsletters'))).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      },
+    };
+    for (final MapEntry(key: way, value: open) in ways.entries) {
+      testWidgets('$way: the menu marks all as read, with Undo', (
+        tester,
+      ) async {
+        final controller = await show(tester, size: const Size(1400, 4000));
+        await open(tester);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mark all 121 as read'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(unreadIn(controller, SmartSection.newsletters), 0);
+        expect(unreadIn(controller, SmartSection.notifications), 121);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(unreadIn(controller, SmartSection.newsletters), 121);
+      });
+    }
+
+    testWidgets('screen readers: one label, and "mark all" as an action', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final controller = await show(tester, size: const Size(1400, 4000));
+      final label = RegExp('^Newsletters, 121 messages, 121 unread');
+      final node = tester.getSemantics(find.bySemanticsLabel(label));
+      final actions = node.getSemanticsData().customSemanticsActionIds!;
+      expect(actions.map((id) => CustomSemanticsAction.getAction(id)?.label), [
+        'Mark all as read',
+      ]);
+      tester.semantics.customAction(
+        find.semantics.byLabel(label),
+        const CustomSemanticsAction(label: 'Mark all as read'),
+      );
+      await tester.pumpAndSettle();
+      expect(unreadIn(controller, SmartSection.newsletters), 0);
+      semantics.dispose();
+    });
 
     testWidgets('a header stays at the top while its mail scrolls', (
       tester,

@@ -214,7 +214,6 @@ abstract final class SettingsCatalog {
         'today',
         'glance',
         'overview',
-        'new mail',
         'code',
         'parcel',
         'appointment',

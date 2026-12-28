@@ -89,7 +89,7 @@ void main() {
     expect(find.text(_title), findsOneWidget);
     expect(find.text('3 emails since yesterday'), findsOneWidget);
     expect(
-      find.text('Plus 2 newsletters and 1 notification, in their sections'),
+      find.text('Also below: 2 newsletters, 1 notification'),
       findsOneWidget,
     );
     // Above everything else, and not repeated in Important or General.
@@ -118,14 +118,16 @@ void main() {
     expect(inList('Screener'), findsOneWidget);
   });
 
-  testWidgets('Done puts them back in their sections, still unread', (
+  testWidgets('its menu puts them back in their sections, still unread', (
     tester,
   ) async {
     seedAway();
     await show(tester);
     await settle(tester);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Done'));
+    await tester.tap(find.byTooltip('Options for this list'));
+    await settle(tester);
+    await tester.tap(find.text('Put back in their sections'));
     await settle(tester);
     expect(find.text(_title), findsNothing);
     expect(find.text('Back in their sections'), findsOneWidget);
@@ -146,14 +148,20 @@ void main() {
     await show(tester);
     await settle(tester);
 
-    await tester.tap(find.byTooltip('Mark all as read'));
+    await tester.tap(find.byTooltip('Options for this list'));
+    await settle(tester);
+    await tester.tap(find.text('Mark all as read'));
     await settle(tester);
     expect(message('Dinner on Friday?').flags.seen, isTrue);
     expect(message('Standup moved to 10').flags.seen, isTrue);
     // Mail outside the section is untouched.
     expect(message('Never mind, 9:30').flags.seen, isFalse);
     expect(find.text(_title), findsOneWidget);
-    expect(find.byTooltip('Mark all as read'), findsNothing);
+    // Nothing left to mark: only the other choice is there.
+    await tester.tap(find.byTooltip('Options for this list'));
+    await settle(tester);
+    expect(find.text('Mark all as read'), findsNothing);
+    expect(find.text('Put back in their sections'), findsOneWidget);
   });
 
   testWidgets('archived mail leaves it', (tester) async {
@@ -262,10 +270,15 @@ void main() {
 
   testWidgets('on a phone', (tester) async {
     seedAway();
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await show(tester, size: const Size(390, 844));
-    await settle(tester);
-    expect(find.text(_title), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Done'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    for (final (width, text) in [(390.0, 1.0), (320.0, 1.0), (320.0, 2.0)]) {
+      tester.view.physicalSize = Size(width, 844);
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      await settle(tester);
+      expect(find.text(_title), findsOneWidget);
+      expect(find.byTooltip('Options for this list'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$width, text $text');
+    }
   });
 }

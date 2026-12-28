@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
@@ -370,10 +371,7 @@ final class _PhoneHomeState extends State<PhoneHome>
       final unread = counts.inboxUnread;
       Widget inbox(IconData icon) => Badge(
         isLabelVisible: unread > 0,
-        label: Text(
-          unread > 999 ? '999+' : '$unread',
-          semanticsLabel: '$unread unread',
-        ),
+        label: Text(capped(unread), semanticsLabel: '$unread unread'),
         child: Icon(icon),
       );
       return NavigationBar(

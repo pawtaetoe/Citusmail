@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/text/numbers.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -100,7 +101,7 @@ final class SidebarCount extends StatelessWidget {
       child: CountSwitcher(
         count: count,
         builder: (context, count) => Text(
-          count > 999 ? '999+' : '$count',
+          capped(count),
           semanticsLabel: unread ? '$count unread' : null,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.labelMedium

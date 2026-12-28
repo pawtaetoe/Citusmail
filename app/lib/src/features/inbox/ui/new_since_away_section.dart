@@ -5,11 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart' show DueDates;
 
+import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
-import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/mail_controller.dart';
 import '../state/new_since_away.dart';
+import 'inbox_heading.dart';
 
 /// The words of "New since you were away".
 abstract final class NewSinceAwayText {
@@ -17,8 +18,7 @@ abstract final class NewSinceAwayText {
 
   /// "3 emails since 9:40 AM", "1 email since yesterday".
   static String summary(BuildContext context, AwayMail mail) {
-    final count = mail.messages.length;
-    final emails = count == 1 ? '1 email' : '$count emails';
+    final emails = countOf(mail.messages.length, 'email');
     final since = mail.since;
     return since == null ? emails : '$emails ${sinceWhen(context, since)}';
   }
@@ -41,116 +41,60 @@ abstract final class NewSinceAwayText {
     return 'since ${localizations.formatShortMonthDay(local)}';
   }
 
-  /// "Plus 2 newsletters and 1 notification, in their sections", or null.
+  /// "Also below: 2 newsletters, 1 notification" (short enough for one
+  /// line on a phone), or null.
   static String? others(AwayMail mail) {
-    String count(int n, String one) => n == 1 ? '1 $one' : '$n ${one}s';
     final parts = [
-      if (mail.newsletters > 0) count(mail.newsletters, 'newsletter'),
-      if (mail.notifications > 0) count(mail.notifications, 'notification'),
+      if (mail.newsletters > 0) countOf(mail.newsletters, 'newsletter'),
+      if (mail.notifications > 0) countOf(mail.notifications, 'notification'),
     ];
-    if (parts.isEmpty) return null;
-    return 'Plus ${parts.join(' and ')}, in their sections';
+    return parts.isEmpty ? null : 'Also below: ${parts.join(', ')}';
   }
 }
 
 /// The header of "New since you were away": stays at the top while its
-/// messages scroll, with "Mark all as read" and Done.
-final class NewSinceAwayHeader extends SliverPersistentHeaderDelegate {
-  NewSinceAwayHeader(this.mail, this.controller);
+/// messages scroll. What can be done with all of them is in its menu,
+/// where there is room to say what each does.
+final class NewSinceAwayHeader extends StatelessWidget {
+  const NewSinceAwayHeader(this.mail, this.controller, {super.key});
 
   final AwayMail mail;
   final MailController controller;
 
-  static const height = 52.0;
-
   @override
-  double get minExtent => height;
-  @override
-  double get maxExtent => height;
-
-  @override
-  bool shouldRebuild(NewSinceAwayHeader old) => true;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+  Widget build(BuildContext context) {
     final summary = NewSinceAwayText.summary(context, mail);
-    return Material(
-      color: ListColors.of(context).background,
-      child: DecoratedBox(
-        // A rule only while the header floats over its messages.
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: overlapsContent
-                  ? colors.outlineVariant
-                  : Colors.transparent,
-            ),
-          ),
-        ),
-        child: Padding(
-          // Lined up with the section headers below.
-          padding: const EdgeInsets.fromLTRB(22, 6, 8, 4),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 36,
-                child: Icon(
-                  AppIcons.newSinceAway,
-                  size: 18,
-                  color: colors.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  label: '${NewSinceAwayText.title}, $summary',
-                  excludeSemantics: true,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        NewSinceAwayText.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      Text(
-                        summary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          height: 1.3,
-                        ),
-                      ),
-                    ],
+    return PinnedHeading(
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        header: true,
+        label: '${NewSinceAwayText.title}, $summary',
+        child: InboxHeading(
+          icon: AppIcons.newSinceAway,
+          iconColor: Theme.of(context).colorScheme.primary,
+          name: NewSinceAwayText.title,
+          summary: summary,
+          summaryLines: 2,
+          controls: [
+            CitusMenuButton(
+              tooltip: 'Options for this list',
+              items: [
+                if (mail.unread > 0)
+                  CitusMenuItem(
+                    icon: AppIcons.markAllRead,
+                    onSelected: controller.markAwayRead,
+                    child: const Text('Mark all as read'),
                   ),
+                CitusMenuItem(
+                  icon: AppIcons.move,
+                  onSelected: controller.doneWithAway,
+                  description: 'Unread mail stays unread',
+                  child: const Text('Put back in their sections'),
                 ),
-              ),
-              if (mail.unread > 0)
-                CitusButton.icon(
-                  tooltip: 'Mark all as read',
-                  icon: AppIcons.markAllRead,
-                  onPressed: controller.markAwayRead,
-                ),
-              Tooltip(
-                message: 'Put these back in their sections',
-                child: CitusButton(
-                  variant: CitusButtonVariant.link,
-                  onPressed: controller.doneWithAway,
-                  child: const Text('Done'),
-                ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -190,7 +134,7 @@ final class NewSinceAwayFooter extends StatelessWidget {
             ),
           if (others != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+              padding: const EdgeInsets.fromLTRB(12, 0, 0, 4),
               child: Text(
                 others,
                 style: theme.textTheme.bodySmall?.copyWith(

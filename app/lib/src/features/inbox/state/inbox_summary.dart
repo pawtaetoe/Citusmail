@@ -25,13 +25,6 @@ sealed class SummaryPiece {
   const SummaryPiece();
 }
 
-/// Unread mail in the inbox, however old.
-final class UnreadPiece extends SummaryPiece {
-  const UnreadPiece(this.count);
-
-  final int count;
-}
-
 /// The newest verification code still worth using. The line names its
 /// sender only; the code itself is copied, never shown there.
 final class CodePiece extends SummaryPiece {
@@ -157,12 +150,12 @@ Future<FoundToday> findToday(
 StoreTask<FoundToday> _todayTask(DateTime now, bool monthlyRenewals) =>
     (store) => findToday(store, now, monthlyRenewals: monthlyRenewals);
 
-/// The summary line at the top of the inbox, e.g. "3 new · Code from
-/// Northwind · Parcel arriving today · Dentist at 3:00 PM": built on the
-/// device from what the app already has. Nothing leaves the device.
+/// The summary line at the top of the inbox, e.g. "Code from Northwind ·
+/// Parcel arriving today · Dentist at 3:00 PM": built on the device from
+/// what the app already has. Nothing leaves the device.
 ///
-/// New mail and the latest code come from the list as loaded (no query
-/// of their own), so they follow it at once as mail arrives or is read.
+/// The latest code comes from the list as loaded (no query of its own), so
+/// it follows the list at once as mail arrives or is read.
 /// Today's deliveries, appointments, trips and bills come from the
 /// pages' finders, whose reads are kept per message: they are looked at
 /// again only while the line is watched ([watch]), after something in
@@ -180,7 +173,7 @@ final class InboxSummary extends ChangeNotifier {
   final MessageListModel _list;
 
   /// At most this many pieces.
-  static const maxPieces = 4;
+  static const maxPieces = 3;
 
   /// A code this recent is still worth copying.
   static const codeFresh = Duration(minutes: 15);
@@ -257,9 +250,6 @@ final class InboxSummary extends ChangeNotifier {
       ..._list.newSinceAway.messages,
       for (final s in _list.sections) ...s.messages,
     ];
-    final unread =
-        _list.newSinceAway.unread +
-        _list.sections.fold<int>(0, (sum, s) => sum + s.count.unread);
     StoredMessage? code;
     for (final m in loaded) {
       if (m.shownCode == null || !_fresh(m, now)) continue;
@@ -269,7 +259,6 @@ final class InboxSummary extends ChangeNotifier {
         ? _found ?? FoundToday.none
         : FoundToday.none;
     return compose(
-      unread: unread,
       code: code,
       found: found,
       bills: settings.reminders,
@@ -283,7 +272,6 @@ final class InboxSummary extends ChangeNotifier {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
       final same = switch ((a[i], b[i])) {
-        (final UnreadPiece x, final UnreadPiece y) => x.count == y.count,
         (final CodePiece x, final CodePiece y) => sameMessage(
           x.message,
           y.message,
@@ -315,11 +303,9 @@ final class InboxSummary extends ChangeNotifier {
       now.difference(m.receivedAt) <= codeFresh;
 
   /// The pieces for what is true at [now], in order, at most [maxPieces]:
-  /// new mail, the latest code, deliveries arriving today, the next
-  /// appointment or booking today, a bill due today or tomorrow (with
-  /// [bills]).
+  /// the latest code, deliveries arriving today, the next appointment or
+  /// booking today, a bill due today or tomorrow (with [bills]).
   static List<SummaryPiece> compose({
-    required int unread,
     StoredMessage? code,
     FoundToday found = FoundToday.none,
     bool bills = true,
@@ -332,7 +318,6 @@ final class InboxSummary extends ChangeNotifier {
           ]..sort((a, b) => a.date.compareTo(b.date))).firstOrNull
         : null;
     return [
-      if (unread > 0) UnreadPiece(unread),
       if (code != null && code.shownCode != null) CodePiece(code),
       if (found.deliveries.isNotEmpty) DeliveriesPiece(found.deliveries),
       ?next,

@@ -132,8 +132,8 @@ final class AppSettings {
   bool get newSinceAway => newSinceAwaySetting.read(_settings);
   set newSinceAway(bool on) => newSinceAwaySetting.write(_settings, on);
 
-  /// The summary line at the top of the inbox: new mail, the latest
-  /// code, today's deliveries, appointments and bills (on by default).
+  /// The summary line at the top of the inbox: the latest code, today's
+  /// deliveries, appointments and bills (on by default).
   bool get summaryLine => summaryLineSetting.read(_settings);
   set summaryLine(bool on) => summaryLineSetting.write(_settings, on);
 

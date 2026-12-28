@@ -10,7 +10,6 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
-import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../found/state/appointments_model.dart';
@@ -22,13 +21,13 @@ import '../../found/ui/booking_text.dart';
 import '../../found/ui/deliveries_page.dart';
 import '../state/inbox_summary.dart';
 import '../state/mail_controller.dart';
-import '../state/search_choices.dart';
 import 'message_tile.dart';
 
-/// The quiet line at the top of the inbox: "3 unread · Code from Northwind ·
-/// Parcel arriving today · Dentist at 3:00 PM", each piece with a small
-/// icon. Each piece is a button that goes where it belongs; with nothing
-/// to say there is no line.
+/// The quiet line at the top of the inbox: "Code from Northwind · Parcel
+/// arriving today · Dentist at 3:00 PM", each piece with a small icon.
+/// Each piece is a button that goes where it belongs; with nothing to say
+/// there is no line. The unread total is on the Inbox tab (or the
+/// sidebar), not here.
 final class InboxSummaryLine extends StatefulWidget {
   const InboxSummaryLine({super.key, required this.controller});
 
@@ -116,22 +115,6 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
   }
 
   _Shown _shown(SummaryPiece piece) => switch (piece) {
-    UnreadPiece(:final count) => () {
-      final text = '${grouped(count)} unread';
-      return (
-        icon: AppIcons.markUnread,
-        text: text,
-        label: '$text. Show unread mail',
-        // Just what was counted: this inbox, of one account or all.
-        onTap: () => _c.filterSearch(
-          SearchChoices(
-            inbox: (accountId: _c.list.location.accountId),
-            unread: true,
-          ),
-          text: '',
-        ),
-      );
-    }(),
     CodePiece(:final message, :final code) => (
       icon: AppIcons.codes,
       text: 'Code from ${MailText.sender(message)}',
@@ -202,9 +185,8 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
       final pieces = _summary.pieces;
       if (pieces.isEmpty) return const SizedBox.shrink();
       final theme = Theme.of(context);
-      final colors = theme.colorScheme;
       final style = theme.textTheme.bodySmall?.copyWith(
-        color: colors.onSurfaceVariant,
+        color: theme.colorScheme.onSurfaceVariant,
         height: 1.3,
       );
       return Padding(
@@ -225,12 +207,7 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
                 _Piece(
                   key: ValueKey('summary-${piece.runtimeType}'),
                   shown: _shown(piece),
-                  style: piece is UnreadPiece
-                      ? style?.copyWith(
-                          color: colors.primary,
-                          fontWeight: FontWeight.w600,
-                        )
-                      : style,
+                  style: style,
                 ),
             ],
           ),

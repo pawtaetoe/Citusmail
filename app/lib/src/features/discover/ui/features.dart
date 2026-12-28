@@ -269,8 +269,8 @@ abstract final class Features {
       icon: AppIcons.summaryLine,
       title: 'Summary line',
       sentence:
-          'One line at the top of your inbox: what is new, the latest code, '
-          'and what is on today.',
+          'One line at the top of your inbox: the latest code and what is on '
+          'today.',
       open: (context, c) => _setting(context, c, SettingId.summaryLine),
     ),
     Feature(

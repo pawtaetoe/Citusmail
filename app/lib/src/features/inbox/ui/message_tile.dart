@@ -571,6 +571,7 @@ final class _MessageTileState extends State<MessageTile> {
           )
         : null;
     final code = _m.shownCode;
+    final preview = _m.snippet?.trim() ?? '';
     final firstLine = Row(
       children: [
         if (_m.flags.flagged) ...[
@@ -695,6 +696,7 @@ final class _MessageTileState extends State<MessageTile> {
       ),
     };
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // At least a badge's height; taller with larger text.
@@ -728,13 +730,14 @@ final class _MessageTileState extends State<MessageTile> {
               tinted: tinted || _hovered,
             ),
           )
-        else
+        // Nothing for the last line: the row's two lines sit mid-slot.
+        else if (below != null || place.isNotEmpty || preview.isNotEmpty)
           withPlace(
             ExcludeSemantics(
               child:
                   below ??
                   Text(
-                    _m.snippet ?? ' ',
+                    preview,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: small,

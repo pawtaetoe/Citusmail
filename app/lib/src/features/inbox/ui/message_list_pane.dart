@@ -334,7 +334,7 @@ final class _MessagesState extends State<_Messages> {
           child: CustomScrollView(
             controller: _scroll,
             slivers: [
-              // One quiet line: new mail, a code, what is on today.
+              // One quiet line: a code, what is on today.
               SliverToBoxAdapter(
                 child: InboxSummaryLine(key: _summaryKey, controller: _c),
               ),
@@ -342,10 +342,7 @@ final class _MessagesState extends State<_Messages> {
               if (!list.newSinceAway.isEmpty)
                 SliverMainAxisGroup(
                   slivers: [
-                    SliverPersistentHeader(
-                      pinned: true,
-                      delegate: NewSinceAwayHeader(list.newSinceAway, _c),
-                    ),
+                    NewSinceAwayHeader(list.newSinceAway, _c),
                     SliverPrototypeExtentList.builder(
                       prototypeItem: prototype,
                       itemCount: list.awayShown.length,
