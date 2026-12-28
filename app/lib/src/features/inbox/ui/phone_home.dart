@@ -16,6 +16,7 @@ import '../../discover/ui/discover_page.dart';
 import '../../discover/ui/features.dart';
 import '../../reader/ui/reader_pane.dart';
 import '../../reader/ui/reader_toolbar.dart';
+import '../../settings/ui/settings_page.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import 'message_list_pane.dart';
@@ -40,6 +41,7 @@ final class PhoneHome extends StatefulWidget {
     required this.controller,
     required this.searchFocus,
     required this.searchText,
+    required this.onAddAccount,
     required this.folders,
   });
 
@@ -53,6 +55,7 @@ final class PhoneHome extends StatefulWidget {
 
   /// The Folders tab: the sidebar, laid out for it.
   final Widget folders;
+  final VoidCallback onAddAccount;
 
   @override
   State<PhoneHome> createState() => _PhoneHomeState();
@@ -241,7 +244,7 @@ final class _PhoneHomeState extends State<PhoneHome>
       final hub = atRoot && _tab == PhoneTab.calendar
           ? CalendarView(controller: _c)
           : atRoot && _tab == PhoneTab.tools
-          ? ToolsHub(controller: _c)
+          ? ToolsHub(controller: _c, onAddAccount: widget.onAddAccount)
           : atRoot && _tab == PhoneTab.folders
           ? widget.folders
           : null;
@@ -515,9 +518,14 @@ final class _BottomBar extends StatelessWidget {
 /// Privacy report, Files), each said in a sentence. The sidebar shows the
 /// same two groups on a wider screen.
 final class ToolsHub extends StatelessWidget {
-  const ToolsHub({super.key, required this.controller});
+  const ToolsHub({
+    super.key,
+    required this.controller,
+    required this.onAddAccount,
+  });
 
   final MailController controller;
+  final VoidCallback onAddAccount;
 
   /// The groups on this tab, with the line under each title.
   static const sections = [
@@ -577,22 +585,46 @@ final class ToolsHub extends StatelessWidget {
           ],
           // Everything else the app does (Snooze, the Screener...).
           const SizedBox(height: 12),
-          ListTile(
+          _pageRow(
+            context,
             key: const ValueKey('tools-all-features'),
-            leading: SizedBox(
-              width: 40,
-              child: Icon(AppIcons.allFeatures, color: colors.primary),
-            ),
-            title: const Text('All features'),
-            trailing: Icon(AppIcons.chevron, color: colors.onSurfaceVariant),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => DiscoverPage(controller: controller),
-              ),
+            icon: AppIcons.allFeatures,
+            title: 'All features',
+            page: (_) => DiscoverPage(controller: controller),
+          ),
+          _pageRow(
+            context,
+            key: const ValueKey('tools-settings'),
+            icon: AppIcons.settings,
+            title: 'Settings',
+            page: (_) => SettingsPage(
+              services: controller.services,
+              controller: controller,
+              onShowMail: controller.search,
+              onAddAccount: onAddAccount,
             ),
           ),
         ],
       ),
+    );
+  }
+
+  // Under the groups: a page with no sentence of its own.
+  static Widget _pageRow(
+    BuildContext context, {
+    required Key key,
+    required IconData icon,
+    required String title,
+    required WidgetBuilder page,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return ListTile(
+      key: key,
+      leading: SizedBox(width: 40, child: Icon(icon, color: colors.primary)),
+      title: Text(title),
+      trailing: Icon(AppIcons.chevron, color: colors.onSurfaceVariant),
+      onTap: () =>
+          Navigator.of(context).push(MaterialPageRoute<void>(builder: page)),
     );
   }
 }

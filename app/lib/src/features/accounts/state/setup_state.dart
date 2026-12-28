@@ -63,9 +63,12 @@ final class EditingSettings extends SetupState {
 
 /// Logging in to check the settings.
 final class Verifying extends SetupState {
-  const Verifying(this.settings);
+  const Verifying(this.settings, {this.saving = false});
 
   final DiscoveredSettings settings;
+
+  /// The check passed: the account is being saved, too late to cancel.
+  final bool saving;
 }
 
 /// The check failed.

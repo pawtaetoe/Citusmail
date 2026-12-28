@@ -7,6 +7,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../../accounts/state/sign_in_fix.dart';
 import '../../settings/ui/feature_settings.dart';
 
 /// An account whose mail can't be checked, and why; [refused] when it
@@ -83,11 +84,9 @@ final class AttentionSheet extends StatelessWidget {
   }
 
   Widget _fix(BuildContext context, Account account, {required bool refused}) {
-    final label = switch (refused) {
-      true when account.usesOAuth => 'Sign in again',
-      true => 'Update password',
-      false => 'Try again',
-    };
+    final label = refused
+        ? signInFixLabel(oauth: account.usesOAuth)
+        : 'Try again';
     return Semantics(
       label: '$label, ${account.email}',
       excludeSemantics: true,

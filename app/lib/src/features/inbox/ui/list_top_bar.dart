@@ -11,6 +11,7 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../../accounts/state/sign_in_fix.dart';
 import '../../ai/ui/ai_tidy_sheet.dart';
 import '../../found/ui/attachments_page.dart';
 import '../../organise/ui/folder_dialogs.dart';
@@ -343,7 +344,11 @@ final class StatusLine extends StatelessWidget {
             AppIcons.problem,
             colors.error,
           ),
-        SyncProblem() => ('Can\'t update', AppIcons.problem, colors.error),
+        SyncProblem(:final account) => (
+          'Can\'t update $account',
+          AppIcons.problem,
+          colors.error,
+        ),
         SyncIdle(lastSynced: final at?) => (
           'Updated ${MailText.listDate(context, at)}',
           null,
@@ -361,7 +366,7 @@ final class StatusLine extends StatelessWidget {
       return Tooltip(
         message: fix == null
             ? 'Check for new mail'
-            : (fix.oauth ? 'Sign in again' : 'Update the password'),
+            : signInFixLabel(oauth: fix.oauth),
         child: InkWell(
           borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
           onTap: fix == null

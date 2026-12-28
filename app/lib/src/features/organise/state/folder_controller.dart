@@ -99,6 +99,12 @@ final class FolderController {
 
   void removeRule(FolderRule rule) => _store.folderRules.remove(rule.id);
 
+  /// Undoes [removeRule]. Does nothing once the rule's folder is gone.
+  void restoreRule(FolderRule rule) {
+    if (_store.mailboxes.byId(rule.mailboxId) == null) return;
+    _store.folderRules.restore(rule);
+  }
+
   /// Says why the sync layer refused a folder name, from its error
   /// [message].
   static String refusedName(Object? message) => switch (message) {

@@ -37,7 +37,7 @@ final class _VacationPageState extends State<VacationPage> {
 
   final _subject = TextEditingController();
   final _message = TextEditingController();
-  bool _on = true;
+  bool _on = false;
   DateTime? _start;
   DateTime? _end;
 
@@ -94,7 +94,7 @@ final class _VacationPageState extends State<VacationPage> {
       _tried = false;
       _subject.text = reply?.subject ?? 'Out of office';
       _message.text = reply?.message ?? '';
-      _on = reply?.on ?? true;
+      _on = reply?.on ?? false;
       _start = reply?.start;
       _end = reply?.end;
       if (next.valueOrNull?.support == VacationSupport.available) {
@@ -148,6 +148,11 @@ final class _VacationPageState extends State<VacationPage> {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final sent = _typed;
+    final done = switch ((reply.on, _saved?.$3)) {
+      (true, _) => 'saved',
+      (false, true) => 'off',
+      (false, _) => 'saved, but not turned on',
+    };
     // The notice may show after leaving, so it says what it is about.
     final whose = _accounts.length > 1 ? ' for ${_account.email}' : '';
     var saved = false;
@@ -159,7 +164,7 @@ final class _VacationPageState extends State<VacationPage> {
         zone: DateTime.now().timeZoneOffset,
       );
       saved = true;
-      notice = 'Out-of-office reply$whose ${reply.on ? 'saved' : 'off'}.';
+      notice = 'Out-of-office reply$whose $done.';
     } on MailProtocolException {
       notice = 'Your mail server refused the out-of-office reply$whose.';
     } on MailException {
@@ -280,11 +285,11 @@ final class _VacationPageState extends State<VacationPage> {
           value: _on,
           onChanged: _saving ? null : (on) => setState(() => _on = on),
           title: const Text('Send an automatic reply'),
-          subtitle: Text(
-            _on
-                ? 'Each sender gets it at most once a day.'
-                : 'Off. The text is kept for next time.',
-          ),
+          subtitle: Text(switch ((_on, _state.valueOrNull?.reply)) {
+            (true, _) => 'Each sender gets it at most once a day.',
+            (false, null) => 'Off. Senders get no reply.',
+            (false, _) => 'Off. The text is kept for next time.',
+          }),
         ),
         const SizedBox(height: CitusSpace.m),
         CitusInput(

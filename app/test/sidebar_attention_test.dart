@@ -9,6 +9,7 @@ import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/state/mail_location.dart';
 import 'package:citusmail/src/features/inbox/ui/attention_sheet.dart';
+import 'package:citusmail/src/features/inbox/ui/list_top_bar.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
 import 'package:citusmail/src/features/settings/ui/feature_settings.dart';
 import 'package:flutter/material.dart';
@@ -259,6 +260,23 @@ void main() {
     failed(bob, SyncFailureKind.security);
     await tester.pump();
     expect(find.text('2 accounts need attention'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1)); // its timers run out
+  });
+
+  testWidgets('the list\'s header names the account it can\'t update', (
+    tester,
+  ) async {
+    final bob = addBob();
+    await show(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(body: StatusLine(controller: controller)),
+      ),
+    );
+    failed(bob, SyncFailureKind.server);
+    await tester.pump();
+    expect(find.text('Can\'t update bob@citusmail.test'), findsOneWidget);
     await tester.pump(const Duration(minutes: 1)); // its timers run out
   });
 

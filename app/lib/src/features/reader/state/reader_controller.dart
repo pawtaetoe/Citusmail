@@ -86,17 +86,11 @@ final class ReaderController {
       });
     } on SyncWorkerException catch (e) {
       if (_disposed || selected?.id != message.id) return;
-      reader.value = ReaderFailed(message, switch (e.failure.kind) {
-        SyncFailureKind.network =>
-          'Can\'t reach the server. The message opens once you\'re online.',
-        SyncFailureKind.authentication =>
-          _store.accounts.byId(message.accountId)?.usesOAuth ?? false
-              ? 'The sign-in has ended. Sign in again from the account menu.'
-              : 'The server didn\'t accept your password.',
-        SyncFailureKind.security =>
-          'The connection was refused for security reasons.',
-        SyncFailureKind.server => 'The server had a problem. Try again later.',
-      });
+      reader.value = notDownloaded(
+        message,
+        e.failure.kind,
+        _store.accounts.byId(message.accountId),
+      );
     } on Object catch (error, stack) {
       // A bug (parsing, the store): reported, and the pane offers a retry
       // instead of spinning.
@@ -112,6 +106,37 @@ final class ReaderController {
       reader.value = ReaderFailed(message, 'This message couldn\'t be shown.');
     }
   }
+
+  /// Why [message] of [account] couldn't be downloaded.
+  static ReaderFailed notDownloaded(
+    StoredMessage message,
+    SyncFailureKind kind,
+    Account? account,
+  ) => switch (kind) {
+    SyncFailureKind.network => ReaderFailed(
+      message,
+      'Can\'t reach the server. The message opens once you\'re online.',
+    ),
+    SyncFailureKind.authentication when account != null => ReaderFailed(
+      message,
+      account.usesOAuth
+          ? 'The sign-in of ${account.email} has ended.'
+          : 'The server didn\'t accept the password of ${account.email}.',
+      refused: account,
+    ),
+    SyncFailureKind.authentication => ReaderFailed(
+      message,
+      'The server didn\'t accept the login.',
+    ),
+    SyncFailureKind.security => ReaderFailed(
+      message,
+      'The connection was refused for security reasons.',
+    ),
+    SyncFailureKind.server => ReaderFailed(
+      message,
+      'The server had a problem. Try again later.',
+    ),
+  };
 
   /// Shown from its text alone ("Available offline"): the whole message,
   /// with its attachments, is downloaded now, as when any message is
@@ -288,7 +313,11 @@ final class ReaderController {
     reader.value = switch (reader.value) {
       ReaderLoading() => ReaderLoading(fresh),
       final ReaderReady ready => ready.copyWith(message: fresh),
-      ReaderFailed(:final reason) => ReaderFailed(fresh, reason),
+      ReaderFailed(:final reason, :final refused) => ReaderFailed(
+        fresh,
+        reason,
+        refused: refused,
+      ),
       ReaderEmpty() => const ReaderEmpty(),
     };
   }

@@ -29,6 +29,43 @@ final class FolderRuleRepository {
     bool includeExisting = false,
     DateTime? now,
     DateTime? appliesFrom,
+  }) {
+    final at = (now ?? DateTime.now()).toUtc();
+    return _insert(
+      accountId: accountId,
+      mailboxId: mailboxId,
+      field: field,
+      value: FolderRule.normalize(field, value),
+      appliesFrom:
+          appliesFrom ??
+          (includeExisting ? DateTime.fromMillisecondsSinceEpoch(0) : at),
+      createdAt: at,
+    );
+  }
+
+  /// Puts back a [rule] the user removed, in its old place among the rules
+  /// and still for the mail it was for.
+  ///
+  /// It counts as new from [now], so the user's other devices get it back.
+  FolderRule restore(FolderRule rule, {DateTime? now}) => _insert(
+    id: rule.id,
+    accountId: rule.accountId,
+    mailboxId: rule.mailboxId,
+    field: rule.field,
+    value: rule.value,
+    appliesFrom: rule.appliesFrom,
+    createdAt: now ?? DateTime.now(),
+  );
+
+  // Without [id], or when a newer rule has it, the rule goes last.
+  FolderRule _insert({
+    int? id,
+    required AccountId accountId,
+    required MailboxId mailboxId,
+    required RuleField field,
+    required String value,
+    required DateTime appliesFrom,
+    required DateTime createdAt,
   }) => _db.transaction(() {
     final owner = _db.select('SELECT account_id FROM mailboxes WHERE id = ?', [
       mailboxId.value,
@@ -40,18 +77,18 @@ final class FolderRuleRepository {
         'not a folder of this account',
       );
     }
-    final at = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
     _db.execute(
-      'INSERT INTO folder_rules (account_id, mailbox_id, field, value, applies_from, created_at) '
-      'VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO folder_rules '
+      '(id, account_id, mailbox_id, field, value, applies_from, created_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
       [
+        if (id != null && _byId(id) == null) id else null,
         accountId.value,
         mailboxId.value,
         field.name,
-        FolderRule.normalize(field, value),
-        appliesFrom?.toUtc().millisecondsSinceEpoch ??
-            (includeExisting ? 0 : at),
-        at,
+        value,
+        appliesFrom.toUtc().millisecondsSinceEpoch,
+        createdAt.toUtc().millisecondsSinceEpoch,
       ],
     );
     return _byId(_db.lastInsertRowId)!;

@@ -91,9 +91,13 @@ final class ReaderReady extends ReaderState {
 }
 
 final class ReaderFailed extends ReaderState {
-  const ReaderFailed(this.message, this.reason);
+  const ReaderFailed(this.message, this.reason, {this.refused});
 
   @override
   final StoredMessage message;
   final String reason;
+
+  /// The account, when its server refused the login: that is fixed, not
+  /// retried.
+  final Account? refused;
 }

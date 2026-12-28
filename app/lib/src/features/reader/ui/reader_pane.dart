@@ -17,6 +17,7 @@ import '../../../core/widgets/citus_mark.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../../accounts/state/sign_in_fix.dart';
 import '../../ai/ui/ai_sort_notice.dart';
 import '../../ai/ui/ai_translate.dart';
 import '../../ai/ui/quick_replies_section.dart';
@@ -334,15 +335,29 @@ final class _Header extends StatelessWidget {
             ),
           ),
         ],
-        ReaderFailed(:final reason) => [
-          ReaderNotice(icon: AppIcons.offline, text: reason),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CitusButton(
-              variant: CitusButtonVariant.link,
-              onPressed: () => controller.open(message),
-              child: const Text('Try again'),
-            ),
+        ReaderFailed(:final reason, :final refused) => [
+          ReaderNotice(
+            icon: refused == null ? AppIcons.offline : AppIcons.problem,
+            text: reason,
+          ),
+          Wrap(
+            spacing: CitusSpace.s,
+            children: [
+              if ((refused, controller.onReconnect) case (
+                final account?,
+                final reconnect?,
+              ))
+                CitusButton(
+                  variant: CitusButtonVariant.link,
+                  onPressed: () => reconnect(account),
+                  child: Text(signInFixLabel(oauth: account.usesOAuth)),
+                ),
+              CitusButton(
+                variant: CitusButtonVariant.link,
+                onPressed: () => controller.open(message),
+                child: const Text('Try again'),
+              ),
+            ],
           ),
         ],
         final ReaderReady ready => [

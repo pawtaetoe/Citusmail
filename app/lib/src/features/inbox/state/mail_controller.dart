@@ -912,6 +912,8 @@ final class MailController {
 
   void removeRule(FolderRule rule) => folderController.removeRule(rule);
 
+  void restoreRule(FolderRule rule) => folderController.restoreRule(rule);
+
   /// Folders a message can be moved to.
   List<StoredMailbox> moveTargets(StoredMessage m) =>
       folderController.moveTargets(m);

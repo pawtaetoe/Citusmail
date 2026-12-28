@@ -9,6 +9,7 @@ import 'package:mail_sync/mail_sync.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../../accounts/state/sign_in_fix.dart';
 import '../state/sidebar_open_set.dart';
 import 'attention_sheet.dart';
 import 'sidebar_entries.dart';
@@ -135,9 +136,7 @@ final class SidebarAccountBlock extends StatelessWidget {
             CitusMenuItem(
               icon: AppIcons.signIn,
               onSelected: onReconnect,
-              child: Text(
-                account.usesOAuth ? 'Sign in again' : 'Update password',
-              ),
+              child: Text(signInFixLabel(oauth: account.usesOAuth)),
             ),
             const CitusMenuSeparator(),
             CitusMenuItem(

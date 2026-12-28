@@ -358,6 +358,147 @@ void main() {
     });
   });
 
+  group('Cancel during a check', () {
+    late Completer<DiscoveryResult> lookup;
+    late Completer<VerificationResult> check;
+    late Completer<Account> save;
+    late List<bool> mozilla;
+    late int saves;
+    late SetupController controller;
+    setUp(() {
+      lookup = Completer();
+      check = Completer();
+      save = Completer();
+      mozilla = [];
+      saves = 0;
+      controller = SetupController(
+        discover: (email, {askMozillaConsent, onStep}) async {
+          final result = await lookup.future;
+          onStep?.call(DiscoveryStep.providerFileSecure);
+          mozilla.add(await askMozillaConsent!('example.com'));
+          return result;
+        },
+        verify: (settings, password) => check.future,
+        save: (settings, password, {displayName}) {
+          saves++;
+          return save.future;
+        },
+      );
+    });
+
+    Future<void> start() => controller.start(
+      email: 'me@example.com',
+      password: 'pw',
+      askMozillaConsent: (_) async => true,
+    );
+
+    // On the review step, with the password typed.
+    Future<void> toReview() async {
+      lookup.complete(DiscoveryResult(found()));
+      await start();
+    }
+
+    test('the lookup: back to the address, its late answer dropped', () async {
+      final running = start();
+      expect(controller.state, isA<Discovering>());
+      controller.cancelCheck();
+      expect(controller.state, isA<EnteringCredentials>());
+      expect(controller.email, 'me@example.com');
+
+      lookup.complete(DiscoveryResult(found()));
+      await running;
+      expect(controller.state, isA<EnteringCredentials>());
+      expect(mozilla, [false], reason: 'no longer asks or sends the domain');
+    });
+
+    test('the sign-in check: back to the step before, nothing saved', () async {
+      await toReview();
+      final running = controller.useSettings(found());
+      expect(controller.state, isA<Verifying>());
+      controller.cancelCheck();
+      expect(controller.state, isA<ReviewingSettings>());
+
+      check.complete(const VerificationResult.success());
+      await running;
+      expect(controller.state, isA<ReviewingSettings>());
+      expect(saves, 0);
+    });
+
+    test('typed server settings are kept', () async {
+      await toReview();
+      controller.editSettings();
+      unawaited(controller.useSettings(found(host: 'mail.example.com')));
+      controller.cancelCheck();
+      final editing = controller.state as EditingSettings;
+      expect(editing.prefill?.imap.host, 'mail.example.com');
+    });
+
+    test('an older check doesn\'t answer for the one after it', () async {
+      await toReview();
+      final first = controller.useSettings(found());
+      controller.cancelCheck();
+      final old = check;
+      check = Completer();
+      final second = controller.useSettings(found());
+      old.complete(const VerificationResult.success());
+      await first;
+      expect(controller.state, isA<Verifying>());
+      expect(saves, 0);
+      check.complete(const VerificationResult.success());
+      save.complete(account);
+      await second;
+      expect(controller.state, isA<SetupDone>());
+      expect(saves, 1);
+    });
+
+    test('too late while the account is being saved', () async {
+      await toReview();
+      final running = controller.useSettings(found());
+      check.complete(const VerificationResult.success());
+      await pumpEventQueue();
+      controller.cancelCheck();
+      expect(controller.state, isA<Verifying>());
+      save.complete(account);
+      await running;
+      expect(controller.state, isA<SetupDone>());
+    });
+
+    testWidgets('a button, and system Back; none while saving', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SetupPage(controller: controller, onDone: (_) {}),
+        ),
+      );
+      unawaited(start());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      expect(controller.state, isA<EnteringCredentials>());
+
+      lookup.complete(DiscoveryResult(found()));
+      await tester.pump();
+      controller.editSettings(found());
+      controller.enterPasswordAgain(found());
+      unawaited(controller.usePassword(found(), 'pw'));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(controller.state, isA<EnteringPassword>());
+
+      unawaited(controller.usePassword(found(), 'pw'));
+      check.complete(const VerificationResult.success());
+      // The completers are made outside the test's fake time.
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Saving the account…'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
+      await tester.binding.handlePopRoute();
+      expect(controller.state, isA<Verifying>());
+    });
+  });
+
   group('SetupPage', () {
     Future<Script> pump(WidgetTester tester) async {
       final s = Script();

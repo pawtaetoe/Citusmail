@@ -2228,6 +2228,46 @@ void main() {
       expect(store.folderRules.forAccount(account.id).single.id, existing.id);
     });
 
+    group('a removed rule put back', () {
+      final added = DateTime.utc(2027, 3, 1);
+      final undone = DateTime.utc(2027, 3, 2);
+      FolderRule add(String value) => store.folderRules.add(
+        accountId: account.id,
+        mailboxId: receipts.id,
+        field: RuleField.subject,
+        value: value,
+        now: added,
+      );
+      List<String> values() => [
+        for (final r in store.folderRules.forAccount(account.id)) r.value,
+      ];
+
+      test('has its old place and mail, and is newer than the removal', () {
+        final first = add('first');
+        add('second');
+        store.folderRules.remove(first.id);
+        final back = store.folderRules.restore(first, now: undone);
+        expect(values(), ['first', 'second']);
+        expect(back.appliesFrom, added);
+        expect(back.createdAt, undone);
+      });
+
+      test('goes last when a newer rule has its id', () {
+        final first = add('first');
+        store.folderRules.remove(first.id);
+        expect(add('second').id, first.id, reason: 'the id is used again');
+        store.folderRules.restore(first);
+        expect(values(), ['second', 'first']);
+      });
+
+      test('is refused when its folder is gone', () {
+        final rule = add('first');
+        store.folderRules.remove(rule.id);
+        store.mailboxes.replaceAll(account.id, [folder('INBOX')]);
+        expect(() => store.folderRules.restore(rule), throwsArgumentError);
+      });
+    });
+
     test('values are checked', () {
       void add(RuleField field, String value) => store.folderRules.add(
         accountId: account.id,

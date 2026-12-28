@@ -118,8 +118,10 @@ class _SetupPageState extends State<SetupPage> {
   /// The system Back on [state].
   Future<void> _back(SetupState state) async {
     switch (state) {
-      // A check is running: wait for its answer.
-      case Discovering() || Verifying() || SetupDone():
+      // A check is running: stop and step back, unless it is saving.
+      case Discovering() || Verifying():
+        widget.controller.cancelCheck();
+      case SetupDone():
         return;
       // Waiting for the browser: stop and step back.
       case SigningIn():
@@ -232,6 +234,7 @@ class _SetupPageState extends State<SetupPage> {
           SetupText.step(step),
           key: const ValueKey('discovering'),
           top: 48,
+          onCancel: controller.cancelCheck,
         ),
         ReviewingSettings(:final settings) => ReviewSettings(
           key: const ValueKey('review'),
@@ -255,10 +258,11 @@ class _SetupPageState extends State<SetupPage> {
           onEdit: () => controller.editSettings(settings),
           onRestart: controller.restart,
         ),
-        Verifying() => const BusyIndicator(
-          'Signing in to check the settings…',
-          key: ValueKey('verifying'),
+        Verifying(:final saving) => BusyIndicator(
+          saving ? 'Saving the account…' : 'Signing in to check the settings…',
+          key: const ValueKey('verifying'),
           top: 48,
+          onCancel: saving ? null : controller.cancelCheck,
         ),
         VerificationFailed(
           :final settings,

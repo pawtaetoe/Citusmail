@@ -69,6 +69,39 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a removed rule keeps its place, with Undo', (tester) async {
+    List<String> stored() => [
+      for (final r in app.store.folderRules.forMailbox(projects().id)) r.value,
+    ];
+    for (final value in ['first', 'second']) {
+      app.store.folderRules.add(
+        accountId: projects().accountId,
+        mailboxId: projects().id,
+        field: RuleField.subject,
+        value: value,
+      );
+    }
+    await show(tester);
+    await tester.tap(find.text('Projects'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Folder rules'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Remove rule').first);
+    await tester.pumpAndSettle();
+    expect(stored(), ['second']);
+    expect(find.text('Removed'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Subject contains "first"')).dy,
+      lessThan(tester.getTopLeft(find.text('Subject contains "second"')).dy),
+    );
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(stored(), ['first', 'second']);
+    expect(find.text('Removed'), findsNothing);
+  });
+
   testWidgets('the inbox, Drafts and Sent have no rules button', (
     tester,
   ) async {

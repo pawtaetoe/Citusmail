@@ -13,7 +13,7 @@ import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/phone_home.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
 import 'package:citusmail/src/features/organise/ui/sender_cleanup_page.dart';
-
+import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -182,6 +182,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tools-all-features')));
     await tester.pumpAndSettle();
     expect(find.byType(DiscoverPage), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final settings = find.byKey(const ValueKey('tools-settings'));
+    await tester.ensureVisible(settings);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 

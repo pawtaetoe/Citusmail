@@ -149,11 +149,24 @@ final class _RulesState extends State<_Rules> {
   bool _existing = false;
   String? _error;
 
+  // Removed here, each still in its place in the list with an Undo.
+  final _removed = <FolderRule>[];
+
   @override
   void dispose() {
     _value.dispose();
     super.dispose();
   }
+
+  void _remove(FolderRule rule) => setState(() {
+    widget.controller.removeRule(rule);
+    _removed.add(rule);
+  });
+
+  void _restore(FolderRule rule) => setState(() {
+    widget.controller.restoreRule(rule);
+    _removed.remove(rule);
+  });
 
   void _add() {
     final error = widget.controller.addRule(
@@ -180,7 +193,11 @@ final class _RulesState extends State<_Rules> {
 
   @override
   Widget build(BuildContext context) {
-    final rules = widget.controller.rulesFor(widget.mailbox.id);
+    final rules = [
+      for (final rule in widget.controller.rulesFor(widget.mailbox.id))
+        (rule: rule, removed: false),
+      for (final rule in _removed) (rule: rule, removed: true),
+    ]..sort((a, b) => a.rule.id.compareTo(b.rule.id));
     final theme = Theme.of(context);
     return CitusDialog(
       title: Text('Rules for ${MailText.folder(widget.mailbox)}'),
@@ -200,18 +217,37 @@ final class _RulesState extends State<_Rules> {
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Text('No rules yet.'),
             ),
-          for (final rule in rules)
+          for (final (:rule, :removed) in rules)
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
               leading: const Icon(AppIcons.folderRules),
-              title: Text(FolderRulesDialog.describe(rule.field, rule.value)),
-              trailing: CitusButton.icon(
-                tooltip: 'Remove rule',
-                icon: AppIcons.delete,
-                onPressed: () =>
-                    setState(() => widget.controller.removeRule(rule)),
+              title: Text(
+                FolderRulesDialog.describe(rule.field, rule.value),
+                style: removed
+                    ? TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        decoration: TextDecoration.lineThrough,
+                      )
+                    : null,
               ),
+              // Read out, as the row changes in place.
+              subtitle: removed
+                  ? Semantics(liveRegion: true, child: const Text('Removed'))
+                  : null,
+              // Autofocus: the pressed button is replaced by the other one.
+              trailing: removed
+                  ? CitusButton(
+                      variant: CitusButtonVariant.ghost,
+                      autofocus: true,
+                      onPressed: () => _restore(rule),
+                      child: const Text('Undo'),
+                    )
+                  : CitusButton.icon(
+                      tooltip: 'Remove rule',
+                      icon: AppIcons.delete,
+                      onPressed: () => _remove(rule),
+                    ),
             ),
           const Divider(height: 24),
           Row(

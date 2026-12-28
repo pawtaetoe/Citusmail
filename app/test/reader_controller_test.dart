@@ -94,6 +94,23 @@ void main() {
       expect(failed.reason, contains('Can\'t reach the server'));
     });
 
+    test('only a refused login names the account to fix', () {
+      final hello = inboxMessage('Hello there');
+      final alice = app.store.accounts.all().single;
+      final login = ReaderController.notDownloaded(
+        hello,
+        SyncFailureKind.authentication,
+        alice,
+      );
+      expect(login.refused, alice);
+      expect(login.reason, contains(alice.email));
+      for (final kind in SyncFailureKind.values) {
+        if (kind == SyncFailureKind.authentication) continue;
+        final other = ReaderController.notDownloaded(hello, kind, alice);
+        expect(other.refused, isNull, reason: kind.name);
+      }
+    });
+
     test('an unexpected error ends in a retry, not a spinner', () async {
       // Read once, so opening it again only shows it.
       await reader.open(inboxMessage('Hello there'));

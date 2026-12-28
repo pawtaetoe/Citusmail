@@ -139,6 +139,32 @@ void main() {
       expect(find.text('Out-of-office reply saved.'), findsOneWidget);
     });
 
+    testWidgets('with no reply on the server it starts off', (tester) async {
+      await show(tester);
+      SwitchListTile on() =>
+          tester.widget(find.byKey(const ValueKey('vacation-on')));
+      expect(on().value, isFalse);
+      expect(find.text('Off. Senders get no reply.'), findsOneWidget);
+
+      // Saving the text alone says that nothing is sent yet.
+      await tester.enterText(
+        find.byKey(const ValueKey('vacation-message')),
+        'Away.',
+      );
+      await save(tester);
+      expect(responder.written.single.$2.on, isFalse);
+      expect(
+        find.text('Out-of-office reply saved, but not turned on.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('vacation-on')));
+      await tester.pump();
+      await save(tester);
+      expect(responder.written.last.$2.on, isTrue);
+      expect(find.text('Out-of-office reply saved.'), findsOneWidget);
+    });
+
     testWidgets('a new reply needs a subject and a message', (tester) async {
       await show(tester);
       await tester.enterText(
@@ -277,7 +303,7 @@ void main() {
     });
 
     for (final (outcome, failure, notice) in [
-      ('saved', null, 'Out-of-office reply saved.'),
+      ('saved', null, 'Out-of-office reply saved, but not turned on.'),
       (
         'refused',
         const MailProtocolException('NO'),
@@ -336,7 +362,10 @@ void main() {
       responder.slow!.complete();
       await tester.pumpAndSettle();
       expect(
-        find.text('Out-of-office reply for alice@citusmail.test saved.'),
+        find.text(
+          'Out-of-office reply for alice@citusmail.test saved, but not '
+          'turned on.',
+        ),
         findsOneWidget,
       );
       expect(responder.written.single.$1, 'alice@citusmail.test');

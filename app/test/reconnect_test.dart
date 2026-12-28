@@ -9,13 +9,17 @@ import 'package:citusmail/src/features/accounts/state/cancellable_sign_in.dart';
 import 'package:citusmail/src/features/accounts/state/gmail_guide.dart';
 import 'package:citusmail/src/features/accounts/state/reconnect.dart';
 import 'package:citusmail/src/features/accounts/ui/reconnect_dialog.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/reader/state/reader_controller.dart';
+import 'package:citusmail/src/features/reader/ui/reader_pane.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_oauth/mail_oauth.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_setup/mail_setup.dart';
 import 'package:mail_store/mail_store.dart';
+import 'package:mail_sync/mail_sync.dart';
 
 import 'support/test_app.dart';
 
@@ -502,7 +506,8 @@ void main() {
     setUp(() async => app = await TestApp.create());
     tearDown(() => app.dispose());
 
-    testWidgets('Update password from the account menu', (tester) async {
+    /// Shows it; returns the passwords saved, once "right" is typed.
+    Future<List<String>> show(WidgetTester tester) async {
       tester.view.physicalSize = const Size(1400, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -528,6 +533,52 @@ void main() {
         ),
       );
       await tester.pump();
+      return save;
+    }
+
+    testWidgets('a message kept back by a refused password offers the fix, '
+        'then opens', (tester) async {
+      final save = await show(tester);
+      final controller = tester
+          .widget<ReaderPane>(find.byType(ReaderPane))
+          .controller;
+      final account = app.store.accounts.all().single;
+      final inbox = app.store.mailboxes.inbox(account.id)!;
+      final message = app.store.messages
+          .list(MessageQuery(mailboxIds: [inbox.id]))
+          .firstWhere((m) => m.subject == 'Hello there');
+      controller.reader.value = ReaderController.notDownloaded(
+        message,
+        SyncFailureKind.authentication,
+        account,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'The server didn\'t accept the password of alice@citusmail.test.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+
+      await tester.tap(find.text('Update password'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New password'),
+        'right',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pumpAndSettle();
+      expect(save, ['right']);
+      expect(controller.reader.value, isA<ReaderReady>());
+    });
+
+    testWidgets('Update password from the account menu', (tester) async {
+      final save = await show(tester);
       await tester.tap(find.byTooltip(RegExp('^Options for ')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Update password'));

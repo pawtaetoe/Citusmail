@@ -294,13 +294,15 @@ final class SetupController extends ChangeNotifier {
       username: _email,
       source: DiscoverySource.manual,
     );
-    _set(Verifying(settings));
+    final check = _startCheck(Verifying(settings), before: _beforeSignIn);
     final result = await _verifyOAuth!(settings, tokens.accessToken);
+    if (check != _check) return;
     if (!result.succeeded) {
       return _set(
         EnteringCredentials(error: SetupText.problem(result, settings)),
       );
     }
+    _set(Verifying(settings, saving: true));
     final Account account;
     try {
       account = await _saveOAuth!(
@@ -324,6 +326,34 @@ final class SetupController extends ChangeNotifier {
   }
 
   SetupState _beforeSignIn = const EnteringCredentials();
+
+  // The running lookup or sign-in check; an older one's answer is dropped.
+  int _check = 0;
+  SetupState _beforeCheck = const EnteringCredentials();
+
+  int _startCheck(SetupState running, {required SetupState before}) {
+    _beforeCheck = before;
+    final check = ++_check;
+    _set(running);
+    return check;
+  }
+
+  /// Stops waiting for the lookup or the sign-in check and goes back to the
+  /// step before it. A late answer is ignored and no account is added.
+  ///
+  /// Too late once the check passed and the account is being saved.
+  void cancelCheck() {
+    final running = switch (_state) {
+      Discovering() => true,
+      Verifying(:final saving) => !saving,
+      _ => false,
+    };
+    if (!running) return;
+    _check++;
+    // The first step asks for the password again.
+    if (_beforeCheck is EnteringCredentials) _password = '';
+    _set(_beforeCheck);
+  }
 
   SetupState _state = const EnteringCredentials();
   String _email = '';
@@ -354,21 +384,30 @@ final class SetupController extends ChangeNotifier {
       return _set(const EnteringCredentials(error: 'Enter your password.'));
     }
 
-    _set(const Discovering(null));
+    final check = _startCheck(
+      const Discovering(null),
+      before: const EnteringCredentials(),
+    );
     final DiscoveryResult result;
     try {
       result = await _discover(
         _email,
-        askMozillaConsent: askMozillaConsent,
-        onStep: (s) => _set(Discovering(s)),
+        // Cancelled: no question, and nothing sent to Mozilla.
+        askMozillaConsent: (domain) async =>
+            check == _check && await askMozillaConsent(domain),
+        onStep: (s) {
+          if (check == _check) _set(Discovering(s));
+        },
       );
     } on ArgumentError {
+      if (check != _check) return;
       return _set(
         const EnteringCredentials(
           error: 'That doesn\'t look like an email address $appName can use.',
         ),
       );
     }
+    if (check != _check) return;
     // Microsoft 365 refuses passwords from mail apps: sign in instead.
     if (result.host case final host?) {
       if (hostedProvider(host) case final provider?) {
@@ -432,17 +471,27 @@ final class SetupController extends ChangeNotifier {
         ),
       );
     }
-    _set(Verifying(settings));
-    final result = await _verify(settings, _password);
-    if (!result.succeeded) {
-      return _set(
-        VerificationFailed(
-          settings,
-          result,
-          hostingServer: await _hostingServer(settings, result),
+    final check = _startCheck(
+      Verifying(settings),
+      before: switch (_state) {
+        // With what was typed there.
+        EditingSettings(:final notice) => EditingSettings(
+          prefill: settings,
+          notice: notice,
         ),
+        final step => step,
+      },
+    );
+    final result = await _verify(settings, _password);
+    if (check != _check) return;
+    if (!result.succeeded) {
+      final hostingServer = await _hostingServer(settings, result);
+      if (check != _check) return;
+      return _set(
+        VerificationFailed(settings, result, hostingServer: hostingServer),
       );
     }
+    _set(Verifying(settings, saving: true));
     final Account account;
     try {
       account = await _save(settings, _password, displayName: _displayName);

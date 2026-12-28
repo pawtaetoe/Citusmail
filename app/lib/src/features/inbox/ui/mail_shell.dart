@@ -337,7 +337,13 @@ final class _MailShellState extends State<MailShell> {
   /// A new password, or a new sign-in, for [account].
   Future<void> _reconnect(Account account) async {
     final fixed = await ReconnectDialog.show(context, account, _reconnector);
-    if (fixed) {
+    if (fixed && mounted) {
+      // The open message that waited for it.
+      if (_controller.reader.value
+          case ReaderFailed(:final message, refused: Account(:final id))
+          when id == account.id) {
+        unawaited(_controller.open(message));
+      }
       _notice(
         account.usesOAuth
             ? 'Signed in again to ${account.email}'
@@ -394,6 +400,7 @@ final class _MailShellState extends State<MailShell> {
             controller: _controller,
             searchFocus: _searchFocus,
             searchText: _searchText,
+            onAddAccount: widget.onAddAccount,
             folders: sidebar(asTab: true),
           );
         }
