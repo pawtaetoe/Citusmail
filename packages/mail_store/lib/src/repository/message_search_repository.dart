@@ -24,10 +24,11 @@ final class MessageSearchRepository {
     String text, {
     required int limit,
     required SearchFilters filters,
+    StoredMessage? after,
   }) {
     final query = SearchQuery.parse(text);
     if (query == null && filters.isEmpty) return const [];
-    return _search(query, filters, limit.clamp(1, 500));
+    return _search(query, filters, limit.clamp(1, 500), after: after);
   }
 
   SearchResults searchForgiving(
@@ -105,8 +106,9 @@ final class MessageSearchRepository {
   List<StoredMessage> _search(
     SearchQuery? query,
     SearchFilters filters,
-    int limit,
-  ) {
+    int limit, {
+    StoredMessage? after,
+  }) {
     final indexed = query != null && query.usesIndex;
     final match = [
       if (indexed) query.toFtsMatch(),
@@ -130,6 +132,11 @@ final class MessageSearchRepository {
     if (filters.condition() case (final sql, final filterArgs)) {
       where.add(sql);
       args.addAll(filterArgs);
+    }
+    if (after != null) {
+      where.add('(m.received_at < ? OR (m.received_at = ? AND m.id < ?))');
+      final at = after.receivedAt.millisecondsSinceEpoch;
+      args.addAll([at, at, after.id.value]);
     }
     final join = match.isEmpty
         ? ''

@@ -621,6 +621,9 @@ final class MailController {
   /// ([open] is null when it can't go back to compose).
   void Function(String message, VoidCallback? open)? onSendFailed;
 
+  /// "Sent", or that a message waits for a connection.
+  void Function(String text)? onSendStatus;
+
   /// Tells the user about each send that failed since the last look,
   /// while the app is in front (away, a notification does instead).
   void announceFailedSends() {
@@ -973,6 +976,9 @@ final class MailController {
     if (event is AccountSyncStarted) return;
     // Sends are tried during a sync: tell the user about any that failed.
     announceFailedSends();
+    if (onSendStatus case final show?) {
+      outboxController.announceProgress(event, show);
+    }
     _listStale = _listStale || list.concerns(event.accountId);
     // Several events arrive close together: refresh once, a little after
     // the first (later ones don't push it back, so a busy sync still

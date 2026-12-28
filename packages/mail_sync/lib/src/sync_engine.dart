@@ -30,11 +30,18 @@ import 'sync_connections.dart';
 import 'text_prefetch.dart';
 import 'vacation_responder.dart';
 
+/// A message the SMTP server took: its Outbox entry (gone by now, or kept
+/// until its copy is in Sent), told apart from a later one with that id.
+typedef AcceptedSend = ({int id, DateTime createdAt});
+
 /// Something the UI may want to show.
 sealed class SyncEvent {
-  const SyncEvent(this.accountId);
+  const SyncEvent(this.accountId, {this.accepted = const {}});
 
   final AccountId accountId;
+
+  /// The messages the SMTP server took since the account's last event.
+  final Set<AcceptedSend> accepted;
 }
 
 final class AccountSyncStarted extends SyncEvent {
@@ -42,13 +49,13 @@ final class AccountSyncStarted extends SyncEvent {
 }
 
 final class AccountSynced extends SyncEvent {
-  const AccountSynced(super.accountId, this.report);
+  const AccountSynced(super.accountId, this.report, {super.accepted});
 
   final AccountSyncReport report;
 }
 
 final class AccountSyncFailed extends SyncEvent {
-  const AccountSyncFailed(super.accountId, this.failure);
+  const AccountSyncFailed(super.accountId, this.failure, {super.accepted});
 
   final SyncFailure failure;
 }
@@ -187,7 +194,11 @@ final class SyncEngine {
 
   /// The outbox's replays: the syncs' and the user's ([replayNow]), one
   /// at a time per account.
-  late final OutboxReplayer _replayer = OutboxReplayer(_store);
+  late final OutboxReplayer _replayer = OutboxReplayer(_store)
+    ..onAccepted = (entry) => (_accepted[entry.accountId] ??= {}).add((
+      id: entry.id,
+      createdAt: entry.createdAt,
+    ));
 
   /// The user's replays under way ([replayNow]).
   final Set<Future<void>> _replaying = {};
@@ -294,7 +305,9 @@ final class SyncEngine {
       );
       _refusals.remove(accountId);
       _signInRefused.remove(accountId);
-      _emit(AccountSynced(accountId, report));
+      _emit(
+        AccountSynced(accountId, report, accepted: _takeAccepted(accountId)),
+      );
       return report;
     } on Object catch (e) {
       if (e is ImapAuthenticationException && e.temporary) {
@@ -315,8 +328,16 @@ final class SyncEngine {
     if (failure.kind == SyncFailureKind.authentication) {
       _signInRefused.add(accountId);
     }
-    _emit(AccountSyncFailed(accountId, failure));
+    _emit(
+      AccountSyncFailed(accountId, failure, accepted: _takeAccepted(accountId)),
+    );
   }
+
+  /// Sends accepted but not yet told in an event.
+  final _accepted = <AccountId, Set<AcceptedSend>>{};
+
+  Set<AcceptedSend> _takeAccepted(AccountId accountId) =>
+      _accepted.remove(accountId) ?? const {};
 
   void _emit(SyncEvent event) {
     if (!_events.isClosed) _events.add(event);

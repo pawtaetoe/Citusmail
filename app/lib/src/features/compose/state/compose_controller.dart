@@ -684,6 +684,16 @@ final class ComposeController extends ChangeNotifier {
     return services.sender.send(_draft);
   }
 
+  /// Typed recipients that aren't addresses ("maya@"): [close] can't keep
+  /// them in the draft.
+  List<String> get unfinishedAddresses => [
+    for (final list in [to, cc, bcc])
+      if (list.pending.trim() case final text when text.isNotEmpty)
+        if (RecipientList.check(text, already: list.addresses.length)
+            is Invalid)
+          text,
+  ];
+
   /// The window closes without sending: the draft goes to the server's
   /// Drafts folder (or is dropped if empty).
   ComposeResult close() {

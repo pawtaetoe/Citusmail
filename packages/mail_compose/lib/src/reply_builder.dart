@@ -31,6 +31,13 @@ final class ReplyBuilder {
   Draft replyAll(StoredMessage message, MessageView view) =>
       _reply(message, view, all: true);
 
+  /// Whether [replyAll] writes to more people than [reply].
+  bool hasOthers(StoredMessage message) {
+    final one = _recipients(message, all: false);
+    final all = _recipients(message, all: true);
+    return all.to.length + all.cc.length > one.to.length;
+  }
+
   /// Forward with the original's attachments, and the pictures its text
   /// showed (a pasted screenshot), but not logos: the forward is plain
   /// text, so they would be lost.
@@ -84,7 +91,10 @@ final class ReplyBuilder {
     return name.toLowerCase().endsWith('.eml') ? name : '$name.eml';
   }
 
-  Draft _reply(StoredMessage message, MessageView view, {required bool all}) {
+  ({List<MailAddress> to, List<MailAddress> cc}) _recipients(
+    StoredMessage message, {
+    required bool all,
+  }) {
     // Only the address this reply is sent from counts as the user's: mail
     // from another of the user's own accounts is answered like anyone's.
     final own = _store.accounts.byId(message.accountId)?.email.toLowerCase();
@@ -110,7 +120,11 @@ final class ReplyBuilder {
     }
     // Replying to one's own sent message: reply to its recipients instead.
     if (to.isEmpty) to = unique(_store.messages.addresses(message.id, 'to'));
+    return (to: to, cc: cc);
+  }
 
+  Draft _reply(StoredMessage message, MessageView view, {required bool all}) {
+    final (:to, :cc) = _recipients(message, all: all);
     final messageId = message.messageId;
     // Without References, the parent's In-Reply-To names the message
     // before it (RFC 5322 3.6.4).

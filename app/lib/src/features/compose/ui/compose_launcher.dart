@@ -13,6 +13,7 @@ import '../../../core/widgets/motion/motion.dart';
 import '../../../services/app_services.dart';
 import '../../organise/ui/follow_up_sheet.dart';
 import '../state/compose_controller.dart';
+import '../state/outbox_controller.dart';
 import '../state/send_later_times.dart';
 import 'compose_page.dart';
 import 'send_later_sheet.dart';
@@ -25,6 +26,8 @@ abstract final class ComposeLauncher {
     AppServices services,
     Draft draft, {
     Future<void> Function(Account account)? onSignIn,
+    required bool Function() isOffline,
+    required void Function(PendingSend pending, {bool offline}) onSent,
   }) async {
     final controller = ComposeController(services, draft);
     // A screen of its own, on phones and desktops alike: room to write,
@@ -40,7 +43,24 @@ abstract final class ComposeLauncher {
     final messenger = ScaffoldMessenger.of(context);
     switch (result) {
       case ComposeSent(:final pending, :final followUp):
-        _offerUndo(context, services, pending, followUp, onSignIn);
+        // A scheduled message only needs a connection at its time.
+        final offline = pending.scheduledFor == null && isOffline();
+        onSent(pending, offline: offline);
+        _offerUndo(
+          context,
+          services,
+          pending,
+          followUp,
+          offline: offline,
+          reopen: (draft) => open(
+            context,
+            services,
+            draft,
+            onSignIn: onSignIn,
+            isOffline: isOffline,
+            onSent: onSent,
+          ),
+        );
       case ComposeClosed(outcome: DraftOutcome.savedToServer):
         messenger.showNotice('Saved to Drafts.');
       case ComposeClosed(outcome: DraftOutcome.keptOnDevice):
@@ -55,14 +75,16 @@ abstract final class ComposeLauncher {
     }
   }
 
-  /// "Sending…" with Undo until the message actually leaves.
+  /// "Sending…" ("Waiting for a connection" while [offline]) with Undo
+  /// until the message actually leaves.
   static void _offerUndo(
     BuildContext context,
     AppServices services,
     PendingSend pending,
-    FollowUp? followUp,
-    Future<void> Function(Account account)? onSignIn,
-  ) {
+    FollowUp? followUp, {
+    required bool offline,
+    required Future<void> Function(Draft draft) reopen,
+  }) {
     final messenger = ScaffoldMessenger.of(context);
     final scheduled = pending.scheduledFor;
     // A scheduled message was queued on the send-later clock.
@@ -73,7 +95,9 @@ abstract final class ComposeLauncher {
       content: Text(
         [
           scheduled == null
-              ? 'Sending…'
+              ? offline
+                    ? '${OutboxController.waitingForConnection}…'
+                    : 'Sending…'
               : '${SendLaterSheet.sendsAt(context, scheduled)}. '
                     'It waits in your Outbox.',
           if (followUp != null)
@@ -90,7 +114,7 @@ abstract final class ComposeLauncher {
         if (restored == null) {
           messenger.showNotice('Too late: the message is on its way.');
         } else if (context.mounted) {
-          unawaited(open(context, services, restored, onSignIn: onSignIn));
+          unawaited(reopen(restored));
         }
       },
     );

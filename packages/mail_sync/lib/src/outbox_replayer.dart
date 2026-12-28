@@ -151,6 +151,9 @@ final class OutboxReplayer {
   }) : _backoff = backoff ?? Backoff();
 
   final MailStore _store;
+
+  /// The SMTP server took this message.
+  void Function(OutboxEntry entry)? onAccepted;
   final Backoff _backoff;
 
   /// After this many failed tries an entry is given up.
@@ -627,7 +630,9 @@ final class OutboxReplayer {
     await client.send(message, from: from);
     // Record success before anything else can fail, so a crash or an
     // error saving to Sent never causes a second send.
-    return claim.accepted();
+    final accepted = claim.accepted();
+    onAccepted?.call(entry);
+    return accepted;
   }
 
   /// Where a copy of [action]'s message goes, if anywhere: when its folder

@@ -17,24 +17,40 @@ enum SearchPeriod {
 }
 
 /// The filters chosen beside a search: from whom, unread, with files,
-/// when. Dates stay relative, so "last 7 days" moves with the clock.
+/// when, only the inbox. Dates stay relative, so "last 7 days" moves with
+/// the clock.
 final class SearchChoices {
   const SearchChoices({
+    this.inbox,
     this.from,
     this.unread = false,
     this.hasAttachment = false,
     this.period,
   });
 
+  /// Only this inbox; null searches every folder.
+  final InboxScope? inbox;
   final String? from;
   final bool unread;
   final bool hasAttachment;
   final SearchPeriod? period;
 
   bool get isEmpty =>
-      from == null && !unread && !hasAttachment && period == null;
+      inbox == null &&
+      from == null &&
+      !unread &&
+      !hasAttachment &&
+      period == null;
+
+  SearchChoices inEveryFolder() => SearchChoices(
+    from: from,
+    unread: unread,
+    hasAttachment: hasAttachment,
+    period: period,
+  );
 
   SearchChoices withFrom(String? from) => SearchChoices(
+    inbox: inbox,
     from: from,
     unread: unread,
     hasAttachment: hasAttachment,
@@ -42,6 +58,7 @@ final class SearchChoices {
   );
 
   SearchChoices withUnread(bool unread) => SearchChoices(
+    inbox: inbox,
     from: from,
     unread: unread,
     hasAttachment: hasAttachment,
@@ -49,6 +66,7 @@ final class SearchChoices {
   );
 
   SearchChoices withAttachment(bool hasAttachment) => SearchChoices(
+    inbox: inbox,
     from: from,
     unread: unread,
     hasAttachment: hasAttachment,
@@ -56,6 +74,7 @@ final class SearchChoices {
   );
 
   SearchChoices withPeriod(SearchPeriod? period) => SearchChoices(
+    inbox: inbox,
     from: from,
     unread: unread,
     hasAttachment: hasAttachment,
@@ -66,6 +85,7 @@ final class SearchChoices {
   SearchFilters filtersAt(DateTime now) {
     final yearAgo = DateTime(now.year - 1, now.month, now.day);
     return SearchFilters(
+      inbox: inbox,
       from: from,
       unread: unread,
       hasAttachment: hasAttachment,
@@ -82,11 +102,12 @@ final class SearchChoices {
   @override
   bool operator ==(Object other) =>
       other is SearchChoices &&
+      other.inbox == inbox &&
       other.from == from &&
       other.unread == unread &&
       other.hasAttachment == hasAttachment &&
       other.period == period;
 
   @override
-  int get hashCode => Object.hash(from, unread, hasAttachment, period);
+  int get hashCode => Object.hash(inbox, from, unread, hasAttachment, period);
 }

@@ -116,6 +116,37 @@ void main() {
     );
   });
 
+  test('the unread mail of an inbox, page by page, is what is counted', () {
+    seed();
+    final messages = temp.store.messages;
+    for (final accountId in [
+      null,
+      for (final a in temp.store.accounts.all()) a.id,
+    ]) {
+      final counts = messages.sectionCounts(
+        accountIds: accountId == null ? null : [accountId],
+      );
+      final counted = [
+        for (final s in SmartSection.values)
+          if (s != SmartSection.snoozed && s != SmartSection.screener)
+            counts[s]!.unread,
+      ].reduce((a, b) => a + b);
+      final listed = <StoredMessage>[];
+      while (true) {
+        final page = messages.search(
+          '',
+          limit: 25,
+          filters: SearchFilters(unread: true, inbox: (accountId: accountId)),
+          after: listed.lastOrNull,
+        );
+        if (page.isEmpty) break;
+        listed.addAll(page);
+      }
+      expect(listed, hasLength(counted));
+      expect({for (final m in listed) m.id}, hasLength(counted));
+    }
+  });
+
   test('counting reads indexes, not every row', () {
     seed();
     final plan = temp.store.messages.debugSectionCountPlan();

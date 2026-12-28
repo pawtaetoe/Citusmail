@@ -182,6 +182,27 @@ void main() {
     },
   );
 
+  test('tells of a message once the server took it, not before', () async {
+    schedule();
+    final sent = store.outbox.sends().single;
+    final accepted = <int>[];
+    final replayer = OutboxReplayer(store)
+      ..onAccepted = (entry) => accepted.add(entry.id);
+    final imap = await connector.imap(account());
+    Future<void> replay(DateTime at) => replayer.replay(
+      imap,
+      account(),
+      smtp: () => connector.smtp(account()),
+      now: at,
+    );
+    await replay(now);
+    expect(accepted, isEmpty);
+    await replay(thursday);
+    await replay(thursday);
+    expect(accepted, [sent.id]);
+    await imap.logout();
+  });
+
   test('at its time exactly, and not a second earlier', () async {
     final id = schedule();
     await replayAt(thursday.subtract(const Duration(seconds: 1)));

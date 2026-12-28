@@ -22,26 +22,26 @@ import 'package:mail_store/mail_store.dart';
 
 DiscoveredSettings found({
   DiscoverySource source = DiscoverySource.httpAutoconfig,
-  String host = 'foglane.cc',
+  String host = 'example.com',
 }) => DiscoveredSettings(
-  email: 'me@foglane.cc',
+  email: 'me@example.com',
   imap: ServerCandidate(host, 993, ConnectionSecurity.implicitTls),
   smtp: ServerCandidate(host, 465, ConnectionSecurity.implicitTls),
-  username: 'me@foglane.cc',
+  username: 'me@example.com',
   source: source,
 );
 
 final account = Account(
   id: const AccountId(1),
-  email: 'me@foglane.cc',
-  username: 'me@foglane.cc',
+  email: 'me@example.com',
+  username: 'me@example.com',
   imap: ServerSettings(
-    host: 'foglane.cc',
+    host: 'example.com',
     port: 993,
     security: ConnectionSecurity.implicitTls,
   ),
   smtp: ServerSettings(
-    host: 'foglane.cc',
+    host: 'example.com',
     port: 465,
     security: ConnectionSecurity.implicitTls,
   ),
@@ -86,12 +86,12 @@ final class Script {
   );
 }
 
-/// What Namecheap's shared hosting presents for mail.foglane.cc.
+/// What Namecheap's shared hosting presents for mail.example.com.
 VerificationResult webHostingMismatch({ServerRole role = ServerRole.imap}) =>
     VerificationResult.failure(
       role,
       VerificationProblem.certificate,
-      'TLS with mail.foglane.cc failed: Hostname mismatch',
+      'TLS with mail.example.com failed: Hostname mismatch',
       tlsFailure: TlsFailure.hostnameMismatch,
       certificate: RejectedCertificate(
         subject: '/CN=*.web-hosting.com',
@@ -108,7 +108,7 @@ void main() {
     test('discover, confirm, verify, save', () async {
       final s = Script();
       await s.controller.start(
-        email: ' me@foglane.cc ',
+        email: ' me@example.com ',
         password: 'pw',
         displayName: ' Robin ',
         askMozillaConsent: noMozilla,
@@ -161,7 +161,7 @@ void main() {
           ),
         );
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'wrong',
         askMozillaConsent: noMozilla,
       );
@@ -175,12 +175,12 @@ void main() {
       () async {
         final s = Script();
         await s.controller.start(
-          email: 'me@foglane.cc',
+          email: 'me@example.com',
           password: 'pw',
           askMozillaConsent: noMozilla,
         );
         await s.controller.useSuggestedHost(
-          found(host: 'mail.foglane.cc'),
+          found(host: 'mail.example.com'),
           ServerRole.imap,
           'business905.web-hosting.com',
         );
@@ -197,15 +197,15 @@ void main() {
         ..verifications.add(webHostingMismatch())
         ..hostingServer = 'business905-5.web-hosting.com';
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
-      await s.controller.useSettings(found(host: 'mail.foglane.cc'));
+      await s.controller.useSettings(found(host: 'mail.example.com'));
       final failed = s.controller.state as VerificationFailed;
       expect(failed.hostingServer, 'business905-5.web-hosting.com');
       expect(failed.suggestedHost, 'business905-5.web-hosting.com');
-      expect(s.lookedUp.single.$1.imap.host, 'mail.foglane.cc');
+      expect(s.lookedUp.single.$1.imap.host, 'mail.example.com');
       // Nothing was switched or saved without the user.
       expect(s.verified, hasLength(1));
       expect(s.saved, isEmpty);
@@ -222,7 +222,7 @@ void main() {
         )
         ..hostingServer = 'business905-5.web-hosting.com';
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
@@ -234,19 +234,19 @@ void main() {
     test('a host name mismatch without a found name says where to look', () {
       final text = SetupText.problem(
         webHostingMismatch(),
-        found(host: 'mail.foglane.cc'),
+        found(host: 'mail.example.com'),
       );
       expect(
         text,
         startsWith(
-          'The certificate of mail.foglane.cc is for *.web-hosting.com',
+          'The certificate of mail.example.com is for *.web-hosting.com',
         ),
       );
       expect(text, contains('Shared hosting often uses its own server name'));
       expect(text, contains('cPanel: Email Accounts → Connect Devices'));
       final withName = SetupText.problem(
         webHostingMismatch(),
-        found(host: 'mail.foglane.cc'),
+        found(host: 'mail.example.com'),
         hostingServer: 'business905-5.web-hosting.com',
       );
       expect(
@@ -276,7 +276,7 @@ void main() {
 
       final other = Script();
       await other.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'abcd efgh ijkl mnop',
         askMozillaConsent: noMozilla,
       );
@@ -320,9 +320,9 @@ void main() {
 
     test('an address already added: back to the form, saying so', () async {
       final s = Script()
-        ..saveError = DuplicateAccountException('me@foglane.cc');
+        ..saveError = DuplicateAccountException('me@example.com');
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
@@ -336,7 +336,7 @@ void main() {
     test('any other save failure: back to the form, in plain words', () async {
       final s = Script()..saveError = const FileSystemException('locked');
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
@@ -350,7 +350,7 @@ void main() {
     test('an empty password is caught before any network work', () async {
       final s = Script();
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: '',
         askMozillaConsent: noMozilla,
       );
@@ -375,7 +375,7 @@ void main() {
       await pump(tester);
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Email address'),
-        'me@foglane.cc',
+        'me@example.com',
       );
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Password'),
@@ -389,7 +389,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Settings found'), findsOneWidget);
       expect(find.textContaining('unencrypted connection'), findsOneWidget);
-      expect(find.text('Incoming (IMAP): foglane.cc'), findsOneWidget);
+      expect(find.text('Incoming (IMAP): example.com'), findsOneWidget);
       expect(find.text('I\'ve checked, continue'), findsOneWidget);
     });
 
@@ -399,7 +399,7 @@ void main() {
       final s = await pump(tester);
       s.discovery = DiscoveryResult(
         DiscoveredSettings(
-          email: 'me@foglane.cc',
+          email: 'me@example.com',
           imap: const ServerCandidate(
             'imap.mailhost.example',
             993,
@@ -410,19 +410,19 @@ void main() {
             465,
             ConnectionSecurity.implicitTls,
           ),
-          username: 'me@foglane.cc',
+          username: 'me@example.com',
           source: DiscoverySource.httpsAutoconfig,
           mailHostDomain: 'mailhost.example',
         ),
       );
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('For me@foglane.cc, from your domain\'s mail host.'),
+        find.text('For me@example.com, from your domain\'s mail host.'),
         findsOneWidget,
       );
       expect(
@@ -459,11 +459,11 @@ void main() {
         ),
       );
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
-      await s.controller.useSettings(found(host: 'mail.foglane.cc'));
+      await s.controller.useSettings(found(host: 'mail.example.com'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('is for business905.web-hosting.com'),
@@ -482,11 +482,11 @@ void main() {
         ..verifications.add(webHostingMismatch())
         ..hostingServer = 'business905-5.web-hosting.com';
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
-      await s.controller.useSettings(found(host: 'mail.foglane.cc'));
+      await s.controller.useSettings(found(host: 'mail.example.com'));
       await tester.pumpAndSettle();
       expect(find.text('Couldn\'t sign in'), findsOneWidget);
       expect(
@@ -523,11 +523,11 @@ void main() {
       final s = await pump(tester);
       s.verifications.add(webHostingMismatch());
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
-      await s.controller.useSettings(found(host: 'mail.foglane.cc'));
+      await s.controller.useSettings(found(host: 'mail.example.com'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Connect Devices'), findsOneWidget);
       expect(find.textContaining('Use '), findsNothing);
@@ -564,7 +564,7 @@ void main() {
         ),
       );
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'my-password',
         askMozillaConsent: noMozilla,
       );
@@ -625,7 +625,7 @@ void main() {
 
   group('setup keeps what was typed', () {
     final typed = DiscoveredSettings(
-      email: 'me@foglane.cc',
+      email: 'me@example.com',
       imap: const ServerCandidate(
         'mail.typed.example',
         1993,
@@ -666,7 +666,7 @@ void main() {
         ),
       );
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'first-pw',
         displayName: 'Robin',
         askMozillaConsent: noMozilla,
@@ -795,7 +795,7 @@ void main() {
       final s = await pumpFailed(tester, VerificationProblem.network);
       s.controller.restart();
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: '',
         askMozillaConsent: noMozilla,
       );
@@ -1010,7 +1010,7 @@ void main() {
       final s = await pump(tester);
       expect(button(tester, 'Continue'), isNull, reason: 'nothing typed');
       await type(tester, 'Password', 'pw');
-      for (final bad in ['me', 'me@', 'me@foglane', 'Me <me@x.example>']) {
+      for (final bad in ['me', 'me@', 'me@example', 'Me <me@x.example>']) {
         await type(tester, 'Email address', bad);
         expect(find.text('Enter an email address'), findsOneWidget);
         expect(button(tester, 'Continue'), isNull, reason: bad);
@@ -1020,18 +1020,18 @@ void main() {
       expect(button(tester, 'Continue'), isNull);
 
       // The checked, trimmed address is what goes on.
-      await type(tester, 'Email address', '  me@foglane.cc ');
+      await type(tester, 'Email address', '  me@example.com ');
       expect(find.text('Enter an email address'), findsNothing);
       await tester.ensureVisible(find.text('Continue'));
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(s.controller.email, 'me@foglane.cc');
+      expect(s.controller.email, 'me@example.com');
       expect(s.controller.state, isA<ReviewingSettings>());
     });
 
     testWidgets('a name on two lines is pointed out', (tester) async {
       await pump(tester);
-      await type(tester, 'Email address', 'me@foglane.cc');
+      await type(tester, 'Email address', 'me@example.com');
       await type(tester, 'Password', 'pw');
       expect(button(tester, 'Continue'), isNotNull);
       await type(
@@ -1048,7 +1048,7 @@ void main() {
     ) async {
       final s = await pump(tester);
       await s.controller.start(
-        email: 'me@foglane.cc',
+        email: 'me@example.com',
         password: 'pw',
         askMozillaConsent: noMozilla,
       );
@@ -1062,11 +1062,11 @@ void main() {
 
       final host = find.widgetWithText(TextFormField, 'Server').first;
       final port = find.widgetWithText(TextFormField, 'Port').first;
-      await tester.enterText(host, 'imap.foglane.cc\r\nA1 LOGOUT');
+      await tester.enterText(host, 'imap.example.com\r\nA1 LOGOUT');
       await tester.pumpAndSettle();
       expect(find.text('Enter a server name'), findsOneWidget);
       expect(button(tester, 'Check and continue'), isNull);
-      await tester.enterText(host, 'https://imap.foglane.cc');
+      await tester.enterText(host, 'https://imap.example.com');
       await tester.pumpAndSettle();
       expect(find.textContaining('without http://'), findsOneWidget);
       await tester.enterText(host, ' IMAP.RobinVale.cc ');
@@ -1078,7 +1078,7 @@ void main() {
 
       // A carriage return (single-line fields drop only line feeds) would
       // end up in the login command.
-      await type(tester, 'User name', 'me@foglane.cc\rA2 LOGOUT');
+      await type(tester, 'User name', 'me@example.com\rA2 LOGOUT');
       expect(find.text('Keep it on one line.'), findsOneWidget);
       expect(button(tester, 'Check and continue'), isNull);
       await type(tester, 'User name', 'me');

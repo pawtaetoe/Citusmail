@@ -6,6 +6,8 @@ import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mail_protocol/mail_protocol.dart';
+import 'package:mail_store/mail_store.dart';
 
 import 'support/test_app.dart';
 
@@ -67,6 +69,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reply all (A)'), findsOneWidget);
     expect(find.text('Forward (F)'), findsOneWidget);
+  });
+
+  testWidgets('several recipients: Reply all stands beside Reply', (
+    tester,
+  ) async {
+    final box = app.store.mailboxes.inbox(app.store.accounts.all().first.id)!;
+    app.store.messages.upsertSummaries(box.id, [
+      MessageSummary(
+        uid: 1,
+        receivedAt: DateTime.now(),
+        subject: 'Hello there',
+        from: const MailAddress(localPart: 'maya', domain: 'example.com'),
+        to: const [MailAddress(localPart: 'jonas', domain: 'example.com')],
+      ),
+    ]);
+    await openOnPhone(tester);
+    final replyAll = find.byKey(const ValueKey('reply-all'));
+    expect(
+      tester.getRect(replyAll).left,
+      greaterThanOrEqualTo(
+        tester.getRect(find.byKey(const ValueKey('reply'))).right,
+      ),
+    );
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reply all (A)'), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(replyAll);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('maya@example.com'), findsOneWidget);
+    expect(find.text('jonas@example.com'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close (keeps the draft)'));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('Reply opens a reply', (tester) async {

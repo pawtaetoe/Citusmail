@@ -89,6 +89,18 @@ final class _SearchFilterBarState extends State<SearchFilterBar> {
               spacing: CitusSpace.s,
               runSpacing: CitusSpace.s,
               children: [
+                if (choices.inbox case (:final accountId))
+                  CitusChip(
+                    icon: AppIcons.inbox,
+                    label: _label(switch (_c.accounts
+                        .where((a) => a.id == accountId)
+                        .firstOrNull) {
+                      final account? => 'In Inbox of ${account.email}',
+                      null => 'In Inbox',
+                    }),
+                    onDeleted: () => _filter(choices.inEveryFolder()),
+                    deleteTooltip: 'Every folder',
+                  ),
                 CitusChip(
                   icon: AppIcons.person,
                   label: _label(from == null ? 'From…' : 'From $from'),

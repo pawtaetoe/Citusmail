@@ -182,13 +182,25 @@ final class MessageListModel extends ChangeNotifier {
   /// Search: the device found [searchLimit] results, so there may be
   /// more than are shown.
   bool get searchCapped =>
-      _location is SearchLocation && localResults >= searchLimit;
+      _location is SearchLocation &&
+      !_isPagedSearch(_location) &&
+      localResults >= searchLimit;
 
   /// Search: whether to offer searching the servers (the device found
-  /// little, or more than it shows).
-  bool get offersServerSearch =>
-      _location is SearchLocation &&
-      (localResults < fewResults || searchCapped);
+  /// little, or more than it shows). They search every folder, so not for
+  /// the inbox alone.
+  bool get offersServerSearch => switch (_location) {
+    SearchLocation(:final choices) =>
+      choices.inbox == null && (localResults < fewResults || searchCapped),
+    _ => false,
+  };
+
+  /// The inbox by filters alone ("2,269 unread") loads page by page, so it
+  /// holds all that was counted.
+  static bool _isPagedSearch(MailLocation location) => switch (location) {
+    SearchLocation(text: '', :final choices) => choices.inbox != null,
+    _ => false,
+  };
 
   void serverSearchStarted(AccountId accountId) {
     serverSearches = {
@@ -397,7 +409,9 @@ final class MessageListModel extends ChangeNotifier {
         _addSentTo(messages.skip(localResults));
       }
     }
-    if (location is SearchLocation ||
+    if (_isPagedSearch(location)) {
+      reachedEnd = messages.length < flatPage;
+    } else if (location is SearchLocation ||
         location is SnoozedLocation ||
         location is FollowUpsLocation) {
       reachedEnd = true;
@@ -427,6 +441,15 @@ final class MessageListModel extends ChangeNotifier {
     DateTime now,
   ) {
     switch (location) {
+      case SearchLocation(:final choices) when _isPagedSearch(location):
+        return _read(
+          store,
+          store.messages.search(
+            '',
+            limit: wanted,
+            filters: choices.filtersAt(now),
+          ),
+        );
       case SearchLocation(:final text, exact: true, :final choices):
         return _read(
           store,
@@ -559,7 +582,17 @@ final class MessageListModel extends ChangeNotifier {
   /// may then fetch older mail from the server).
   bool loadMoreStored() {
     if (reachedEnd || messages.isEmpty || showsSections) return false;
-    final page = _store.messages.list(_query(_location, before: messages.last));
+    final page = switch (_location) {
+      SearchLocation(:final choices) => _store.messages.search(
+        '',
+        limit: flatPage,
+        filters: choices.filtersAt(DateTime.now()),
+        after: messages.last,
+      ),
+      final location => _store.messages.list(
+        _query(location, before: messages.last),
+      ),
+    };
     if (page.isEmpty) return false;
     // A read after a sync still running would drop this page.
     _generation++;

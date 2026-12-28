@@ -2,7 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:mail_protocol/mail_protocol.dart';
+
 import 'search_query.dart';
+import 'section_sql.dart';
+
+/// The inbox of one account, or of every account ([accountId] null).
+typedef InboxScope = ({AccountId? accountId});
 
 /// What a search is narrowed to, besides its text. All set filters must
 /// match; with no text, the filters alone choose the messages.
@@ -15,10 +21,12 @@ final class SearchFilters {
     this.unread = false,
     this.after,
     this.before,
+    this.inbox,
   }) : from = _cleanFrom(from);
 
   const SearchFilters.none()
     : from = null,
+      inbox = null,
       hasAttachment = false,
       unread = false,
       after = null,
@@ -30,8 +38,13 @@ final class SearchFilters {
   final DateTime? after;
   final DateTime? before;
 
+  /// Only what the Smart Inbox's sections list and count: not snoozed
+  /// mail, the Screener's or read receipts.
+  final InboxScope? inbox;
+
   bool get isEmpty =>
       from == null &&
+      inbox == null &&
       !hasAttachment &&
       !unread &&
       after == null &&
@@ -73,6 +86,17 @@ final class SearchFilters {
       parts.add('m.received_at < ?');
       args.add(b.toUtc().millisecondsSinceEpoch);
     }
+    if (inbox case (:final accountId)) {
+      parts.add(
+        'm.mailbox_id IN (SELECT id FROM mailboxes '
+        "WHERE upper(encoded_name) = 'INBOX'"
+        '${accountId == null ? '' : ' AND account_id = ?'}) '
+        "AND m.section NOT IN ('snoozed', 'screener') "
+        "AND NOT (m.section = 'notifications' "
+        'AND ${SectionSql.readReceipt('m')})',
+      );
+      if (accountId != null) args.add(accountId.value);
+    }
     return parts.isEmpty ? null : (parts.join(' AND '), args);
   }
 
@@ -83,8 +107,10 @@ final class SearchFilters {
       other.hasAttachment == hasAttachment &&
       other.unread == unread &&
       other.after == after &&
-      other.before == before;
+      other.before == before &&
+      other.inbox == inbox;
 
   @override
-  int get hashCode => Object.hash(from, hasAttachment, unread, after, before);
+  int get hashCode =>
+      Object.hash(from, hasAttachment, unread, after, before, inbox);
 }

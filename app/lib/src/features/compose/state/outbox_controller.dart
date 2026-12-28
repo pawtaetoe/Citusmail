@@ -127,6 +127,53 @@ final class OutboxController {
     }
   }
 
+  /// Messages sent here and not known to be accepted yet.
+  final _awaited = <AcceptedSend, PendingSend>{};
+
+  /// Those the user was told wait for a connection.
+  final _toldWaiting = <AcceptedSend>{};
+
+  /// Tells the user once the server takes [pending]; [offline] when the
+  /// notice of sending it already spoke of the connection.
+  void expectSent(PendingSend pending, {bool offline = false}) {
+    for (final id in pending.entryIds) {
+      final entry = _store.outbox.byId(id);
+      if (entry == null || entry.action is! SendAction) continue;
+      final send = (id: id, createdAt: entry.createdAt);
+      _awaited[send] = pending;
+      if (offline) _toldWaiting.add(send);
+    }
+  }
+
+  /// "Sent" for what the server took, or once "Waiting for a connection"
+  /// for what was due and couldn't go.
+  void announceProgress(SyncEvent event, void Function(String text) show) {
+    final sent = event.accepted.where(_awaited.containsKey).toList();
+    for (final send in sent) {
+      _awaited.remove(send);
+      _toldWaiting.remove(send);
+    }
+    if (sent.isNotEmpty) show('Sent');
+    if (event case AccountSyncFailed(
+      failure: SyncFailure(kind: SyncFailureKind.network),
+    )) {
+      final now = SendLaterTimes.clock();
+      final waiting = [
+        for (final MapEntry(key: send, value: pending) in _awaited.entries)
+          if (pending.accountId == event.accountId &&
+              !(pending.scheduledFor ?? pending.undoUntil).isAfter(now) &&
+              _store.outbox.byId(send.id)?.createdAt == send.createdAt &&
+              !_toldWaiting.contains(send))
+            send,
+      ];
+      if (waiting.isEmpty) return;
+      _toldWaiting.addAll(waiting);
+      show('$waitingForConnection. Your message is in the Outbox.');
+    }
+  }
+
+  static const waitingForConnection = 'Waiting for a connection';
+
   /// Messages scheduled with "Send later".
   final ScheduledSends scheduledSends;
 
@@ -148,6 +195,7 @@ final class OutboxController {
       _notify(_tooLate);
       return;
     }
+    expectSent(pending);
     _services.worker.syncFoldersAt(
       pending.mailboxesByAccount,
       pending.undoUntil,
@@ -270,6 +318,7 @@ final class OutboxController {
 
   /// A sync at the scheduled time (and on Android, a background check).
   void _armScheduled(PendingSend pending) {
+    expectSent(pending);
     _services.worker.syncFoldersAt(
       pending.mailboxesByAccount,
       pending.undoUntil,

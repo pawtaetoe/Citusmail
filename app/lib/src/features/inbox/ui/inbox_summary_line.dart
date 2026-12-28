@@ -122,8 +122,14 @@ final class _InboxSummaryLineState extends State<InboxSummaryLine> {
         icon: AppIcons.markUnread,
         text: text,
         label: '$text. Show unread mail',
-        onTap: () =>
-            _c.filterSearch(const SearchChoices(unread: true), text: ''),
+        // Just what was counted: this inbox, of one account or all.
+        onTap: () => _c.filterSearch(
+          SearchChoices(
+            inbox: (accountId: _c.list.location.accountId),
+            unread: true,
+          ),
+          text: '',
+        ),
       );
     }(),
     CodePiece(:final message, :final code) => (

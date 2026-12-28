@@ -109,8 +109,11 @@ final class _MailShellState extends State<MailShell> {
         widget.services,
         draft,
         onSignIn: _reconnect,
+        isOffline: () => _controller.offlineStatus.offline,
+        onSent: _controller.outboxController.expectSent,
       ).then((_) => _controller.refresh()),
     );
+    _controller.onSendStatus = _sendStatus;
     _controller.onNotice = _notice;
     _controller.onSendFailed = _sendFailed;
     _controller.working.addListener(_working);
@@ -211,6 +214,15 @@ final class _MailShellState extends State<MailShell> {
         ),
         duration: const Duration(minutes: 10),
       ),
+    );
+  }
+
+  /// How a message sent here gets on, at the bottom like [_notice]. It
+  /// waits its turn: it must not take away another notice's Undo.
+  void _sendStatus(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
     );
   }
 

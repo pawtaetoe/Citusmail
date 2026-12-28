@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
+import 'package:mail_sync/mail_sync.dart';
 import 'package:mail_view/mail_view.dart';
 
 import 'support/controllers.dart';
@@ -99,6 +100,83 @@ void main() {
       expect(outbox.scheduledSends.all(), isEmpty);
       c.undoLast();
       expect(outbox.scheduledSends.all().single.at.toLocal(), _thursday8);
+    });
+
+    group('how a sent message gets on', () {
+      late PendingSend pending;
+      late AcceptedSend send;
+      final shown = <String>[];
+      final failed = SyncFailure(SyncFailureKind.network, 'no route');
+      setUp(() {
+        shown.clear();
+        pending = app.services.sender.send(
+          Draft(
+            accountId: c.accountId,
+            to: [const MailAddress(localPart: 'bob', domain: 'example.com')],
+            subject: 'Trip photos',
+          ),
+          now: _now,
+        );
+        final entry = outbox.outbox.single;
+        send = (id: entry.id, createdAt: entry.createdAt);
+      });
+
+      void event(SyncEvent event) => outbox.announceProgress(event, shown.add);
+      AccountSynced synced([Set<AcceptedSend> accepted = const {}]) =>
+          AccountSynced(
+            c.accountId,
+            AccountSyncReport(
+              replay: const ReplayResult(),
+              mailboxes: const {},
+            ),
+            accepted: accepted,
+          );
+
+      test('"Sent" once, when the server took it', () {
+        outbox.expectSent(pending);
+        event(synced());
+        expect(shown, isEmpty, reason: 'only queued');
+        event(synced({send}));
+        event(synced({send}));
+        expect(shown, ['Sent']);
+      });
+
+      test('"Sent" also when the sync failed afterwards', () {
+        outbox.expectSent(pending);
+        event(AccountSyncFailed(c.accountId, failed, accepted: {send}));
+        expect(shown, ['Sent']);
+      });
+
+      test('undone, refused or not sent here: no "Sent"', () {
+        event(synced({send}));
+        outbox.expectSent(pending);
+        app.services.store.outbox.markFailed(send.id, 'Refused');
+        event(synced());
+        app.services.sender.undo(pending);
+        event(synced());
+        // A later message under the same id.
+        event(synced({(id: send.id, createdAt: DateTime.utc(2030))}));
+        expect(shown, isEmpty);
+      });
+
+      test('offline: told once that it waits, not before it was due', () {
+        outbox.expectSent(pending);
+        event(AccountSyncFailed(c.accountId, failed));
+        expect(shown, isEmpty, reason: 'Undo is still offered');
+        SendLaterTimes.clock = () => _now.add(const Duration(minutes: 1));
+        event(AccountSyncFailed(c.accountId, failed));
+        event(AccountSyncFailed(c.accountId, failed));
+        expect(shown, [
+          'Waiting for a connection. Your message is in the Outbox.',
+        ]);
+      });
+
+      test('told while sending that it waits: not told again', () {
+        outbox.expectSent(pending, offline: true);
+        SendLaterTimes.clock = () => _now.add(const Duration(minutes: 1));
+        event(AccountSyncFailed(c.accountId, failed));
+        expect(shown, isEmpty);
+      });
     });
 
     /// A message sent at once whose send the server refused.

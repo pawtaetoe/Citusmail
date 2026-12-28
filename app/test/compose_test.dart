@@ -266,7 +266,10 @@ void main() {
       expect(find.text('carol@x.example'), findsNothing);
       expect(find.byType(ComposePage), findsOneWidget);
 
+      // "car" is no address: it asks before leaving it out.
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
       expect(find.byType(ComposePage), findsNothing);
       expect(find.text('Saved to Drafts.'), findsOneWidget);

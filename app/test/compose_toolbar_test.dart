@@ -3,8 +3,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/test_app.dart';
@@ -55,6 +57,88 @@ void main() {
     await tester.tap(find.byTooltip('Close (keeps the draft)'));
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('phone: Discard is in the menu, and still asks', (tester) async {
+    await compose(tester, const Size(360, 800));
+    expect(find.byTooltip('Discard'), findsNothing);
+    await tester.tap(find.byTooltip('More').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard this draft?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ComposePage), findsNothing);
+  });
+
+  testWidgets('a long subject wraps, and Enter or a paste never breaks it', (
+    tester,
+  ) async {
+    await compose(tester, const Size(400, 860));
+    final subject = find.widgetWithText(TextField, 'Subject');
+    final height = tester.getSize(subject).height;
+    await tester.enterText(subject, 'The plan\r\nfor ${'the courtyard ' * 6}');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    final field = tester.widget<TextField>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            (w.controller?.text.startsWith('The plan for') ?? false),
+      ),
+    );
+    expect(field.controller!.text, isNot(contains('\n')));
+    expect(field.keyboardType, TextInputType.text);
+    expect(
+      tester.getSize(find.byWidget(field)).height,
+      greaterThan(height * 1.5),
+    );
+    await tester.tap(find.byTooltip('Close (keeps the draft)'));
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  final to = find.descendant(
+    of: find.byKey(const ValueKey('recipient-input')),
+    matching: find.byType(TextField),
+  );
+  final question = find.text('Close with an unfinished address?');
+  for (final (way, close) in <(String, Future<void> Function(WidgetTester))>[
+    (
+      'the X',
+      (tester) => tester.tap(find.byTooltip('Close (keeps the draft)')),
+    ),
+    ('Back', (tester) => tester.binding.handlePopRoute()),
+    ('Esc', (tester) => tester.sendKeyEvent(LogicalKeyboardKey.escape)),
+  ]) {
+    testWidgets('$way asks before an unfinished address is lost', (
+      tester,
+    ) async {
+      await compose(tester, const Size(400, 860));
+      await tester.enterText(to, 'maya@');
+      await tester.pump(const Duration(seconds: 1));
+      await close(tester);
+      await tester.pumpAndSettle();
+      expect(question, findsOneWidget);
+      await tester.tap(find.text('Keep writing'));
+      await tester.pumpAndSettle();
+      expect(find.text('maya@'), findsOneWidget);
+      await close(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ComposePage), findsNothing);
+    });
+
+    testWidgets('$way asks nothing about a whole address', (tester) async {
+      await compose(tester, const Size(400, 860));
+      await tester.enterText(to, 'maya@example.com');
+      await tester.pump(const Duration(seconds: 1));
+      await close(tester);
+      await tester.pumpAndSettle();
+      expect(question, findsNothing);
+      expect(find.byType(ComposePage), findsNothing);
+    });
+  }
 
   testWidgets('phone: the toggles stay icons', (tester) async {
     await compose(tester, const Size(400, 860));

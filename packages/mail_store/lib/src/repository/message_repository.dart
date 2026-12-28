@@ -464,12 +464,14 @@ final class MessageRepository {
 
   /// Searches subject, participants and downloaded bodies, narrowed by
   /// [filters]. Typed text is always literal (see [SearchQuery]); with
-  /// no text, the filters alone choose. Newest first.
+  /// no text, the filters alone choose. Newest first; the next page is
+  /// what comes [after] the last message of the one before.
   List<StoredMessage> search(
     String text, {
     int limit = 100,
     SearchFilters filters = const SearchFilters.none(),
-  }) => _search.search(text, limit: limit, filters: filters);
+    StoredMessage? after,
+  }) => _search.search(text, limit: limit, filters: filters, after: after);
 
   /// Like [search], and forgiving of typos: when what was typed finds
   /// fewer than [SearchResults.enough] messages, each term that is not a

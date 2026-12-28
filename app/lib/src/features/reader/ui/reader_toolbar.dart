@@ -205,6 +205,9 @@ final class ReaderToolbar extends StatelessWidget {
     ];
     final ready = reader is ReaderReady ? reader as ReaderReady : null;
     final replying = withReply && ready != null;
+    // Several people: "Reply all" beside Reply, so nobody is left out.
+    final replyingAll =
+        replying && controller.services.replies.hasOthers(ready.message);
     return LayoutBuilder(
       builder: (context, constraints) {
         // Back button (+ Reply) + as many 48dp buttons (and 17dp group
@@ -219,7 +222,12 @@ final class ReaderToolbar extends StatelessWidget {
         }
 
         // Padding, Back, and Reply (its label at the theme's size).
-        final room = constraints.maxWidth - 16 - 48 - (replying ? 132 : 0);
+        final room =
+            constraints.maxWidth -
+            16 -
+            48 -
+            (replying ? 132 : 0) -
+            (replyingAll ? 48 : 0);
         final all =
             !replying && rare.isEmpty && fitting(room) == actions.length;
         final shown = all
@@ -229,11 +237,12 @@ final class ReaderToolbar extends StatelessWidget {
                   .toList();
         final more = [
           if (replying) ...[
-            ToolbarAction(
-              'Reply all (A)',
-              AppIcons.replyAll,
-              () => controller.replyAll(ready),
-            ),
+            if (!replyingAll)
+              ToolbarAction(
+                'Reply all (A)',
+                AppIcons.replyAll,
+                () => controller.replyAll(ready),
+              ),
             ToolbarAction(
               'Forward (F)',
               AppIcons.forward,
@@ -260,6 +269,13 @@ final class ReaderToolbar extends StatelessWidget {
                   icon: AppIcons.reply,
                   onPressed: () => controller.reply(ready),
                   child: const Text('Reply'),
+                ),
+              if (replyingAll)
+                IconButton(
+                  key: const ValueKey('reply-all'),
+                  tooltip: 'Reply all (A)',
+                  icon: const Icon(AppIcons.replyAll),
+                  onPressed: () => controller.replyAll(ready),
                 ),
               const Spacer(),
               for (final (i, a) in shown.indexed) ...[

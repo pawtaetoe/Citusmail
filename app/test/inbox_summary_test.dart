@@ -431,7 +431,10 @@ void main() {
     await tester.pump();
     expect(
       controller.location.value,
-      const SearchLocation('', choices: SearchChoices(unread: true)),
+      const SearchLocation(
+        '',
+        choices: SearchChoices(inbox: (accountId: null), unread: true),
+      ),
     );
     expect(controller.selected, isNull);
     expect(controller.list.messages, isNotEmpty);
@@ -450,6 +453,58 @@ void main() {
     ]);
     await show(tester);
     expect(line(tester).first, matches(RegExp(r'^1,\d{3} unread$')));
+    final counted = int.parse(line(tester).first.replaceAll(RegExp(r'\D'), ''));
+
+    // The list holds all of them, a page at a time.
+    final controller = lineWidget(tester).controller;
+    await tester.tap(piece(line(tester).first));
+    await tester.pump();
+    while (controller.list.loadMoreStored()) {}
+    expect(controller.list.messages, hasLength(counted));
+    expect({
+      for (final m in controller.list.messages) m.id,
+    }, hasLength(counted));
+    await tester.pump();
+  });
+
+  testWidgets('the unread list holds the inbox alone, and says so', (
+    tester,
+  ) async {
+    final account = app.store.accounts.all().first;
+    final other = app.store.mailboxes
+        .forAccount(account.id)
+        .firstWhere((m) => m.encodedName != 'INBOX');
+    app.store.messages.upsertSummaries(other.id, [
+      MessageSummary(
+        uid: 9000,
+        receivedAt: DateTime.utc(2026, 11, 3),
+        subject: 'Unread elsewhere',
+      ),
+    ]);
+    await show(tester, size: const Size(1400, 900));
+    final controller = lineWidget(tester).controller;
+    Iterable<String?> subjects() =>
+        controller.list.messages.map((m) => m.subject);
+
+    await tester.tap(piece('4 unread'));
+    await tester.pumpAndSettle();
+    expect(controller.list.messages, hasLength(4));
+    expect(subjects(), isNot(contains('Unread elsewhere')));
+    expect(find.text('In Inbox'), findsOneWidget);
+    // Few results, but the server search would look in every folder.
+    expect(find.textContaining('on the server'), findsNothing);
+
+    // One account's inbox names it.
+    controller.goTo(InboxLocation(accountId: account.id));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining(RegExp(r'^\d+ unread$')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('In Inbox of ${account.email}'), findsOneWidget);
+
+    // Without that filter: every folder.
+    await tester.tap(find.byTooltip('Every folder'));
+    await tester.pumpAndSettle();
+    expect(subjects(), contains('Unread elsewhere'));
   });
 
   testWidgets('a bill opens its email', (tester) async {

@@ -105,7 +105,24 @@ final class _ComposePageState extends State<ComposePage> {
     super.dispose();
   }
 
-  void _close() => Navigator.of(context).pop(_c.close());
+  /// Asks first when a typed recipient would be lost.
+  Future<void> _close() async {
+    final unfinished = _c.unfinishedAddresses;
+    if (unfinished.isNotEmpty) {
+      final typed = unfinished.map((t) => '“$t”').join(', ');
+      final close = await confirmDialog(
+        context,
+        title: 'Close with an unfinished address?',
+        message: unfinished.length == 1
+            ? '$typed isn\'t an email address, so it won\'t be kept.'
+            : '$typed aren\'t email addresses, so they won\'t be kept.',
+        cancel: 'Keep writing',
+        confirm: 'Close',
+      );
+      if (!close || !mounted) return;
+    }
+    Navigator.of(context).pop(_c.close());
+  }
 
   /// Keys act only while this window is on top: not under a dialog or an
   /// open menu, and not again while it closes.
@@ -419,7 +436,7 @@ final class _ComposePageState extends State<ComposePage> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close();
+        if (!didPop) unawaited(_close());
       },
       // A plain surface, not a Scaffold: notices ("Sending…", "Saved to
       // Drafts") belong to the main screen, even while this one closes.
@@ -442,7 +459,7 @@ final class _ComposePageState extends State<ComposePage> {
                   MediaQuery.sizeOf(context).width < MailShell.mediumWidth;
               final width = MediaQuery.sizeOf(context).width;
               // Phones: buttons that take taps only where they show, so
-              // the toggles, Attach, Discard and Send fit in one row.
+              // the toggles, Attach, More and Send fit in one row.
               final compact = phone;
               // The narrowest phones: smaller buttons still.
               final size = phone && width < 400 ? CitusSize.sm : CitusSize.md;
@@ -528,13 +545,32 @@ final class _ComposePageState extends State<ComposePage> {
                       size: size,
                       onPressed: _attach,
                     ),
-                    CitusButton.icon(
-                      tooltip: 'Discard',
-                      icon: AppIcons.delete,
-                      compact: compact,
-                      size: size,
-                      onPressed: _discard,
-                    ),
+                    // Phones: in a menu, out of the way of Attach and Send.
+                    if (phone)
+                      CitusMenu(
+                        items: [
+                          CitusMenuItem(
+                            icon: AppIcons.delete,
+                            onSelected: _discard,
+                            child: const Text('Discard'),
+                          ),
+                        ],
+                        builder: (context, menu) => CitusButton.icon(
+                          tooltip: 'More',
+                          icon: AppIcons.more,
+                          compact: compact,
+                          size: size,
+                          onPressed: menu.toggleOpen,
+                        ),
+                      )
+                    else
+                      CitusButton.icon(
+                        tooltip: 'Discard',
+                        icon: AppIcons.delete,
+                        compact: compact,
+                        size: size,
+                        onPressed: _discard,
+                      ),
                     SizedBox(width: phone ? 2 : 8),
                     SendButton(
                       compact: compact,
@@ -622,6 +658,16 @@ final class _ComposePageState extends State<ComposePage> {
                       child: TextField(
                         controller: _subject,
                         onChanged: _c.setSubject,
+                        // Wraps, but stays one line of text: Enter moves
+                        // on, and pasted line breaks become spaces.
+                        maxLines: null,
+                        keyboardType: TextInputType.text,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.deny(
+                            RegExp(r'[\r\n]+'),
+                            replacementString: ' ',
+                          ),
+                        ],
                         textInputAction: TextInputAction.next,
                         onSubmitted: (_) => _bodyFocus.requestFocus(),
                         decoration: CitusmailTheme.bareField(
