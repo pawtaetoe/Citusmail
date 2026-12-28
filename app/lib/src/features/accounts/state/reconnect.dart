@@ -70,9 +70,8 @@ final class Reconnector {
       KnownProvider.forImapHost(account.imap.host) == KnownProvider.gmail;
 
   /// The guide's check for [account]: [code] with a password login on the
-  /// account's own servers, then saved in place of the old password or
-  /// sign-in.
-  Future<VerificationResult> useAppPassword(
+  /// account's own servers. Saves nothing.
+  Future<VerificationResult> checkAppPassword(
     Account account,
     String code,
   ) async {
@@ -83,12 +82,13 @@ final class Reconnector {
         problem,
       );
     }
-    final settings = settingsOf(account);
-    final result = await _verify(settings, code);
-    if (!result.succeeded) return result;
-    await (_useAppPassword ?? _save)(account, code);
-    return result;
+    return _verify(settingsOf(account), code);
   }
+
+  /// Saves a [code] that passed [checkAppPassword], in place of the old
+  /// password or sign-in.
+  Future<void> saveAppPassword(Account account, String code) =>
+      (_useAppPassword ?? _save)(account, code);
 
   /// The account's saved settings, for checking a login.
   static DiscoveredSettings settingsOf(Account a) => DiscoveredSettings(

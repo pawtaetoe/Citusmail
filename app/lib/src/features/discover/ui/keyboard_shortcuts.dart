@@ -136,19 +136,23 @@ final class _MailKeyboardShortcutsState extends State<MailKeyboardShortcuts> {
       }
       if (cancel) _stopWaiting();
     }
-    if (_isUndo(event)) {
+    final keys = HardwareKeyboard.instance;
+    final singleKeys = controller.services.settings.singleKeyShortcuts;
+    if (_isUndo(event) &&
+        (singleKeys || keys.isControlPressed || keys.isMetaPressed)) {
       final undo = controller.undoNotice;
       if (undo == null) return KeyEventResult.ignored;
       undo();
       return KeyEventResult.handled;
     }
-    final keys = HardwareKeyboard.instance;
     if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed) {
       return KeyEventResult.ignored;
     }
     // Caps Lock gives 'E' for e: the letters match either way (Shift+E
-    // stays free).
-    final character = keys.isShiftPressed
+    // stays free). Turned off, no letter or symbol matches.
+    final character = !singleKeys
+        ? null
+        : keys.isShiftPressed
         ? event.character
         : event.character?.toLowerCase();
     final c = controller;
@@ -283,6 +287,7 @@ abstract final class ShortcutsHelp {
   static Future<void> show(
     BuildContext context, {
     MailController? controller,
+    bool singleKeys = true,
   }) => showDialog<void>(
     context: context,
     builder: (dialog) => CitusDialog(
@@ -291,6 +296,14 @@ abstract final class ShortcutsHelp {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (!singleKeys)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Single letters and symbols are turned off in Settings, '
+                'under Single-key shortcuts.',
+              ),
+            ),
           for (final s in [
             ...MailKeyboardShortcuts.shortcuts,
             if (controller != null && CommandBar.fits(context))

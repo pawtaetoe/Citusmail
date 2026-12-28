@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:flutter/material.dart';
@@ -66,6 +67,13 @@ void main() {
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
     expect(find.text('Discard this draft?'), findsOneWidget);
+    expect(find.text('This can\'t be undone.'), findsOneWidget);
+    expect(
+      tester
+          .widget<CitusButton>(find.widgetWithText(CitusButton, 'Discard'))
+          .variant,
+      CitusButtonVariant.destructive,
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
     await tester.pumpAndSettle();
     expect(find.byType(ComposePage), findsNothing);

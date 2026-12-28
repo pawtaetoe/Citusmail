@@ -96,9 +96,10 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
         undo == null
             ? SnackBar(content: Text(text))
             : undoSnackBar(
+                context,
                 content: Text(text),
                 onUndo: undo,
-                textScaler: MediaQuery.textScalerOf(context),
+                limit: undoTime(context),
               ),
       );
   }

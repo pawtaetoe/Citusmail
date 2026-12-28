@@ -99,6 +99,15 @@ final class _MailShellState extends State<MailShell> {
   late final AppLifecycleListener _lifecycle;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    widget.services.actions.undoWindow = undoTime(
+      context,
+      usual: const Duration(seconds: 5),
+    );
+  }
+
+  @override
   void initState() {
     super.initState();
     // Once the window closes, the lists show what it changed (the Outbox,
@@ -239,10 +248,11 @@ final class _MailShellState extends State<MailShell> {
     }
     final shown = messenger.showSnackBar(
       undoSnackBar(
+        context,
         content: Text(text),
         onUndo: undo,
-        textScaler: MediaQuery.textScalerOf(context),
-        duration: const Duration(seconds: 5),
+        // The server changes after that.
+        limit: widget.services.actions.undoWindow,
       ),
     );
     void byKey() {
@@ -362,6 +372,7 @@ final class _MailShellState extends State<MailShell> {
           'Nothing is deleted on the server.'
           '${lost == null ? '' : '\n\nOnly on this device, and will be lost: $lost.'}',
       confirm: 'Remove',
+      destructive: true,
     );
     if (confirmed != true) return;
     await widget.services.removeAccount(account, notifier: _notifier);

@@ -29,42 +29,55 @@ extension ShowUndo on ScaffoldMessengerState {
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showUndo({
     required Widget content,
     required VoidCallback onUndo,
-    Duration duration = const Duration(seconds: 4),
+    Duration? limit,
   }) {
     hideCurrentSnackBar();
     return showSnackBar(
-      undoSnackBar(
-        content: content,
-        onUndo: onUndo,
-        textScaler: MediaQuery.textScalerOf(context),
-        duration: duration,
-      ),
+      undoSnackBar(context, content: content, onUndo: onUndo, limit: limit),
     );
   }
 }
 
+/// How long an Undo that can't wait for ever is offered: [usual], or a
+/// minute for assistive technology, which needs longer to reach it.
+Duration undoTime(
+  BuildContext context, {
+  Duration usual = const Duration(seconds: 4),
+}) => MediaQuery.accessibleNavigationOf(context)
+    ? const Duration(minutes: 1)
+    : usual;
+
 /// A notice with Undo, and a small ring beside Undo that empties as its
-/// [duration] runs out (4 seconds, as any notice, unless given).
-SnackBar undoSnackBar({
+/// time runs out: 4 seconds, or [limit] when Undo stops working then.
+///
+/// For assistive technology, without a [limit], it stays until dismissed
+/// (the theme gives every notice a Close button).
+SnackBar undoSnackBar(
+  BuildContext context, {
   required Widget content,
   required VoidCallback onUndo,
-  required TextScaler textScaler,
-  Duration duration = const Duration(seconds: 4),
-}) => SnackBar(
-  // Flutter sizes "Undo" unscaled: large text moves it down sooner.
-  actionOverflowThreshold: 0.25 / math.max(1, textScaler.scale(14) / 14),
-  content: Row(
-    children: [
-      Expanded(child: content),
-      const SizedBox(width: CitusSpace.m),
-      CountdownRing(duration: duration),
-    ],
-  ),
-  duration: duration,
-  // With Undo too it goes away after [duration].
-  persist: false,
-  action: SnackBarAction(label: 'Undo', onPressed: onUndo),
-);
+  Duration? limit,
+}) {
+  final stays = limit == null && MediaQuery.accessibleNavigationOf(context);
+  final duration = limit ?? const Duration(seconds: 4);
+  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+  return SnackBar(
+    // Flutter sizes "Undo" unscaled: large text moves it down sooner.
+    actionOverflowThreshold: 0.25 / math.max(1, scale),
+    content: Row(
+      children: [
+        Expanded(child: content),
+        if (!stays) ...[
+          const SizedBox(width: CitusSpace.m),
+          CountdownRing(duration: duration),
+        ],
+      ],
+    ),
+    duration: duration,
+    persist: stays,
+    action: SnackBarAction(label: 'Undo', onPressed: onUndo),
+  );
+}
 
 /// A ring that empties over [duration]: how long Undo is still there.
 ///

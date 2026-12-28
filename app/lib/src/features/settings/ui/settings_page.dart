@@ -1178,6 +1178,19 @@ final class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       _find(
+        SettingId.singleKeys,
+        SwitchListTile(
+          secondary: const Icon(AppIcons.keyboard),
+          title: const Text('Single-key shortcuts'),
+          subtitle: const Text(
+            'One letter or symbol acts on an email, like E for Archive',
+          ),
+          value: widget.services.settings.singleKeyShortcuts,
+          onChanged: (on) =>
+              setState(() => widget.services.settings.singleKeyShortcuts = on),
+        ),
+      ),
+      _find(
         SettingId.whatsNew,
         ListTile(
           leading: const Icon(AppIcons.whatsNew),

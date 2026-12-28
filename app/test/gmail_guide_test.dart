@@ -52,6 +52,10 @@ final class _Flow {
 
   /// Thrown by the save, when set.
   Exception? saveError;
+
+  /// When set, the next check, or the save, waits for it.
+  Completer<VerificationResult>? pendingVerify;
+  Completer<void>? pendingSave;
   String? clipboard;
   var clipboardReads = 0;
   var clipboardCleared = 0;
@@ -63,12 +67,14 @@ final class _Flow {
     },
     verify: (settings, password) async {
       verified.add((settings, password));
+      if (pendingVerify case final pending?) return pending.future;
       return verifications.isEmpty
           ? const VerificationResult.success()
           : verifications.removeAt(0);
     },
     save: (settings, password, {displayName}) async {
       if (saveError case final error?) throw error;
+      await pendingSave?.future;
       saved.add((settings, password, displayName));
       return _account;
     },
@@ -387,7 +393,8 @@ void main() {
       final guide = GmailGuide(
         email: 'me@gmail.com',
         settings: KnownProvider.gmail.settingsFor('me@gmail.com'),
-        connect: (_) => check.future,
+        check: (_) => check.future,
+        save: (_) async {},
         code: 'abcdefghijklmnop',
         step: GmailStep.paste,
       );
@@ -396,10 +403,84 @@ void main() {
       final pending = guide.connect();
       expect(guide.step, GmailStep.connect);
       expect(guide.connecting, isTrue);
-      expect(guide.back(), isFalse, reason: 'no leaving mid-check');
       check.complete(const VerificationResult.success());
       await pending;
       expect(guide.connected, isTrue);
+    });
+
+    for (final (how, stop) in <(String, Future<void> Function(WidgetTester))>[
+      ('Cancel', (tester) => tester.tap(find.text('Cancel'))),
+      ('the system Back', (tester) => tester.binding.handlePopRoute()),
+    ]) {
+      testWidgets('$how stops the check: the code stays, a late answer saves '
+          'nothing, and Connect works again', (tester) async {
+        final f = await open(tester);
+        final first = f.pendingVerify = Completer<VerificationResult>();
+        f.guide
+          ..setCode('abcdefghijklmnop')
+          ..haveCode();
+        unawaited(f.guide.connect());
+        await tester.pump();
+        expect(find.text(GmailGuideText.checking), findsOneWidget);
+        await stop(tester);
+        await tester.pumpAndSettle();
+        expect(find.text(GmailGuideText.pasteTitle), findsOneWidget);
+        expect(f.guide.code, 'abcdefghijklmnop');
+
+        // The second check runs while the first one's answer comes in.
+        final second = f.pendingVerify = Completer<VerificationResult>();
+        unawaited(f.guide.connect());
+        first.complete(const VerificationResult.success());
+        await tester.pump();
+        expect(f.saved, isEmpty);
+        expect(find.text(GmailGuideText.checking), findsOneWidget);
+
+        second.complete(const VerificationResult.success());
+        await tester.pump();
+        expect(f.saved, hasLength(1));
+        expect(f.controller.state, isA<SetupDone>());
+      });
+    }
+
+    testWidgets('while the account is saved there is no Cancel and no Back', (
+      tester,
+    ) async {
+      final f = await open(tester);
+      final save = f.pendingSave = Completer<void>();
+      f.guide
+        ..setCode('abcdefghijklmnop')
+        ..haveCode();
+      unawaited(f.guide.connect());
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(GmailGuideText.saving), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(f.guide.saving, isTrue);
+      expect(find.text(GmailGuideText.saving), findsOneWidget);
+      save.complete();
+      await tester.pump();
+      expect(f.saved, hasLength(1));
+      expect(f.controller.state, isA<SetupDone>());
+    });
+
+    test('a guide left during the check saves nothing', () async {
+      final check = Completer<VerificationResult>();
+      var saves = 0;
+      final guide = GmailGuide(
+        email: 'me@gmail.com',
+        settings: KnownProvider.gmail.settingsFor('me@gmail.com'),
+        check: (_) => check.future,
+        save: (_) async => saves++,
+        code: 'abcdefghijklmnop',
+        step: GmailStep.paste,
+      );
+      final pending = guide.connect();
+      guide.dispose();
+      check.complete(const VerificationResult.success());
+      await pending;
+      expect(saves, 0);
     });
 
     testWidgets('an address already added: back to the form, saying so', (
@@ -429,7 +510,8 @@ void main() {
       final guide = GmailGuide(
         email: 'me@gmail.com',
         settings: KnownProvider.gmail.settingsFor('me@gmail.com'),
-        connect: (_) async => throw const FileSystemException('locked'),
+        check: (_) async => throw const FileSystemException('locked'),
+        save: (_) async {},
         code: 'abcdefghijklmnop',
         step: GmailStep.paste,
       );

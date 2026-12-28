@@ -631,6 +631,12 @@ void main() {
     await tester.tap(find.byTooltip('Delete forever'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Delete forever?'), findsOneWidget);
+    expect(
+      tester
+          .widget<CitusButton>(find.widgetWithText(CitusButton, 'Delete'))
+          .variant,
+      CitusButtonVariant.destructive,
+    );
   });
 
   testWidgets('shortcuts never fire while typing', (tester) async {

@@ -63,7 +63,8 @@ class _GmailReconnectPageState extends State<GmailReconnectPage> {
     settings: Reconnector.settingsOf(widget.account),
     workspace: KnownProvider.forEmail(widget.account.email) == null,
     notice: widget.notice,
-    connect: (code) => widget.reconnector.useAppPassword(widget.account, code),
+    check: (code) => widget.reconnector.checkAppPassword(widget.account, code),
+    save: (code) => widget.reconnector.saveAppPassword(widget.account, code),
     readClipboard: widget.readClipboard,
   )..addListener(_onGuide);
 
@@ -86,14 +87,14 @@ class _GmailReconnectPageState extends State<GmailReconnectPage> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: _guide.step == GmailStep.intro && !_guide.connecting,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _guide.back();
-    },
-    child: ListenableBuilder(
-      listenable: _guide,
-      builder: (context, _) => Scaffold(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _guide,
+    builder: (context, _) => PopScope(
+      canPop: _guide.step == GmailStep.intro,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _guide.back();
+      },
+      child: Scaffold(
         appBar: AppBar(
           title: const Text('Reconnect Gmail'),
           automaticallyImplyLeading: false,
@@ -101,7 +102,7 @@ class _GmailReconnectPageState extends State<GmailReconnectPage> {
             CitusButton.icon(
               tooltip: 'Cancel',
               icon: AppIcons.close,
-              onPressed: _guide.connecting
+              onPressed: _guide.saving
                   ? null
                   : () => Navigator.of(context).pop(false),
             ),

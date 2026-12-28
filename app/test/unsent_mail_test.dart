@@ -8,6 +8,7 @@
 import 'dart:typed_data';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/inbox/state/unsent_mail.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:flutter/material.dart';
@@ -138,6 +139,12 @@ void main() {
     testWidgets('names what is lost', (tester) async {
       schedule();
       await remove(tester);
+      expect(
+        tester
+            .widget<CitusButton>(find.widgetWithText(CitusButton, 'Remove'))
+            .variant,
+        CitusButtonVariant.destructive,
+      );
       expect(
         find.textContaining(
           'Only on this device, and will be lost: 1 scheduled email.',

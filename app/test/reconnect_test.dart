@@ -8,6 +8,7 @@ import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/accounts/state/cancellable_sign_in.dart';
 import 'package:citusmail/src/features/accounts/state/gmail_guide.dart';
 import 'package:citusmail/src/features/accounts/state/reconnect.dart';
+import 'package:citusmail/src/features/accounts/ui/gmail_reconnect_page.dart';
 import 'package:citusmail/src/features/accounts/ui/reconnect_dialog.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
@@ -70,13 +71,16 @@ final class _Fake {
 
   /// When set, the browser answers only when the test completes it.
   Completer<OAuthTokens>? browser;
+
+  /// When set, a password check answers only when the test completes it.
+  Completer<VerificationResult>? pendingVerify;
   var browserStopped = 0;
 
   late final reconnector = Reconnector(
     googleSignIn: googleSignIn,
     verify: (settings, password) async {
       verified.add(password);
-      return verifyResult;
+      return await pendingVerify?.future ?? verifyResult;
     },
     verifyOAuth: (settings, token) async {
       verified.add(token);
@@ -348,20 +352,22 @@ void main() {
 
     test('an app password is checked, then replaces the sign-in', () async {
       final f = _Fake(googleSignIn: false, verifyResult: refused);
-      final refusedResult = await f.reconnector.useAppPassword(
+      final refusedResult = await f.reconnector.checkAppPassword(
         google,
         'abcdefghijklmnop',
       );
       expect(refusedResult.problem, VerificationProblem.credentials);
-      expect(f.movedToPassword, isEmpty);
 
       f.verifyResult = const VerificationResult.success();
-      final result = await f.reconnector.useAppPassword(
+      final result = await f.reconnector.checkAppPassword(
         google,
         'abcdefghijklmnop',
       );
       expect(result.succeeded, isTrue);
       expect(f.verified.last, 'abcdefghijklmnop');
+      expect(f.movedToPassword, isEmpty, reason: 'checking saves nothing');
+
+      await f.reconnector.saveAppPassword(google, 'abcdefghijklmnop');
       expect(f.movedToPassword, [(google.id, 'abcdefghijklmnop')]);
       expect(f.saved, isEmpty);
     });
@@ -419,6 +425,65 @@ void main() {
       expect(find.text('Reconnect Gmail'), findsNothing);
     });
 
+    for (final (how, stop, page)
+        in <(String, Future<void> Function(WidgetTester), Matcher)>[
+          ('Cancel', (t) => t.tap(find.text('Cancel')), findsOneWidget),
+          (
+            'the system Back',
+            (t) => t.binding.handlePopRoute(),
+            findsOneWidget,
+          ),
+          (
+            'closing the page',
+            (t) => t.tap(find.byTooltip('Cancel')),
+            findsNothing,
+          ),
+        ]) {
+      testWidgets('$how during the guide\'s check keeps the old sign-in', (
+        tester,
+      ) async {
+        final f = _Fake(googleSignIn: false);
+        final check = f.pendingVerify = Completer<VerificationResult>();
+        bool? fixed;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => _OpenButton(
+                onPressed: () async => fixed = await GmailReconnectPage.show(
+                  context,
+                  google,
+                  f.reconnector,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('I already have an app password'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('gmail-code')),
+          'abcd efgh ijkl mnop',
+        );
+        await tester.pump();
+        await tester.ensureVisible(find.text('Connect'));
+        await tester.tap(find.text('Connect'));
+        await tester.pump();
+        expect(find.text(GmailGuideText.checking), findsOneWidget);
+
+        await stop(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('Reconnect Gmail'), page);
+        check.complete(const VerificationResult.success());
+        await tester.pumpAndSettle();
+        expect(f.movedToPassword, isEmpty);
+        expect(f.saved, isEmpty);
+        expect(fixed, isNot(true));
+        expect(find.text('Reconnect Gmail'), page);
+      });
+    }
+
     for (final (which, account) in [
       (
         'incoming',
@@ -431,7 +496,7 @@ void main() {
     ]) {
       test('an app password goes to no other $which server', () async {
         final f = _Fake(googleSignIn: false);
-        final result = await f.reconnector.useAppPassword(
+        final result = await f.reconnector.checkAppPassword(
           account,
           'abcdefghijklmnop',
         );

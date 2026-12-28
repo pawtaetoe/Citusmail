@@ -31,5 +31,6 @@ Future<bool> confirmDeleteForever(
             '${toTrash == 1 ? 'one goes' : '${grouped(toTrash)} go'} to Trash.',
     },
     confirm: 'Delete',
+    destructive: true,
   );
 }

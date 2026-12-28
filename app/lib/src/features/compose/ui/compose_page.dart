@@ -324,8 +324,10 @@ final class _ComposePageState extends State<ComposePage> {
     final confirmed = await confirmDialog(
       context,
       title: 'Discard this draft?',
+      message: 'This can\'t be undone.',
       cancel: 'Keep',
       confirm: 'Discard',
+      destructive: true,
     );
     if (confirmed == true && mounted) Navigator.of(context).pop(_c.discard());
   }

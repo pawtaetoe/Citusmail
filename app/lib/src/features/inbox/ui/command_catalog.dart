@@ -90,6 +90,9 @@ final class CommandCatalog {
   /// Where the commands run: the navigator below the dialog.
   final BuildContext context;
   final MailController controller;
+
+  /// Off, no key hints: the keys do nothing.
+  bool get _singleKeys => controller.services.settings.singleKeyShortcuts;
   final VoidCallback? onAddAccount;
   final bool _android;
 
@@ -130,7 +133,7 @@ final class CommandCatalog {
       title: title,
       subtitle: subtitle ?? on,
       icon: icon,
-      shortcut: shortcut,
+      shortcut: _singleKeys ? shortcut : null,
       words: words,
       run: run,
     );
@@ -280,7 +283,7 @@ final class CommandCatalog {
       subtitle: subtitle,
       icon: icon,
       words: words,
-      shortcut: shortcut,
+      shortcut: _singleKeys ? shortcut : null,
       run: run,
     );
 
@@ -449,7 +452,7 @@ final class CommandCatalog {
         const PlaceCommand(CommandPlace.shortcuts),
         'Keyboard shortcuts',
         AppIcons.keyboard,
-        () => unawaited(ShortcutsHelp.show(context)),
+        () => unawaited(ShortcutsHelp.show(context, singleKeys: _singleKeys)),
         shortcut: '?',
         words: const ['keys', 'help'],
       ),

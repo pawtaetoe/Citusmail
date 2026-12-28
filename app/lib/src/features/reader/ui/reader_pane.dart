@@ -133,7 +133,11 @@ final class ReaderPane extends StatelessWidget {
 
   Widget _content(BuildContext context, ReaderState reader) {
     final message = reader.message;
-    if (message == null) return const _NothingOpen();
+    if (message == null) {
+      return _NothingOpen(
+        keyHint: controller.services.settings.singleKeyShortcuts,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -248,7 +252,10 @@ final class ReaderPane extends StatelessWidget {
 }
 
 final class _NothingOpen extends StatelessWidget {
-  const _NothingOpen();
+  const _NothingOpen({required this.keyHint});
+
+  /// Whether `?` works, and so is mentioned.
+  final bool keyHint;
 
   @override
   Widget build(BuildContext context) {
@@ -263,12 +270,14 @@ final class _NothingOpen extends StatelessWidget {
             'Select a message to read it',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Press ? for keyboard shortcuts',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: colors.onSurfaceVariant),
-          ),
+          if (keyHint) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Press ? for keyboard shortcuts',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ],
         ],
       ),
     );

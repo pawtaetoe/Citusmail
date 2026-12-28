@@ -580,6 +580,12 @@ abstract final class SettingsCatalog {
       desktopOnly: true,
     ),
     SettingEntry(
+      SettingId.singleKeys,
+      'about',
+      'Single-key shortcuts',
+      words: ['keyboard', 'letters', 'keys', 'speech', 'dictation'],
+    ),
+    SettingEntry(
       SettingId.whatsNew,
       'about',
       'What\'s new',

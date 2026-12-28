@@ -109,7 +109,7 @@ class _GmailGuideViewState extends State<GmailGuideView> {
         _Header(
           step: step,
           title: _title(step),
-          onBack: _guide.connecting
+          onBack: _guide.saving
               ? null
               : () {
                   if (!_guide.back()) widget.onLeave();
@@ -385,11 +385,23 @@ class _GmailGuideViewState extends State<GmailGuideView> {
           child: Text(
             _guide.connected
                 ? GmailGuideText.connected
+                : _guide.saving
+                ? GmailGuideText.saving
                 : GmailGuideText.checking,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyLarge,
           ),
         ),
+        if (_guide.connecting && !_guide.saving) ...[
+          const SizedBox(height: 24),
+          Center(
+            child: CitusButton(
+              variant: CitusButtonVariant.outline,
+              onPressed: _guide.cancelCheck,
+              child: const Text('Cancel'),
+            ),
+          ),
+        ],
       ];
     }
     // A thrown error has no Gmail-specific advice: try again or go back.

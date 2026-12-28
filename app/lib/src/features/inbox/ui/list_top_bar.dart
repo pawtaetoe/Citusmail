@@ -127,7 +127,15 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                       hintText: 'Search mail',
                       prefixIcon: const Icon(AppIcons.search, size: 20),
                       // Teaches the shortcut where it is used.
-                      suffixText: searching ? null : '/',
+                      suffixText:
+                          searching ||
+                              !widget
+                                  .controller
+                                  .services
+                                  .settings
+                                  .singleKeyShortcuts
+                          ? null
+                          : '/',
                       suffixStyle: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

@@ -560,13 +560,15 @@ final class SetupController extends ChangeNotifier {
   }) async {
     _remember(email, displayName);
     _password = '';
+    final gmail = settings ?? KnownProvider.gmail.settingsFor(_email);
     final guide = GmailGuide(
       email: _email,
-      settings: settings ?? KnownProvider.gmail.settingsFor(_email),
+      settings: gmail,
       workspace: workspace,
       notice: notice,
       code: code ?? '',
-      connect: _connectGmail,
+      check: (code) => _verify(gmail, code),
+      save: _saveGmail,
       readClipboard: _readClipboard,
       clearClipboard: _clearClipboard,
     );
@@ -574,12 +576,10 @@ final class SetupController extends ChangeNotifier {
     if (code != null) await guide.connect();
   }
 
-  /// The guide's step 4: checks the app password with Gmail and saves the
+  /// The guide's step 4, once Gmail accepted the app password: saves the
   /// account.
-  Future<VerificationResult> _connectGmail(String code) async {
+  Future<void> _saveGmail(String code) async {
     final guide = (_state as SettingUpGmail).guide;
-    final result = await _verify(guide.settings, code);
-    if (!result.succeeded) return result;
     final Account account;
     try {
       account = await _save(guide.settings, code, displayName: _displayName);
@@ -592,7 +592,6 @@ final class SetupController extends ChangeNotifier {
     _set(SetupDone(account));
     // Gone from the screen with the step after this one.
     scheduleMicrotask(guide.dispose);
-    return result;
   }
 
   /// "Advanced" in the guide: Gmail's server settings in the form, with

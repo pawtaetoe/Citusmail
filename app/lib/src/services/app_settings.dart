@@ -42,6 +42,10 @@ final class AppSettings {
     'app.notificationPreviews',
     fallback: true,
   );
+  static const singleKeysSetting = BoolSetting(
+    'app.singleKeyShortcuts',
+    fallback: true,
+  );
   static const remindersSetting = SyncedPreferences.reminders;
   static const monthlyRenewalsSetting = SyncedPreferences.monthlyRenewals;
   static const followUpsSetting = SyncedPreferences.followUpNotifications;
@@ -59,6 +63,7 @@ final class AppSettings {
     notificationsSetting,
     instantMailSetting,
     previewsSetting,
+    singleKeysSetting,
     remindersSetting,
     monthlyRenewalsSetting,
     followUpsSetting,
@@ -79,6 +84,11 @@ final class AppSettings {
   /// default); off, sender and subject only.
   bool get notificationPreviews => previewsSetting.read(_settings);
   set notificationPreviews(bool on) => previewsSetting.write(_settings, on);
+
+  /// Shortcuts of one letter or symbol, such as E for Archive (on by
+  /// default); off, for speech input or keys hit by accident.
+  bool get singleKeyShortcuts => singleKeysSetting.read(_settings);
+  set singleKeyShortcuts(bool on) => singleKeysSetting.write(_settings, on);
 
   /// Notifications before a bill is due, a free trial ends, a yearly
   /// subscription renews, a return window closes or an appointment (on by

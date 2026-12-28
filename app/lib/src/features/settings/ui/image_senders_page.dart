@@ -37,6 +37,8 @@ final class _ImageSendersPageState extends State<ImageSendersPage> {
           onUndo: () {
             if (mounted) setState(() => _removing.remove(sender.id));
           },
+          // The removal waits for the notice to close.
+          limit: undoTime(context),
         )
         .closed
         .then((reason) {

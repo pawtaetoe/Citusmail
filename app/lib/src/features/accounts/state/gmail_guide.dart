@@ -95,7 +95,8 @@ final class GmailGuide extends ChangeNotifier {
   GmailGuide({
     required this.email,
     required this.settings,
-    required this._connect,
+    required this._check,
+    required this._save,
     this.workspace = false,
     this.notice,
     this._code = '',
@@ -116,7 +117,11 @@ final class GmailGuide extends ChangeNotifier {
   /// Said first, above the intro (why a reconnect needs an app password).
   final String? notice;
 
-  final Future<VerificationResult> Function(String code) _connect;
+  /// Signs in with the code; saves nothing, so it can be cancelled.
+  final Future<VerificationResult> Function(String code) _check;
+
+  /// Saves the account with a code that passed [_check].
+  final Future<void> Function(String code) _save;
   final ReadClipboard _readClipboardText;
   final Future<void> Function() _clearClipboardText;
 
@@ -125,6 +130,10 @@ final class GmailGuide extends ChangeNotifier {
   VerificationResult? _failure;
   String? _error;
   bool _connecting = false;
+  bool _saving = false;
+
+  /// The latest check; an earlier one's answer is ignored.
+  int _attempt = 0;
   bool _connected = false;
   bool _openedCreatePage = false;
   bool _fromClipboard = false;
@@ -156,7 +165,11 @@ final class GmailGuide extends ChangeNotifier {
   /// Why the last check or save threw, shown on step 4.
   String? get error => _error;
 
+  /// Checking the code, or [saving] it.
   bool get connecting => _connecting;
+
+  /// The check passed and the account is being saved: too late to cancel.
+  bool get saving => _saving;
   bool get connected => _connected;
 
   /// A code found on the clipboard on coming back from Google's page, to
@@ -185,8 +198,13 @@ final class GmailGuide extends ChangeNotifier {
   }
 
   /// One step back; false on the intro (the caller leaves the guide).
+  /// Stops a running check; stays while [saving].
   bool back() {
-    if (_connecting || _step == GmailStep.intro) return false;
+    if (_connecting) {
+      cancelCheck();
+      return true;
+    }
+    if (_step == GmailStep.intro) return false;
     _go(switch (_step) {
       // After a failed check: back to the code.
       GmailStep.connect => GmailStep.paste,
@@ -269,11 +287,22 @@ final class GmailGuide extends ChangeNotifier {
     _notify();
   }
 
-  /// Step 4: checks the code with Gmail (IMAP, then SMTP). On success the
-  /// owner saves the account and moves on; a failure stays on step 4
-  /// with what to do.
+  /// Stops waiting for the check and goes back to the code, which is kept.
+  /// A late answer is ignored and nothing is saved.
+  void cancelCheck() {
+    if (!_connecting || _saving) return;
+    _attempt++;
+    _connecting = false;
+    _go(GmailStep.paste);
+  }
+
+  /// Step 4: checks the code with Gmail (IMAP, then SMTP), then saves the
+  /// account. A failure stays on step 4 with what to do.
   Future<void> connect() async {
     if (!canConnect) return;
+    final attempt = ++_attempt;
+    // Cancelled, or the guide was left.
+    bool stopped() => _disposed || attempt != _attempt;
     final code = normalizedCode ?? _code.trim();
     _suggested = null;
     _failure = null;
@@ -283,16 +312,26 @@ final class GmailGuide extends ChangeNotifier {
     _notify();
     final VerificationResult result;
     try {
-      result = await _connect(code);
+      result = await _check(code);
+      if (stopped()) return;
+      if (result.succeeded) {
+        _saving = true;
+        _notify();
+        await _save(code);
+      }
     } on Object catch (e) {
-      // Step 4 must stop showing "Checking" whatever went wrong.
-      _connecting = false;
-      _error = problemText('Couldn\'t connect.', e);
-      _notify();
+      if (!stopped()) {
+        // Step 4 must stop showing "Checking" whatever went wrong.
+        _connecting = false;
+        _saving = false;
+        _error = problemText('Couldn\'t connect.', e);
+        _notify();
+      }
       if (e is Error) rethrow;
       return;
     }
     _connecting = false;
+    _saving = false;
     if (result.succeeded) {
       _connected = true;
       if (_fromClipboard) await _clearCopiedCode(code);
@@ -394,6 +433,7 @@ abstract final class GmailGuideText {
 
   static const connectTitle = 'Connect';
   static const checking = 'Checking with Gmail…';
+  static const saving = 'Saving the account…';
   static const connected = 'Connected.';
   static const failedTitle = 'Couldn\'t connect';
 

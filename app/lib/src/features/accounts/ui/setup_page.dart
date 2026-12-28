@@ -128,7 +128,6 @@ class _SetupPageState extends State<SetupPage> {
         widget.controller.cancelSignIn();
       // A step back inside the guide; out of it from its intro.
       case SettingUpGmail(:final guide):
-        if (guide.connecting) return;
         if (!guide.back()) widget.controller.restart();
       case EnteringCredentials():
         widget.onCancel?.call();

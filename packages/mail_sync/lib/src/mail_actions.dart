@@ -94,8 +94,9 @@ final class MailActions {
   final MailStore _store;
 
   /// How long moves and deletes wait before reaching the server, so they
-  /// can be undone (zero: at the next sync).
-  final Duration undoWindow;
+  /// can be undone (zero: at the next sync). A change applies to the
+  /// actions after it.
+  Duration undoWindow;
 
   /// About how long one step of an action done in steps keeps the store
   /// busy: the steps grow or shrink to take this long.

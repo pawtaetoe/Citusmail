@@ -79,6 +79,7 @@ extension type const SettingId._(String id) {
   // Help & about, and Advanced.
   static const discover = SettingId._('discover');
   static const commandBar = SettingId._('commandBar');
+  static const singleKeys = SettingId._('singleKeys');
   static const whatsNew = SettingId._('whatsNew');
   static const tips = SettingId._('tips');
   static const privacy = SettingId._('privacy');
@@ -139,6 +140,7 @@ extension type const SettingId._(String id) {
     theme,
     discover,
     commandBar,
+    singleKeys,
     whatsNew,
     tips,
     privacy,

@@ -104,7 +104,7 @@ abstract final class ComposeLauncher {
             '${FollowUpSheet.remindsAt(context, followUp.due)}.',
         ].join(' '),
       ),
-      duration: left.isNegative ? Duration.zero : left,
+      limit: left.isNegative ? Duration.zero : left,
       onUndo: () {
         final restored = ComposeController.undoSend(
           services,

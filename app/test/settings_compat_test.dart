@@ -97,6 +97,7 @@ void main() {
     };
     expect(keys, {
       'app.notifications',
+      'app.singleKeyShortcuts',
       'app.instantMail',
       'app.notificationPreviews',
       'reminders.on',
@@ -158,6 +159,7 @@ void main() {
     final app = AppSettings(store);
     const onByDefault = {
       'app.notifications',
+      'app.singleKeyShortcuts',
       'app.instantMail',
       'app.notificationPreviews',
       'reminders.on',
@@ -171,6 +173,7 @@ void main() {
     };
     bool values(String key) => switch (key) {
       'app.notifications' => app.notifications,
+      'app.singleKeyShortcuts' => app.singleKeyShortcuts,
       'app.instantMail' => app.instantMail,
       'app.notificationPreviews' => app.notificationPreviews,
       'reminders.on' => app.reminders,

@@ -14,6 +14,8 @@ import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
 import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
 import 'package:citusmail/src/features/inbox/ui/row_focus.dart';
+import 'package:citusmail/src/features/settings/state/setting_id.dart';
+import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,6 +144,101 @@ void main() {
     expect(inbox(), isNot(contains('Hello there')));
     expect(inbox(), contains('Lunch?'));
     expect(c.selected?.subject, 'Lunch?');
+  });
+
+  testWidgets('single-key shortcuts off: letters and symbols do nothing, '
+      'Delete and Ctrl+Z still work', (tester) async {
+    app.services.settings.singleKeyShortcuts = false;
+    final c = await show(tester);
+    await focus(tester, 'Hello there');
+    final before = inbox();
+    for (final (key, character) in [
+      (LogicalKeyboardKey.keyE, null),
+      (LogicalKeyboardKey.keyX, null),
+      (LogicalKeyboardKey.digit3, '#'),
+      (LogicalKeyboardKey.slash, '?'),
+    ]) {
+      await press(tester, key, character);
+    }
+    expect(inbox(), before);
+    expect(c.selecting, isFalse);
+    expect(find.text('Keyboard shortcuts'), findsNothing);
+
+    expect(find.textContaining('Press ? for'), findsNothing);
+    expect(find.text('/'), findsNothing);
+
+    // The test account has no Trash: Delete says what it would do.
+    await press(tester, LogicalKeyboardKey.delete);
+    expect(find.textContaining('To delete it forever'), findsOneWidget);
+    c.archive([
+      app.store.messages
+          .list(const MessageQuery.inbox())
+          .firstWhere((m) => m.subject == 'Hello there'),
+    ]);
+    await tester.pump();
+    expect(inbox(), isNot(contains('Hello there')));
+    await press(tester, LogicalKeyboardKey.keyZ);
+    expect(inbox(), isNot(contains('Hello there')), reason: 'Z alone is off');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await press(tester, LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(inbox(), contains('Hello there'));
+    await settleMail(tester);
+
+    // The command bar shows no key that does nothing; the help says why.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await press(tester, LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settleMail(tester);
+    await tester.enterText(find.byType(TextField).last, 'keyboard shortcuts');
+    await settleMail(tester);
+    expect(find.text('?'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settleMail(tester);
+    expect(find.textContaining('are turned off in Settings'), findsOneWidget);
+  });
+
+  testWidgets('Settings turns single-key shortcuts off', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: SettingsPage(
+          services: app.services,
+          isAndroid: false,
+          show: SettingId.singleKeys,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = find.widgetWithText(SwitchListTile, 'Single-key shortcuts');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(row).value, isTrue);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(row).value, isFalse);
+    expect(app.services.settings.singleKeyShortcuts, isFalse);
+  });
+
+  testWidgets('for assistive technology Undo stays a minute, works to the '
+      'end, and has a Close button', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await show(tester);
+    await focus(tester, 'Hello there');
+    await press(tester, LogicalKeyboardKey.keyE);
+    expect(inbox(), isNot(contains('Hello there')));
+    expect(find.byTooltip('Close'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 50));
+    expect(find.text('Undo'), findsOneWidget);
+    // The server waits as long as Undo is offered.
+    final held = app.services.actions.undoWindow;
+    expect(held, const Duration(minutes: 1));
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(inbox(), contains('Hello there'));
+    await settleMail(tester);
   });
 
   testWidgets('a selection comes before the ringed row', (tester) async {
