@@ -143,6 +143,34 @@ void main() {
     expect(focused(remove.last), isTrue);
   });
 
+  testWidgets('a rule added after a removal has its own focus', (tester) async {
+    app.store.folderRules.add(
+      accountId: projects().accountId,
+      mailboxId: projects().id,
+      field: RuleField.subject,
+      value: 'first',
+    );
+    await show(tester);
+    await tester.tap(find.text('Projects'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Folder rules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove rule'));
+    await tester.pumpAndSettle();
+    // The database gives it the removed one's id.
+    await tester.enterText(find.byType(TextField).last, 'new@shop.example');
+    await tester.tap(find.text('Add rule'));
+    await tester.pumpAndSettle();
+
+    final nodes = [
+      for (final button in tester.widgetList<CitusButton>(
+        find.byType(CitusButton),
+      ))
+        ?button.focusNode,
+    ];
+    expect(nodes.toSet(), hasLength(nodes.length));
+  });
+
   testWidgets('the inbox, Drafts and Sent have no rules button', (
     tester,
   ) async {

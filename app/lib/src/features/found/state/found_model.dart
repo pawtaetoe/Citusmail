@@ -193,12 +193,17 @@ abstract base class FoundModel<T, F> extends PageModel<FoundPage<T, F>> {
 
   void stopReading() => _stop = true;
 
+  /// [hidden] as kept now: an Undo can outlast its page, whose own list
+  /// is then an old one.
+  @protected
+  Set<String> get storedHidden => hiddenKeys.read(store.settings).toSet();
+
   /// "Not a …": hidden from the list (undoable), and learned from.
   void hide(String key) {
     if (_found(key) case final item?) {
       _corrections.rejected(kind, samplesOf(item));
     }
-    writeKeys(hiddenKeys, {...hidden, key});
+    writeKeys(hiddenKeys, {...storedHidden, key});
   }
 
   /// Undo, or "List again": listed again (and never left out by
@@ -206,6 +211,7 @@ abstract base class FoundModel<T, F> extends PageModel<FoundPage<T, F>> {
   void unhide(String key) {
     final item = _found(key);
     final samples = item == null ? const <MailSample>[] : samplesOf(item);
+    final hidden = storedHidden;
     if (hidden.contains(key)) {
       if (item != null) _corrections.rejected(kind, samples, undo: true);
       writeKeys(hiddenKeys, unhidden(hidden, key));

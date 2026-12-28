@@ -240,11 +240,18 @@ final class _MailShellState extends State<MailShell> {
     );
   }
 
+  /// Takes down the notice on screen, its Undo by key, and any waiting: a
+  /// "Sent" in between would show the next Undo after its time.
+  ScaffoldMessengerState _clearNotices() {
+    _controller.undoNotice = null;
+    return ScaffoldMessenger.of(context)..clearSnackBars();
+  }
+
   /// A short notice at the bottom; with [undo], an Undo button (also on
   /// Z and Ctrl+Z while it shows).
   void _notice(String text, {VoidCallback? undo}) {
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final messenger = _clearNotices();
     if (undo == null) {
       messenger.showSnackBar(
         SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
@@ -261,8 +268,8 @@ final class _MailShellState extends State<MailShell> {
       ),
     );
     void byKey() {
-      _controller.undoNotice = null;
-      shown.close();
+      // Not close(): this one may still wait for the last to slide out.
+      _clearNotices();
       undo();
     }
 
@@ -277,19 +284,17 @@ final class _MailShellState extends State<MailShell> {
   /// A message that could not be sent; [open] takes it back to compose.
   void _sendFailed(String text, VoidCallback? open) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          // Longer than a notice: it asks the user to do something.
-          duration: const Duration(seconds: 8),
-          persist: false,
-          action: open == null
-              ? null
-              : SnackBarAction(label: 'Open', onPressed: open),
-        ),
-      );
+    _clearNotices().showSnackBar(
+      SnackBar(
+        content: Text(text),
+        // Longer than a notice: it asks the user to do something.
+        duration: const Duration(seconds: 8),
+        persist: false,
+        action: open == null
+            ? null
+            : SnackBarAction(label: 'Open', onPressed: open),
+      ),
+    );
   }
 
   Future<void> _startBackground() async {
@@ -381,6 +386,7 @@ final class _MailShellState extends State<MailShell> {
     );
     if (confirmed != true) return;
     await widget.services.removeAccount(account, notifier: _notifier);
+    _controller.syncStatusController.forget(account.id);
     _controller.goTo(const InboxLocation());
     widget.onAccountsChanged();
   }

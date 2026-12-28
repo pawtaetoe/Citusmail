@@ -19,9 +19,9 @@ import 'message_list_model.dart';
 import 'selection_controller.dart';
 
 /// What the user does to messages: pin, read, archive, move, delete,
-/// "Report spam" and "Not spam", each with Undo. Moves leave the list the same way for
-/// everyone ([remove]): the selection ends and, if the open message
-/// left, the next one opens.
+/// "Report spam" and "Not spam", each with Undo. Moves leave the list the
+/// same way for everyone ([remove]): the selection ends and, if the open
+/// message left, the next one opens.
 final class MessageActions {
   MessageActions(
     this._services,

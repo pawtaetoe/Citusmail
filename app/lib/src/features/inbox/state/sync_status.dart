@@ -88,13 +88,24 @@ final class SyncStatusController {
   @visibleForTesting
   void debugEvent(SyncEvent event) => _record(event);
 
+  /// The account was removed: it no longer counts in [status].
+  void forget(AccountId accountId) {
+    if (_lastEvent.remove(accountId) != null) _refresh();
+  }
+
   void _record(SyncEvent event) {
+    // The worker's last word on an account just removed.
+    if (_store.accounts.byId(event.accountId) == null) return;
     _lastEvent[event.accountId] = event;
+    _refresh();
+    onEvent?.call(event);
+  }
+
+  void _refresh() {
     final next = _computeStatus();
     // "Updated 10:42" again within the same minute: the line is the same,
     // so the screen isn't told (it would build again for nothing).
     if (!_sameLine(status.value, next)) status.value = next;
-    onEvent?.call(event);
   }
 
   static bool _sameLine(SyncStatus a, SyncStatus b) => switch ((a, b)) {

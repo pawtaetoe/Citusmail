@@ -537,6 +537,36 @@ void main() {
     expect(inbox(), isNot(contains('Lunch?')));
   });
 
+  testWidgets('a waiting "Sent" doesn\'t hold back the next Undo', (
+    tester,
+  ) async {
+    await show(tester, const Size(1400, 900));
+    await tester.tap(find.text('Lunch?'));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await settle(tester);
+    shellController(tester).onSendStatus!('It is sent');
+    await tester.pump();
+
+    // The next message opened by itself.
+    expect(shellController(tester).selected?.subject, 'Hello there');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Archived'), findsOneWidget);
+    expect(find.text('It is sent'), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(inbox(), contains('Hello there'));
+    expect(inbox(), isNot(contains('Lunch?')));
+    // No second Undo for what is already undone.
+    expect(find.text('Archived'), findsNothing);
+    await tester.pump(const Duration(seconds: 10)); // its timers run out
+  });
+
   testWidgets('keyboard: an open menu keeps the keys from the mail behind it', (
     tester,
   ) async {

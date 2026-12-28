@@ -268,4 +268,27 @@ void main() {
     expect(find.text('Undo'), findsNothing);
     expect(app.store.imageSenders.all(), isEmpty);
   });
+
+  testWidgets('image senders removed quickly one after another are all gone', (
+    tester,
+  ) async {
+    for (final name in ['one', 'two', 'three']) {
+      app.store.imageSenders.allow('$name@shop.example');
+    }
+    await tester.pumpWidget(
+      MaterialApp(home: ImageSendersPage(services: app.services)),
+    );
+    // The first notice still slides out at the third tap, so the second
+    // one never shows.
+    for (final ms in [200, 20, 0]) {
+      await tester.tap(find.text('Remove').first);
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: ms));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(app.store.imageSenders.all(), isEmpty);
+  });
 }

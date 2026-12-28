@@ -78,6 +78,26 @@ void main() {
       expect(concert.venue, startsWith('National Stadium'));
     });
 
+    test(
+      'an Undo from a page since left keeps what changed after it',
+      () async {
+        seedEvents(app.store, now: DateTime.now().toUtc());
+        const setting = EventsModel.hiddenSetting;
+        setting.write(app.store.settings, ['other']);
+        final left = EventsModel(app.services);
+        await left.load();
+        final key = left.upcoming.first.key;
+        left.hide(key);
+        await left.load();
+
+        final opened = EventsModel(app.services);
+        await opened.load();
+        opened.unhide('other');
+        left.unhide(key);
+        expect(setting.read(app.store.settings), isEmpty);
+      },
+    );
+
     test('upcoming, past, and "Not an event" with Undo', () async {
       seedEvents(app.store, now: DateTime.now().toUtc());
       final model = EventsModel(app.services);

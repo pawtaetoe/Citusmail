@@ -310,6 +310,10 @@ final class SubscriptionsModel
   @override
   String keyOf(Subscription item) => item.company;
 
+  @override
+  Set<String> get storedHidden =>
+      hiddenAmong(super.storedHidden, data?.all ?? const []);
+
   /// A line listed again whose company was hidden as a whole: the
   /// company no longer is; its other lines stay hidden (see
   /// [hiddenAmong]).

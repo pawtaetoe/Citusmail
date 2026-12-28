@@ -29,23 +29,33 @@ final class _ImageSendersPageState extends State<ImageSendersPage> {
   /// leaves nothing behind (no removal for the other devices to apply).
   final _removing = <int>{};
 
+  /// Removes the one whose Undo is offered. A notice replaced before it
+  /// showed never closes, so the next removal calls it too.
+  VoidCallback? _finish;
+
   void _remove(ImageSender sender) {
+    _finish?.call();
+    late final VoidCallback finish;
+    finish = () {
+      if (_finish != finish) return;
+      _finish = null;
+      _data.removeImageSender(sender);
+      if (mounted) setState(() => _removing.remove(sender.id));
+    };
+    _finish = finish;
     setState(() => _removing.add(sender.id));
     ScaffoldMessenger.of(context)
         .showUndo(
           content: Text('Images from ${sender.address} will ask first.'),
           onUndo: () {
+            if (_finish == finish) _finish = null;
             if (mounted) setState(() => _removing.remove(sender.id));
           },
           // The removal waits for the notice to close.
           limit: undoTime(context),
         )
         .closed
-        .then((reason) {
-          if (reason == SnackBarClosedReason.action) return;
-          _data.removeImageSender(sender);
-          if (mounted) setState(() => _removing.remove(sender.id));
-        });
+        .then((_) => finish());
   }
 
   @override

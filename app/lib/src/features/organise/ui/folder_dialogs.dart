@@ -196,6 +196,8 @@ final class _RulesState extends State<_Rules> {
       if (error == null) {
         _value.clear();
         _existing = false;
+        // The new rule may have the id of the one removed last.
+        _swapped = null;
       }
     });
   }

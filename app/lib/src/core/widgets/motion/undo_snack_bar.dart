@@ -10,14 +10,14 @@ import 'package:flutter/material.dart';
 import '../../theme/citusmail_theme.dart';
 
 extension ShowNotice on ScaffoldMessengerState {
-  /// Shows a plain notice in place of the one on screen.
+  /// Shows a plain notice in place of the one on screen and any waiting.
   ///
   /// It goes away by itself, also with an [action].
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showNotice(
     String text, {
     SnackBarAction? action,
   }) {
-    hideCurrentSnackBar();
+    clearSnackBars();
     return showSnackBar(
       SnackBar(content: Text(text), action: action, persist: false),
     );
@@ -25,13 +25,14 @@ extension ShowNotice on ScaffoldMessengerState {
 }
 
 extension ShowUndo on ScaffoldMessengerState {
-  /// Shows [undoSnackBar] in place of the notice on screen.
+  /// Shows [undoSnackBar] in place of the notice on screen and any
+  /// waiting: behind one, Undo would come after its time.
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showUndo({
     required Widget content,
     required VoidCallback onUndo,
     Duration? limit,
   }) {
-    hideCurrentSnackBar();
+    clearSnackBars();
     return showSnackBar(
       undoSnackBar(context, content: content, onUndo: onUndo, limit: limit),
     );

@@ -306,6 +306,30 @@ void main() {
     await tester.pump(const Duration(minutes: 1)); // its timers run out
   });
 
+  testWidgets('a removed account no longer counts as failing', (tester) async {
+    final bob = addBob();
+    await show(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(body: StatusLine(controller: controller)),
+      ),
+    );
+    final left = alice();
+    failed(bob, SyncFailureKind.server);
+    failed(left, SyncFailureKind.server);
+    await tester.pump();
+    expect(find.textContaining('1 other fails'), findsOneWidget);
+
+    app.store.accounts.remove(bob.id);
+    controller.syncStatusController.forget(bob.id);
+    // Its worker's last word comes too late to count.
+    failed(bob, SyncFailureKind.server);
+    await tester.pump();
+    expect(find.text('Can\'t update ${left.email}'), findsOneWidget);
+    await tester.pump(const Duration(minutes: 1)); // its timers run out
+  });
+
   testWidgets('offline, a refused password still counts', (tester) async {
     final bob = addBob();
     await show(tester);
