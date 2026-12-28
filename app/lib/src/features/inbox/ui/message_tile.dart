@@ -451,7 +451,7 @@ final class _MessageTileState extends State<MessageTile> {
         color: status.danger,
         onColor: status.onDanger,
         icon: AppIcons.delete,
-        label: 'Delete',
+        label: 'Trash',
       ),
       // A tap under the finger where letting go would act, and again
       // where it no longer would (not as the row slides back by itself).
@@ -772,26 +772,18 @@ final class _MessageTileState extends State<MessageTile> {
     return [
       item('Open', () => _c.open(_m), AppIcons.openMessage),
       item('Peek', _peek, AppIcons.peek),
-      item(
-        _m.flags.flagged ? 'Unpin' : 'Pin',
-        () => _c.togglePin([_m]),
-        _m.flags.flagged ? AppIcons.pinOff : AppIcons.pins,
-      ),
-      item(
-        _m.flags.seen ? 'Mark as unread' : 'Mark as read',
-        () => _c.toggleRead([_m]),
-        _m.flags.seen ? AppIcons.markUnread : AppIcons.markRead,
-      ),
       const CitusMenuSeparator(),
       if (_canArchive)
         item('Archive', () => _c.archive([_m]), AppIcons.archive),
+      if (!_c.deletesForever(_m))
+        item('Move to Trash', () => _c.delete([_m]), AppIcons.delete),
       if (_c.snoozedUntil(_m) != null) ...[
+        item('Unsnooze', () => _c.unsnooze([_m]), AppIcons.unsnooze),
         item(
           'Change snooze time…',
           () => SnoozeSheet.show(context, _c, [_m]),
           AppIcons.snooze,
         ),
-        item('Unsnooze', () => _c.unsnooze([_m]), AppIcons.unsnooze),
       ] else if (_c.canSnooze(_m))
         item(
           'Snooze…',
@@ -803,8 +795,17 @@ final class _MessageTileState extends State<MessageTile> {
         () => MoveDialog.show(context, _c, [_m]),
         AppIcons.move,
       ),
-      if (!_c.deletesForever(_m))
-        item('Move to Trash', () => _c.delete([_m]), AppIcons.delete),
+      const CitusMenuSeparator(),
+      item(
+        _m.flags.flagged ? 'Unpin' : 'Pin',
+        () => _c.togglePin([_m]),
+        _m.flags.flagged ? AppIcons.pinOff : AppIcons.pins,
+      ),
+      item(
+        _m.flags.seen ? 'Mark as unread' : 'Mark as read',
+        () => _c.toggleRead([_m]),
+        _m.flags.seen ? AppIcons.markUnread : AppIcons.markRead,
+      ),
       const CitusMenuSeparator(),
       item('Select', _toggleSelected, AppIcons.selectAll),
     ];
@@ -898,6 +899,7 @@ final class _QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final archive = controller.archiveFor(message);
+    final withKey = controller.services.settings.withKey;
     Widget button(String tip, IconData icon, VoidCallback onPressed) =>
         CitusButton.icon(
           tooltip: tip,
@@ -911,13 +913,13 @@ final class _QuickActions extends StatelessWidget {
       children: [
         if (archive != null && archive.id != message.mailboxId)
           button(
-            'Archive (E)',
+            withKey('Archive', 'E'),
             AppIcons.archive,
             () => controller.archive([message]),
           ),
         if (!controller.deletesForever(message))
           button(
-            'Move to Trash (#)',
+            withKey('Move to Trash', '#'),
             AppIcons.delete,
             () => controller.delete([message]),
           ),
@@ -929,17 +931,17 @@ final class _QuickActions extends StatelessWidget {
           )
         else if (controller.canSnooze(message))
           button(
-            'Snooze (B)',
+            withKey('Snooze', 'B'),
             AppIcons.snooze,
             () => SnoozeSheet.show(context, controller, [message]),
           ),
         button(
-          message.flags.flagged ? 'Unpin (S)' : 'Pin (S)',
+          withKey(message.flags.flagged ? 'Unpin' : 'Pin', 'S'),
           message.flags.flagged ? AppIcons.pinOn : AppIcons.pinOff,
           () => controller.togglePin([message]),
         ),
         button(
-          message.flags.seen ? 'Mark as unread (U)' : 'Mark as read (U)',
+          withKey(message.flags.seen ? 'Mark as unread' : 'Mark as read', 'U'),
           message.flags.seen ? AppIcons.markUnread : AppIcons.markRead,
           () => controller.toggleRead([message]),
         ),

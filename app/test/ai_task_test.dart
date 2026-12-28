@@ -112,7 +112,10 @@ void main() {
     );
 
     await task.run((run) async => throw StateError('bug'));
-    expect(describe(task.state), 'failed: Something went wrong.');
+    expect(
+      describe(task.state),
+      'failed: Anthropic couldn\'t help just now. Try again.',
+    );
   });
 
   test('a cancelled request, stopped from elsewhere, is stopped', () async {

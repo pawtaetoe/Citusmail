@@ -116,6 +116,8 @@ void main() {
         120,
         scrollable: find.byType(Scrollable).last,
       );
+      await tester.ensureVisible(find.text('Clean up'));
+      await tester.pumpAndSettle();
     } else {
       // In the sidebar's Tools, folded at first.
       await tester.tap(find.text('Tools'));

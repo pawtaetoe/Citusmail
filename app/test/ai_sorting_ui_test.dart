@@ -112,7 +112,7 @@ void main() {
 
       app.services.aiSort.problem.value = 'Anthropic says the key is wrong.';
       await tester.pumpAndSettle();
-      expect(find.text('Last time, it could not sort'), findsOneWidget);
+      expect(find.text('Last time, it couldn\'t sort'), findsOneWidget);
       expect(find.text('Anthropic says the key is wrong.'), findsOneWidget);
     });
 

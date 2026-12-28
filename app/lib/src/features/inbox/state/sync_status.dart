@@ -29,6 +29,7 @@ final class SyncProblem extends SyncStatus {
     this.account, {
     this.accountId,
     this.oauth = false,
+    this.others = 0,
   });
 
   final SyncFailureKind kind;
@@ -38,6 +39,9 @@ final class SyncProblem extends SyncStatus {
   /// The account signs in with OAuth: a refused login means its sign-in
   /// ended, not a wrong password.
   final bool oauth;
+
+  /// How many more accounts fail, those only offline left out.
+  final int others;
 }
 
 /// Follows the sync worker's events: the last event of each account, and
@@ -111,6 +115,14 @@ final class SyncStatusController {
           account?.email ?? '',
           accountId: accountId,
           oauth: account?.usesOAuth ?? false,
+          others: _lastEvent.values
+              .whereType<AccountSyncFailed>()
+              .where(
+                (e) =>
+                    e.accountId != accountId &&
+                    e.failure.kind != SyncFailureKind.network,
+              )
+              .length,
         );
       }
     }

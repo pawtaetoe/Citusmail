@@ -109,7 +109,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Found in your mail'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Subscriptions'));
+      await tester.tap(find.text('Paid subscriptions'));
       await tester.pump();
       await settle(tester);
       await tester.pumpAndSettle();

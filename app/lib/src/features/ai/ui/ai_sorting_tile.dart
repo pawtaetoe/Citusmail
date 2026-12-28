@@ -79,7 +79,7 @@ final class AiSortingTile extends StatelessWidget {
                   ? const SizedBox.shrink()
                   : ListTile(
                       key: const ValueKey('ai-sorting-problem'),
-                      title: const Text('Last time, it could not sort'),
+                      title: const Text('Last time, it couldn\'t sort'),
                       subtitle: Text(problem),
                     ),
             ),

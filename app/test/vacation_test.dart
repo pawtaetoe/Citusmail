@@ -312,7 +312,7 @@ void main() {
       (
         'connection lost',
         const MailConnectionException('down'),
-        'Could not confirm that the out-of-office reply was saved. Check the '
+        'Couldn\'t confirm that the out-of-office reply was saved. Check the '
             'connection and try again.',
       ),
     ]) {

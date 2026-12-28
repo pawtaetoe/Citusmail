@@ -87,12 +87,12 @@ void main() {
       tester.widget<TextField>(searchField()).focusNode!.hasFocus;
 
   final foundPages = [
-    'Subscriptions',
+    'Paid subscriptions',
     'Deliveries',
     'Trips',
     'Appointments',
     'Events',
-    'Online accounts',
+    'Website accounts',
   ];
 
   testWidgets('the bar switches between Inbox, Pins, Calendar, Tools and '
@@ -179,6 +179,10 @@ void main() {
       120,
       scrollable: find.byType(Scrollable).last,
     );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('tools-all-features')),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tools-all-features')));
     await tester.pumpAndSettle();
     expect(find.byType(DiscoverPage), findsOneWidget);
@@ -440,7 +444,7 @@ void main() {
     expect(tools, findsOneWidget);
     expect(find.text('Clean up'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('Online accounts')).dy,
+      tester.getTopLeft(find.text('Website accounts')).dy,
       lessThan(tester.getTopLeft(tools).dy),
     );
     await tester.tap(find.text('Clean up'));

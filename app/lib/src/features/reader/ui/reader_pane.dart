@@ -584,23 +584,24 @@ final class _ReplyBar extends StatelessWidget {
             );
           }
 
+          final withKey = controller.services.settings.withKey;
           final buttons = [
             button(
               'Reply',
-              'Reply (R)',
+              withKey('Reply', 'R'),
               AppIcons.reply,
               () => controller.reply(reader),
               main: true,
             ),
             button(
               'Reply all',
-              'Reply all (A)',
+              withKey('Reply all', 'A'),
               AppIcons.replyAll,
               () => controller.replyAll(reader),
             ),
             button(
               'Forward',
-              'Forward (F)',
+              withKey('Forward', 'F'),
               AppIcons.forward,
               () => controller.forward(reader),
             ),

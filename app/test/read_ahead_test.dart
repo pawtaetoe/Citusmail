@@ -79,7 +79,7 @@ void main() {
 
   for (final (page, setUpMail, button, offer, reading) in [
     (
-      'Subscriptions',
+      'Paid subscriptions',
       () => add('Your receipt from CloudBox', 'billing@cloudbox.example'),
       'Read receipts',
       'found in 1 receipt not',
@@ -104,7 +104,7 @@ void main() {
       'Reading 2 shipping emails…',
     ),
     (
-      'Online accounts',
+      'Website accounts',
       () => add(
         'Welcome!',
         'hello@paperboard.example',

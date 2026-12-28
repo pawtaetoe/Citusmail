@@ -161,20 +161,11 @@ final class CommandCatalog {
       if (!targets.every(c.deletesForever))
         action(
           CommandAction.delete,
-          'Delete',
+          'Move to Trash',
           AppIcons.delete,
           () => c.delete(targets.where((m) => !c.deletesForever(m)).toList()),
           shortcut: '#',
-          words: const ['trash', 'move to trash', 'remove', 'bin'],
-        ),
-      if (oneAccount)
-        action(
-          CommandAction.move,
-          'Move to…',
-          AppIcons.move,
-          () => unawaited(MoveDialog.show(context, c, targets)),
-          shortcut: 'V',
-          words: const ['folder', 'file', 'label'],
+          words: const ['delete', 'trash', 'remove', 'bin'],
         ),
       if (targets.any(c.canSnooze))
         action(
@@ -184,6 +175,15 @@ final class CommandCatalog {
           () => unawaited(SnoozeSheet.show(context, c, targets)),
           shortcut: 'B',
           words: const ['later', 'remind', 'postpone', 'snooze'],
+        ),
+      if (oneAccount)
+        action(
+          CommandAction.move,
+          'Move to folder…',
+          AppIcons.move,
+          () => unawaited(MoveDialog.show(context, c, targets)),
+          shortcut: 'V',
+          words: const ['folder', 'file', 'label'],
         ),
       action(
         CommandAction.pin,

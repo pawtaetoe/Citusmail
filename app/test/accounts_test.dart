@@ -131,7 +131,7 @@ void main() {
     // In the sidebar's "Found in your mail" group, folded at first.
     await tester.tap(find.text('Found in your mail'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Online accounts'));
+    await tester.tap(find.text('Website accounts'));
     await tester.pump();
     await settle(tester);
     await tester.pumpAndSettle();
@@ -222,7 +222,7 @@ void main() {
     await tester.tap(find.text('Search all mail from Google'));
     await settle(tester);
     await tester.pumpAndSettle();
-    expect(find.text('Online accounts'), findsOneWidget, reason: 'sidebar');
+    expect(find.text('Website accounts'), findsOneWidget, reason: 'sidebar');
     expect(find.text('Security alert'), findsOneWidget);
     expect(find.text('Please confirm your Shopee account'), findsNothing);
   });
@@ -286,7 +286,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Found in your mail'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Online accounts'));
+    await tester.tap(find.text('Website accounts'));
     await tester.pump();
     await settle(tester);
     await tester.pumpAndSettle();

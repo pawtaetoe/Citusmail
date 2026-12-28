@@ -104,7 +104,7 @@ what your mail says about bills, parcels and plans gathered for you.
 
 Put together from your emails, on your device:
 
-- **Subscriptions** and what they cost a year, a month and a day; bills
+- **Paid subscriptions** and what they cost a year, a month and a day; bills
   and free trials coming up; each plan's own period (monthly, yearly,
   every 30 days, every 2 months) and next charge, and when a price went
   up.
@@ -113,7 +113,7 @@ Put together from your emails, on your device:
 - **Trips**: flights, hotels and bookings, put together into trips.
 - **Appointments** and table bookings, and **Events**: tours, concerts,
   shows, films and meetings from your tickets and invitations.
-- **Online accounts**: the websites and apps you signed up to.
+- **Website accounts**: the websites and apps you signed up to.
 - **Files**: every attachment people sent you, under Files in search.
 
 <table>

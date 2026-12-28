@@ -43,7 +43,7 @@ final class Tips {
     title: 'Unsubscribe in one tap',
     text:
         'Don\'t want these any more? Unsubscribe, above, stops them. '
-        'Subscriptions in the sidebar lists what you pay for.',
+        'Paid subscriptions in the sidebar lists what you pay for.',
   );
 
   static final snooze = Tip(

@@ -219,7 +219,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       // The groups start folded.
-      for (final page in ['Subscriptions', 'Clean up', 'Privacy report']) {
+      for (final page in ['Paid subscriptions', 'Clean up', 'Privacy report']) {
         expect(find.text(page), findsNothing, reason: page);
       }
       await tester.tap(fold('Show Found in your mail'));
@@ -234,12 +234,12 @@ void main() {
         'Sent',
         'Projects',
         'Found in your mail',
-        'Subscriptions',
+        'Paid subscriptions',
         'Deliveries',
         'Trips',
         'Appointments',
         'Events',
-        'Online accounts',
+        'Website accounts',
         'Tools',
         'Clean up',
         'Privacy report',
@@ -659,8 +659,10 @@ void main() {
     ); // in selection mode, taps select
     await tester.pump();
     expect(find.text('2 selected'), findsOneWidget);
-    await tester.tap(find.byTooltip('Mark as read (U)').first);
-    await tester.pump();
+    await tester.tap(find.byTooltip('More').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark as read (U)'));
+    await tester.pumpAndSettle();
     expect(find.text('Marked as read (2)'), findsOneWidget);
     expect(find.textContaining('selected'), findsNothing);
     final inbox = store.messages.list(const MessageQuery.inbox());
@@ -926,7 +928,7 @@ void main() {
     await show(tester, const Size(1400, 900));
     expect(fold('Show Found in your mail'), findsOneWidget);
     expect(fold('Show Tools'), findsOneWidget);
-    expect(find.text('Subscriptions'), findsNothing);
+    expect(find.text('Paid subscriptions'), findsNothing);
     expect(find.text('Clean up'), findsNothing);
 
     // Open Tools only.
@@ -934,7 +936,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Clean up'), findsOneWidget);
     expect(find.text('Privacy report'), findsOneWidget);
-    expect(find.text('Subscriptions'), findsNothing);
+    expect(find.text('Paid subscriptions'), findsNothing);
     expect(
       tester.widget<Semantics>(fold('Hide Tools')).properties.expanded,
       isTrue,
@@ -944,7 +946,7 @@ void main() {
     // Remembered on the next start.
     await show(tester, const Size(1400, 900));
     expect(find.text('Clean up'), findsOneWidget);
-    expect(find.text('Subscriptions'), findsNothing);
+    expect(find.text('Paid subscriptions'), findsNothing);
 
     // Keyboard: Enter and Space open and fold the focused header.
     final inHeader = find
@@ -957,10 +959,10 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(find.text('Subscriptions'), findsOneWidget);
+    expect(find.text('Paid subscriptions'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pumpAndSettle();
-    expect(find.text('Subscriptions'), findsNothing);
+    expect(find.text('Paid subscriptions'), findsNothing);
     // Enter worked the header, not the mail shortcut (open a message).
     expect(find.text('Select a message to read it'), findsOneWidget);
   });

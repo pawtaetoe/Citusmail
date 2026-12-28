@@ -94,9 +94,10 @@ final class SelectionBar extends StatelessWidget {
       AppIcons.selectAll,
       controller.selectAllVisible,
     );
+    final withKey = controller.services.settings.withKey;
     final everyday = [
       SelectionAction(
-        'Archive (E)',
+        withKey('Archive', 'E'),
         AppIcons.archive,
         () => controller.archive(targets),
       ),
@@ -105,7 +106,7 @@ final class SelectionBar extends StatelessWidget {
             ? 'Delete forever'
             : forever > 0
             ? 'Delete'
-            : 'Move to Trash (#)',
+            : withKey('Move to Trash', '#'),
         allForever ? AppIcons.deleteForever : AppIcons.delete,
         () => unawaited(_delete(context, targets)),
       ),
@@ -117,26 +118,26 @@ final class SelectionBar extends StatelessWidget {
         ),
       if (canSnooze)
         SelectionAction(
-          snoozed ? 'Change snooze time (B)' : 'Snooze (B)',
+          withKey(snoozed ? 'Change snooze time' : 'Snooze', 'B'),
           AppIcons.snooze,
           () => SnoozeSheet.show(context, controller, targets),
         ),
-      SelectionAction(
-        allRead ? 'Mark as unread (U)' : 'Mark as read (U)',
-        allRead ? AppIcons.markUnread : AppIcons.markRead,
-        () => controller.toggleRead(targets),
-      ),
-      SelectionAction(
-        allPinned ? 'Unpin (S)' : 'Pin (S)',
-        allPinned ? AppIcons.pinOn : AppIcons.pinOff,
-        () => controller.togglePin(targets),
-      ),
       if (oneAccount)
         SelectionAction(
-          'Move to folder (V)',
+          withKey('Move to folder', 'V'),
           AppIcons.move,
           () => MoveDialog.show(context, controller, targets),
         ),
+      SelectionAction(
+        withKey(allPinned ? 'Unpin' : 'Pin', 'S'),
+        allPinned ? AppIcons.pinOn : AppIcons.pinOff,
+        () => controller.togglePin(targets),
+      ),
+      SelectionAction(
+        withKey(allRead ? 'Mark as unread' : 'Mark as read', 'U'),
+        allRead ? AppIcons.markUnread : AppIcons.markRead,
+        () => controller.toggleRead(targets),
+      ),
       if (targets.any(controller.canReportSpam))
         SelectionAction(
           'Report spam',

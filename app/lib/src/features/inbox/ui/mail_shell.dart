@@ -139,6 +139,7 @@ final class _MailShellState extends State<MailShell> {
         return AppExitResponse.exit;
       },
     );
+    widget.services.settings.singleKeysChanged.addListener(_rebuild);
     unawaited(_foreground.begin());
     widget.services.linkSafety.start();
     widget.services.autoRead.start(widget.services.worker.events);
@@ -149,6 +150,9 @@ final class _MailShellState extends State<MailShell> {
       unawaited(_startBackground());
     }
   }
+
+  /// The tooltips gain or lose their keys.
+  void _rebuild() => setState(() {});
 
   /// Android: while this engine syncs, the background check and Instant
   /// mail leave the mail to it (one set of connections per account).
@@ -184,6 +188,7 @@ final class _MailShellState extends State<MailShell> {
     unawaited(BackgroundMail.setAppSyncing(false));
     unawaited(_announcer?.dispose());
     _controller.working.removeListener(_working);
+    widget.services.settings.singleKeysChanged.removeListener(_rebuild);
     _lifecycle.dispose();
     widget.services.linkSafety.stop();
     widget.services.autoRead.stop();

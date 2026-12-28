@@ -152,21 +152,37 @@ final class _RulesState extends State<_Rules> {
   // Removed here, each still in its place in the list with an Undo.
   final _removed = <FolderRule>[];
 
+  // The rule last removed or restored. Its new button takes the focus from
+  // the one it replaces (autofocus only works where nothing had it).
+  int? _swapped;
+  final _swappedFocus = FocusNode();
+
   @override
   void dispose() {
     _value.dispose();
+    _swappedFocus.dispose();
     super.dispose();
   }
 
-  void _remove(FolderRule rule) => setState(() {
+  void _remove(FolderRule rule) => _swap(rule, () {
     widget.controller.removeRule(rule);
     _removed.add(rule);
   });
 
-  void _restore(FolderRule rule) => setState(() {
+  void _restore(FolderRule rule) => _swap(rule, () {
     widget.controller.restoreRule(rule);
     _removed.remove(rule);
   });
+
+  void _swap(FolderRule rule, VoidCallback change) {
+    setState(() {
+      change();
+      _swapped = rule.id;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _swappedFocus.requestFocus();
+    });
+  }
 
   void _add() {
     final error = widget.controller.addRule(
@@ -235,16 +251,16 @@ final class _RulesState extends State<_Rules> {
               subtitle: removed
                   ? Semantics(liveRegion: true, child: const Text('Removed'))
                   : null,
-              // Autofocus: the pressed button is replaced by the other one.
               trailing: removed
                   ? CitusButton(
                       variant: CitusButtonVariant.ghost,
-                      autofocus: true,
+                      focusNode: rule.id == _swapped ? _swappedFocus : null,
                       onPressed: () => _restore(rule),
                       child: const Text('Undo'),
                     )
                   : CitusButton.icon(
                       tooltip: 'Remove rule',
+                      focusNode: rule.id == _swapped ? _swappedFocus : null,
                       icon: AppIcons.delete,
                       onPressed: () => _remove(rule),
                     ),

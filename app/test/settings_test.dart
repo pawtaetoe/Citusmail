@@ -136,7 +136,9 @@ void main() {
     final settings = app.services.settings;
     expect(settings.autoRead, isTrue);
     expect(
-      find.text('So Subscriptions, Deliveries and Trips fill in by themselves'),
+      find.text(
+        'So Paid subscriptions, Deliveries and Trips fill in by themselves',
+      ),
       findsOneWidget,
     );
     // The rest of the explanation is folded.

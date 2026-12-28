@@ -444,7 +444,7 @@ final class MailNotifier {
     android: AndroidNotificationDetails(
       'send_failures',
       'Emails not sent',
-      channelDescription: 'A message could not be sent',
+      channelDescription: 'A message couldn\'t be sent',
       // Quiet: no sound, no pop-up.
       importance: Importance.low,
       priority: Priority.low,

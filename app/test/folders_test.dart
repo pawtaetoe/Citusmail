@@ -2,9 +2,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_store/mail_store.dart';
 
@@ -100,6 +103,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(stored(), ['first', 'second']);
     expect(find.text('Removed'), findsNothing);
+  });
+
+  testWidgets('removing a rule by keyboard moves the focus to its Undo, and '
+      'back', (tester) async {
+    for (final value in ['first', 'second']) {
+      app.store.folderRules.add(
+        accountId: projects().accountId,
+        mailboxId: projects().id,
+        field: RuleField.subject,
+        value: value,
+      );
+    }
+    await show(tester);
+    await tester.tap(find.text('Projects'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Folder rules'));
+    await tester.pumpAndSettle();
+
+    bool focused(Finder button) => identical(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<CitusButton>(),
+      tester.widget(button),
+    );
+    final remove = find.widgetWithIcon(CitusButton, AppIcons.delete);
+    final undo = find.widgetWithText(CitusButton, 'Undo');
+    for (var i = 0; i < 20 && !focused(remove.last); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focused(remove.last), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(focused(undo), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(undo, findsNothing);
+    expect(focused(remove.last), isTrue);
   });
 
   testWidgets('the inbox, Drafts and Sent have no rules button', (

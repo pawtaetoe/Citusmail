@@ -118,7 +118,7 @@ abstract final class Features {
       id: FeatureId.subscriptions,
       group: FeatureGroup.found,
       icon: AppIcons.subscriptions,
-      title: 'Subscriptions',
+      title: 'Paid subscriptions',
       sentence:
           'What you pay for, found in your receipts, with bills and '
           'renewals coming up.',
@@ -167,7 +167,7 @@ abstract final class Features {
       id: FeatureId.onlineAccounts,
       group: FeatureGroup.found,
       icon: AppIcons.onlineAccounts,
-      title: 'Online accounts',
+      title: 'Website accounts',
       sentence: 'The websites and apps you signed up to, from their emails.',
       open: (context, c) => _push(context, (_) => AccountsPage(controller: c)),
     ),

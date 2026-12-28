@@ -126,7 +126,7 @@ final class _SubscriptionsPageState extends State<SubscriptionsPage>
 
   @override
   Widget build(BuildContext context) => PageScaffold(
-    title: 'Subscriptions',
+    title: 'Paid subscriptions',
     help: (
       tooltip: 'How is this found?',
       onPressed: () =>

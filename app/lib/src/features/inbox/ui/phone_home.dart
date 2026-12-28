@@ -306,7 +306,12 @@ final class _PhoneHomeState extends State<PhoneHome>
             child: TabFadeThrough(tab: _tab, child: body),
           ),
           bottomNavigationBar: bottom,
-          floatingActionButton: compose ? _ComposeButton(_c.compose) : null,
+          floatingActionButton: compose
+              ? _ComposeButton(
+                  tooltip: _c.services.settings.withKey('New message', 'C'),
+                  onPressed: _c.compose,
+                )
+              : null,
         ),
       );
     },
@@ -466,8 +471,9 @@ final class _PullBehavior extends ScrollBehavior {
 /// New message, above the navigation bar: citrus, like the button it
 /// replaces.
 final class _ComposeButton extends StatelessWidget {
-  const _ComposeButton(this.onPressed);
+  const _ComposeButton({required this.tooltip, required this.onPressed});
 
+  final String tooltip;
   final VoidCallback onPressed;
 
   @override
@@ -479,7 +485,7 @@ final class _ComposeButton extends StatelessWidget {
     );
     return PressScale(
       child: FloatingActionButton(
-        tooltip: 'New message (C)',
+        tooltip: tooltip,
         // No flight between pages (it also goes while one leaves).
         heroTag: null,
         backgroundColor: background,

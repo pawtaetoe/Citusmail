@@ -76,6 +76,7 @@ final class ReaderToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final archive = controller.archiveFor(message);
     final inTrash = controller.deletesForever(message);
+    final withKey = controller.services.settings.withKey;
     // Grouped by what they do: where it goes, how it's marked, the sender.
     // Replying is in the bar under the message.
     final everyday = <ToolbarAction>[
@@ -87,24 +88,29 @@ final class ReaderToolbar extends StatelessWidget {
         ),
       if (archive != null && archive.id != message.mailboxId)
         ToolbarAction(
-          'Archive (E)',
+          withKey('Archive', 'E'),
           AppIcons.archive,
           () => controller.archive([message]),
         ),
+      ToolbarAction(
+        inTrash ? 'Delete forever' : withKey('Move to Trash', '#'),
+        inTrash ? AppIcons.deleteForever : AppIcons.delete,
+        () => _delete(context, inTrash),
+      ),
       if (controller.snoozedUntil(message) != null) ...[
-        ToolbarAction(
-          'Change snooze time (B)',
-          AppIcons.snooze,
-          () => SnoozeSheet.show(context, controller, [message]),
-        ),
         ToolbarAction(
           'Unsnooze',
           AppIcons.unsnooze,
           () => controller.unsnooze([message]),
         ),
+        ToolbarAction(
+          withKey('Change snooze time', 'B'),
+          AppIcons.snooze,
+          () => SnoozeSheet.show(context, controller, [message]),
+        ),
       ] else if (controller.canSnooze(message))
         ToolbarAction(
-          'Snooze (B)',
+          withKey('Snooze', 'B'),
           AppIcons.snooze,
           () => SnoozeSheet.show(context, controller, [message]),
         ),
@@ -117,24 +123,19 @@ final class ReaderToolbar extends StatelessWidget {
           () => FollowUpSheet.show(context, controller, message),
         ),
       ToolbarAction(
-        inTrash ? 'Delete forever' : 'Move to Trash (#)',
-        inTrash ? AppIcons.deleteForever : AppIcons.delete,
-        () => _delete(context, inTrash),
-      ),
-      ToolbarAction(
-        'Move to folder (V)',
+        withKey('Move to folder', 'V'),
         AppIcons.move,
         () => MoveDialog.show(context, controller, [message]),
       ),
       ToolbarAction(
-        message.flags.flagged ? 'Unpin (S)' : 'Pin (S)',
+        withKey(message.flags.flagged ? 'Unpin' : 'Pin', 'S'),
         message.flags.flagged ? AppIcons.pinOn : AppIcons.pinOff,
         () => controller.togglePin([message]),
         color: message.flags.flagged ? MailText.pinColor : null,
         group: 1,
       ),
       ToolbarAction(
-        message.flags.seen ? 'Mark as unread (U)' : 'Mark as read (U)',
+        withKey(message.flags.seen ? 'Mark as unread' : 'Mark as read', 'U'),
         message.flags.seen ? AppIcons.markUnread : AppIcons.markRead,
         () => controller.toggleRead([message]),
         group: 1,
@@ -239,12 +240,12 @@ final class ReaderToolbar extends StatelessWidget {
           if (replying) ...[
             if (!replyingAll)
               ToolbarAction(
-                'Reply all (A)',
+                withKey('Reply all', 'A'),
                 AppIcons.replyAll,
                 () => controller.replyAll(ready),
               ),
             ToolbarAction(
-              'Forward (F)',
+              withKey('Forward', 'F'),
               AppIcons.forward,
               () => controller.forward(ready),
             ),
@@ -264,7 +265,7 @@ final class ReaderToolbar extends StatelessWidget {
               if (replying)
                 CitusButton(
                   key: const ValueKey('reply'),
-                  tooltip: 'Reply (R)',
+                  tooltip: withKey('Reply', 'R'),
                   variant: CitusButtonVariant.secondary,
                   icon: AppIcons.reply,
                   onPressed: () => controller.reply(ready),
@@ -273,7 +274,7 @@ final class ReaderToolbar extends StatelessWidget {
               if (replyingAll)
                 IconButton(
                   key: const ValueKey('reply-all'),
-                  tooltip: 'Reply all (A)',
+                  tooltip: withKey('Reply all', 'A'),
                   icon: const Icon(AppIcons.replyAll),
                   onPressed: () => controller.replyAll(ready),
                 ),

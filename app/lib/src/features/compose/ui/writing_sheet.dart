@@ -341,7 +341,7 @@ final class _WritingPanelState extends State<WritingPanel> {
               borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
             ),
             child: Text(
-              run.error ?? 'Something went wrong.',
+              run.error!,
               style: TextStyle(color: colors.onErrorContainer),
             ),
           )

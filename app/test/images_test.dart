@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/reader/ui/link_opener.dart';
+import 'package:citusmail/src/features/settings/ui/image_senders_page.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -236,5 +237,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.store.imageSenders.all(), isEmpty);
     expect(find.text('news@shop.example'), findsNothing);
+  });
+
+  testWidgets('for assistive technology a removed image sender can be undone '
+      'for a minute, and only then is it gone', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    app.store.imageSenders.allow('news@shop.example');
+    await tester.pumpWidget(
+      MaterialApp(home: ImageSendersPage(services: app.services)),
+    );
+    Future<void> remove() async {
+      await tester.tap(find.text('Remove'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500)); // the notice is in
+      await tester.pump();
+    }
+
+    await remove();
+    await tester.pump(const Duration(seconds: 58));
+    expect(app.store.imageSenders.all(), hasLength(1));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('news@shop.example'), findsOneWidget);
+
+    await remove();
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+    expect(app.store.imageSenders.all(), isEmpty);
   });
 }

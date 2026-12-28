@@ -174,7 +174,10 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
           const SizedBox(width: 8),
           PressScale(
             child: CitusButton.icon(
-              tooltip: 'New message (C)',
+              tooltip: widget.controller.services.settings.withKey(
+                'New message',
+                'C',
+              ),
               variant: CitusButtonVariant.accent,
               icon: AppIcons.compose,
               onPressed: compose,
@@ -321,6 +324,12 @@ final class StatusLine extends StatelessWidget {
 
   final MailController controller;
 
+  static String _othersFail(int others) => switch (others) {
+    0 => '',
+    1 => ' · 1 other fails',
+    _ => ' · $others others fail',
+  };
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([controller.status, controller.offline]),
@@ -344,16 +353,18 @@ final class StatusLine extends StatelessWidget {
           kind: SyncFailureKind.authentication,
           :final account,
           :final oauth,
+          :final others,
         ) =>
           (
-            oauth
-                ? 'Sign-in ended ($account): sign in again'
-                : 'Password not accepted ($account)',
+            (oauth
+                    ? 'Sign-in ended ($account): sign in again'
+                    : 'Password not accepted ($account)') +
+                _othersFail(others),
             AppIcons.problem,
             colors.error,
           ),
-        SyncProblem(:final account) => (
-          'Can\'t update $account',
+        SyncProblem(:final account, :final others) => (
+          'Can\'t update $account${_othersFail(others)}',
           AppIcons.problem,
           colors.error,
         ),

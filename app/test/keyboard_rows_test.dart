@@ -14,8 +14,11 @@ import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
 import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
 import 'package:citusmail/src/features/inbox/ui/row_focus.dart';
+import 'package:citusmail/src/features/inbox/ui/selection_bar.dart';
+import 'package:citusmail/src/features/reader/ui/reader_toolbar.dart';
 import 'package:citusmail/src/features/settings/state/setting_id.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -196,6 +199,135 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settleMail(tester);
     expect(find.textContaining('are turned off in Settings'), findsOneWidget);
+  });
+
+  group('the message actions', () {
+    Iterable<String> tooltips(Type within) => [
+      for (final element
+          in find
+              .descendant(
+                of: find.byType(within),
+                matching: find.byType(Tooltip),
+              )
+              .evaluate())
+        ?(element.widget as Tooltip).message,
+    ];
+
+    const actions = [
+      'Archive',
+      'Move to Trash',
+      'Snooze',
+      'Move to folder',
+      'Pin',
+      'Mark as read',
+    ];
+
+    Future<MailController> showTea(WidgetTester tester) async {
+      final old = addSecondAccount(
+        app.store,
+        folders: {'Trash', 'Archive'},
+        subjects: ['Old'],
+      ).single;
+      // With a message id, so they can be snoozed.
+      app.store.messages.upsertSummaries(old.mailboxId, [
+        for (final (i, subject) in ['Choir', 'Tea'].indexed)
+          MessageSummary(
+            uid: 900 + i,
+            messageId: '$subject@x.example',
+            receivedAt: DateTime.utc(2026, 12),
+            subject: subject,
+            from: const MailAddress(localPart: 'pat', domain: 'x.example'),
+          ),
+      ]);
+      return show(tester);
+    }
+
+    testWidgets('name their key only while single keys are on', (tester) async {
+      await showTea(tester);
+      await open(tester, 'Tea');
+      final withKey = find.byWidgetPredicate(
+        (w) => w is Tooltip && RegExp(r' \(.\)$').hasMatch(w.message ?? ''),
+      );
+      expect(tooltips(ReaderToolbar), contains('Archive (E)'));
+      expect(find.byTooltip('New message (C)'), findsOneWidget);
+
+      // Switched in Settings, with the mail behind it.
+      app.services.settings.singleKeyShortcuts = false;
+      await tester.pump();
+      expect(withKey, findsNothing);
+      expect(tooltips(ReaderToolbar), contains('Archive'));
+      expect(find.byTooltip('New message'), findsOneWidget);
+
+      app.services.settings.singleKeyShortcuts = true;
+      await tester.pump();
+      expect(tooltips(ReaderToolbar), contains('Archive (E)'));
+    });
+
+    testWidgets('come in one order, by one name', (tester) async {
+      app.services.settings.singleKeyShortcuts = false;
+      final c = await showTea(tester);
+      final tea = c.list.visible.firstWhere((m) => m.subject == 'Tea');
+      await tester.tap(row('Tea'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      List<String> menu() => [
+        for (final item in tester.widgetList<CitusMenuItem>(
+          find.byType(CitusMenuItem),
+        ))
+          (item.child as Text).data!.replaceAll('…', ''),
+      ];
+      expect(menu().where(actions.contains), actions);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      c.toggleSelected(tea);
+      await tester.pump();
+      final shown = tooltips(SelectionBar);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SelectionBar),
+          matching: find.byTooltip('More'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect([...shown, ...menu()].where(actions.contains), actions);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      c.clearSelection();
+      await tester.pump();
+
+      await open(tester, 'Choir');
+      expect(tooltips(ReaderToolbar).where(actions.contains), [
+        ...actions.take(5), // opened, so it is read
+      ]);
+    });
+  });
+
+  testWidgets('swiping to delete says Trash', (tester) async {
+    addSecondAccount(app.store, folders: {'Trash'}, subjects: ['Tea']);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(platform: TargetPlatform.android),
+        home: MailShell(
+          notifications: false,
+          services: app.services,
+          onAddAccount: () {},
+          onAccountsChanged: () {},
+        ),
+      ),
+    );
+    await settleMail(tester);
+    final swipe = await tester.startGesture(tester.getCenter(row('Lunch?')));
+    for (var i = 0; i < 5; i++) {
+      await swipe.moveBy(const Offset(-20, 0));
+      await tester.pump();
+    }
+    expect(find.text('Trash'), findsOneWidget);
+    expect(find.text('Delete'), findsNothing);
+    await swipe.cancel();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Settings turns single-key shortcuts off', (tester) async {

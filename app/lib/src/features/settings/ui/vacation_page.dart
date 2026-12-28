@@ -108,7 +108,7 @@ final class _VacationPageState extends State<VacationPage> {
       return Loaded(await widget.services.vacation.read(account));
     } on MailException catch (e) {
       return LoadFailed(
-        'Could not reach the server of ${account.email}.',
+        'Couldn\'t reach the server of ${account.email}.',
         error: e,
       );
     }
@@ -170,7 +170,7 @@ final class _VacationPageState extends State<VacationPage> {
     } on MailException {
       // A lost connection doesn't tell whether the server stored it.
       notice =
-          'Could not confirm that the out-of-office reply$whose was saved. '
+          'Couldn\'t confirm that the out-of-office reply$whose was saved. '
           'Check the connection and try again.';
     }
     messenger.showNotice(notice);

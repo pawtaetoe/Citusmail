@@ -752,7 +752,7 @@ final class _SettingsPageState extends State<SettingsPage> {
           title: const Text('Read receipts and bookings automatically'),
           subtitle: const SettingExplained(
             about: 'Read receipts and bookings automatically',
-            'So Subscriptions, Deliveries and Trips fill in by themselves',
+            'So Paid subscriptions, Deliveries and Trips fill in by themselves',
             more:
                 'Downloads receipts, bills and booking emails from your '
                 'mail server. They stay unread.',
@@ -948,7 +948,7 @@ final class _SettingsPageState extends State<SettingsPage> {
             '${_keepLabel(_data.keepMail)}.',
             more:
                 'Older mail still loads when you scroll down. Search and '
-                'Subscriptions see what is on this device.',
+                'Paid subscriptions see what is on this device.',
           ),
           trailing: const Icon(AppIcons.chevron),
           onTap: _chooseKeepMail,

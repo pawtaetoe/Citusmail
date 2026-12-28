@@ -42,7 +42,7 @@ List<SidebarFeatureGroup> _featureGroups(MailController controller) => [
     pages: [
       (
         icon: AppIcons.subscriptions,
-        label: 'Subscriptions',
+        label: 'Paid subscriptions',
         page: (_) => SubscriptionsPage(controller: controller),
       ),
       (
@@ -67,7 +67,7 @@ List<SidebarFeatureGroup> _featureGroups(MailController controller) => [
       ),
       (
         icon: AppIcons.onlineAccounts,
-        label: 'Online accounts',
+        label: 'Website accounts',
         page: (_) => AccountsPage(controller: controller),
       ),
     ],

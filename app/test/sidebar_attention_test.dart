@@ -277,6 +277,32 @@ void main() {
     failed(bob, SyncFailureKind.server);
     await tester.pump();
     expect(find.text('Can\'t update bob@citusmail.test'), findsOneWidget);
+
+    // The others by number; one that is only offline doesn't count.
+    failed(alice(), SyncFailureKind.network);
+    await tester.pump();
+    expect(find.text('Can\'t update bob@citusmail.test'), findsOneWidget);
+    failed(alice(), SyncFailureKind.authentication);
+    await tester.pump();
+    expect(
+      find.text('Can\'t update bob@citusmail.test · 1 other fails'),
+      findsOneWidget,
+    );
+    final carol = app.store.accounts.add(
+      NewAccount(
+        email: 'carol@citusmail.test',
+        username: 'carol',
+        imap: bob.imap,
+        smtp: bob.smtp,
+      ),
+    );
+    failed(carol, SyncFailureKind.server);
+    failed(bob, SyncFailureKind.authentication);
+    await tester.pump();
+    expect(
+      find.text('Password not accepted (bob@citusmail.test) · 2 others fail'),
+      findsOneWidget,
+    );
     await tester.pump(const Duration(minutes: 1)); // its timers run out
   });
 

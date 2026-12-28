@@ -119,7 +119,7 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
 
   @override
   Widget build(BuildContext context) => PageScaffold(
-    title: 'Online accounts',
+    title: 'Website accounts',
     help: (
       tooltip: 'How is this found?',
       onPressed: () =>
@@ -136,7 +136,7 @@ final class _AccountsPageState extends State<AccountsPage> with ReadsAhead {
         listenable: _model,
         builder: (context, _) => switch (_model.state) {
           Loading() => const SkeletonRows(
-            label: 'Finding online accounts…',
+            label: 'Finding website accounts…',
             maxWidth: PageScaffold.width,
           ),
           LoadFailed(:final reason) => LoadFailedView(

@@ -260,7 +260,7 @@ final class Sidebar extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
     child: PressScale(
       child: CitusButton(
-        tooltip: 'New message (C)',
+        tooltip: controller.services.settings.withKey('New message', 'C'),
         variant: CitusButtonVariant.accent,
         icon: AppIcons.compose,
         expand: true,

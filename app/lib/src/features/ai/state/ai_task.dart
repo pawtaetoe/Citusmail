@@ -5,6 +5,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:mail_ai/mail_ai.dart';
 
+import '../../../core/text/problem_text.dart';
+
 /// Where one request to the AI assistant stands. A `switch` over it
 /// covers every case.
 @immutable
@@ -193,7 +195,7 @@ base class AiTask<R> extends ChangeNotifier {
   @protected
   String explain(Object error) => switch (error) {
     final AiException e => e.explain(recipient),
-    _ => 'Something went wrong.',
+    _ => problemText('$recipient couldn\'t help just now.', error),
   };
 
   String get _textSoFar => switch (_state) {

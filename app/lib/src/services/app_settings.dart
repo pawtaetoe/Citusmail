@@ -88,7 +88,20 @@ final class AppSettings {
   /// Shortcuts of one letter or symbol, such as E for Archive (on by
   /// default); off, for speech input or keys hit by accident.
   bool get singleKeyShortcuts => singleKeysSetting.read(_settings);
-  set singleKeyShortcuts(bool on) => singleKeysSetting.write(_settings, on);
+  set singleKeyShortcuts(bool on) {
+    singleKeysSetting.write(_settings, on);
+    _singleKeysChanged.value++;
+  }
+
+  final _singleKeysChanged = ValueNotifier<int>(0);
+
+  /// Tells when [singleKeyShortcuts] is switched, and [withKey] with it.
+  Listenable get singleKeysChanged => _singleKeysChanged;
+
+  /// "Archive (E)": [label] with its single-key shortcut, only the label
+  /// while those are off.
+  String withKey(String label, String key) =>
+      singleKeyShortcuts ? '$label ($key)' : label;
 
   /// Notifications before a bill is due, a free trial ends, a yearly
   /// subscription renews, a return window closes or an appointment (on by
