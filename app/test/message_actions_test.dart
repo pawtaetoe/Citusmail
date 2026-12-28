@@ -259,6 +259,42 @@ void main() {
       expect(c.store.messages.byId(junk.id), isNull);
     });
 
+    test('"Report spam" moves mail to its account\'s Spam folder', () {
+      final lunch = c.message('Lunch?');
+      expect(c.actions.canReportSpam(lunch), isTrue);
+      c.actions.reportSpam([lunch]);
+      expect(c.lastNotice, 'Moved to Spam');
+      expect(inInbox('Lunch?'), isFalse);
+      c.undoLast();
+      expect(inInbox('Lunch?'), isTrue);
+    });
+
+    test('"Report spam" leaves mail without a Spam folder, and says so', () {
+      final lunch = c.message('Lunch?');
+      final stays = addSecondAccount(c.store, subjects: ['Stays']).single;
+      expect(c.actions.canReportSpam(stays), isFalse);
+      c.actions.reportSpam([lunch, stays]);
+      expect(c.lastNotice, 'Moved 1 to Spam. 1 stayed.');
+      expect(c.store.messages.byId(stays.id), isNotNull);
+    });
+
+    test('"Report spam" is not for the user\'s own mail, nor for Spam', () {
+      for (final (i, name) in ['Sent', 'Drafts', 'Junk'].indexed) {
+        c.store.messages.upsertSummaries(c.box(name).id, [
+          MessageSummary(
+            uid: 70 + i,
+            receivedAt: DateTime.utc(2026, 10, 21),
+            subject: 'In $name',
+          ),
+        ]);
+        expect(
+          c.actions.canReportSpam(c.message('In $name')),
+          isFalse,
+          reason: name,
+        );
+      }
+    });
+
     test('"Always move here" adds a rule and moves', () {
       final projects = c.box('Projects');
       c.actions.moveAlways(c.message('Lunch?'), projects);

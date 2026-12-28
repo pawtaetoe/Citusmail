@@ -7,7 +7,7 @@ import 'package:mail_trust/mail_trust.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/theme_extensions.dart';
-import '../../../core/widgets/ui/ui_tokens.dart';
+import '../../../core/widgets/ui/ui.dart';
 
 /// Colours and icons for warnings: red for danger, amber for caution.
 final class TrustStyle {
@@ -38,9 +38,12 @@ final class TrustStyle {
 /// The warning at the top of a suspicious message: a plain headline, the
 /// reasons, and what the app does about it.
 final class TrustBanner extends StatelessWidget {
-  const TrustBanner({super.key, required this.report});
+  const TrustBanner({super.key, required this.report, this.onMoveToSpam});
 
   final TrustReport report;
+
+  /// Null where the message can't go to Spam (it is there already).
+  final VoidCallback? onMoveToSpam;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +102,15 @@ final class TrustBanner extends StatelessWidget {
                         style: text.bodySmall?.copyWith(
                           color: style.foreground,
                         ),
+                      ),
+                    ],
+                    if (onMoveToSpam case final move?) ...[
+                      const SizedBox(height: 10),
+                      CitusButton(
+                        variant: CitusButtonVariant.secondary,
+                        icon: AppIcons.junk,
+                        onPressed: move,
+                        child: const Text('Move to Spam'),
                       ),
                     ],
                   ],

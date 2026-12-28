@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mail_compose/mail_compose.dart';
+import 'package:mail_protocol/mail_protocol.dart' show SpecialUse;
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 import 'package:mail_unsubscribe/mail_unsubscribe.dart';
@@ -447,6 +448,17 @@ final class MailController {
 
   // -------------------------------------------------------------- reader
 
+  /// The messages after [m] in its conversation, oldest first; not the
+  /// user's unsent drafts.
+  List<StoredMessage> newerInConversation(StoredMessage m) => _store.messages
+      .conversation(m, limit: 100)
+      .reversed
+      .takeWhile((x) => x.id != m.id)
+      .where((x) => messageActions.folderOf(x)?.specialUse != SpecialUse.drafts)
+      .toList()
+      .reversed
+      .toList();
+
   /// Opens [message]: marks it read and shows it, downloading it first if
   /// needed. Drafts open in the compose window instead.
   Future<void> open(StoredMessage message) => readerController.open(message);
@@ -528,6 +540,13 @@ final class MailController {
   bool deletesForever(StoredMessage m) => messageActions.deletesForever(m);
 
   bool isInJunk(StoredMessage m) => messageActions.isInJunk(m);
+
+  /// See [MessageActions.canReportSpam].
+  bool canReportSpam(StoredMessage m) => messageActions.canReportSpam(m);
+
+  /// See [MessageActions.reportSpam].
+  void reportSpam(List<StoredMessage> messages) =>
+      messageActions.reportSpam(messages);
 
   /// "Not spam": back to each account's inbox. Moving mail out of Spam is
   /// how Gmail and other providers learn it isn't spam.

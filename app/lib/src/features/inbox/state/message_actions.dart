@@ -18,8 +18,8 @@ import 'location_controller.dart';
 import 'message_list_model.dart';
 import 'selection_controller.dart';
 
-/// What the user does to messages: pin, read, archive, move, delete and
-/// "Not spam", each with Undo. Moves leave the list the same way for
+/// What the user does to messages: pin, read, archive, move, delete,
+/// "Report spam" and "Not spam", each with Undo. Moves leave the list the same way for
 /// everyone ([remove]): the selection ends and, if the open message
 /// left, the next one opens.
 final class MessageActions {
@@ -280,6 +280,42 @@ final class MessageActions {
           ? 'Not spam. Moved to Inbox.'
           : 'Not spam. Moved ${grouped(count)} to Inbox.',
       doing: 'Moving to Inbox',
+    );
+  }
+
+  /// Whether [m] can go to its account's Spam folder: there is one, and
+  /// it isn't there yet nor the user's own mail (Sent, Drafts).
+  bool canReportSpam(StoredMessage m) =>
+      switch (_mailbox(m.mailboxId)?.specialUse) {
+        SpecialUse.junk || SpecialUse.sent || SpecialUse.drafts => false,
+        _ => _junkFolder(m.accountId) != null,
+      };
+
+  StoredMailbox? _junkFolder(AccountId accountId) => _folder((
+    'junk',
+    accountId,
+  ), () => _store.mailboxes.bySpecialUse(accountId, SpecialUse.junk));
+
+  /// "Report spam": to each account's own Spam folder, which is how the
+  /// provider learns it is spam. Nothing goes to anyone else.
+  void reportSpam(List<StoredMessage> messages) {
+    final byAccount = <AccountId, List<StoredMessage>>{};
+    for (final m in messages) {
+      if (canReportSpam(m)) byAccount.putIfAbsent(m.accountId, () => []).add(m);
+    }
+    if (byAccount.isEmpty) return;
+    final count = byAccount.values.fold(0, (sum, g) => sum + g.length);
+    final stayed = messages.length - count;
+    final moved = count == 1 && stayed == 0
+        ? 'Moved to Spam'
+        : 'Moved ${grouped(count)} to Spam';
+    remove(
+      [
+        for (final MapEntry(key: accountId, value: group) in byAccount.entries)
+          (messages: group, target: _junkFolder(accountId)!),
+      ],
+      stayed == 0 ? moved : '$moved. ${grouped(stayed)} stayed.',
+      doing: 'Moving to Spam',
     );
   }
 

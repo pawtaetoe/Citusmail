@@ -83,10 +83,34 @@ final class RichDocument {
     }
   }
 
+  /// The last block when it is surely the message being answered: a quote
+  /// at the very end, under a line such as "On 3 November, Maya wrote:",
+  /// with the sender's own words before it. Null when unsure, as with
+  /// answers between quotes, a forwarded message, or nothing but a quote.
+  QuoteBlock? get repeatedQuote {
+    if (blocks.length < 3) return null;
+    if (blocks.last case final QuoteBlock quote) {
+      final attribution = blocks[blocks.length - 2];
+      if (attribution is! ParagraphBlock ||
+          !_attribution.hasMatch(_textOf([attribution]).trim())) {
+        return null;
+      }
+      final own = _leaves(blocks.sublist(0, blocks.length - 2), false);
+      return _textOf(own).trim().isEmpty ? null : quote;
+    }
+    return null;
+  }
+
+  /// A date or an address, then a colon at the end: enough in most
+  /// languages, and not "Begin forwarded message:".
+  static final _attribution = RegExp(r'[\d@][^]*[:：]$');
+
   /// The text of the document, for search and previews.
-  String get plainText {
+  String get plainText => _textOf(leafBlocks());
+
+  static String _textOf(Iterable<Block> leaves) {
     final out = StringBuffer();
-    for (final block in leafBlocks()) {
+    for (final block in leaves) {
       switch (block) {
         case ParagraphBlock(:final inlines) || HeadingBlock(:final inlines):
           for (final inline in inlines) {

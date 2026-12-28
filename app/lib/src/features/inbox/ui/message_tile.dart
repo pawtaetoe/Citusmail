@@ -42,7 +42,11 @@ final class MessageTile extends StatefulWidget {
     required this.open,
     required this.checked,
     required this.selecting,
+    this.account,
   });
+
+  /// The short name of the account it came to, in a list of several.
+  final String? account;
 
   final StoredMessage message;
   final MailController controller;
@@ -243,6 +247,7 @@ final class _MessageTileState extends State<MessageTile> {
         if (unread) 'Unread',
         if (_m.flags.flagged) 'Pinned',
         who.spoken,
+        if (widget.account case final account?) 'Account $account',
         MailText.subject(_m),
         if (_m.shownCode case final code?) 'Code $code',
         if (_c.snoozedUntil(_m) case final until?)
@@ -616,6 +621,43 @@ final class _MessageTileState extends State<MessageTile> {
           ),
       ],
     );
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: muted,
+      height: 1.35,
+    );
+    // The account at the end of the last line, in at most 40% of it.
+    Widget withAccount(Widget line) => switch (widget.account) {
+      null => line,
+      final account => LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Expanded(
+              child: code == null
+                  ? line
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: line,
+                    ),
+            ),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
+              child: ExcludeSemantics(
+                child: Text(
+                  account,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tinted
+                      ? small?.copyWith(color: colors.onPrimaryContainer)
+                      : small,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -641,25 +683,27 @@ final class _MessageTileState extends State<MessageTile> {
                 ),
         ),
         if (code != null)
-          _CodeLine(
-            code: code,
-            style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
-            // The hover wash alone is enough to make the usual colours pale.
-            tinted: tinted || _hovered,
+          withAccount(
+            _CodeLine(
+              code: code,
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+              // The hover wash alone is enough to make the usual colours
+              // pale.
+              tinted: tinted || _hovered,
+            ),
           )
         else
-          ExcludeSemantics(
-            child:
-                below ??
-                Text(
-                  _m.snippet ?? ' ',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: muted,
-                    height: 1.35,
+          withAccount(
+            ExcludeSemantics(
+              child:
+                  below ??
+                  Text(
+                    _m.snippet ?? ' ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: small,
                   ),
-                ),
+            ),
           ),
       ],
     );

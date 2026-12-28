@@ -29,6 +29,7 @@ import 'attachments_strip.dart';
 import 'files_not_downloaded.dart';
 import 'invitation_card.dart';
 import 'open_mail_link.dart';
+import 'quoted_text.dart';
 import 'read_receipt_line.dart';
 import 'reader_notices.dart';
 import 'reader_toolbar.dart';
@@ -155,6 +156,9 @@ final class ReaderPane extends StatelessWidget {
               final padding = EdgeInsets.symmetric(horizontal: side);
               final view = reader is ReaderReady ? reader.view : null;
               final trust = reader is ReaderReady ? reader.trust : null;
+              final isReply =
+                  message.inReplyTo != null || message.references.isNotEmpty;
+              final quote = isReply ? view?.body.repeatedQuote : null;
               void onLink(Uri link) =>
                   openMailLink(context, controller, link, trust: trust);
               return SelectionArea(
@@ -181,16 +185,22 @@ final class ReaderPane extends StatelessWidget {
                           padding: padding,
                           sliver: SliverList.builder(
                             itemCount: view.body.blocks.length,
-                            itemBuilder: (_, i) => BlockView(
-                              block: view.body.blocks[i],
-                              onLink: onLink,
-                              images:
-                                  reader is ReaderReady &&
-                                      reader.imagesShown &&
-                                      reader.imagesAllowed
-                                  ? controller.services.images.load
-                                  : null,
-                            ),
+                            itemBuilder: (_, i) {
+                              final block = view.body.blocks[i];
+                              final drawn = BlockView(
+                                block: block,
+                                onLink: onLink,
+                                images:
+                                    reader is ReaderReady &&
+                                        reader.imagesShown &&
+                                        reader.imagesAllowed
+                                    ? controller.services.images.load
+                                    : null,
+                              );
+                              return identical(block, quote)
+                                  ? QuotedText(child: drawn)
+                                  : drawn;
+                            },
                           ),
                         ),
                       ),
@@ -286,7 +296,16 @@ final class _Header extends StatelessWidget {
         textDirection: textDirectionOf(MailText.subject(message)),
       ),
       const SizedBox(height: 18),
-      _Sender(message: message, reader: reader),
+      _Sender(
+        message: message,
+        reader: reader,
+        account: controller.accounts.length < 2
+            ? null
+            : controller.accounts
+                  .where((a) => a.id == message.accountId)
+                  .firstOrNull
+                  ?.email,
+      ),
       ReadReceiptLine(controller: controller, message: message),
       const SizedBox(height: 20),
       if (controller.blockFor(message) case final block?)
@@ -327,7 +346,13 @@ final class _Header extends StatelessWidget {
           ),
         ],
         final ReaderReady ready => [
-          TrustBanner(report: ready.trust),
+          TrustBanner(
+            report: ready.trust,
+            onMoveToSpam: controller.canReportSpam(message)
+                ? () => controller.reportSpam([message])
+                : null,
+          ),
+          NewerMessagesLine(controller: controller, message: message),
           // Only its text is here, and it can't be downloaded whole now.
           if (ready.textOnly && controller.offline.value.offline)
             const ReaderNotice(
@@ -396,10 +421,17 @@ final class _Header extends StatelessWidget {
 }
 
 final class _Sender extends StatelessWidget {
-  const _Sender({required this.message, required this.reader});
+  const _Sender({
+    required this.message,
+    required this.reader,
+    required this.account,
+  });
 
   final StoredMessage message;
   final ReaderState reader;
+
+  /// The address of the account it is in; null with one account only.
+  final String? account;
 
   @override
   Widget build(BuildContext context) {
@@ -461,6 +493,11 @@ final class _Sender extends StatelessWidget {
               if (cc.isNotEmpty)
                 Text(
                   'Cc: ${cc.map(MailText.address).join(', ')}',
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ),
+              if (account case final account?)
+                Text(
+                  'Account: $account',
                   style: theme.textTheme.bodySmall?.copyWith(color: muted),
                 ),
             ],

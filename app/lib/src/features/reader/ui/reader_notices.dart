@@ -324,14 +324,23 @@ final class FollowUpNotice extends StatelessWidget {
 }
 
 final class ReaderNotice extends StatelessWidget {
-  const ReaderNotice({super.key, required this.icon, required this.text});
+  const ReaderNotice({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.action,
+  });
 
   final IconData icon;
   final String text;
 
+  /// A button after the text, or under it where both don't fit.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final words = Text(text, style: TextStyle(color: colors.onSurfaceVariant));
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -344,10 +353,53 @@ final class ReaderNotice extends StatelessWidget {
           Icon(icon, size: 18, color: colors.onSurfaceVariant),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(text, style: TextStyle(color: colors.onSurfaceVariant)),
+            child: switch (action) {
+              null => words,
+              final action => Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                children: [words, action],
+              ),
+            },
           ),
         ],
       ),
     );
   }
+}
+
+/// "3 newer messages in this conversation", so nobody answers what is
+/// already settled, and a way to the newest. Nothing when there are none.
+final class NewerMessagesLine extends StatelessWidget {
+  const NewerMessagesLine({
+    super.key,
+    required this.controller,
+    required this.message,
+  });
+
+  final MailController controller;
+  final StoredMessage message;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    // A reply may arrive while the message is open.
+    listenable: Listenable.merge([controller.list, controller.status]),
+    builder: (context, _) {
+      final newer = controller.newerInConversation(message);
+      if (newer.isEmpty) return const SizedBox.shrink();
+      return ReaderNotice(
+        icon: AppIcons.reply,
+        text: newer.length == 1
+            ? '1 newer message in this conversation'
+            : '${newer.length} newer messages in this conversation',
+        action: CitusButton(
+          variant: CitusButtonVariant.link,
+          flush: true,
+          onPressed: () => controller.open(newer.last),
+          child: const Text('Open the newest'),
+        ),
+      );
+    },
+  );
 }

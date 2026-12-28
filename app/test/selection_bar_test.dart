@@ -348,6 +348,7 @@ void main() {
                 'Mark as read (U)',
                 'Pin (S)',
                 'Move to folder (V)',
+                'Report spam',
                 // The phone's own header has it.
                 if (!phone) 'Ask AI to tidy',
               ]),

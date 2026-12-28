@@ -137,6 +137,18 @@ final class SelectionBar extends StatelessWidget {
           AppIcons.move,
           () => MoveDialog.show(context, controller, targets),
         ),
+      if (targets.any(controller.canReportSpam))
+        SelectionAction(
+          'Report spam',
+          AppIcons.junk,
+          () => controller.reportSpam(targets),
+        )
+      else if (targets.any(controller.isInJunk))
+        SelectionAction(
+          'Not spam',
+          AppIcons.notSpam,
+          () => controller.notSpam(targets),
+        ),
     ];
     // The tidy button comes and goes with its setting.
     return ValueListenableBuilder(

@@ -14,6 +14,7 @@ import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../../accounts/state/account_names.dart';
 import '../../ai/ui/ask_mail_panel.dart';
 import '../../compose/ui/send_later_sheet.dart';
 import '../../discover/ui/whats_new.dart';
@@ -248,8 +249,12 @@ final class _MessagesState extends State<_Messages> {
       open: _openId.value == m.id,
       checked: selection.contains(m.id),
       selecting: selection.isNotEmpty,
+      account: _accountNames[m.accountId],
     );
   }
+
+  /// The accounts' short names, in lists that mix several accounts.
+  Map<AccountId, String> _accountNames = const {};
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -277,12 +282,16 @@ final class _MessagesState extends State<_Messages> {
       if (list.location is FollowUpsLocation) {
         return FollowUpsView(controller: _c);
       }
+      _accountNames = list.location.accountId == null
+          ? AccountNames.short(_c.accounts)
+          : const {};
       final prototype = MessageTile(
         message: MessageTile.prototype,
         controller: _c,
         open: false,
         checked: false,
         selecting: false,
+        account: _accountNames.isEmpty ? null : 'Account',
       );
       if (list.showsSections) {
         if (list.sections.isEmpty &&

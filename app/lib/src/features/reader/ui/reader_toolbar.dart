@@ -139,6 +139,13 @@ final class ReaderToolbar extends StatelessWidget {
         () => controller.toggleRead([message]),
         group: 1,
       ),
+      if (controller.canReportSpam(message))
+        ToolbarAction(
+          'Report spam',
+          AppIcons.junk,
+          () => controller.reportSpam([message]),
+          group: 2,
+        ),
       if (controller.blockFor(message) case final block?)
         ToolbarAction(
           'Unblock sender',
