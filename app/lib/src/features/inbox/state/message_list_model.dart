@@ -51,7 +51,7 @@ enum ServerSearchStatus {
   failed,
 }
 
-/// A search on one account's server ("Search all of … on the server").
+/// A search on one account's server ("Search all … on the server").
 final class ServerSearchState {
   const ServerSearchState(this.status, {this.found = 0});
 
@@ -162,8 +162,8 @@ final class MessageListModel extends ChangeNotifier {
   /// found with typos corrected ("receive" for "recieve").
   String? searchCorrection;
 
-  /// Search: with fewer results on the device than this, each account
-  /// offers to search all of its mail on the server.
+  /// Search: with fewer results on the device than this, the list
+  /// offers to search all mail on the servers.
   static const fewResults = SearchResults.enough;
 
   /// Search: the most results search on the device shows.

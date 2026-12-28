@@ -118,7 +118,7 @@ void main() {
       await tester.tap(find.byType(TextField));
       await tester.pump();
       expect(find.text('Unread'), findsOneWidget);
-      expect(find.text('Has attachment'), findsOneWidget);
+      expect(find.text('Attachment'), findsOneWidget);
     });
 
     testWidgets('a filter alone searches, then joins typed text', (
@@ -144,7 +144,7 @@ void main() {
     testWidgets('mail from a sender, by name', (tester) async {
       final controller = await show(tester);
       await search(tester, 'lunch');
-      await tapText(tester, 'From…');
+      await tapText(tester, 'From');
       await tester.enterText(
         find.descendant(
           of: find.byType(Dialog),
@@ -170,7 +170,7 @@ void main() {
       final controller = await show(tester);
       await search(tester, 'parcel');
       expect(find.text('Your parcel'), findsOneWidget);
-      await tapText(tester, 'Has attachment');
+      await tapText(tester, 'Attachment');
       expect(find.text('No messages found.'), findsOneWidget);
       await tapText(tester, 'Unread');
       final at = controller.location.value as SearchLocation;
@@ -181,7 +181,7 @@ void main() {
     testWidgets('a date from the menu, and cleared', (tester) async {
       final controller = await show(tester);
       await search(tester, 'parcel');
-      await tapText(tester, 'Any time');
+      await tapText(tester, 'Date');
       await tapText(tester, 'Older than a year');
       expect(
         (controller.location.value as SearchLocation).choices.period,
@@ -304,8 +304,8 @@ void main() {
 
     for (final (name, choose) in <(String, List<String>)>[
       ('Unread', ['Unread']),
-      ('Has attachment', ['Has attachment']),
-      ('a date', ['Any time', 'Older than a year']),
+      ('Attachment', ['Attachment']),
+      ('a date', ['Date', 'Older than a year']),
     ]) {
       testWidgets('$name searches the words not yet submitted', (tester) async {
         final controller = await show(tester);
@@ -323,7 +323,7 @@ void main() {
     testWidgets('From searches the words not yet submitted', (tester) async {
       final controller = await show(tester);
       await type(tester, 'parcel');
-      await tapText(tester, 'From…');
+      await tapText(tester, 'From');
       await tester.enterText(
         find.descendant(
           of: find.byType(Dialog),
@@ -398,7 +398,7 @@ void main() {
           for (final label in [
             'From maximiliane.featherstonehaugh@northwind.example',
             'Unread',
-            'Has attachment',
+            'Attachment',
             'Older than a year',
           ]) {
             final chip = find.descendant(

@@ -12,11 +12,13 @@ import 'package:citusmail/src/features/inbox/state/mail_location.dart';
 import 'package:citusmail/src/features/inbox/state/message_list_model.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
+import 'package:citusmail/src/features/inbox/ui/server_search_line.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'support/second_account.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -105,6 +107,103 @@ void main() {
     expect(find.text(offer), findsOneWidget);
   });
 
+  group('several accounts share one line', () {
+    late AccountId alice;
+    late AccountId bob;
+    late AccountId carol;
+    late StoredMessage rent;
+    late StoredMessage invoice;
+    setUp(() {
+      [rent] = addSecondAccount(app.store, subjects: ['Rent']);
+      [invoice] = addSecondAccount(
+        app.store,
+        email: 'carol@citusmail.test',
+        subjects: ['Invoice'],
+      );
+      [alice, bob, carol] = [for (final a in app.store.accounts.all()) a.id];
+    });
+
+    Finder inLine(Pattern text) => find.descendant(
+      of: find.byType(ServerSearchLine),
+      matching: find.textContaining(text),
+    );
+
+    testWidgets('one offer asks every account, and one line follows it', (
+      tester,
+    ) async {
+      await show(tester);
+      await search(tester, 'parcel');
+      expect(inLine(''), findsOneWidget);
+      await tester.tap(find.text('Search all 3 accounts on the server'));
+      await tester.pump();
+      expect(listOf(tester).serverSearches.keys, {alice, bob, carol});
+      expect(find.text('Searching 3 accounts on the server…'), findsOneWidget);
+      expect(inLine(''), findsOneWidget);
+
+      await waitFor(tester, find.textContaining('You\'re offline'));
+      expect(find.textContaining('You\'re offline'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets('what they found is added up, once all answered', (
+      tester,
+    ) async {
+      await show(tester);
+      await search(tester, 'redemption');
+      final list = listOf(tester);
+      for (final id in [alice, bob, carol]) {
+        list.serverSearchStarted(id);
+      }
+      list
+        ..serverSearchFinished(alice, const [])
+        ..serverSearchFinished(bob, [rent.id]);
+      await tester.pump();
+      expect(
+        find.text('Searching carol@citusmail.test on the server…'),
+        findsOneWidget,
+      );
+      list.serverSearchFinished(carol, [invoice.id]);
+      await tester.pump();
+      expect(find.text('2 more from the server.'), findsOneWidget);
+      expect(inLine(''), findsOneWidget);
+    });
+
+    testWidgets('nothing found anywhere is said once', (tester) async {
+      await show(tester);
+      await search(tester, 'redemption');
+      final list = listOf(tester);
+      for (final id in [alice, bob, carol]) {
+        list.serverSearchFinished(id, const []);
+      }
+      await tester.pump();
+      expect(find.text('Nothing more on the server.'), findsOneWidget);
+      expect(inLine(''), findsOneWidget);
+    });
+
+    testWidgets('one server that cannot search is named, and only it is '
+        'tried again', (tester) async {
+      await show(tester);
+      await search(tester, 'parcel');
+      final list = listOf(tester)
+        ..serverSearchFinished(alice, const [])
+        ..serverSearchFinished(carol, const [])
+        ..serverSearchFailed(bob, offline: true);
+      await tester.pump();
+      expect(
+        find.text('Couldn\'t search bob@citusmail.test on the server.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('You\'re offline'), findsNothing);
+      expect(find.text('Nothing more on the server.'), findsNothing);
+
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(list.serverSearches[bob]!.status, ServerSearchStatus.searching);
+      expect(list.serverSearches[alice]!.status, ServerSearchStatus.done);
+      await waitFor(tester, find.textContaining('Couldn\'t search'));
+    });
+  });
+
   testWidgets('no offer when the device finds enough', (tester) async {
     app.store.messages.upsertSummaries(archive().id, [
       for (var i = 0; i < MessageListModel.fewResults; i++)
@@ -189,10 +288,7 @@ void main() {
     await tester.pump();
     expect(find.text('Booking confirmed: SQ 322'), findsOneWidget);
     expect(find.text('No messages found.'), findsNothing);
-    expect(
-      find.text('1 more from the server for alice@citusmail.test.'),
-      findsOneWidget,
-    );
+    expect(find.text('1 more from the server.'), findsOneWidget);
     expect(list.localResults, 0);
 
     await tester.tap(find.text('Booking confirmed: SQ 322'));

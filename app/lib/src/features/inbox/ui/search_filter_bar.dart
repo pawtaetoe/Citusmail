@@ -84,7 +84,8 @@ final class _SearchFilterBarState extends State<SearchFilterBar> {
               CitusSpace.l,
               CitusSpace.xs,
             ),
-            // Wraps: every filter stays in reach of a mouse.
+            // One row in most panes: short labels, no icons. Wraps when it
+            // must: every filter stays in reach of a mouse.
             child: Wrap(
               spacing: CitusSpace.s,
               runSpacing: CitusSpace.s,
@@ -102,8 +103,7 @@ final class _SearchFilterBarState extends State<SearchFilterBar> {
                     deleteTooltip: 'Every folder',
                   ),
                 CitusChip(
-                  icon: AppIcons.person,
-                  label: _label(from == null ? 'From…' : 'From $from'),
+                  label: _label(from == null ? 'From' : 'From $from'),
                   tooltip: 'Only mail from a sender',
                   onPressed: () => _pickFrom(choices),
                   onDeleted: from == null
@@ -113,13 +113,11 @@ final class _SearchFilterBarState extends State<SearchFilterBar> {
                 ),
                 CitusChip(
                   label: _label('Unread'),
-                  icon: AppIcons.markUnread,
                   selected: choices.unread,
                   onSelected: (on) => _filter(choices.withUnread(on)),
                 ),
                 CitusChip(
-                  label: _label('Has attachment'),
-                  icon: AppIcons.attachment,
+                  label: _label('Attachment'),
                   selected: choices.hasAttachment,
                   onSelected: (on) => _filter(choices.withAttachment(on)),
                 ),
@@ -142,8 +140,7 @@ final class _SearchFilterBarState extends State<SearchFilterBar> {
                       ),
                   ],
                   builder: (context, menu) => CitusChip(
-                    icon: AppIcons.week,
-                    label: _label(period?.label ?? 'Any time'),
+                    label: _label(period?.label ?? 'Date'),
                     tooltip: 'When it arrived',
                     onPressed: menu.toggleOpen,
                     onDeleted: period == null

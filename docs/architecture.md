@@ -227,8 +227,8 @@ only in All Mail, so `mail_sync` keeps it on the device in two ways:
   folder, synced like any other: nothing changes for them.
 
 Search runs over the stored mail. When it finds fewer than
-`MessageListModel.fewResults`, each account offers "Search all of … on
-the server" (`ServerSearch`): `X-GM-RAW` in All Mail on Gmail, `TEXT`
+`MessageListModel.fewResults`, one line offers to search every account
+on its server (`ServerSearch`): `X-GM-RAW` in All Mail on Gmail, `TEXT`
 for each word in the inbox and Archive elsewhere. The newest 50 matches
 have their summaries stored like synced mail, so they open and pin like
 any other, and join the results. Offline, the results on the device stay
