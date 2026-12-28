@@ -127,7 +127,7 @@ void main() {
 
   // Focuses as the keyboard does: a key, then the focus.
   Future<void> focus(WidgetTester tester, Finder inside) async {
-    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f6);
     nodeOf(tester, inside).requestFocus();
     await settle(tester);
   }
@@ -555,7 +555,12 @@ void main() {
       // A few blended pixels in the wash may land on it; a ring is over 1000.
       expect(turned(before, await pixels(tester), rect, primary), lessThan(20));
 
+      // Shift may be the start of a click or of #.
       await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+      await settle(tester);
+      expect(turned(before, await pixels(tester), rect, primary), lessThan(20));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.f6);
       await settle(tester);
       expect(
         turned(before, await pixels(tester), rect, primary),

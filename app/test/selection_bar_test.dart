@@ -83,6 +83,42 @@ void main() {
   Finder inBar(Finder matching) =>
       find.descendant(of: find.byType(SelectionBar), matching: matching);
 
+  testWidgets('"Not spam" is for Spam only, and moves all that is selected', (
+    tester,
+  ) async {
+    final account = app.store.accounts.all().single;
+    final junk = app.store.mailboxes
+        .forAccount(account.id)
+        .firstWhere((b) => b.specialUse == SpecialUse.junk);
+    app.store.messages.upsertSummaries(junk.id, [
+      for (final (i, subject) in ['Raffle', 'Invoice', 'Stays'].indexed)
+        MessageSummary(
+          uid: 70 + i,
+          receivedAt: DateTime.utc(2026, 11, 6, 15, i),
+          subject: subject,
+          from: const MailAddress(localPart: 'me', domain: 'other.example'),
+        ),
+    ]);
+    final controller = await show(tester);
+    await select(tester, controller, [message('Lunch?')]);
+    expect(inBar(find.byTooltip('Not spam')), findsNothing);
+    controller.clearSelection();
+
+    await tester.tap(find.text('Spam'));
+    await tester.pumpAndSettle();
+    await select(tester, controller, [
+      for (final m in controller.list.visible)
+        if (m.subject != 'Stays') m,
+    ]);
+    expect(inBar(find.byTooltip('Report spam')), findsNothing);
+    await tester.tap(inBar(find.byTooltip('Not spam')));
+    await tester.pump();
+    expect(find.text('Not spam. Moved 2 to Inbox.'), findsOne);
+    // Shown in the Inbox once the server has moved them.
+    expect([for (final m in controller.list.visible) m.subject], ['Stays']);
+    expect(controller.selecting, isFalse);
+  });
+
   // Alice's account has no Trash folder; Bob's has one.
   group('delete', () {
     late List<StoredMessage> bobs;

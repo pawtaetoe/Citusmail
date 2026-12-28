@@ -7,10 +7,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mail_store/mail_store.dart';
 
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/ui/command_bar.dart';
+import '../../inbox/ui/row_focus.dart';
 import '../../organise/ui/move_dialog.dart';
 import '../../organise/ui/snooze_sheet.dart';
 
@@ -24,7 +26,10 @@ final class _Shortcut {
 
 /// Mail keyboard shortcuts (the common Gmail-style keys). They never fire
 /// while typing in a text field or in an open menu; `?` shows them all.
-final class MailKeyboardShortcuts extends StatelessWidget {
+///
+/// They act on the selection, else the row with the focus ring, else the
+/// open message ([RowFocus]).
+final class MailKeyboardShortcuts extends StatefulWidget {
   const MailKeyboardShortcuts({
     super.key,
     required this.controller,
@@ -54,7 +59,8 @@ final class MailKeyboardShortcuts extends StatelessWidget {
     const _Shortcut('B', 'Snooze, or change the snooze time'),
     const _Shortcut('S', 'Pin or unpin'),
     const _Shortcut('U', 'Mark as read or unread'),
-    const _Shortcut('X', 'Select the open message'),
+    const _Shortcut('X', 'Select the message in focus, or the open one'),
+    const _Shortcut('Menu or Shift+F10', 'Menu of the message in focus'),
     const _Shortcut('R / A / F', 'Reply / Reply all / Forward'),
     const _Shortcut('C', 'New message'),
     _Shortcut(
@@ -68,6 +74,28 @@ final class MailKeyboardShortcuts extends StatelessWidget {
 
   static bool get _mac => defaultTargetPlatform == TargetPlatform.macOS;
 
+  @override
+  State<MailKeyboardShortcuts> createState() => _MailKeyboardShortcutsState();
+}
+
+final class _MailKeyboardShortcutsState extends State<MailKeyboardShortcuts> {
+  late final _rows = RowFocus(widget.controller, widget.focusNode);
+
+  MailController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _rows.follow();
+  }
+
+  @override
+  void dispose() {
+    _stopWaiting();
+    _rows.dispose();
+    super.dispose();
+  }
+
   /// Z, or Ctrl+Z (Cmd+Z on a Mac); not Shift, which is Redo elsewhere.
   static bool _isUndo(KeyEvent event) {
     if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.keyZ) {
@@ -78,7 +106,7 @@ final class MailKeyboardShortcuts extends StatelessWidget {
     final ctrl = k.isControlPressed;
     final meta = k.isMetaPressed;
     if (!ctrl && !meta) return true;
-    return _mac ? meta && !ctrl : ctrl && !meta;
+    return MailKeyboardShortcuts._mac ? meta && !ctrl : ctrl && !meta;
   }
 
   /// Whether a text field has the keyboard (then keys are text).
@@ -100,6 +128,14 @@ final class MailKeyboardShortcuts extends StatelessWidget {
       return KeyEventResult.handled;
     }
     if (_typing()) return KeyEventResult.ignored;
+    // While a reply waits for its message, typing early must not act.
+    if (_waiting != null) {
+      final cancel = event.logicalKey == LogicalKeyboardKey.escape;
+      if (!cancel && event.character != null || _isDelete(event)) {
+        return KeyEventResult.handled;
+      }
+      if (cancel) _stopWaiting();
+    }
     if (_isUndo(event)) {
       final undo = controller.undoNotice;
       if (undo == null) return KeyEventResult.ignored;
@@ -116,9 +152,21 @@ final class MailKeyboardShortcuts extends StatelessWidget {
         ? event.character
         : event.character?.toLowerCase();
     final c = controller;
-    final targets = c.targets;
-    final reader = c.reader.value;
+    final menu =
+        event.logicalKey == LogicalKeyboardKey.contextMenu ||
+        event.logicalKey == LogicalKeyboardKey.f10 && keys.isShiftPressed;
+    // The selection comes first, for the keys that act on many.
+    final forMany = _isDelete(event) || '#esuvb'.has(character);
+    var targets = c.targets;
+    if (menu || 'xraf'.has(character) || forMany && !c.selecting) {
+      if (event is KeyRepeatEvent) return KeyEventResult.handled;
+      final aim = _rows.aim();
+      if (!aim.clear) return KeyEventResult.handled;
+      targets = [?aim.message];
+    }
+    final one = targets.firstOrNull;
     final handled = switch ((event.logicalKey, character)) {
+      _ when menu => () => _rows.openMenu(one),
       (LogicalKeyboardKey.escape, _) => () {
         if (c.selecting) {
           c.clearSelection();
@@ -129,11 +177,12 @@ final class MailKeyboardShortcuts extends StatelessWidget {
       (LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter, _)
           when c.selected == null =>
         () => c.openNext(),
-      (LogicalKeyboardKey.delete, _) => _delete,
-      (_, 'j') => () => c.openNext(),
-      (_, 'k') => () => c.openNext(previous: true),
+      (LogicalKeyboardKey.delete, _) || (_, '#') => () => _delete(targets),
+      (_, 'j' || 'k') => () {
+        c.openNext(previous: character == 'k');
+        _rows.followOpen();
+      },
       (_, 'e') => () => c.archive(targets),
-      (_, '#') => _delete,
       (_, 's') => () => c.togglePin(targets),
       (_, 'u') => () => c.toggleRead(targets),
       (_, 'v') => () => MoveDialog.show(context, c, targets),
@@ -142,16 +191,13 @@ final class MailKeyboardShortcuts extends StatelessWidget {
         c,
         targets,
       ),
-      (_, 'x') => () {
-        final open = c.selected;
-        if (open != null) c.toggleSelected(open);
-      },
-      (_, 'r') when reader is ReaderReady => () => c.reply(reader),
-      (_, 'a') when reader is ReaderReady => () => c.replyAll(reader),
-      (_, 'f') when reader is ReaderReady => () => c.forward(reader),
+      (_, 'x') when one != null => () => c.toggleSelected(one),
+      (_, 'r') when one != null => () => _answer(one, c.reply),
+      (_, 'a') when one != null => () => _answer(one, c.replyAll),
+      (_, 'f') when one != null => () => _answer(one, c.forward),
       (_, 'c') => c.compose,
-      (_, '/') => searchFocus.requestFocus,
-      (_, '?') => () => showShortcuts(context, controller: c),
+      (_, '/') => widget.searchFocus.requestFocus,
+      (_, '?') => () => ShortcutsHelp.show(context, controller: c),
       _ => null,
     };
     if (handled == null) return KeyEventResult.ignored;
@@ -160,24 +206,81 @@ final class MailKeyboardShortcuts extends StatelessWidget {
     if (event is KeyRepeatEvent && character != 'j' && character != 'k') {
       return KeyEventResult.handled;
     }
+    _rows.acting();
     handled();
     return KeyEventResult.handled;
   }
 
+  static bool _isDelete(KeyEvent event) =>
+      event.logicalKey == LogicalKeyboardKey.delete;
+
   /// Delete by keyboard never deletes for good (that needs the button and
   /// a confirmation): it says so instead.
-  void _delete() {
-    final messages = controller.targets;
+  void _delete(List<StoredMessage> messages) {
     if (messages.isEmpty) return;
     if (messages.any(controller.deletesForever)) {
-      controller.explainDeleteForever(messages);
+      controller.explainDeleteForever(
+        messages,
+        toOpen:
+            !controller.selecting &&
+            messages.single.id != controller.selected?.id,
+      );
     } else {
       controller.delete(messages);
     }
   }
 
+  /// The reader's listener while a reply waits for its message.
+  VoidCallback? _waiting;
+
+  void _stopWaiting() {
+    if (_waiting case final waiting?) {
+      controller.reader.removeListener(waiting);
+      _waiting = null;
+    }
+  }
+
+  /// Answers [message] with [write], opening it first when it isn't open.
+  /// Nothing is written if something else is open or in focus by then.
+  void _answer(StoredMessage message, void Function(ReaderReady) write) {
+    final reader = controller.reader;
+    if (controller.selected?.id != message.id) controller.open(message);
+    void check() {
+      final now = reader.value;
+      final same = now.message?.id == message.id;
+      if (same && now is ReaderLoading) return;
+      _stopWaiting();
+      if (same && now is ReaderReady && widget.focusNode.hasFocus) {
+        if (!_typing()) write(now);
+      }
+    }
+
+    reader.addListener(_waiting = check);
+    check();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    CommandBar.register(controller, addAccount: widget.onAddAccount);
+    return Focus(
+      focusNode: widget.focusNode,
+      autofocus: true,
+      onKeyEvent: (_, event) => _onKey(context, event),
+      child: widget.child,
+    );
+  }
+}
+
+extension on String {
+  /// Whether [character] is one of these.
+  bool has(String? character) =>
+      character != null && character.isNotEmpty && contains(character);
+}
+
+/// The list of shortcuts, opened with `?`.
+abstract final class ShortcutsHelp {
   /// With [controller], on a wide window: the command bar too.
-  static Future<void> showShortcuts(
+  static Future<void> show(
     BuildContext context, {
     MailController? controller,
   }) => showDialog<void>(
@@ -189,7 +292,7 @@ final class MailKeyboardShortcuts extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final s in [
-            ...shortcuts,
+            ...MailKeyboardShortcuts.shortcuts,
             if (controller != null && CommandBar.fits(context))
               _Shortcut(
                 CommandBar.keys,
@@ -233,15 +336,4 @@ final class MailKeyboardShortcuts extends StatelessWidget {
       ],
     ),
   );
-
-  @override
-  Widget build(BuildContext context) {
-    CommandBar.register(controller, addAccount: onAddAccount);
-    return Focus(
-      focusNode: focusNode,
-      autofocus: true,
-      onKeyEvent: (_, event) => _onKey(context, event),
-      child: child,
-    );
-  }
 }

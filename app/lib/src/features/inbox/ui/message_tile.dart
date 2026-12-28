@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:background_clipboard/background_clipboard.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import '../../organise/ui/move_dialog.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../state/mail_controller.dart';
 import 'peek.dart';
+import 'row_focus.dart';
 
 /// One message in a list: the sender's initials, sender, time, subject and
 /// preview, with an unread dot. Every row has the same height, so long lists
@@ -89,6 +91,14 @@ final class _MessageTileState extends State<MessageTile> {
   /// A finger is on the row (so a swipe is the user's, not the row
   /// sliding back).
   bool _swiping = false;
+
+  late final _focus = RowFocusNode(() => widget.message);
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(MessageTile old) {
@@ -285,6 +295,12 @@ final class _MessageTileState extends State<MessageTile> {
               },
               child: Actions(
                 actions: {
+                  RowMenuIntent: CallbackAction<RowMenuIntent>(
+                    onInvoke: (_) {
+                      _openMenuByKey();
+                      return null;
+                    },
+                  ),
                   _PeekIntent: CallbackAction<_PeekIntent>(
                     onInvoke: (_) {
                       _peek();
@@ -299,6 +315,7 @@ final class _MessageTileState extends State<MessageTile> {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
+                    focusNode: _focus,
                     onTap: _tap,
                     onLongPress: _peek,
                     onSecondaryTapUp: (d) => _openMenu(d.globalPosition),
@@ -625,37 +642,50 @@ final class _MessageTileState extends State<MessageTile> {
       color: muted,
       height: 1.35,
     );
-    // The account at the end of the last line, in at most 40% of it.
+    // The account at the end of the last line: 40% of it at most is kept
+    // free for it, and it takes all that the line leaves.
     Widget withAccount(Widget line) => switch (widget.account) {
       null => line,
       final account => LayoutBuilder(
-        builder: (context, box) => Row(
-          children: [
-            Expanded(
-              child: code == null
-                  ? line
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: line,
-                    ),
-            ),
-            const SizedBox(width: 8),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
-              child: ExcludeSemantics(
-                child: Text(
-                  account,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tinted
-                      ? small?.copyWith(color: colors.onPrimaryContainer)
-                      : small,
+        builder: (context, box) {
+          const gap = 8.0;
+          final whole = textSizeOf(
+            context,
+            account,
+            DefaultTextStyle.of(context).style.merge(small),
+          ).width.ceilToDouble();
+          final kept = min(whole, box.maxWidth * 0.4);
+          return Row(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: max(0, box.maxWidth - gap - kept),
+                ),
+                child: code == null
+                    ? line
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: line,
+                      ),
+              ),
+              const SizedBox(width: gap),
+              Expanded(
+                child: ExcludeSemantics(
+                  child: Text(
+                    account,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: tinted
+                        ? small?.copyWith(color: colors.onPrimaryContainer)
+                        : small,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     };
     return Column(
@@ -721,6 +751,13 @@ final class _MessageTileState extends State<MessageTile> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _menu.open(position: box.globalToLocal(at));
     });
+  }
+
+  /// At the row's lower edge, so the row and its ring stay in sight.
+  void _openMenuByKey() {
+    final box = context.findRenderObject()! as RenderBox;
+    final height = box.size.height;
+    _openMenu(box.localToGlobal(Offset(height, height)));
   }
 
   List<Widget> _menuItems() {

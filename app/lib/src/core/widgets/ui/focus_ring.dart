@@ -238,6 +238,12 @@ final class CitusRingColor extends InheritedWidget {
   bool updateShouldNotify(CitusRingColor old) => old.color != color;
 }
 
+/// Whether focus rings are showing (they hide after a click or a tap).
+abstract final class KeyboardRing {
+  /// As it was before the key being handled, which itself shows them.
+  static bool get shownBeforeKey => _LastInput.instance.beforeKey;
+}
+
 // Whether the last input was a key.
 // - Flutter's highlight mode counts a mouse as a keyboard.
 // - Listens only while a ring is mounted.
@@ -265,8 +271,27 @@ final class _LastInput extends ValueNotifier<bool> {
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
   }
 
+  // As it was before the last key.
+  bool beforeKey = false;
+
+  // Shift alone starts a shortcut or a Shift-click: not yet a key.
+  static final _modifiers = {
+    LogicalKeyboardKey.shiftLeft,
+    LogicalKeyboardKey.shiftRight,
+    LogicalKeyboardKey.controlLeft,
+    LogicalKeyboardKey.controlRight,
+    LogicalKeyboardKey.altLeft,
+    LogicalKeyboardKey.altRight,
+    LogicalKeyboardKey.altGraph,
+    LogicalKeyboardKey.metaLeft,
+    LogicalKeyboardKey.metaRight,
+  };
+
   bool _key(KeyEvent event) {
-    if (event is KeyDownEvent) value = true;
+    if (event is KeyDownEvent && !_modifiers.contains(event.logicalKey)) {
+      beforeKey = value;
+      value = true;
+    }
     return false;
   }
 

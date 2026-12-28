@@ -449,7 +449,7 @@ final class CommandCatalog {
         const PlaceCommand(CommandPlace.shortcuts),
         'Keyboard shortcuts',
         AppIcons.keyboard,
-        () => unawaited(MailKeyboardShortcuts.showShortcuts(context)),
+        () => unawaited(ShortcutsHelp.show(context)),
         shortcut: '?',
         words: const ['keys', 'help'],
       ),
