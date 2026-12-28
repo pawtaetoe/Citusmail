@@ -229,16 +229,27 @@ void main() {
         boxOf(inbox, InkWell),
         onSidebar,
       );
-      // The first account header's text, by its tooltip.
-      final account = find.descendant(
-        of: inSidebar(find.byType(SidebarFoldHeader)).first,
-        matching: find.byType(Tooltip),
-      );
+      // The first account header's text, by its tooltip, after its arrow's.
+      final header = inSidebar(find.byType(SidebarFoldHeader)).first;
+      final account = find
+          .descendant(of: header, matching: find.byType(Tooltip))
+          .at(1);
       await expectRing(
         tester,
         'account row',
         account,
         boxOf(account, InkWell),
+        onSidebar,
+      );
+      final arrow = find.descendant(
+        of: header,
+        matching: find.byIcon(AppIcons.expand),
+      );
+      await expectRing(
+        tester,
+        'account arrow',
+        arrow,
+        boxOf(arrow, IconButton),
         onSidebar,
       );
       final gear = inSidebar(find.byIcon(AppIcons.settings));

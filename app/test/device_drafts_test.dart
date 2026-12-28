@@ -154,13 +154,7 @@ void main() {
 
     /// The Drafts entry in [account]'s block (opened first).
     Future<Finder> draftsOf(WidgetTester tester, Account account) async {
-      await tester.tap(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Semantics &&
-              w.properties.label == 'Show folders of ${account.email}',
-        ),
-      );
+      await tester.tap(find.byTooltip('Show folders of ${account.email}'));
       await tester.pumpAndSettle();
       return find.descendant(
         of: find.byKey(ValueKey('account-${account.id.value}')),

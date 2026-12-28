@@ -128,7 +128,9 @@ void main() {
       expect(list.showsSections, isTrue);
     });
 
-    test('search trims, and an empty search is the inbox', () {
+    test('search trims, and an empty search goes back', () {
+      final began = location.location.value;
+      expect(began, isA<FolderLocation>());
       location.search('  lunch ');
       expect(location.location.value, const SearchLocation('lunch'));
       expect(list.visible.single.subject, 'Lunch?');
@@ -138,7 +140,10 @@ void main() {
         const SearchLocation('lunch', exact: true),
       );
       location.search('   ');
-      expect(location.location.value, const InboxLocation());
+      expect(location.location.value, began);
+      // Nothing to search for: the list stays.
+      location.search('');
+      expect(location.location.value, began);
     });
 
     test('loading more offline keeps the list and tries again', () async {

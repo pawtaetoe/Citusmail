@@ -10,6 +10,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../state/sidebar_open_set.dart';
+import 'attention_sheet.dart';
 import 'sidebar_entries.dart';
 import 'sidebar_fold.dart';
 
@@ -36,15 +37,21 @@ import 'sidebar_fold.dart';
 String _attentionOf(Account account) =>
     account.usesOAuth ? 'Sign in needed' : 'Password needed';
 
-Color _dotOf(SidebarColors colors, SyncEvent? event) => switch (event) {
-  AccountSyncFailed() => colors.problem,
-  AccountSyncStarted() => colors.badge,
-  AccountSynced() => colors.synced,
-  null => colors.muted,
+const _markSize = 12.0;
+
+/// The mark beside an account: a shape for each state, none when all is
+/// well.
+IconData? _markOf(SyncEvent? event) => switch (event) {
+  AccountSyncFailed(:final failure) =>
+    failure.kind == SyncFailureKind.network
+        ? AppIcons.offline
+        : AppIcons.problem,
+  AccountSyncStarted() => AppIcons.sync,
+  AccountSynced() || null => null,
 };
 
 /// An account's inbox and folders under a header with its address, status
-/// dot and menu (new folder, sign in again, remove). With several
+/// mark and menu (new folder, sign in again, remove). With several
 /// accounts the block folds away (remembered), its header showing the
 /// account's unread count; a sync problem shows there too.
 final class SidebarAccountBlock extends StatelessWidget {
@@ -56,6 +63,7 @@ final class SidebarAccountBlock extends StatelessWidget {
     required this.event,
     required this.needsAttention,
     required this.folders,
+    required this.onOpen,
     required this.onNewFolder,
     required this.onRemove,
     required this.onReconnect,
@@ -72,6 +80,9 @@ final class SidebarAccountBlock extends StatelessWidget {
   /// Its server refused the password or sign-in.
   final bool needsAttention;
   final List<Widget> folders;
+
+  /// Opens its inbox, with several accounts.
+  final VoidCallback onOpen;
   final VoidCallback onNewFolder;
   final VoidCallback onRemove;
   final VoidCallback onReconnect;
@@ -82,6 +93,7 @@ final class SidebarAccountBlock extends StatelessWidget {
     final (status, problem) = needsAttention
         ? (_attentionOf(account), true)
         : _statusOf(account, event);
+    final mark = needsAttention ? AppIcons.problem : _markOf(event);
     final email = account.email;
     final name = account.displayName ?? email;
     final named = name != email;
@@ -96,18 +108,23 @@ final class SidebarAccountBlock extends StatelessWidget {
         tooltip: named ? '$name <$email>' : email,
         open: open,
         onToggle: toggle,
+        onOpen: toggle == null ? null : onOpen,
         // While folded; open, its Inbox shows it.
         badge: toggle != null && !open ? unread : 0,
         problem: problem ? status : null,
         onProblem: needsAttention ? onReconnect : null,
-        leading: Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: needsAttention ? colors.problem : _dotOf(colors, event),
-            shape: BoxShape.circle,
-          ),
+        // Its room stays, so names don't move with every check.
+        leading: SizedBox.square(
+          dimension: _markSize,
+          child: mark == null
+              ? null
+              : Icon(
+                  mark,
+                  size: _markSize,
+                  color: problem ? colors.problem : colors.muted,
+                ),
         ),
+        status: mark == null ? null : status,
         trailing: CitusMenu(
           items: [
             CitusMenuItem(
@@ -130,22 +147,13 @@ final class SidebarAccountBlock extends StatelessWidget {
               child: const Text('Remove account'),
             ),
           ],
-          // The row lights up with it: the ring says which has the focus.
-          builder: (context, menu) => CitusFocusRing(
-            child: IconButton(
-              tooltip: 'Options for $email',
-              icon: Icon(
-                AppIcons.moreHorizontal,
-                size: SidebarSize.icon,
-                color: colors.muted,
-              ),
-              style: IconButton.styleFrom(
-                fixedSize: Size.square(SidebarSize.rowOf(context)),
-                minimumSize: Size.square(SidebarSize.rowOf(context)),
-                padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ).copyWith(backgroundBuilder: CitusEdgeRing.none),
-              onPressed: menu.toggleOpen,
+          builder: (context, menu) => SidebarRowButton(
+            tooltip: 'Options for $email',
+            onPressed: menu.toggleOpen,
+            child: Icon(
+              AppIcons.moreHorizontal,
+              size: SidebarSize.icon,
+              color: colors.muted,
             ),
           ),
         ),
@@ -165,6 +173,7 @@ final class SidebarSyncSummary extends StatelessWidget {
     required this.eventOf,
     required this.attention,
     required this.onTap,
+    required this.onAttention,
   });
 
   final List<Account> accounts;
@@ -177,6 +186,9 @@ final class SidebarSyncSummary extends StatelessWidget {
 
   /// Notifications and how mail is checked.
   final VoidCallback onTap;
+
+  /// Lists the accounts that failed, from two on.
+  final ValueChanged<List<FailedAccount>> onAttention;
 
   @override
   Widget build(BuildContext context) {
@@ -200,10 +212,7 @@ final class SidebarSyncSummary extends StatelessWidget {
     // own block, right under its address).
     String? status;
     Color? dot;
-    if (failed.length > 1) {
-      status = '${failed.length} accounts need attention';
-      dot = colors.problem;
-    } else if (failed.isEmpty && checking) {
+    if (failed.isEmpty && checking) {
       status = 'Checking for mail…';
       dot = colors.badge;
     } else if (failed.isEmpty &&
@@ -212,16 +221,37 @@ final class SidebarSyncSummary extends StatelessWidget {
       dot = colors.synced;
     }
     // A tap: notifications and how mail is checked (Instant mail).
-    return Tooltip(
+    final settings = Tooltip(
       message: 'Notifications and checking mail',
       child: SidebarEntry(
         icon: AppIcons.notifications,
         label: 'Notification settings',
         detail: status,
-        detailColor: failed.length > 1 ? colors.problem : null,
         dot: dot,
         onTap: onTap,
       ),
+    );
+    if (failed.length < 2) return settings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SidebarEntry(
+          icon: AppIcons.problem,
+          color: colors.problem,
+          label: '${failed.length} accounts need attention',
+          onTap: () => onAttention([
+            for (final a in failed)
+              (
+                account: a,
+                problem: a.needsSignIn || attention.contains(a.id)
+                    ? _attentionOf(a)
+                    : _statusOf(a, eventOf(a.id)).$1,
+                refused: a.needsSignIn || attention.contains(a.id),
+              ),
+          ]),
+        ),
+        settings,
+      ],
     );
   }
 }

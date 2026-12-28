@@ -69,7 +69,10 @@ void main() {
 
   /// A folding header in the sidebar, by what screen readers hear.
   Finder fold(String label) => find.byWidgetPredicate(
-    (w) => w is Semantics && w.properties.label == label,
+    (w) =>
+        w is Semantics && w.properties.label == label ||
+        // An account's arrow.
+        w is Tooltip && w.message == label,
   );
 
   /// The count shown on a folding header.
@@ -847,14 +850,14 @@ void main() {
     addTearDown(controller.dispose);
     final aliceUnread = controller.counts.value.perAccountUnread[alice.id]!;
     expect(aliceUnread, greaterThan(0));
-    expect(countOn('Show folders of bob@citusmail.test', 3), findsOneWidget);
+    expect(countOn('Inbox of bob@citusmail.test', 3), findsOneWidget);
     expect(
-      countOn('Show folders of alice@citusmail.test', aliceUnread),
+      countOn('Inbox of alice@citusmail.test', aliceUnread),
       findsOneWidget,
     );
     expect(
       tester
-          .widget<Semantics>(fold('Show folders of bob@citusmail.test'))
+          .widget<Semantics>(fold('Inbox of bob@citusmail.test'))
           .properties
           .value,
       '3 unread',
@@ -866,12 +869,12 @@ void main() {
 
     // Open Bob's block: his inbox (its count moves there) and folders, not
     // Alice's.
-    await tester.tap(find.text('bob@citusmail.test').last);
+    await tester.tap(fold('Show folders of bob@citusmail.test'));
     await tester.pumpAndSettle();
     expect(find.text('Bob Projects'), findsOneWidget);
     expect(find.text('Archive'), findsNothing);
     expect(inSidebar('Inbox'), findsNWidgets(2));
-    expect(countOn('Hide folders of bob@citusmail.test', 3), findsNothing);
+    expect(countOn('Inbox of bob@citusmail.test', 3), findsNothing);
     expect(store.settings.read('ui.openAccounts'), '${bob.id}');
 
     // Bob's Inbox is his Smart Inbox alone.

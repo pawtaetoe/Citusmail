@@ -385,6 +385,9 @@ final class MailController {
 
   void search(String text) => locationController.search(text);
 
+  /// Back to where the search began.
+  void clearSearch() => locationController.clearSearch();
+
   /// Searches for exactly what was typed, without correcting typos.
   void searchExactly(String text) => locationController.searchExactly(text);
 

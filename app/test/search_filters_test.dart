@@ -5,11 +5,13 @@
 // Filters beside the search: sender, unread, attachments and date, alone
 // or with typed text.
 
+import 'package:citusmail/src/core/text/mail_text.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/state/mail_location.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
+import 'package:citusmail/src/features/inbox/ui/message_tile.dart';
 import 'package:citusmail/src/features/inbox/ui/search_filter_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -203,6 +205,88 @@ void main() {
       expect(controller.location.value, const InboxLocation());
       await search(tester, 'parcel');
       expect(controller.location.value, const SearchLocation('parcel'));
+    });
+
+    testWidgets('clearing a search goes back to where it began', (
+      tester,
+    ) async {
+      final controller = await show(tester);
+      final account = controller.accounts.first;
+      final folder = controller
+          .sidebarFoldersOf(account)
+          .map((f) => f.$1)
+          .nonNulls
+          .firstWhere((m) => !m.isInbox);
+      final began = FolderLocation(folder.id, account.id);
+      controller.goTo(began);
+      await tester.pumpAndSettle();
+      await search(tester, 'parcel');
+      // A second search, still from the folder.
+      await search(tester, 'hello');
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(controller.location.value, began);
+
+      await search(tester, 'parcel');
+      await tester.tap(find.byTooltip('Back to ${MailText.folder(folder)}'));
+      await tester.pumpAndSettle();
+      expect(controller.location.value, began);
+
+      // Emptying the field.
+      await search(tester, 'parcel');
+      await search(tester, '');
+      expect(controller.location.value, began);
+    });
+
+    testWidgets('phone: Back from a search goes to its folder, on its tab', (
+      tester,
+    ) async {
+      final controller = await show(tester);
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      final account = controller.accounts.first;
+      final folder = controller
+          .sidebarFoldersOf(account)
+          .map((f) => f.$1)
+          .nonNulls
+          .firstWhere((m) => !m.isInbox);
+      final began = FolderLocation(folder.id, account.id);
+      controller.goTo(began);
+      await tester.pumpAndSettle();
+      controller.search('parcel');
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(controller.location.value, began);
+      // Back again: the Folders tab, where the folder was opened.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(controller.location.value, const InboxLocation());
+      expect(find.text('Add account'), findsOneWidget);
+    });
+
+    testWidgets('results name their folder; the inbox does not', (
+      tester,
+    ) async {
+      await show(tester);
+      expect(
+        tester
+            .widgetList<MessageTile>(find.byType(MessageTile))
+            .every((t) => t.folder == null),
+        isTrue,
+      );
+      await search(tester, 'parcel');
+      final row = tester.widget<MessageTile>(
+        find.ancestor(
+          of: find.text('Your parcel'),
+          matching: find.byType(MessageTile),
+        ),
+      );
+      expect(row.folder, 'Inbox');
+      expect(
+        find.descendant(of: find.byWidget(row), matching: find.text('Inbox')),
+        findsOneWidget,
+      );
     });
 
     String typed(WidgetTester tester) =>

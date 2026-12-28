@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_compose/mail_compose.dart';
 import 'package:mail_store/mail_store.dart';
 
+import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -249,9 +250,19 @@ final class _MessagesState extends State<_Messages> {
       open: _openId.value == m.id,
       checked: selection.contains(m.id),
       selecting: selection.isNotEmpty,
+      folder: _c.list.location is SearchLocation ? _folderOf(m) : null,
       account: _accountNames[m.accountId],
     );
   }
+
+  String? _folderOf(StoredMessage m) =>
+      _folderNames.putIfAbsent(m.mailboxId, () {
+        final mailbox = _c.mailboxById(m.mailboxId);
+        return mailbox == null ? null : MailText.folder(mailbox);
+      });
+
+  /// Folder names of search results, read once per list.
+  Map<MailboxId, String?> _folderNames = {};
 
   /// The accounts' short names, in lists that mix several accounts.
   Map<AccountId, String> _accountNames = const {};
@@ -285,12 +296,14 @@ final class _MessagesState extends State<_Messages> {
       _accountNames = list.location.accountId == null
           ? AccountNames.short(_c.accounts)
           : const {};
+      _folderNames = {};
       final prototype = MessageTile(
         message: MessageTile.prototype,
         controller: _c,
         open: false,
         checked: false,
         selecting: false,
+        folder: list.location is SearchLocation ? 'Folder' : null,
         account: _accountNames.isEmpty ? null : 'Account',
       );
       if (list.showsSections) {

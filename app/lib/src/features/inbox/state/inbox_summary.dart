@@ -25,12 +25,11 @@ sealed class SummaryPiece {
   const SummaryPiece();
 }
 
-/// Unread mail in the inbox; [first] is the first one shown, if loaded.
-final class NewMailPiece extends SummaryPiece {
-  const NewMailPiece(this.count, this.first);
+/// Unread mail in the inbox, however old.
+final class UnreadPiece extends SummaryPiece {
+  const UnreadPiece(this.count);
 
   final int count;
-  final StoredMessage? first;
 }
 
 /// The newest verification code still worth using. The line names its
@@ -271,10 +270,6 @@ final class InboxSummary extends ChangeNotifier {
         : FoundToday.none;
     return compose(
       unread: unread,
-      firstUnread: [
-        ..._list.visible,
-        ...loaded,
-      ].where((m) => !m.flags.seen).firstOrNull,
       code: code,
       found: found,
       bills: settings.reminders,
@@ -288,8 +283,7 @@ final class InboxSummary extends ChangeNotifier {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
       final same = switch ((a[i], b[i])) {
-        (final NewMailPiece x, final NewMailPiece y) =>
-          x.count == y.count && sameMessage(x.first, y.first),
+        (final UnreadPiece x, final UnreadPiece y) => x.count == y.count,
         (final CodePiece x, final CodePiece y) => sameMessage(
           x.message,
           y.message,
@@ -326,7 +320,6 @@ final class InboxSummary extends ChangeNotifier {
   /// [bills]).
   static List<SummaryPiece> compose({
     required int unread,
-    StoredMessage? firstUnread,
     StoredMessage? code,
     FoundToday found = FoundToday.none,
     bool bills = true,
@@ -339,7 +332,7 @@ final class InboxSummary extends ChangeNotifier {
           ]..sort((a, b) => a.date.compareTo(b.date))).firstOrNull
         : null;
     return [
-      if (unread > 0) NewMailPiece(unread, firstUnread),
+      if (unread > 0) UnreadPiece(unread),
       if (code != null && code.shownCode != null) CodePiece(code),
       if (found.deliveries.isNotEmpty) DeliveriesPiece(found.deliveries),
       ?next,

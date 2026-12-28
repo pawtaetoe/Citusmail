@@ -365,7 +365,13 @@ void main() {
       matching: find.text(count),
     );
     expect(badge('4'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('4 unread')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.bySemanticsLabel(RegExp('4 unread')),
+      ),
+      findsOneWidget,
+    );
 
     // Reading one counts down.
     await tester.tap(find.text('Lunch?'));

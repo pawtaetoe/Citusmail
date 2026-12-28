@@ -142,9 +142,7 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                                   IconButton(
                                     tooltip: 'Clear search',
                                     icon: const Icon(AppIcons.close, size: 18),
-                                    onPressed: () => widget.controller.goTo(
-                                      const InboxLocation(),
-                                    ),
+                                    onPressed: widget.controller.clearSearch,
                                   )
                                 else
                                   const SizedBox(width: 6),
@@ -234,6 +232,24 @@ final class ViewHeader extends StatelessWidget {
     ),
   );
 
+  String _titleOf(MailLocation location) => switch (location) {
+    SectionLocation(:final section) => MailText.section(section),
+    FolderLocation(:final mailboxId) => switch (controller.mailboxById(
+      mailboxId,
+    )) {
+      final mailbox? => MailText.folder(mailbox),
+      null => '',
+    },
+    PinsLocation() => 'Pins',
+    OutboxLocation() => 'Outbox',
+    DeviceDraftsLocation() => 'Drafts',
+    SnoozedLocation() => 'Snoozed',
+    FollowUpsLocation() => 'Waiting for a reply',
+    SearchLocation(:final text) =>
+      text.isEmpty ? 'Filtered mail' : 'Results for "$text"',
+    InboxLocation() => 'Inbox',
+  };
+
   Widget _title(BuildContext context, MailLocation location) {
     final theme = Theme.of(context);
     final heading = theme.textTheme.titleMedium?.copyWith(
@@ -249,23 +265,11 @@ final class ViewHeader extends StatelessWidget {
         ),
       );
     }
-    final title = switch (location) {
-      SectionLocation(:final section) => MailText.section(section),
-      FolderLocation(:final mailboxId) => switch (controller.mailboxById(
-        mailboxId,
-      )) {
-        final mailbox? => MailText.folder(mailbox),
-        null => '',
-      },
-      PinsLocation() => 'Pins',
-      OutboxLocation() => 'Outbox',
-      DeviceDraftsLocation() => 'Drafts',
-      SnoozedLocation() => 'Snoozed',
-      FollowUpsLocation() => 'Waiting for a reply',
-      SearchLocation(:final text) =>
-        text.isEmpty ? 'Filtered mail' : 'Results for "$text"',
-      InboxLocation() => 'Inbox',
-    };
+    final title = _titleOf(location);
+    // A search goes back to where it began.
+    final back = location is SearchLocation
+        ? controller.locationController.searchedFrom
+        : root ?? const InboxLocation();
     final folder = location is FolderLocation
         ? controller.mailboxById(location.mailboxId)
         : null;
@@ -274,9 +278,11 @@ final class ViewHeader extends StatelessWidget {
       children: [
         CitusButton.icon(
           // Phones: back to the tab it was opened from.
-          tooltip: root == null ? 'Back to Inbox' : 'Back',
+          tooltip: root == null || location is SearchLocation
+              ? 'Back to ${_titleOf(back)}'
+              : 'Back',
           icon: AppIcons.back,
-          onPressed: () => controller.goTo(root ?? const InboxLocation()),
+          onPressed: () => controller.goTo(back),
         ),
         Flexible(
           child: Text(

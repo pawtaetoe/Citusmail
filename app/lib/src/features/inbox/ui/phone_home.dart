@@ -106,6 +106,8 @@ final class _PhoneHomeState extends State<PhoneHome>
     final tab = switch (_c.location.value) {
       PinsLocation() => PhoneTab.pins,
       SearchLocation() => PhoneTab.inbox,
+      // Also after a search that began in one.
+      FolderLocation() => PhoneTab.folders,
       InboxLocation(accountId: null) when _tab == PhoneTab.pins =>
         PhoneTab.inbox,
       _ => _tab,
@@ -149,6 +151,8 @@ final class _PhoneHomeState extends State<PhoneHome>
       _c.clearSelection();
     } else if (_c.selected != null) {
       _c.closeMessage();
+    } else if (_c.location.value is SearchLocation) {
+      _c.clearSearch();
     } else if (!_atRoot(_c.location.value)) {
       _c.goTo(_rootOf(_tab));
     } else {
@@ -282,7 +286,13 @@ final class _PhoneHomeState extends State<PhoneHome>
                   _tab == PhoneTab.folders)) &&
           !widget.searchFocus.hasFocus;
       return PopScope(
-        canPop: !open && !selecting && atRoot && _tab == PhoneTab.inbox,
+        // From a search, back to where it began.
+        canPop:
+            !open &&
+            !selecting &&
+            atRoot &&
+            location is! SearchLocation &&
+            _tab == PhoneTab.inbox,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();
         },

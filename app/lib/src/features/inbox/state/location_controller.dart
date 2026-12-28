@@ -54,7 +54,21 @@ final class LocationController {
   /// Counts view syncs started: only the latest one's outcome shows.
   int _viewSyncs = 0;
 
+  MailLocation _searchedFrom = const InboxLocation();
+
+  /// Where the search on screen began; the Inbox if that folder is gone.
+  MailLocation get searchedFrom => switch (_searchedFrom) {
+    FolderLocation(:final mailboxId)
+        when _store.mailboxes.byId(mailboxId) == null =>
+      const InboxLocation(),
+    final at => at,
+  };
+
   void goTo(MailLocation target) {
+    final from = location.value;
+    if (target is SearchLocation && from is! SearchLocation) {
+      _searchedFrom = from;
+    }
     _selection.clear();
     location.value = target;
     _list.show(target);
@@ -100,22 +114,24 @@ final class LocationController {
   void searchExactly(String text) => _search(text.trim(), exact: true);
 
   /// Searches [text] narrowed to [choices]; filters alone search too.
-  void filter(SearchChoices choices, {required String text}) {
-    goTo(
-      text.isEmpty && choices.isEmpty
-          ? const InboxLocation()
-          : SearchLocation(text, choices: choices),
-    );
-  }
+  void filter(SearchChoices choices, {required String text}) =>
+      _show(SearchLocation(text, choices: choices));
 
   void _search(String text, {required bool exact}) {
     final at = location.value;
     final choices = at is SearchLocation ? at.choices : const SearchChoices();
-    goTo(
-      text.isEmpty && choices.isEmpty
-          ? const InboxLocation()
-          : SearchLocation(text, exact: exact, choices: choices),
-    );
+    _show(SearchLocation(text, exact: exact, choices: choices));
+  }
+
+  /// Nothing to search for ends the search, or leaves the list as it is.
+  void _show(SearchLocation search) {
+    if (search.text.isNotEmpty || !search.choices.isEmpty) return goTo(search);
+    clearSearch();
+  }
+
+  /// Back to where the search began.
+  void clearSearch() {
+    if (location.value is SearchLocation) goTo(searchedFrom);
   }
 
   /// Searches all of [accountId]'s mail on its server for the search on

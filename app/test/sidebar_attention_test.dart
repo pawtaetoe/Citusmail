@@ -4,10 +4,15 @@
 
 // Accounts whose server refused the password or sign-in, in the sidebar.
 
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
+import 'package:citusmail/src/features/inbox/state/mail_location.dart';
+import 'package:citusmail/src/features/inbox/ui/attention_sheet.dart';
 import 'package:citusmail/src/features/inbox/ui/sidebar.dart';
+import 'package:citusmail/src/features/settings/ui/feature_settings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
@@ -80,23 +85,23 @@ void main() {
     return reconnected;
   }
 
-  /// An account's status dot.
-  Color dotOf(WidgetTester tester, Account account) {
-    final dot = tester.widget<Container>(
-      find
-          .descendant(
-            of: find.byKey(ValueKey('account-${account.id.value}')),
-            matching: find.byWidgetPredicate(
-              (w) =>
-                  w is Container &&
-                  w.decoration is BoxDecoration &&
-                  (w.decoration! as BoxDecoration).shape == BoxShape.circle,
-            ),
-          )
-          .first,
-    );
-    return (dot.decoration! as BoxDecoration).color!;
-  }
+  /// An account's status mark, if any.
+  Icon? markOf(WidgetTester tester, Account account) => tester
+      .widgetList<Icon>(
+        find.descendant(
+          of: find.byKey(ValueKey('account-${account.id.value}')),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Icon &&
+                const [
+                  AppIcons.problem,
+                  AppIcons.offline,
+                  AppIcons.sync,
+                ].contains(w.icon),
+          ),
+        ),
+      )
+      .firstOrNull;
 
   testWidgets('a refused password: a red dot and "Password needed"', (
     tester,
@@ -107,7 +112,8 @@ void main() {
     refused(alice());
     await tester.pump();
     expect(find.text('Password needed'), findsOneWidget);
-    expect(dotOf(tester, alice()), colors.problem);
+    expect(markOf(tester, alice())?.icon, AppIcons.problem);
+    expect(markOf(tester, alice())?.color, colors.problem);
 
     // A tap on the line asks for the new password.
     await tester.tap(find.text('Password needed'));
@@ -133,7 +139,7 @@ void main() {
     app.services.attention.debugEvent(AccountSyncStarted(alice().id));
     await tester.pump();
     expect(find.text('Password needed'), findsOneWidget);
-    expect(dotOf(tester, alice()), colors.problem);
+    expect(markOf(tester, alice())?.icon, AppIcons.problem);
 
     app.services.attention.debugEvent(
       AccountSynced(
@@ -143,7 +149,95 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Password needed'), findsNothing);
-    expect(dotOf(tester, alice()), isNot(colors.problem));
+    expect(markOf(tester, alice()), isNull);
+  });
+
+  testWidgets('each state has its own mark, and its words', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final bob = addBob();
+    await show(tester);
+    expect(markOf(tester, bob), isNull);
+    for (final (event, icon, words) in [
+      (AccountSyncStarted(bob.id), AppIcons.sync, 'Checking for mail…'),
+      (
+        AccountSyncFailed(
+          bob.id,
+          const SyncFailure(SyncFailureKind.network, 'x'),
+        ),
+        AppIcons.offline,
+        'Offline, retrying',
+      ),
+      (
+        AccountSyncFailed(
+          bob.id,
+          const SyncFailure(SyncFailureKind.server, 'x'),
+        ),
+        AppIcons.problem,
+        'Server problem',
+      ),
+    ]) {
+      controller.syncStatusController.debugEvent(event);
+      await tester.pump();
+      expect(markOf(tester, bob)?.icon, icon);
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Inbox of ${bob.email}'))
+            .value,
+        contains(words),
+      );
+    }
+    await tester.pump(const Duration(minutes: 1)); // its timers run out
+    semantics.dispose();
+  });
+
+  testWidgets('an account opens its inbox; only the arrow folds', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final bob = addBob();
+    await show(tester);
+    final arrow = find.byTooltip('Show folders of ${bob.email}');
+    final row = find.bySemanticsLabel('Inbox of ${bob.email}');
+    await tester.tap(find.text(bob.email));
+    await tester.pumpAndSettle();
+    expect(controller.location.value, InboxLocation(accountId: bob.id));
+    expect(arrow, findsOneWidget);
+
+    controller.goTo(const PinsLocation());
+    await tester.pumpAndSettle();
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    expect(controller.location.value, const PinsLocation());
+    expect(find.byTooltip('Hide folders of ${bob.email}'), findsOneWidget);
+
+    // Screen readers: the row opens too.
+    tester.semantics.tap(find.semantics.byLabel('Inbox of ${bob.email}'));
+    await tester.pumpAndSettle();
+    expect(row, findsOneWidget);
+    expect(controller.location.value, InboxLocation(accountId: bob.id));
+
+    // Keyboard: the arrow folds, the row opens.
+    controller.goTo(const PinsLocation());
+    await tester.pumpAndSettle();
+    Focus.of(
+      tester.element(
+        find.descendant(
+          of: find.byTooltip('Hide folders of ${bob.email}'),
+          matching: find.byIcon(AppIcons.expand),
+        ),
+      ),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(controller.location.value, const PinsLocation());
+    expect(arrow, findsOneWidget);
+    Focus.of(tester.element(find.text(bob.email))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(controller.location.value, InboxLocation(accountId: bob.id));
+    semantics.dispose();
   });
 
   void failed(Account account, SyncFailureKind kind) => controller
@@ -184,7 +278,7 @@ void main() {
     tester,
   ) async {
     final bob = addBob();
-    await show(tester);
+    final reconnected = await show(tester);
     refused(alice());
     await tester.pump();
     // One account says so on its own block only.
@@ -192,6 +286,37 @@ void main() {
 
     refused(bob);
     await tester.pump();
-    expect(find.text('2 accounts need attention'), findsOneWidget);
+    // It lists them, each with its fix.
+    await tester.tap(find.text('2 accounts need attention'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(AttentionSheet);
+    for (final account in [alice(), bob]) {
+      expect(
+        find.descendant(of: sheet, matching: find.text(account.email)),
+        findsOneWidget,
+      );
+    }
+    expect(find.byType(CheckingMailSheet), findsNothing);
+    await tester.tap(find.text('Update password').last);
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect([for (final a in reconnected) a.id], [bob.id]);
+  });
+
+  testWidgets('a server problem offers to try again', (tester) async {
+    final bob = addBob();
+    final reconnected = await show(tester);
+    failed(alice(), SyncFailureKind.server);
+    failed(bob, SyncFailureKind.security);
+    await tester.pump();
+    await tester.tap(find.text('2 accounts need attention'));
+    await tester.pumpAndSettle();
+    expect(find.text('Try again'), findsNWidgets(2));
+    expect(find.text('Update password'), findsNothing);
+    await tester.tap(find.text('Try again').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AttentionSheet), findsNothing);
+    expect(reconnected, isEmpty);
+    await tester.pump(const Duration(minutes: 1)); // its timers run out
   });
 }

@@ -44,8 +44,12 @@ final class MessageTile extends StatefulWidget {
     required this.open,
     required this.checked,
     required this.selecting,
+    this.folder,
     this.account,
   });
+
+  /// The folder it is in, among search results.
+  final String? folder;
 
   /// The short name of the account it came to, in a list of several.
   final String? account;
@@ -257,6 +261,7 @@ final class _MessageTileState extends State<MessageTile> {
         if (unread) 'Unread',
         if (_m.flags.flagged) 'Pinned',
         who.spoken,
+        if (widget.folder case final folder?) 'In $folder',
         if (widget.account case final account?) 'Account $account',
         MailText.subject(_m),
         if (_m.shownCode case final code?) 'Code $code',
@@ -642,16 +647,17 @@ final class _MessageTileState extends State<MessageTile> {
       color: muted,
       height: 1.35,
     );
-    // The account at the end of the last line: 40% of it at most is kept
-    // free for it, and it takes all that the line leaves.
-    Widget withAccount(Widget line) => switch (widget.account) {
-      null => line,
-      final account => LayoutBuilder(
+    // Folder and account at the end of the last line: 40% of it at most is
+    // kept free for them, and they take all that the line leaves.
+    final place = [?widget.folder, ?widget.account].join(' · ');
+    Widget withPlace(Widget line) => switch (place) {
+      '' => line,
+      _ => LayoutBuilder(
         builder: (context, box) {
           const gap = 8.0;
           final whole = textSizeOf(
             context,
-            account,
+            place,
             DefaultTextStyle.of(context).style.merge(small),
           ).width.ceilToDouble();
           final kept = min(whole, box.maxWidth * 0.4);
@@ -673,7 +679,7 @@ final class _MessageTileState extends State<MessageTile> {
               Expanded(
                 child: ExcludeSemantics(
                   child: Text(
-                    account,
+                    place,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.end,
@@ -713,7 +719,7 @@ final class _MessageTileState extends State<MessageTile> {
                 ),
         ),
         if (code != null)
-          withAccount(
+          withPlace(
             _CodeLine(
               code: code,
               style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
@@ -723,7 +729,7 @@ final class _MessageTileState extends State<MessageTile> {
             ),
           )
         else
-          withAccount(
+          withPlace(
             ExcludeSemantics(
               child:
                   below ??

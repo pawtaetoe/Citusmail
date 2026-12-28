@@ -147,6 +147,44 @@ final class SidebarRowBox extends StatelessWidget {
   }
 }
 
+/// A button in a row, as tall as the row. The row lights up with it: the
+/// ring says which has the focus.
+final class SidebarRowButton extends StatelessWidget {
+  const SidebarRowButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    this.start,
+    required this.child,
+  });
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  /// From its edge to its icon; null centres it.
+  final double? start;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = Size.square(SidebarSize.rowOf(context));
+    return CitusFocusRing(
+      child: IconButton(
+        tooltip: tooltip,
+        icon: child,
+        style: IconButton.styleFrom(
+          fixedSize: size,
+          minimumSize: size,
+          padding: EdgeInsets.only(left: start ?? 0),
+          alignment: start == null ? Alignment.center : Alignment.centerLeft,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ).copyWith(backgroundBuilder: CitusEdgeRing.none),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
 /// A place to go: an icon, a label and an unread count.
 final class SidebarEntry extends StatelessWidget {
   const SidebarEntry({
@@ -160,16 +198,18 @@ final class SidebarEntry extends StatelessWidget {
     this.selected = false,
     this.bold = false,
     this.detail,
-    this.detailColor,
+    this.color,
     this.dot,
   });
 
   final IconData icon;
   final String label;
 
-  /// A short second line under [label] (a status), in [detailColor].
+  /// Of the icon and [label], for a problem.
+  final Color? color;
+
+  /// A short second line under [label] (a status).
   final String? detail;
-  final Color? detailColor;
 
   /// A status dot at the end of the row.
   final Color? dot;
@@ -207,7 +247,7 @@ final class SidebarEntry extends StatelessWidget {
                     Icon(
                       icon,
                       size: SidebarSize.icon,
-                      color: selected ? colors.text : colors.muted,
+                      color: color ?? (selected ? colors.text : colors.muted),
                     ),
                     const SizedBox(width: SidebarSize.iconGap),
                     Expanded(
@@ -221,7 +261,7 @@ final class SidebarEntry extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
-                                  color: colors.text,
+                                  color: color ?? colors.text,
                                   fontWeight: bold || selected
                                       ? FontWeight.w600
                                       : FontWeight.w400,
@@ -233,9 +273,7 @@ final class SidebarEntry extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: detailColor ?? colors.muted,
-                                  ),
+                                  ?.copyWith(color: colors.muted),
                             ),
                         ],
                       ),

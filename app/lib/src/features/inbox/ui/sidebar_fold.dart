@@ -100,6 +100,7 @@ final class _FoldState extends State<SidebarFold> {
 /// The header of a [SidebarFold].
 /// - Screen readers hear "Show …" or "Hide …".
 /// - Enter or Space folds it.
+/// - With [onOpen], the row opens and its chevron is a button of its own.
 final class SidebarFoldHeader extends StatelessWidget {
   const SidebarFoldHeader({
     super.key,
@@ -107,9 +108,11 @@ final class SidebarFoldHeader extends StatelessWidget {
     required this.what,
     required this.open,
     required this.onToggle,
+    this.onOpen,
     this.tooltip,
     this.detail,
     this.leading,
+    this.status,
     this.problem,
     this.onProblem,
     this.badge = 0,
@@ -129,11 +132,17 @@ final class SidebarFoldHeader extends StatelessWidget {
 
   /// Null when it doesn't fold: then it is a plain heading.
   final VoidCallback? onToggle;
+
+  /// A tap on the row; then only the chevron folds.
+  final VoidCallback? onOpen;
   final String? tooltip;
 
   /// Muted, under [title] (the address of an account shown by name).
   final String? detail;
   final Widget? leading;
+
+  /// What [leading] shows, for screen readers.
+  final String? status;
   final String? problem;
 
   /// A tap on [problem] (an account's: sign in again).
@@ -148,9 +157,16 @@ final class SidebarFoldHeader extends StatelessWidget {
     final colors = SidebarColors.of(context);
     final foldable = onToggle != null;
     final problem = this.problem;
+    final onOpen = this.onOpen;
+    final chevron = AnimatedRotation(
+      turns: open ? 0 : -0.25,
+      duration: CitusMotion.of(context, SidebarSize.fold),
+      child: Icon(AppIcons.expand, size: SidebarSize.icon, color: colors.muted),
+    );
     final row = Padding(
       padding: EdgeInsets.fromLTRB(
-        SidebarSize.start,
+        // Clear of the arrow's focus ring.
+        onOpen == null ? SidebarSize.start : 4,
         SidebarSize.inset,
         // Keeps the count clear of the button's hover and focus ring.
         trailing == null ? SidebarSize.end : SidebarSize.inset,
@@ -158,21 +174,13 @@ final class SidebarFoldHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (foldable) ...[
-            AnimatedRotation(
-              turns: open ? 0 : -0.25,
-              duration: CitusMotion.of(context, SidebarSize.fold),
-              child: Icon(
-                AppIcons.expand,
-                size: SidebarSize.icon,
-                color: colors.muted,
-              ),
-            ),
+          if (foldable && onOpen == null) ...[
+            chevron,
             const SizedBox(width: SidebarSize.iconGap - 4),
           ],
           if (leading case final leading?) ...[
             leading,
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
           ],
           Expanded(
             child: _WithCount(
@@ -213,22 +221,42 @@ final class SidebarFoldHeader extends StatelessWidget {
         ],
       ),
     );
-    final value = [if (badge > 0) '$badge unread', ?problem].join(', ');
+    final value = [
+      if (badge > 0) '$badge unread',
+      ?problem ?? status,
+    ].join(', ');
     final name = [title, ?detail].join(', ');
+    final fold = '${open ? 'Hide' : 'Show'} $what';
+    final onTap = onOpen ?? onToggle;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Semantics(
         container: true,
         button: foldable,
         header: !foldable,
-        expanded: foldable ? open : null,
-        label: foldable ? '${open ? 'Hide' : 'Show'} $what' : name,
+        expanded: foldable && onOpen == null ? open : null,
+        label: switch (onOpen) {
+          null when foldable => fold,
+          null => name,
+          _ => 'Inbox of $name',
+        },
         value: value.isEmpty ? null : value,
-        onTap: onToggle,
+        onTap: onTap,
         child: SidebarRowBox(
-          onTap: onToggle,
+          onTap: onTap,
           child: Row(
             children: [
+              if (foldable && onOpen != null)
+                Semantics(
+                  container: true,
+                  expanded: open,
+                  child: SidebarRowButton(
+                    tooltip: fold,
+                    onPressed: onToggle,
+                    start: SidebarSize.start,
+                    child: chevron,
+                  ),
+                ),
               Expanded(child: ExcludeSemantics(child: row)),
               // A node of its own, so its name isn't added to the header's.
               if (trailing case final trailing?)

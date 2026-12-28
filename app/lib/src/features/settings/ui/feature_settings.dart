@@ -164,7 +164,7 @@ final class _ScreenerSettingsState extends State<ScreenerSettings> {
 /// The Screener's options, from the Screener page.
 abstract final class ScreenerOptions {
   static Future<void> show(BuildContext context, MailController controller) =>
-      _showPanel(
+      showSettingsPanel(
         context,
         title: 'Screener options',
         children: [
@@ -224,7 +224,7 @@ final class CheckingMailSheet extends StatefulWidget {
     BuildContext context,
     MailController controller, {
     bool? isAndroid,
-  }) => _showPanel(
+  }) => showSettingsPanel(
     context,
     title: 'Notifications and checking mail',
     children: [CheckingMailSheet(controller: controller, isAndroid: isAndroid)],
@@ -300,7 +300,7 @@ final class _CheckingMailSheetState extends State<CheckingMailSheet> {
 }
 
 /// A sheet on phones, a dialog on wider screens.
-Future<void> _showPanel(
+Future<void> showSettingsPanel(
   BuildContext context, {
   required String title,
   required List<Widget> children,

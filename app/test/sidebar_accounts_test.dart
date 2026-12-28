@@ -112,7 +112,8 @@ void main() {
           ? null
           : tester.getRect(countOf(row));
       final words = find.descendant(
-        of: find.descendant(of: row, matching: find.byType(Tooltip)).first,
+        // The arrow's tooltip comes first.
+        of: find.descendant(of: row, matching: find.byType(Tooltip)).at(1),
         matching: find.byType(RichText),
       );
       final text = tester.renderObject<RenderParagraph>(words);
@@ -129,7 +130,7 @@ void main() {
       expect(rect.overlaps(count), isFalse, reason: why);
       // Clear of the menu button, its focus ring included.
       final button = tester.getRect(
-        find.descendant(of: row, matching: find.byType(CitusFocusRing)),
+        find.descendant(of: row, matching: find.byType(CitusFocusRing)).last,
       );
       const ring = CitusTokens.ringOffset + CitusTokens.ringWidth;
       expect(count.overlaps(button.inflate(ring)), isFalse, reason: why);
@@ -240,9 +241,13 @@ void main() {
       );
       final spoken = name == null ? email : '$name, $email';
       expect(
-        find.semantics.byLabel('Show folders of $spoken'),
+        find.semantics.byLabel('Inbox of $spoken'),
         findsOne,
         reason: email,
+      );
+      expect(
+        inSidebar(find.byTooltip('Show folders of $spoken')),
+        findsOneWidget,
       );
     }
     semantics.dispose();
@@ -350,8 +355,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Remove account'), findsNothing);
 
-    // Tab goes from the row to its menu.
+    // Tab goes from the row to its arrow, then its menu.
     Focus.of(tester.element(inSidebar(find.text(studio)))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();

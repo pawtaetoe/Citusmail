@@ -21,6 +21,7 @@ import '../../settings/ui/settings_page.dart';
 import '../state/mail_controller.dart';
 import '../state/mail_location.dart';
 import '../state/sidebar_open_set.dart';
+import 'attention_sheet.dart';
 import 'sidebar_account_block.dart';
 import 'sidebar_entries.dart';
 import 'sidebar_feature_panel.dart';
@@ -355,6 +356,7 @@ final class Sidebar extends StatelessWidget {
           unread: counts.perAccountUnread[account.id] ?? 0,
           event: controller.lastEvent(account.id),
           needsAttention: account.needsSignIn || attention.contains(account.id),
+          onOpen: () => _go(InboxLocation(accountId: account.id)),
           onNewFolder: () =>
               NewFolderDialog.show(context, controller, account.id),
           onRemove: () => onRemoveAccount(account),
@@ -415,6 +417,12 @@ final class Sidebar extends StatelessWidget {
         onNavigated?.call();
         CheckingMailSheet.show(context, controller);
       },
+      onAttention: (failed) => AttentionSheet.show(
+        context,
+        failed: failed,
+        onReconnect: onReconnectAccount,
+        onRetry: controller.syncNow,
+      ),
     ),
     // Not inside a folded group, so everything the app does is one
     // tap away (a phone's Tools tab lists it instead).

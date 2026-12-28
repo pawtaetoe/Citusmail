@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
+import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/motion/motion.dart';
@@ -146,7 +147,7 @@ final class _SectionHeaderRow extends StatelessWidget {
               CountSwitcher(
                 count: count.unread,
                 builder: (context, unread) =>
-                    Text('$unread new', style: countStyle),
+                    Text('${grouped(unread)} unread', style: countStyle),
               ),
           ],
         ),
@@ -213,7 +214,7 @@ final class _SectionHeaderRow extends StatelessWidget {
                     if (count.unread > 0) {
                       final counted = textSizeOf(
                         context,
-                        '${count.unread} new',
+                        '${grouped(count.unread)} unread',
                         countStyle,
                       ).width;
                       if (counted > widest) widest = counted;
