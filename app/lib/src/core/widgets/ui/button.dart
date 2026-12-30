@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/citusmail_theme.dart';
+import 'chrome.dart';
 import 'focus_ring.dart';
 import 'ui_tokens.dart';
 
@@ -230,10 +231,19 @@ final class CitusButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = CitusTokens.of(context);
+    var tokens = CitusTokens.of(context);
+    var colors = theme.colorScheme;
+    // On the spruce chrome, unfilled buttons are its text colour.
+    final chrome = CitusChrome.maybeOf(context);
+    if (chrome != null &&
+        (variant == CitusButtonVariant.ghost ||
+            variant == CitusButtonVariant.link)) {
+      colors = colors.copyWith(onSurface: chrome.text, primary: chrome.text);
+      tokens = CitusTokens.build(colors, tokens.density);
+    }
     var style =
         styleFor(
-          theme.colorScheme,
+          colors,
           theme.textTheme,
           tokens,
           variant,

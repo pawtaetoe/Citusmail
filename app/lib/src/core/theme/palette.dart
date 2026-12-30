@@ -51,6 +51,10 @@ abstract final class CitusPalette {
   /// Text and marks on the spruce hero and sidebar.
   static const onSpruce = Colors.white;
 
+  /// Secondary text on a phone header's chrome, by brightness.
+  static const chromeMutedLight = Color(0xFFB7C6C1);
+  static const chromeMutedDark = Color(0xFFB3C9C3);
+
   /// Lagoon's on-colour and containers, by brightness.
   static const onLagoonDark = Color(0xFF00201A);
   static const lagoonContainerLight = Color(0xFFD6EFE7);

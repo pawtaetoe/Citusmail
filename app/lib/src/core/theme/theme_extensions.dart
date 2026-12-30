@@ -50,6 +50,36 @@ final class SidebarColors extends ThemeExtension<SidebarColors> {
   SidebarColors lerp(SidebarColors? other, double t) => other ?? this;
 }
 
+/// The spruce chrome of a phone header.
+final class ChromeColors extends ThemeExtension<ChromeColors> {
+  const ChromeColors({
+    required this.background,
+    required this.text,
+    required this.muted,
+    required this.field,
+    required this.problem,
+  });
+
+  final Color background;
+  final Color text;
+  final Color muted;
+
+  /// The fill of a search field on [background].
+  final Color field;
+
+  /// Sync problems (readable on [background]).
+  final Color problem;
+
+  static ChromeColors of(BuildContext context) =>
+      Theme.of(context).extension<ChromeColors>()!;
+
+  @override
+  ChromeColors copyWith() => this;
+
+  @override
+  ChromeColors lerp(ChromeColors? other, double t) => other ?? this;
+}
+
 /// Status colors beside the color scheme's primary and error: success and
 /// danger are solid (with their on-colors), warning is a tinted banner
 /// background with its text color.

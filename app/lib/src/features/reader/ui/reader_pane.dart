@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
@@ -14,6 +15,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/citus_mark.dart';
+import '../../../core/widgets/flap.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/skeleton_rows.dart';
 import '../../../core/widgets/ui/ui.dart';
@@ -138,7 +140,11 @@ final class ReaderPane extends StatelessWidget {
         keyHint: controller.services.settings.singleKeyShortcuts,
       );
     }
-    return Column(
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    // Phones: a shallower flap.
+    final narrow = MediaQuery.sizeOf(context).width < 520;
+    final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!toolbarAtBottom) ...[
@@ -166,12 +172,35 @@ final class ReaderPane extends StatelessWidget {
               final quote = isReply ? view?.body.repeatedQuote : null;
               void onLink(Uri link) =>
                   openMailLink(context, controller, link, trust: trust);
-              return SelectionArea(
+              final letter = SelectionArea(
                 child: CustomScrollView(
                   key: ValueKey(message.id.value),
                   slivers: [
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ColoredBox(
+                            color: colors.envelope,
+                            child: Padding(
+                              padding: padding.copyWith(top: 20, bottom: 14),
+                              child: _Envelope(
+                                message: message,
+                                reader: reader,
+                                controller: controller,
+                              ),
+                            ),
+                          ),
+                          Flap(
+                            color: colors.envelope,
+                            depth: narrow ? 22 : 28,
+                            line: colors.flapLine,
+                          ),
+                        ],
+                      ),
+                    ),
                     SliverPadding(
-                      padding: padding.copyWith(top: 20),
+                      padding: padding.copyWith(top: 8),
                       sliver: SliverToBoxAdapter(
                         child: _Header(
                           message: message,
@@ -241,12 +270,22 @@ final class ReaderPane extends StatelessWidget {
                   ],
                 ),
               );
+              return ColoredBox(color: colors.letter, child: letter);
             },
           ),
         ),
         if (reader is ReaderReady && replyBar)
           _ReplyBar(controller: controller, reader: reader),
       ],
+    );
+    if (!toolbarAtBottom) return body;
+    // Phones: the envelope runs up behind the status bar.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: statusBarOn(theme.brightness),
+      child: ColoredBox(
+        color: colors.envelope,
+        child: SafeArea(bottom: false, left: false, right: false, child: body),
+      ),
     );
   }
 }
@@ -284,9 +323,9 @@ final class _NothingOpen extends StatelessWidget {
   }
 }
 
-/// Subject, sender and notices (blocked images, loading, problems).
-final class _Header extends StatelessWidget {
-  const _Header({
+/// Subject and sender, on the envelope.
+final class _Envelope extends StatelessWidget {
+  const _Envelope({
     required this.message,
     required this.reader,
     required this.controller,
@@ -305,7 +344,7 @@ final class _Header extends StatelessWidget {
         style: Theme.of(context).textTheme.headlineSmall,
         textDirection: textDirectionOf(MailText.subject(message)),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 12),
       _Sender(
         message: message,
         reader: reader,
@@ -316,8 +355,28 @@ final class _Header extends StatelessWidget {
                   .firstOrNull
                   ?.email,
       ),
+    ],
+  );
+}
+
+/// Notices about the message (blocked images, loading, problems).
+final class _Header extends StatelessWidget {
+  const _Header({
+    required this.message,
+    required this.reader,
+    required this.controller,
+  });
+
+  final StoredMessage message;
+  final ReaderState reader;
+  final MailController controller;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
       ReadReceiptLine(controller: controller, message: message),
-      const SizedBox(height: 20),
+      const SizedBox(height: 8),
       if (controller.blockFor(message) case final block?)
         BlockedNotice(controller: controller, block: block),
       if (controller.snoozedUntil(message) case final until?)

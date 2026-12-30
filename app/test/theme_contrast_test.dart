@@ -67,15 +67,10 @@ void main() {
     });
 
     test('$name: the Post look\'s colour pairs have their contrast', () {
-      final light = c.brightness == Brightness.light;
       final status = theme.extension<StatusColors>()!;
       final paper = c.surfaceContainerLow;
-      // The phone header, as drawn; its muted text isn't in the theme yet.
-      final chrome = light
-          ? CitusPalette.spruce
-          : CitusPalette.lagoonContainerDark;
-      final onChrome = light ? CitusPalette.onSpruce : c.onSurface;
-      final onChromeMuted = Color(light ? 0xFFB7C6C1 : 0xFFB3C9C3);
+      final chrome = theme.extension<ChromeColors>()!;
+      final field = Color.alphaBlend(chrome.field, chrome.background);
       // The pairs of docs/agent/design/src/contrast_post.py.
       for (final (use, fg, bg, need) in [
         ('list text', c.onSurface, paper, 4.5),
@@ -93,8 +88,10 @@ void main() {
         ('panel link', c.onPrimaryContainer, c.primaryContainer, 4.5),
         ('caution line', status.onWarning, status.warning, 4.5),
         ('danger line', status.danger, c.letter, 4.5),
-        ('header title', onChrome, chrome, 4.5),
-        ('header status', onChromeMuted, chrome, 4.5),
+        ('header title', chrome.text, chrome.background, 4.5),
+        ('header status', chrome.muted, chrome.background, 4.5),
+        ('header problem', chrome.problem, chrome.background, 4.5),
+        ('search hint', chrome.muted, field, 4.5),
         ('citrus text', CitusPalette.onCitrus, CitusPalette.citrus, 4.5),
         ('current tab', c.primary, c.surface, 3.0),
         ('other tabs', c.onSurfaceVariant, c.surface, 4.5),

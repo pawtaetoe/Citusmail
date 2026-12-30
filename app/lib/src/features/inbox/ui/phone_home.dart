@@ -253,12 +253,16 @@ final class _PhoneHomeState extends State<PhoneHome>
       if (hub != null) {
         body = open
             ? reader
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OfflineLine(controller: _c),
-                  Expanded(child: hub),
-                ],
+            : SafeArea(
+                left: false,
+                bottom: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OfflineLine(controller: _c),
+                    Expanded(child: hub),
+                  ],
+                ),
               );
       } else {
         // The row grows into the message, and back; the list stays where
@@ -300,19 +304,25 @@ final class _PhoneHomeState extends State<PhoneHome>
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _back();
         },
-        child: Scaffold(
-          // Every tab to every other: the same fade-through.
-          body: SafeArea(
-            left: false,
-            child: TabFadeThrough(tab: _tab, child: body),
+        // The headers set their own over this.
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: statusBarOn(Theme.of(context).brightness),
+          child: Scaffold(
+            // Every tab to every other: the same fade-through. The headers
+            // run up behind the status bar.
+            body: SafeArea(
+              left: false,
+              top: false,
+              child: TabFadeThrough(tab: _tab, child: body),
+            ),
+            bottomNavigationBar: bottom,
+            floatingActionButton: compose
+                ? _ComposeButton(
+                    tooltip: _c.services.settings.withKey('New message', 'C'),
+                    onPressed: _c.compose,
+                  )
+                : null,
           ),
-          bottomNavigationBar: bottom,
-          floatingActionButton: compose
-              ? _ComposeButton(
-                  tooltip: _c.services.settings.withKey('New message', 'C'),
-                  onPressed: _c.compose,
-                )
-              : null,
         ),
       );
     },
@@ -328,42 +338,33 @@ final class _PhoneHomeState extends State<PhoneHome>
       tabRoot: _rootOf(_tab),
       // The New message button floats over the end of the list.
       endSpace: 88,
+      phoneSearch: search ? _slidingSearch() : null,
     );
     if (!search) return pane;
     return NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: ScrollConfiguration(
         behavior: _PullBehavior(ScrollConfiguration.of(context)),
-        child: ColoredBox(
-          color: ListColors.of(context).background,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ClipRect(
-                child: AnimatedBuilder(
-                  animation: _search,
-                  builder: (context, child) => Align(
-                    alignment: Alignment.bottomCenter,
-                    heightFactor: Curves.easeOut.transform(_search.value),
-                    child: ExcludeSemantics(
-                      excluding: _search.value == 0,
-                      child: child,
-                    ),
-                  ),
-                  child: MessageSearchBar(
-                    controller: _c,
-                    searchFocus: widget.searchFocus,
-                    searchText: widget.searchText,
-                  ),
-                ),
-              ),
-              Expanded(child: pane),
-            ],
-          ),
-        ),
+        child: pane,
       ),
     );
   }
+
+  Widget _slidingSearch() => ClipRect(
+    child: AnimatedBuilder(
+      animation: _search,
+      builder: (context, child) => Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: Curves.easeOut.transform(_search.value),
+        child: ExcludeSemantics(excluding: _search.value == 0, child: child),
+      ),
+      child: MessageSearchBar(
+        controller: _c,
+        searchFocus: widget.searchFocus,
+        searchText: widget.searchText,
+      ),
+    ),
+  );
 
   Widget _navigationBar() => ValueListenableBuilder(
     valueListenable: _c.counts,

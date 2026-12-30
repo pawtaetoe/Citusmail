@@ -97,7 +97,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('1 image is hidden'), findsOneWidget);
-    expect(find.textContaining('[Banner]'), findsOneWidget);
+    // The body may start below the fold.
+    expect(
+      find.textContaining('[Banner]', skipOffstage: false),
+      findsOneWidget,
+    );
     expect(web.requests, isEmpty);
 
     await tester.tap(find.text('Load images'));

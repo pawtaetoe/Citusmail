@@ -512,6 +512,17 @@ abstract final class CitusmailTheme {
           problem: CitusPalette.problemOnSpruce,
           synced: CitusPalette.syncedOnSpruce,
         ),
+        ChromeColors(
+          background: light
+              ? CitusPalette.spruce
+              : CitusPalette.lagoonContainerDark,
+          text: light ? CitusPalette.onSpruce : colors.onSurface,
+          muted: light
+              ? CitusPalette.chromeMutedLight
+              : CitusPalette.chromeMutedDark,
+          field: Colors.white.withValues(alpha: 0.12),
+          problem: CitusPalette.problemOnSpruce,
+        ),
         StatusColors(
           success: light ? CitusPalette.successLight : CitusPalette.successDark,
           onSuccess: light

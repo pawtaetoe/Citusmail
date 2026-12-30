@@ -10,6 +10,7 @@ import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/flap.dart';
 import '../../../core/widgets/list_note.dart';
 import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/motion/motion.dart';
@@ -52,6 +53,7 @@ final class MessageListPane extends StatelessWidget {
     this.controlsAtBottom = false,
     this.tabRoot,
     this.endSpace = 0,
+    this.phoneSearch,
   });
 
   final MailController controller;
@@ -60,6 +62,9 @@ final class MessageListPane extends StatelessWidget {
   /// ([MessageSelectionControls]) are the phone layout's own; only the
   /// view's title stays here.
   final bool controlsAtBottom;
+
+  /// Phones: the search bar, in the header under the title.
+  final Widget? phoneSearch;
 
   /// Phones: the place this list is a tab for (Inbox, Pins), titled
   /// without a way back; other places have one, back to it. Elsewhere
@@ -89,13 +94,22 @@ final class MessageListPane extends StatelessWidget {
       builder: (context, pane) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (controlsAtBottom)
-            // At least 48 px, taller with large text.
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: ViewHeader(controller: controller, tabRoot: tabRoot),
-            )
-          else ...[
+          if (controlsAtBottom) ...[
+            ChromeBand(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // At least 48 px, taller with large text.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: ViewHeader(controller: controller, tabRoot: tabRoot),
+                  ),
+                  ?phoneSearch,
+                ],
+              ),
+            ),
+            Flap(color: ChromeColors.of(context).background, depth: 16),
+          ] else ...[
             TopBar(
               controller: controller,
               onCompose: onCompose,
@@ -117,24 +131,39 @@ final class MessageListPane extends StatelessWidget {
               ),
             ),
           ],
-          // In a short pane the filters leave room for the mail.
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: pane.maxHeight / 3),
-            child: SearchFilterBar(
-              controller: controller,
-              searchFocus: searchFocus,
-              searchText: searchText,
-            ),
-          ),
-          // After an update: what is new, once.
-          WhatsNewCard(controller: controller),
-          // Searching with the "Ask your mail" assistant on: its answer.
-          AskMailPanel(controller: controller),
-          SearchCorrectionLine(controller: controller),
-          // Little found on the device: search the servers too.
-          ServerSearchLine(controller: controller),
           Expanded(
-            child: _Messages(controller: controller, endSpace: endSpace),
+            // The header has taken the status bar's inset.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: controlsAtBottom,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // In a short pane the filters leave room for the mail.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: pane.maxHeight / 3),
+                    child: SearchFilterBar(
+                      controller: controller,
+                      searchFocus: searchFocus,
+                      searchText: searchText,
+                    ),
+                  ),
+                  // After an update: what is new, once.
+                  WhatsNewCard(controller: controller),
+                  // Searching with "Ask your mail" on: its answer.
+                  AskMailPanel(controller: controller),
+                  SearchCorrectionLine(controller: controller),
+                  // Little found on the device: search the servers too.
+                  ServerSearchLine(controller: controller),
+                  Expanded(
+                    child: _Messages(
+                      controller: controller,
+                      endSpace: endSpace,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -142,8 +171,8 @@ final class MessageListPane extends StatelessWidget {
   );
 }
 
-/// Phones: the search field alone, at the top of the inbox (New message
-/// is a button of its own there).
+/// Phones: the search field alone, in the inbox's header (New message is
+/// a button of its own there).
 final class MessageSearchBar extends StatelessWidget {
   const MessageSearchBar({
     super.key,
@@ -162,7 +191,7 @@ final class MessageSearchBar extends StatelessWidget {
     onCompose: null,
     searchFocus: searchFocus,
     searchText: searchText,
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
     height: 48,
   );
 }
