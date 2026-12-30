@@ -48,7 +48,11 @@ void main() {
       ),
     );
     await settleMail(tester);
-    expect(find.byType(Flap), findsOneWidget);
+    // The header's flap; the tab notch is a smaller one.
+    expect(
+      find.byWidgetPredicate((w) => w is Flap && w.depth == 16),
+      findsOneWidget,
+    );
     expect(find.text('Search mail'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

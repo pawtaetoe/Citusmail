@@ -317,10 +317,14 @@ final class _MessagesState extends State<_Messages> {
           : null;
       if (list.location is OutboxLocation) return _outbox();
       if (list.location case DeviceDraftsLocation(:final accountId)) {
-        return DeviceDraftsView(controller: _c, accountId: accountId);
+        return DeviceDraftsView(
+          controller: _c,
+          accountId: accountId,
+          endSpace: widget.endSpace,
+        );
       }
       if (list.location is FollowUpsLocation) {
-        return FollowUpsView(controller: _c);
+        return FollowUpsView(controller: _c, endSpace: widget.endSpace);
       }
       _accountNames = list.location.accountId == null
           ? AccountNames.short(_c.accounts)
@@ -605,6 +609,9 @@ final class _MessagesState extends State<_Messages> {
     // Scheduled messages ("Send later"): a word on when they really go.
     final note = entries.any((e) => ScheduledSend.of(e) != null);
     return ListView.separated(
+      padding: widget.endSpace > 0
+          ? EdgeInsets.only(bottom: widget.endSpace)
+          : null,
       itemCount: entries.length + (note ? 1 : 0),
       separatorBuilder: (_, i) =>
           note && i == 0 ? const SizedBox.shrink() : const Divider(indent: 16),

@@ -354,20 +354,20 @@ abstract final class CitusmailTheme {
         dragHandleColor: tokens.input,
         dragHandleSize: const Size(32, 4),
       ),
-      // The phone's bottom bar: a quiet surface, the place shown in a
-      // lagoon tint with a bolder label.
+      // The phone's bottom bar: surface, no pill, the place shown by a
+      // lagoon icon and a bolder label.
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colors.surfaceContainer,
+        backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: colors.primaryContainer,
+        indicatorColor: Colors.transparent,
         indicatorShape: controlShape,
         overlayColor: wash,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             size: 24,
             color: states.contains(WidgetState.selected)
-                ? colors.onPrimaryContainer
+                ? colors.primary
                 : tokens.mutedForeground,
           ),
         ),

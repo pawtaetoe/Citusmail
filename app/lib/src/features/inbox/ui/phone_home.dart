@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../../../core/text/numbers.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/flap.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../ai/ui/ask_mail_panel.dart';
@@ -26,7 +29,17 @@ import 'search_field_controller.dart';
 import 'selection_bar.dart';
 
 /// The tabs of the phone layout, in the navigation bar's order.
-enum PhoneTab { inbox, pins, calendar, tools, folders }
+enum PhoneTab {
+  inbox('Inbox'),
+  pins('Pins'),
+  calendar('Calendar'),
+  tools('Tools'),
+  folders('Folders');
+
+  const PhoneTab(this.label);
+
+  final String label;
+}
 
 /// The phone layout: search at the top of the inbox, a navigation bar at
 /// the bottom (Inbox, Pins, Calendar, Tools, Folders) and New message
@@ -336,8 +349,9 @@ final class _PhoneHomeState extends State<PhoneHome>
       searchText: widget.searchText,
       controlsAtBottom: true,
       tabRoot: _rootOf(_tab),
-      // The New message button floats over the end of the list.
-      endSpace: 88,
+      // Room for the floating New message button and its margins. Kept while
+      // it is hidden too, so the list never shifts under the finger.
+      endSpace: _ComposeButton.size + 2 * kFloatingActionButtonMargin,
       phoneSearch: search ? _slidingSearch() : null,
     );
     if (!search) return pane;
@@ -370,45 +384,124 @@ final class _PhoneHomeState extends State<PhoneHome>
     valueListenable: _c.counts,
     builder: (context, counts, _) {
       final unread = counts.inboxUnread;
+      // The count keeps the full text size; only the labels are capped.
+      final scaler = MediaQuery.textScalerOf(context);
       Widget inbox(IconData icon) => Badge(
         isLabelVisible: unread > 0,
-        label: Text(capped(unread), semanticsLabel: '$unread unread'),
+        label: Text(
+          capped(unread),
+          textScaler: scaler,
+          semanticsLabel: '$unread unread',
+        ),
         child: Icon(icon),
       );
-      return NavigationBar(
+      final bar = NavigationBar(
         selectedIndex: _tab.index,
         onDestinationSelected: (i) => _select(PhoneTab.values[i]),
         destinations: [
           NavigationDestination(
             icon: inbox(AppIcons.inbox),
             selectedIcon: inbox(AppIcons.inboxOn),
-            label: 'Inbox',
+            label: PhoneTab.inbox.label,
           ),
-          const NavigationDestination(
-            icon: Icon(AppIcons.pins),
-            selectedIcon: Icon(AppIcons.pinOn),
-            label: 'Pins',
+          NavigationDestination(
+            icon: const Icon(AppIcons.pins),
+            selectedIcon: const Icon(AppIcons.pinOn),
+            label: PhoneTab.pins.label,
           ),
-          const NavigationDestination(
-            icon: Icon(AppIcons.calendar),
-            selectedIcon: Icon(AppIcons.calendarOn),
-            label: 'Calendar',
+          NavigationDestination(
+            icon: const Icon(AppIcons.calendar),
+            selectedIcon: const Icon(AppIcons.calendarOn),
+            label: PhoneTab.calendar.label,
             tooltip: 'Trips, appointments and events, by day',
           ),
-          const NavigationDestination(
-            icon: Icon(AppIcons.tools),
-            selectedIcon: Icon(AppIcons.toolsOn),
-            label: 'Tools',
+          NavigationDestination(
+            icon: const Icon(AppIcons.tools),
+            selectedIcon: const Icon(AppIcons.toolsOn),
+            label: PhoneTab.tools.label,
             tooltip: 'Found in your mail, and tools',
           ),
-          const NavigationDestination(
-            icon: Icon(AppIcons.folders),
-            selectedIcon: Icon(AppIcons.foldersOn),
-            label: 'Folders',
+          NavigationDestination(
+            icon: const Icon(AppIcons.folders),
+            selectedIcon: const Icon(AppIcons.foldersOn),
+            label: PhoneTab.folders.label,
+          ),
+        ],
+      );
+      return Stack(
+        children: [
+          LayoutBuilder(
+            builder: (context, box) => MediaQuery.withClampedTextScaling(
+              maxScaleFactor: _maxLabelScale(context, box.maxWidth),
+              child: bar,
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(child: _TabEdge(selected: _tab.index)),
           ),
         ],
       );
     },
+  );
+
+  // The text scale at which the widest tab label still fits one line in
+  // its slot (the bar itself stops at 1.3).
+  static double _maxLabelScale(BuildContext context, double barWidth) {
+    final style = NavigationBarTheme.of(context).labelTextStyle
+        ?.resolve(const {WidgetState.selected});
+    var widest = 0.0;
+    for (final tab in PhoneTab.values) {
+      final painter = TextPainter(
+        text: TextSpan(text: tab.label, style: style),
+        textDirection: Directionality.of(context),
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    final slot =
+        (barWidth - MediaQuery.paddingOf(context).horizontal) /
+        PhoneTab.values.length;
+    return math.max(1, slot / widest);
+  }
+}
+
+/// The tab bar's top rule, with the flap's small V over the current tab.
+final class _TabEdge extends StatelessWidget {
+  const _TabEdge({required this.selected});
+
+  final int selected;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Divider(height: 1, color: CitusTokens.of(context).input),
+      // Inset like the bar's own destinations.
+      SafeArea(
+        top: false,
+        bottom: false,
+        child: Row(
+          children: [
+            for (final tab in PhoneTab.values)
+              Expanded(
+                child: Center(
+                  child: tab.index == selected
+                      ? SizedBox(
+                          width: 18,
+                          child: Flap(
+                            color: Theme.of(context).colorScheme.primary,
+                            depth: 8,
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -471,6 +564,9 @@ final class _PullBehavior extends ScrollBehavior {
 /// replaces.
 final class _ComposeButton extends StatelessWidget {
   const _ComposeButton({required this.tooltip, required this.onPressed});
+
+  // Material's standard floating button.
+  static const size = 56.0;
 
   final String tooltip;
   final VoidCallback onPressed;

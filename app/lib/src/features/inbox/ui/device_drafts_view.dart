@@ -19,10 +19,14 @@ final class DeviceDraftsView extends StatelessWidget {
     super.key,
     required this.controller,
     required this.accountId,
+    this.endSpace = 0,
   });
 
   final MailController controller;
   final AccountId accountId;
+
+  // Room after the last row for a floating button.
+  final double endSpace;
 
   static const note =
       "This account's server has no Drafts folder, so these drafts are "
@@ -41,6 +45,7 @@ final class DeviceDraftsView extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: ListView.separated(
+        padding: endSpace > 0 ? EdgeInsets.only(bottom: endSpace) : null,
         itemCount: drafts.length + 1,
         separatorBuilder: (_, i) =>
             i == 0 ? const SizedBox.shrink() : const Divider(indent: 16),
