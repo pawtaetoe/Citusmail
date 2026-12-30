@@ -5,10 +5,11 @@
 import 'package:flutter/material.dart';
 
 import '../theme/citusmail_theme.dart';
+import 'avatar.dart';
 import 'ui/ui_tokens.dart';
 
-/// Grey stand-ins for rows that are on their way: a circle where the
-/// picture goes and two bars where the text goes. Shown while a list
+/// Grey stand-ins for rows that are on their way: a block where the
+/// stamp goes and two bars where the text goes. Shown while a list
 /// loads (the first check for mail, a page reading what was found), so
 /// the screen already has the shape it is about to have instead of a
 /// lone spinner.
@@ -32,7 +33,7 @@ final class SkeletonRows extends StatefulWidget {
   /// What a screen reader says instead of the grey shapes.
   final String label;
 
-  /// A circle at the start of each row, as in the message list.
+  /// A stamp at the start of each row, as in the message list.
   final bool avatar;
 
   final EdgeInsets padding;
@@ -104,13 +105,9 @@ final class _SkeletonRowsState extends State<SkeletonRows>
             child: Row(
               children: [
                 if (widget.avatar) ...[
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: fill,
-                      shape: BoxShape.circle,
-                    ),
+                  SizedBox.fromSize(
+                    size: Avatar.sizeOf(context),
+                    child: ColoredBox(color: fill),
                   ),
                   const SizedBox(width: CitusSpace.m),
                 ],

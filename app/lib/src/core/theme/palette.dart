@@ -60,6 +60,9 @@ abstract final class CitusPalette {
   static const lagoonSoftLight = Color(0xFFDDEAE6);
   static const lagoonSoftDark = Color(0xFF243532);
 
+  /// Initials and frame on a sender's stamp.
+  static const onStamp = Color(0xFFFFFFFF);
+
   /// Sender avatars: muted, distinct hues; white initials stay above 4.5:1.
   static const avatars = [
     Color(0xFF2F6F8F),

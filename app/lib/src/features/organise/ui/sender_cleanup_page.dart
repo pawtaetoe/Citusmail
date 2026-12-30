@@ -536,7 +536,8 @@ final class _SenderTile extends StatelessWidget {
                 label: selected ? 'Selected' : 'Select ${g.name}',
                 child: selected || selecting
                     ? SizedBox(
-                        width: 36,
+                        // As wide as the stamp, so selecting moves no text.
+                        width: Avatar.sizeOf(context).width,
                         height: 36,
                         child: Checkbox(
                           value: selected,

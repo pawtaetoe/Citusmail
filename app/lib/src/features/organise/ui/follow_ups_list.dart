@@ -253,12 +253,9 @@ final class FollowUpTile extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
                 child: Row(
                   children: [
-                    SizedBox.square(
-                      dimension: 36,
-                      child: Avatar(
-                        name: first?.displayName ?? first?.address ?? '?',
-                        address: first?.address ?? '',
-                      ),
+                    Avatar(
+                      name: first?.displayName ?? first?.address ?? '?',
+                      address: first?.address ?? '',
                     ),
                     const SizedBox(width: 12),
                     Expanded(

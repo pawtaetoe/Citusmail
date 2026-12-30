@@ -7,6 +7,7 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -107,16 +108,7 @@ final class EventDetailPage extends StatelessWidget {
     return DetailScaffold(
       title: e.title,
       header: DetailHeader(
-        leading: CircleAvatar(
-          radius: 22,
-          backgroundColor: e.cancelled
-              ? colors.errorContainer
-              : colors.primaryContainer,
-          foregroundColor: e.cancelled
-              ? colors.onErrorContainer
-              : colors.onPrimaryContainer,
-          child: Icon(EventWords.icon(e.kind)),
-        ),
+        leading: Avatar.blank(icon: EventWords.icon(e.kind), size: 44),
         title: e.title,
         struck: e.cancelled,
         subtitle: e.cancelled

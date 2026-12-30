@@ -235,6 +235,9 @@ final class _MessageTileState extends State<MessageTile> {
 
     final canArchive = _canArchive;
     final who = _who;
+    final stamp = Avatar.sizeOf(context);
+    // The stamp's column: 48 to tap, or more once text grows the stamp.
+    final leading = Size(max(48, stamp.width), max(48, stamp.height));
     final dot = Center(
       child: Container(
         width: 7,
@@ -346,10 +349,10 @@ final class _MessageTileState extends State<MessageTile> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // Unread: a dot beside the avatar, and bold text.
+                                    // Unread: a dot beside the stamp, and bold text.
                                     SizedBox(
                                       width: 10,
-                                      height: 36,
+                                      height: stamp.height,
                                       child: unread
                                           ? dot
                                           : _dotFading &&
@@ -357,11 +360,10 @@ final class _MessageTileState extends State<MessageTile> {
                                           ? FadeAway(child: dot)
                                           : null,
                                     ),
-                                    // 48 to tap; the 36 avatar sits at its top.
+                                    // The stamp sits at the column's top.
                                     if (showCheckbox)
-                                      SizedBox(
-                                        width: 48,
-                                        height: 48,
+                                      SizedBox.fromSize(
+                                        size: leading,
                                         child: Align(
                                           alignment: Alignment.topCenter,
                                           child: SizedBox.square(
@@ -376,7 +378,7 @@ final class _MessageTileState extends State<MessageTile> {
                                         ),
                                       )
                                     else
-                                      // A tap on the avatar selects (touch).
+                                      // A tap on the stamp selects (touch).
                                       Semantics(
                                         button: true,
                                         label: who.select,
@@ -385,9 +387,8 @@ final class _MessageTileState extends State<MessageTile> {
                                         child: GestureDetector(
                                           behavior: HitTestBehavior.opaque,
                                           onTap: _select,
-                                          child: SizedBox(
-                                            width: 48,
-                                            height: 48,
+                                          child: SizedBox.fromSize(
+                                            size: leading,
                                             child: Align(
                                               alignment: Alignment.topCenter,
                                               child: Avatar(
