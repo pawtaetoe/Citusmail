@@ -118,7 +118,8 @@ void main() {
   testWidgets('large text on a phone: the selection controls grow', (
     tester,
   ) async {
-    await show(tester, const Size(400, 800), text: 2);
+    // Tall enough for Carol's row to clear the bottom bar.
+    await show(tester, const Size(400, 1000), text: 2);
     await tester.tap(selectFrom('Carol'));
     await tester.pump();
     expect(tester.takeException(), isNull);

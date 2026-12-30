@@ -12,6 +12,7 @@ import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/reader/ui/provenance_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_trust/mail_trust.dart';
 
@@ -157,6 +158,44 @@ void main() {
     expect(warningIcon, findsNothing);
     expect(find.text('Always from this sender'), findsNothing);
   });
+
+  // The same mail from the user's own address, in Sent and in the inbox.
+  for (final sent in [true, false]) {
+    testWidgets('own address, ${sent ? 'in Sent' : 'received'}', (
+      tester,
+    ) async {
+      final mailboxes = app.store.mailboxes;
+      final account = message.accountId;
+      final folder = sent
+          ? mailboxes.bySpecialUse(account, SpecialUse.sent)!
+          : mailboxes.inbox(account)!;
+      app.store.messages.upsertSummaries(folder.id, [
+        MessageSummary(
+          uid: 80,
+          receivedAt: DateTime.utc(2026, 10, 22),
+          subject: 'Hello',
+          from: const MailAddress(localPart: 'alice', domain: 'citusmail.test'),
+          flags: MessageFlags.fromImap([r'\Seen']),
+          headers: const {},
+        ),
+      ]);
+      final mail = app.store.messages.byUid(folder.id, 80)!;
+      app.store.messages.saveBody(
+        mail.id,
+        utf8.encode('From: alice@citusmail.test\r\n\r\nHello.\r\n'),
+        searchableText: 'Hello.',
+      );
+      await tester.runAsync(() => controller.open(mail));
+      await show(tester, controller.reader.value as ReaderReady);
+      expect(find.text('alice@citusmail.test'), findsOneWidget);
+      expect(
+        find.textContaining('Not verified'),
+        sent ? findsNothing : findsOneWidget,
+      );
+      expect(find.text(_verified), findsNothing);
+      expect(shield, findsNothing);
+    });
+  }
 
   testWidgets('verified for another address than the one shown', (
     tester,

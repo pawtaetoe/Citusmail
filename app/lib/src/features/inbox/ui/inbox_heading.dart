@@ -43,7 +43,7 @@ final class PinnedHeading extends StatelessWidget {
 }
 
 /// What every heading of the Smart Inbox looks like, so they are evenly
-/// spaced: the icon over the avatars, the name (and a quiet unread count)
+/// spaced: the icon over the avatars, the name (and an unread count)
 /// over the senders, the controls over the dates. As tall as its content.
 ///
 /// Its words are not read out: whoever shows it says them in one label.
@@ -86,7 +86,10 @@ final class InboxHeading extends StatelessWidget {
     final nameStyle = theme.textTheme.titleSmall?.copyWith(
       fontWeight: quiet ? FontWeight.w500 : null,
     );
-    final countStyle = theme.textTheme.labelMedium?.copyWith(color: muted);
+    final countStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.primary,
+      fontWeight: FontWeight.w600,
+    );
     final titles = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +105,7 @@ final class InboxHeading extends StatelessWidget {
                 // One mail less among thousands changes nothing on screen.
                 count: math.min(unread, 1000),
                 builder: (context, unread) =>
-                    Text(capped(unread), style: countStyle),
+                    Text('${capped(unread)} new', style: countStyle),
               ),
           ],
         ),

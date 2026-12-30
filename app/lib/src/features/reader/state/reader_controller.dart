@@ -214,6 +214,7 @@ final class ReaderController {
       unsubscribed: unsubscriptionFor(message),
       textOnly: textOnly,
       files: files,
+      ownMail: _isOwnMail(message),
     );
     return ready.copyWith(
       imagesShown:
@@ -262,10 +263,12 @@ final class ReaderController {
 
   /// What the message checks need besides the message. Null for the
   /// user's own mail (Sent, Drafts), which needs no checking.
-  TrustContext? _trustContext(StoredMessage message) {
+  TrustContext? _trustContext(StoredMessage message) =>
+      _isOwnMail(message) ? null : trustContext(_store, message.accountId);
+
+  bool _isOwnMail(StoredMessage message) {
     final use = _store.mailboxes.byId(message.mailboxId)?.specialUse;
-    if (use == SpecialUse.sent || use == SpecialUse.drafts) return null;
-    return trustContext(_store, message.accountId);
+    return use == SpecialUse.sent || use == SpecialUse.drafts;
   }
 
   void close() => reader.value = const ReaderEmpty();

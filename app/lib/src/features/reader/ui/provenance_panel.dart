@@ -218,7 +218,7 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
             failed.level,
             'Your mail server couldn\'t confirm this came from $domain',
           )
-        else if (widget.reader != null)
+        else if (widget.reader case final reader? when !reader.ownMail)
           Text(
             verified
                 ? 'Verified by your mail server'

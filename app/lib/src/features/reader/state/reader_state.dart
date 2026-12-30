@@ -39,6 +39,7 @@ final class ReaderReady extends ReaderState {
     this.textOnly = false,
     this.files = const [],
     this.readBefore = false,
+    this.ownMail = false,
   });
 
   @override
@@ -66,6 +67,10 @@ final class ReaderReady extends ReaderState {
 
   // Already read when opened: the provenance panel folds.
   final bool readBefore;
+
+  // In Sent or Drafts, so never checked. Not judged by the address:
+  // that can be forged.
+  final bool ownMail;
 
   /// With [textOnly], the message's attachments (names, types, sizes).
   final List<FilePart> files;
@@ -100,6 +105,7 @@ final class ReaderReady extends ReaderState {
     textOnly: textOnly,
     files: files,
     readBefore: readBefore ?? this.readBefore,
+    ownMail: ownMail,
   );
   final List<MailAddress> to;
   final List<MailAddress> cc;

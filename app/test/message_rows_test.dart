@@ -825,7 +825,7 @@ void main() {
       if (open()) controller.list.toggleSection(SmartSection.newsletters);
       await tester.pumpAndSettle();
       // Those above, and the test inbox's own "Weekly deals".
-      expect(inHeader('Newsletters', find.text('121')), findsOneWidget);
+      expect(inHeader('Newsletters', find.text('121 new')), findsOneWidget);
       expect(button, findsNothing);
 
       await tester.tap(nameOf('Newsletters'));
@@ -852,7 +852,7 @@ void main() {
       }
       controller.refresh();
       await tester.pumpAndSettle();
-      expect(inHeader('Newsletters', find.text('999')), findsOneWidget);
+      expect(inHeader('Newsletters', find.text('999 new')), findsOneWidget);
 
       add(
         'INBOX',
@@ -864,7 +864,7 @@ void main() {
       );
       controller.refresh();
       await tester.pumpAndSettle();
-      expect(inHeader('Newsletters', find.text('999+')), findsOneWidget);
+      expect(inHeader('Newsletters', find.text('999+ new')), findsOneWidget);
     });
 
     final ways = <String, Future<void> Function(WidgetTester)>{
