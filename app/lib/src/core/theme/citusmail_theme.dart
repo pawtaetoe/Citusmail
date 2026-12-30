@@ -151,7 +151,7 @@ abstract final class CitusmailTheme {
     // Dialogs and the pickers that open as dialogs.
     final dialogShape = RoundedRectangleBorder(
       borderRadius: const BorderRadius.all(
-        Radius.circular(CitusTokens.radiusCard),
+        Radius.circular(CitusTokens.radiusSheet),
       ),
       side: BorderSide(color: tokens.border),
     );
@@ -281,6 +281,8 @@ abstract final class CitusmailTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 8,
         shape: dialogShape,
+        // A page or list inside keeps to the round corners.
+        clipBehavior: Clip.antiAlias,
         titleTextStyle: text.titleMedium?.copyWith(fontSize: 18),
         contentTextStyle: text.bodyMedium?.copyWith(
           color: colors.onSurfaceVariant,
@@ -371,14 +373,14 @@ abstract final class CitusmailTheme {
                 : tokens.mutedForeground,
           ),
         ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? text.labelMedium?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: FontWeight.w600,
-                )
-              : text.labelMedium?.copyWith(color: tokens.mutedForeground),
-        ),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return text.labelMedium?.copyWith(
+            fontSize: 14,
+            color: selected ? colors.onSurface : tokens.mutedForeground,
+            fontWeight: selected ? FontWeight.w600 : null,
+          );
+        }),
       ),
       tabBarTheme: TabBarThemeData(
         indicatorColor: colors.primary,

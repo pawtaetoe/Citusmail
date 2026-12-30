@@ -270,7 +270,7 @@ final class _MessagesState extends State<_Messages> {
   /// then an empty list may just be mail on its way.
   bool _checked = false;
 
-  Widget _tile(StoredMessage m) {
+  Widget _tile(StoredMessage m, {bool inPinned = false}) {
     final selection = _c.selection.value;
     return MessageTile(
       key: ValueKey(m.id.value),
@@ -281,6 +281,7 @@ final class _MessagesState extends State<_Messages> {
       selecting: selection.isNotEmpty,
       folder: _c.list.location is SearchLocation ? _folderOf(m) : null,
       account: _accountNames[m.accountId],
+      inPinned: inPinned || _c.list.location is PinsLocation,
     );
   }
 
@@ -426,7 +427,10 @@ final class _MessagesState extends State<_Messages> {
                           SliverPrototypeExtentList.builder(
                             prototypeItem: prototype,
                             itemCount: section.messages.length,
-                            itemBuilder: (_, i) => _tile(section.messages[i]),
+                            itemBuilder: (_, i) => _tile(
+                              section.messages[i],
+                              inPinned: section.section == SmartSection.pinned,
+                            ),
                           ),
                           if (section.hasMore)
                             SliverToBoxAdapter(
@@ -473,7 +477,7 @@ final class _MessagesState extends State<_Messages> {
       if (messages.isEmpty) {
         return switch (list.location) {
           SearchLocation() => const EmptyState(
-            icon: AppIcons.searchOff,
+            icon: AppIcons.search,
             text: 'No messages found.',
             hint: 'Try other words, or the name of who wrote.',
           ),

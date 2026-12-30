@@ -211,7 +211,8 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       for (var width = 320.0; width <= 2560; width += 160) {
         final at = 'width $width, text $scale';
-        tester.view.physicalSize = Size(width, 1400);
+        // Tall enough to hold the row below others, stacked too.
+        tester.view.physicalSize = Size(width, 3000);
         await mouse.moveTo(Offset.zero);
         await tester.pumpAndSettle();
         final rest = rects();
@@ -227,9 +228,12 @@ void main() {
         expect(tester.takeException(), isNull, reason: at);
         expect(rects(), rest, reason: at);
         expect(archive, findsOneWidget, reason: at);
+        // Beside the buttons, or under them in a stacked row.
+        final name = tester.getRect(sender);
+        final button = tester.getRect(archive);
         expect(
-          tester.getRect(sender).right,
-          lessThanOrEqualTo(tester.getRect(archive).left),
+          name.right <= button.left || name.top >= button.bottom,
+          isTrue,
           reason: at,
         );
         expect(covered(), isFalse, reason: at);

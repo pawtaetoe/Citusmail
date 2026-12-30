@@ -10,7 +10,7 @@ import 'ui_tokens.dart';
 
 /// A dialog: a [title], an optional muted [description], [content], and
 /// [actions] at the bottom right (the main one last), on a raised
-/// surface with a hairline and 12dp corners, 24dp of padding, at most
+/// surface with a hairline and 20dp corners, 24dp of padding, at most
 /// [width] wide (512dp: a dialog asks one thing).
 ///
 /// Laid out like Material's AlertDialog, so moving one over is a rename.

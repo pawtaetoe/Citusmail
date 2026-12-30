@@ -295,7 +295,6 @@ abstract final class AppIcons {
 
   // Around the app.
   static const search = IconData(0xe30c, fontFamily: _regular);
-  static const searchOff = IconData(0xe30e, fontFamily: _regular);
   static const searchServer = IconData(0xebe0, fontFamily: _regular);
   static const commandBar = IconData(0xe1c4, fontFamily: _regular);
   static const keyboard = IconData(0xe2d8, fontFamily: _regular);

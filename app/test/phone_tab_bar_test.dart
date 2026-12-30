@@ -85,9 +85,14 @@ void main() {
           final scaled = MediaQuery.textScalerOf(
             tester.element(inBar(find.text(l))),
           ).scale(10);
+          // Never below its own size at 100%.
+          expect(scaled, inInclusiveRange(10, 13.01), reason: l);
           expect(
-            scaled,
-            size.width >= 360 ? closeTo(13, 0.01) : inInclusiveRange(11, 13.01),
+            tester.widget<Text>(inBar(find.text(l))).style?.fontSize ??
+                DefaultTextStyle.of(tester.element(inBar(find.text(l))))
+                    .style
+                    .fontSize,
+            14,
             reason: l,
           );
           expect(

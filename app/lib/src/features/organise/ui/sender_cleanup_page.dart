@@ -393,7 +393,6 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
                 group: g,
                 model: _model,
                 selected: _selected.contains(g.key),
-                selecting: _selected.isNotEmpty,
                 preparing: _preparing == g.key,
                 onToggle: () => _toggle(g),
                 onAction: (a) => _act(a, [g]),
@@ -489,7 +488,6 @@ final class _SenderTile extends StatelessWidget {
     required this.group,
     required this.model,
     required this.selected,
-    required this.selecting,
     required this.preparing,
     required this.onToggle,
     required this.onAction,
@@ -498,7 +496,6 @@ final class _SenderTile extends StatelessWidget {
   final SenderGroup group;
   final SenderCleanupModel model;
   final bool selected;
-  final bool selecting;
   final bool preparing;
   final VoidCallback onToggle;
   final void Function(_Action) onAction;
@@ -534,17 +531,11 @@ final class _SenderTile extends StatelessWidget {
               Semantics(
                 checked: selected,
                 label: selected ? 'Selected' : 'Select ${g.name}',
-                child: selected || selecting
-                    ? SizedBox(
-                        // As wide as the stamp, so selecting moves no text.
-                        width: Avatar.sizeOf(context).width,
-                        height: 36,
-                        child: Checkbox(
-                          value: selected,
-                          onChanged: (_) => onToggle(),
-                        ),
-                      )
-                    : Avatar(name: g.name, address: g.label),
+                child: Avatar(
+                  name: g.name,
+                  address: g.label,
+                  selected: selected,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

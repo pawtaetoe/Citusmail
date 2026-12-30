@@ -34,6 +34,19 @@ void main() {
         expect(shape.side.width, 1);
       });
 
+      test('$name: dialogs and pickers are rounded 20', () {
+        for (final shape in [
+          theme.dialogTheme.shape,
+          theme.datePickerTheme.shape,
+          theme.timePickerTheme.shape,
+        ]) {
+          expect(
+            (shape! as RoundedRectangleBorder).borderRadius,
+            BorderRadius.circular(20),
+          );
+        }
+      });
+
       test('$name: text meets AA on every surface it sits on', () {
         for (final surface in [
           colors.surface,

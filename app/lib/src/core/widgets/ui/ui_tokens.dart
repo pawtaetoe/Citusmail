@@ -90,10 +90,10 @@ final class CitusTokens extends ThemeExtension<CitusTokens> {
   /// control or popover.
   static const radiusItem = 6.0;
 
-  /// Cards, inline panels and banners, dialogs.
+  /// Cards, inline panels and banners.
   static const radiusCard = 12.0;
 
-  /// The top corners of bottom sheets.
+  // Dialogs, and the top corners of bottom sheets.
   static const radiusSheet = 20.0;
 
   /// Menus and popovers: a menu item's radius plus the padding around
