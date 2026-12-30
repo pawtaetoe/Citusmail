@@ -150,7 +150,7 @@ final class _Segment<T> extends StatelessWidget {
                 if (segment.icon != null) ...[
                   Icon(
                     segment.icon,
-                    size: tokens.iconSize(),
+                    size: CitusTokens.iconSize,
                     color: foreground,
                   ),
                   const SizedBox(width: 6),

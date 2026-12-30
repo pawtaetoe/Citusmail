@@ -111,7 +111,7 @@ final class InboxHeading extends StatelessWidget {
             summary,
             maxLines: summaryLines,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: muted,
               height: 1.3,
             ),
@@ -150,7 +150,7 @@ final class InboxHeading extends StatelessWidget {
               children: [
                 SizedBox(
                   width: _iconWidth,
-                  child: Icon(icon, size: 18, color: iconColor),
+                  child: Icon(icon, size: 20, color: iconColor),
                 ),
                 const SizedBox(width: _iconGap),
                 Expanded(child: ExcludeSemantics(child: titles)),

@@ -191,6 +191,44 @@ void main() {
       expect(passed.verified, isTrue);
       expect(passed.dkimPasses, hasLength(1));
     });
+
+    group('verified speaks of the one author checked:', () {
+      const sender = 'From: Ann <ann@news.shop.example>\n';
+      const second = 'From: Eve <eve@evil.example>\n';
+      const dmarc = 'dmarc=pass header.from=news.shop.example';
+      const dkim = 'dkim=pass header.d=shop.example';
+      for (final (name, from, result, expected) in [
+        ('its DMARC pass', sender, dmarc, true),
+        ('a DMARC pass naming no domain', sender, 'dmarc=pass', true),
+        ('its DKIM pass', sender, dkim, true),
+        (
+          'a DMARC pass for another domain',
+          sender,
+          'dmarc=pass header.from=evil.example',
+          false,
+        ),
+        (
+          'two addresses, DMARC',
+          'From: <ann@news.shop.example>, <eve@evil.example>\n',
+          dmarc,
+          false,
+        ),
+        ('two From headers, DMARC', '$sender$second', dmarc, false),
+        ('two From headers, DKIM', '$sender$second', dkim, false),
+        ('no From header', '', 'dmarc=pass', false),
+      ]) {
+        test('$name: ${expected ? 'yes' : 'no'}', () {
+          final report = checker.check(
+            mail(
+              '${from}To: me@citusmail.test\n'
+              'Authentication-Results: mail.citusmail.test; $result\n',
+            ),
+            trusted,
+          );
+          expect(report.verified, expected);
+        });
+      }
+    });
   });
 
   group('fixtures', () {

@@ -37,7 +37,7 @@ with `CitusTokens.of(context)`.
 | --- | --- | --- |
 | `height(sm / md / lg)` | 32 / 36 / 40 | 36 / 44 / 48 |
 | `paddingX(sm / md / lg)` | 12 / 14 / 16 | 12 / 14 / 16 |
-| `iconSize(sm / md / lg)` | 16 / 20 / 20 | 16 / 20 / 20 |
+| `iconSize` | 20 | 20 |
 | `itemHeight` (menu item) | 32 | 48 |
 | `tapTargetSize` | shrink-wrapped | padded to 48 |
 

@@ -895,12 +895,12 @@ void main() {
       );
       await show(tester, shell(), size: const Size(1440, 900), dark: dark);
       await shoot(tester, 'desktop_sidebar_folded$suffix');
-      for (final label in [
-        'Show folders of alice@citusmail.test',
-        'Show Found in your mail',
-        'Show Tools',
+      for (final arrow in [
+        find.byTooltip('Show folders of alice@citusmail.test'),
+        fold('Show Found in your mail'),
+        fold('Show Tools'),
       ]) {
-        await tester.tap(fold(label));
+        await tester.tap(arrow);
         await tester.pumpAndSettle();
       }
       await tester.tap(find.text('Projects'));
@@ -2011,7 +2011,7 @@ void main() {
   });
 
   // New since you were away: the app closed last night, opened this
-  // morning. Its messages are only in that section until Done.
+  // morning. Its messages are only in that section until put back.
   for (final (name, size, dark) in [
     ('phone', const Size(390, 844), false),
     ('desktop', const Size(1440, 900), false),
@@ -2027,7 +2027,9 @@ void main() {
       await show(tester, shell(), size: size, dark: dark);
       await shoot(tester, 'new_since_away_$name');
       if (name != 'phone') return;
-      await tester.tap(find.widgetWithText(TextButton, 'Done'));
+      await tester.tap(find.byTooltip('Options for this list'));
+      await settle(tester);
+      await tester.tap(find.text('Put back in their sections'));
       await shoot(tester, 'new_since_away_${name}_done');
 
       await tester.pumpWidget(const SizedBox());
@@ -2292,7 +2294,13 @@ void main() {
           await shoot(tester, 'review_${name}_compose_sign_off');
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await settle(tester);
-          await tester.tap(find.byTooltip('Discard'));
+          if (desktop) {
+            await tester.tap(find.byTooltip('Discard'));
+          } else {
+            await tester.tap(find.byTooltip('More'));
+            await settle(tester);
+            await tester.tap(find.text('Discard'));
+          }
           await settle(tester);
           await shoot(tester, 'review_${name}_compose_discard');
           await tester.tap(find.text('Keep'));

@@ -37,6 +37,13 @@ final class ProvenancePanel extends StatefulWidget {
 final class _ProvenancePanelState extends State<ProvenancePanel> {
   bool _unfolded = false;
 
+  TrustFinding? get _failure => widget.reader?.trust.findings
+      .where((f) => f.kind == FindingKind.failedVerification)
+      .firstOrNull;
+
+  bool get _verified =>
+      _failure == null && (widget.reader?.senderVerified ?? false);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -73,6 +80,10 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
     ].join(' · ');
     final foldable = (reader?.readBefore ?? false) && summary.isNotEmpty;
     final folded = foldable && !_unfolded;
+    // No shield beside a warning banner.
+    final shield = _verified && reader!.trust.level == TrustLevel.ok;
+    // Kept while the facts are folded, so the text doesn't shift.
+    final iconColumn = shield || held || summary.isNotEmpty;
 
     final imagesFact = _Fact(
       icon: AppIcons.imagesBlocked,
@@ -96,7 +107,7 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _from(context),
+          _from(context, shield: shield, iconColumn: iconColumn),
           if (foldable)
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -134,7 +145,7 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
                 _links(context, [
                   if (canLoad) ...[
                     _loadImages(reader),
-                    if (reader.trust.verified)
+                    if (_verified)
                       _link(
                         'Always from this sender',
                         () =>
@@ -153,6 +164,7 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
                     ),
                   ),
                 ]),
+                iconColumn: iconColumn,
               ),
             if (links > 0)
               _Fact(
@@ -173,23 +185,24 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
   }
 
   // The address, and what the mail server's check says about it.
-  Widget _from(BuildContext context) {
+  Widget _from(
+    BuildContext context, {
+    required bool shield,
+    required bool iconColumn,
+  }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final muted = TextStyle(color: colors.onSurfaceVariant);
     final from = widget.message.from;
-    final trust = widget.reader?.trust;
-    final failed = trust?.findings
-        .where((f) => f.kind == FindingKind.failedVerification)
-        .firstOrNull;
+    final failed = _failure;
+    final verified = _verified;
     // Named as the finding names it.
     final domain =
         (from == null ? null : Domains.normalize(from.domain)) ??
         'the address it shows';
-    final verified = failed == null && (trust?.verified ?? false);
     return _Row(
-      // No shield beside a warning banner.
-      icon: verified && trust!.level == TrustLevel.ok ? AppIcons.privacy : null,
+      icon: shield ? AppIcons.privacy : null,
+      iconColumn: iconColumn,
       children: [
         Text('From', style: theme.textTheme.bodyMedium?.merge(muted)),
         if (from == null)
@@ -205,7 +218,7 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
             failed.level,
             'Your mail server couldn\'t confirm this came from $domain',
           )
-        else if (trust != null)
+        else if (widget.reader != null)
           Text(
             verified
                 ? 'Verified by your mail server'
@@ -289,8 +302,8 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
       _onContainer(context, Wrap(spacing: 24, children: children));
 
   // Lined up with the facts' text.
-  static Widget _indented(Widget child) => Padding(
-    padding: const EdgeInsetsDirectional.only(start: 32, bottom: 8),
+  static Widget _indented(Widget child, {bool iconColumn = true}) => Padding(
+    padding: EdgeInsetsDirectional.only(start: iconColumn ? 32 : 0, bottom: 8),
     child: child,
   );
 
@@ -315,11 +328,16 @@ final class _ProvenancePanelState extends State<ProvenancePanel> {
   }
 }
 
-// An icon column, which may be empty, beside lines of text.
+// Lines of text, beside an icon column unless no row has an icon.
 final class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.children});
+  const _Row({
+    required this.icon,
+    required this.children,
+    this.iconColumn = true,
+  });
 
   final IconData? icon;
+  final bool iconColumn;
   final List<Widget> children;
 
   @override
@@ -328,17 +346,19 @@ final class _Row extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 20,
-          child: icon == null
-              ? null
-              : Icon(
-                  icon,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-        ),
-        const SizedBox(width: 12),
+        if (iconColumn) ...[
+          SizedBox(
+            width: 20,
+            child: icon == null
+                ? null
+                : Icon(
+                    icon,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+          ),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

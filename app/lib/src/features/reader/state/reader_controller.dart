@@ -204,7 +204,7 @@ final class ReaderController {
       [for (final f in files) f.name],
     ));
     _findCode(message, view);
-    return ReaderReady(
+    final ready = ReaderReady(
       _store.messages.byId(message.id) ?? message,
       view,
       to: _store.messages.addresses(message.id, 'to'),
@@ -212,12 +212,14 @@ final class ReaderController {
       trust: trust,
       unsubscribe: plan,
       unsubscribed: unsubscriptionFor(message),
-      imagesShown:
-          trust.level != TrustLevel.danger &&
-          trust.verified &&
-          _store.imageSenders.isAllowed(message.from?.address),
       textOnly: textOnly,
       files: files,
+    );
+    return ready.copyWith(
+      imagesShown:
+          ready.imagesAllowed &&
+          ready.senderVerified &&
+          _store.imageSenders.isAllowed(ready.message.from?.address),
     );
   }
 
@@ -273,7 +275,7 @@ final class ReaderController {
   void showImages(ReaderReady r, {bool always = false}) {
     if (!r.imagesAllowed) return;
     final from = r.message.from?.address;
-    if (always && r.trust.verified && from != null) {
+    if (always && r.senderVerified && from != null) {
       try {
         _store.imageSenders.allow(from);
       } on ArgumentError {

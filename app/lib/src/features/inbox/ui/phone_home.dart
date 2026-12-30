@@ -608,7 +608,9 @@ final class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
+      color: Theme.of(context).colorScheme.surface,
+      // A top rule, as the navigation bar's.
+      shape: Border(top: BorderSide(color: CitusTokens.of(context).input)),
       child: SafeArea(top: false, left: false, child: child),
     ),
   );

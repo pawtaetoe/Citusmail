@@ -4,6 +4,8 @@
 
 // The provenance panel: what it says about the sender, and folding.
 
+import 'dart:convert';
+
 import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
@@ -51,13 +53,20 @@ void main() {
     return controller.reader.value as ReaderReady;
   }
 
+  // A message from dave@x.example, without a body.
+  StoredMessage fromDave() {
+    final inbox = app.store.mailboxes.inbox(message.accountId)!;
+    return app.store.messages.byUid(inbox.id, 5)!;
+  }
+
   ReaderReady checked(
     ReaderReady ready, {
     bool verified = false,
     TrustLevel? warning,
     TrustLevel? failed,
+    StoredMessage? listed,
   }) => ReaderReady(
-    ready.message,
+    listed ?? ready.message,
     ready.view,
     to: ready.to,
     cc: ready.cc,
@@ -147,6 +156,47 @@ void main() {
     expect(shield, findsNothing);
     expect(warningIcon, findsNothing);
     expect(find.text('Always from this sender'), findsNothing);
+  });
+
+  testWidgets('verified for another address than the one shown', (
+    tester,
+  ) async {
+    final ready = checked(
+      await open(tester),
+      verified: true,
+      listed: fromDave(),
+    );
+    await show(tester, ready);
+    expect(find.text('dave@x.example'), findsOneWidget);
+    expect(find.text(_verified), findsNothing);
+    expect(shield, findsNothing);
+    expect(
+      find.text(
+        'Not verified. No check from your mail server confirms x.example',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Always from this sender'), findsNothing);
+  });
+
+  testWidgets('no icons at all: no empty column beside the text', (
+    tester,
+  ) async {
+    final plain = fromDave();
+    app.store.messages.saveBody(
+      plain.id,
+      utf8.encode('From: dave@x.example\r\n\r\nHello.\r\n'),
+      searchableText: 'Hello.',
+    );
+    await tester.runAsync(() => controller.open(plain));
+    await show(tester, controller.reader.value as ReaderReady);
+    expect(shield, findsNothing);
+    // The card's own padding.
+    expect(tester.getTopLeft(find.text('From')).dx, 16);
+
+    // In line with the facts, icon 20 and gap 12 further in.
+    await show(tester, checked(await open(tester)));
+    expect(tester.getTopLeft(find.text('From')).dx, 48);
   });
 
   testWidgets('the first read shows every line', (tester) async {

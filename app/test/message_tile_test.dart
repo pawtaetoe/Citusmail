@@ -97,9 +97,9 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    // The 12.5 px preview at line height 1.35, doubled: about 34 px.
+    // 14 px at line height 1.35, doubled: about 38 px.
     final code = find.text('482913');
-    expect(tester.getSize(code).height, greaterThan(33));
+    expect(tester.getSize(code).height, greaterThan(37));
     final copy = find.byKey(const ValueKey('copy-code-482913'));
     expect(
       tester.getRect(code).bottom,

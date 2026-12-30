@@ -510,7 +510,7 @@ final class _MessageTileState extends State<MessageTile> {
     );
   }
 
-  /// Name, date, subject and preview; unread in semibold ink. With a
+  /// Name, date, subject and preview; unread in bolder type. With a
   /// [stackedStamp], that and the date come first and the text below.
   Widget _text(
     BuildContext context,
@@ -522,7 +522,7 @@ final class _MessageTileState extends State<MessageTile> {
   }) {
     final theme = Theme.of(context);
     final nameStyle = theme.textTheme.titleSmall?.copyWith(
-      fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
+      fontWeight: unread ? FontWeight.w700 : FontWeight.w500,
     );
     Widget lines(Widget? time, {bool timeBelow = false}) => _lines(
       context,
@@ -708,7 +708,10 @@ final class _MessageTileState extends State<MessageTile> {
                             const SizedBox(width: CitusSpace.s),
                             Text(
                               'Unread',
-                              style: nameStyle?.copyWith(color: unreadDate),
+                              style: nameStyle?.copyWith(
+                                color: unreadDate,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
@@ -742,7 +745,7 @@ final class _MessageTileState extends State<MessageTile> {
         ],
       );
     }
-    final small = theme.textTheme.bodySmall?.copyWith(
+    final small = theme.textTheme.bodyMedium?.copyWith(
       color: muted,
       height: 1.35,
     );
@@ -815,7 +818,8 @@ final class _MessageTileState extends State<MessageTile> {
                   maxLines: lineCount,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: unread ? colors.onSurface : muted,
+                    // Ink even when read: the preview is as large, but muted.
+                    color: colors.onSurface,
                     fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
                     height: 1.35,
                   ),
@@ -825,7 +829,7 @@ final class _MessageTileState extends State<MessageTile> {
           withPlace(
             _CodeLine(
               code: code,
-              style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
               // The hover wash alone is enough to make the usual colours
               // pale.
               tinted: tinted || _hovered,

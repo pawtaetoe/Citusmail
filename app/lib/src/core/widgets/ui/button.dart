@@ -218,7 +218,7 @@ final class CitusButton extends StatelessWidget {
             ? label?.copyWith(decoration: TextDecoration.underline)
             : label,
       ),
-      iconSize: WidgetStatePropertyAll(tokens.iconSize(size)),
+      iconSize: const WidgetStatePropertyAll(CitusTokens.iconSize),
       elevation: const WidgetStatePropertyAll(0),
       shadowColor: const WidgetStatePropertyAll(Colors.transparent),
       surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
@@ -277,10 +277,9 @@ final class CitusButton extends StatelessWidget {
         ),
       );
     }
-    final iconSize = tokens.iconSize(size);
     final Widget? lead = loading
         ? SizedBox.square(
-            dimension: iconSize,
+            dimension: CitusTokens.iconSize,
             child: CircularProgressIndicator(
               strokeWidth: 2,
               color: style.foregroundColor?.resolve({}),

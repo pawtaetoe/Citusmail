@@ -284,11 +284,7 @@ final class CitusSelectTrigger extends StatelessWidget {
     final outline = variant == CitusSelectVariant.outline;
     final field = variant == CitusSelectVariant.field;
     final enabled = onPressed != null;
-    final text = size == CitusSize.sm
-        ? theme.textTheme.bodyMedium
-        : theme.textTheme.bodyMedium;
     final faded = enabled ? 1.0 : 0.5;
-    final iconSize = tokens.iconSize(size);
     final style = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(
         Size(0, field ? 0 : tokens.height(size)),
@@ -333,7 +329,7 @@ final class CitusSelectTrigger extends StatelessWidget {
         if (states.contains(WidgetState.hovered)) return tokens.hover;
         return Colors.transparent;
       }),
-      textStyle: WidgetStatePropertyAll(text),
+      textStyle: WidgetStatePropertyAll(theme.textTheme.bodyMedium),
       visualDensity: VisualDensity.standard,
       tapTargetSize: field
           ? MaterialTapTargetSize.shrinkWrap
@@ -349,7 +345,7 @@ final class CitusSelectTrigger extends StatelessWidget {
         if (icon != null) ...[
           Icon(
             icon,
-            size: iconSize,
+            size: CitusTokens.iconSize,
             color: tokens.mutedForeground.withValues(alpha: faded),
           ),
           const SizedBox(width: CitusTokens.iconGap),
@@ -368,7 +364,7 @@ final class CitusSelectTrigger extends StatelessWidget {
         const SizedBox(width: CitusTokens.iconGap - 2),
         Icon(
           AppIcons.expand,
-          size: iconSize + 2,
+          size: CitusTokens.iconSize,
           color: tokens.mutedForeground.withValues(alpha: faded),
         ),
       ],

@@ -114,7 +114,6 @@ final class CitusInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tokens = CitusTokens.of(context);
     final field = TextField(
       key: fieldKey,
       controller: controller,
@@ -139,7 +138,9 @@ final class CitusInput extends StatelessWidget {
         helperMaxLines: 3,
         errorText: error,
         errorMaxLines: 3,
-        prefixIcon: icon == null ? null : Icon(icon, size: tokens.iconSize()),
+        prefixIcon: icon == null
+            ? null
+            : Icon(icon, size: CitusTokens.iconSize),
         suffixIcon: suffix,
       ),
     );

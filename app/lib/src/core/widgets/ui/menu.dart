@@ -416,7 +416,7 @@ final class CitusMenuItem extends StatelessWidget {
             ? iconColor.withValues(alpha: 0.45)
             : iconColor,
       ),
-      iconSize: WidgetStatePropertyAll(tokens.iconSize()),
+      iconSize: const WidgetStatePropertyAll(CitusTokens.iconSize),
       overlayColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.pressed)) return tokens.pressed;
         if (states.contains(WidgetState.hovered) ||
@@ -456,11 +456,11 @@ final class CitusMenuItem extends StatelessWidget {
       if (checked == true)
         Icon(
           AppIcons.done,
-          size: tokens.iconSize(),
+          size: CitusTokens.iconSize,
           color: destructive ? theme.colorScheme.error : null,
         )
       else if (checked == false)
-        SizedBox.square(dimension: tokens.iconSize()),
+        const SizedBox.square(dimension: CitusTokens.iconSize),
     ];
     return MenuItemButton(
       style: styleFor(

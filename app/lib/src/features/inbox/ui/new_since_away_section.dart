@@ -137,7 +137,7 @@ final class NewSinceAwayFooter extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 0, 0, 4),
               child: Text(
                 others,
-                style: theme.textTheme.bodySmall?.copyWith(
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
