@@ -14,22 +14,15 @@ import '../../../core/widgets/ui/ui.dart';
 
 ## Principles
 
-- **Neutral surfaces, hairlines.** Controls sit on the page's surface
-  with a 1px border (`outlineVariant`); fills are quiet greys. Lagoon
-  (`CitusPalette.lagoon`, the theme's primary) is only for what acts:
-  the main button, links, the checked filter. Citrus
-  (`CitusPalette.citrus`) is only for what is time-sensitive, and for the
-  one brand action, "New message".
-- **One shape per role.** 8dp corners for controls, 6dp for what sits
-  inside one (menu items, chips, badges), 10dp for menus and popovers
-  (6 + their 4dp padding, so the corners run parallel), 12dp for cards
-  and dialogs.
+The look (colour, type, shape, icons, signature pieces) is set by the
+design brief, [design.md](design.md). This page describes the components.
+
 - **One height per density.** Controls are 36dp tall with a mouse
   (Linux, Windows, macOS) and 44dp on touch; on touch they also take
   taps over 48dp. Heights are minimums: text scaling grows them.
 - **Feedback, not decoration.** A subtle wash under the pointer and while
-  pressed; a 2dp focus ring (primary at 40%, 2dp clear of the control)
-  for the keyboard only; no ripples with a mouse. Animations follow
+  pressed; a 2dp focus ring (solid primary, 2dp clear of the control;
+  the header's text colour on spruce) for the keyboard only; no ripples with a mouse. Animations follow
   `CitusMotion` and stop when the system asks for less motion.
 - **Muted secondary text.** Hints, descriptions, a select's chevron and
   menu shortcuts use `onSurfaceVariant`.
@@ -44,14 +37,19 @@ with `CitusTokens.of(context)`.
 | --- | --- | --- |
 | `height(sm / md / lg)` | 32 / 36 / 40 | 36 / 44 / 48 |
 | `paddingX(sm / md / lg)` | 12 / 14 / 16 | 12 / 14 / 16 |
-| `iconSize(sm / md / lg)` | 16 / 16 / 20 | 16 / 18 / 20 |
+| `iconSize(sm / md / lg)` | 16 / 20 / 20 | 16 / 20 / 20 |
 | `itemHeight` (menu item) | 32 | 48 |
 | `tapTargetSize` | shrink-wrapped | padded to 48 |
 
 | Token | Value |
 | --- | --- |
-| `radiusControl` / `radiusItem` / `radiusPopover` / `radiusCard` | 8 / 6 / 10 / 12 |
-| `ringWidth` / `ringOffset` / `ring` | 2 / 2 / primary at 40% |
+| `radiusMark` (thin bars, checkboxes, scrollbars) | 4 |
+| `radiusControl` (buttons, fields, list rows) | 10 |
+| `radiusItem` (menu items, chips, badges) | 6 |
+| `radiusPopover` (menus: item radius plus padding) | 10 |
+| `radiusCard` (cards, panels, banners, New message) | 12 |
+| `radiusSheet` (dialogs, date and time pickers, sheet tops) | 20 |
+| `ringWidth` / `ringOffset` / `ring` | 2 / 2 / primary |
 | `popoverPadding` / `itemPadding` | 4 / 8 × 12 |
 | `border` / `input` | `outlineVariant` / a shade stronger |
 | `muted` / `mutedForeground` | `surfaceContainer` / `onSurfaceVariant` |
@@ -82,7 +80,7 @@ widget left anywhere still matches its shared counterpart.
 | `CitusChip` | Small tokens | Removable (`onDeleted`: recipients, attachments), toggled (`selected` + `onSelected`: filters), or acting (`onPressed`: suggestions). `background` / `foreground` for a tone of its own (a risky attachment). |
 | `CitusBadge` | A small label on a row or card | Tones `neutral`, `accent`, `warning`, `danger`, or a `tint`. Was `AppBadge`. |
 | `CitusCard` | Cards | Hairline, 12dp corners, 16dp padding and 6dp margin unless given; `onTap`, `selected`, `muted`, `color`. |
-| `CitusDialog`, `confirmDialog`, `noticeDialog` | Dialogs | Title, muted `description`, `content`, `actions` (main one last), at most `width` (512) wide; laid out as Material's AlertDialog, so moving one over is a rename. |
+| `CitusDialog`, `confirmDialog`, `noticeDialog` | Dialogs | Title, muted `description`, `content`, `actions` (main one last), 20dp corners, at most `width` (512) wide; laid out as Material's AlertDialog, so moving one over is a rename. |
 | `CitusSegmented<T>` | Two to four views of one list | A muted track with the chosen segment raised; `expand` to share the width. |
 | `CitusSeparator` | A hairline | Across or down, with an optional label ("or"). |
 | `CitusFocusRing` | A control of your own | The keyboard focus ring the components use. |
@@ -90,7 +88,10 @@ widget left anywhere still matches its shared counterpart.
 | `BusyIndicator` | A small spinner with a line of text | `core/widgets/busy_indicator.dart`; for in-page work such as signing in. Page and section loading use `SkeletonRows`. |
 | `SectionTitle` | The title above a group of rows | `core/widgets/section_title.dart`; one style for the found pages and the privacy report. |
 | `SkeletonRows` | A page or section while it loads | `core/widgets/skeleton_rows.dart`; in place of a spinner. |
-| `EmptyState` | A page or list with nothing in it | `core/widgets/empty_state.dart`: icon, title and a line of help. |
+| `EmptyState` | A page or list with nothing in it | `core/widgets/empty_state.dart`: a blank stamp with the view's icon, a line saying so, and optionally a hint and one outline button (`action`, `onAction`). |
+| `Avatar` | A sender, wherever one is shown | `core/widgets/avatar.dart`: a perforated 5:6 stamp with initials, 40dp wide beside 16px text and growing with it to 1.4 times. Its colour follows the address; no picture is ever downloaded; screen readers skip it, so the name stands beside it. `selected` is the lagoon stamp with a check; `Avatar.blank(icon:)` is the grey one with no sender. |
+| `Flap` | The envelope's V under a header | `core/widgets/flap.dart`: under the phone's spruce header, the message header (with an outline line) and, small, over the current tab. |
+| `ChromeBand` | The phone's spruce header | `core/widgets/ui/chrome.dart`: ghost and link buttons and the focus ring inside it take the header's text colour. |
 | `CompactNotices` | Snack bars capped at 440dp and centred on windows 840dp or wider | `core/widgets/compact_notices.dart`; wraps the app in `app.dart`'s builder. |
 
 Switches stay Material's `Switch` / `SwitchListTile` (all 25 are list
@@ -103,6 +104,33 @@ Writing a new screen: reach for these first. When something is missing,
 add a variant or a parameter here rather than styling a Material widget
 in place (`styleFrom` in a feature is a smell).
 
+### Icons and type
+
+Icons are Phosphor (Regular, and Fill for an "on" state such as the
+current tab or a pin), reached only through `AppIcons`
+(`core/theme/app_icons.dart`), 20dp in rows and controls and 24dp in bars.
+Text is IBM Plex Sans. `CitusmailTheme.condensed()` gives IBM Plex Sans
+Condensed, for row times and dates, the message's date and stamp initials
+only.
+
+### Provenance panel
+
+`features/reader/ui/provenance_panel.dart`, a lagoon-container card at the
+top of an open message: the full address with the registrable domain in
+bold, what the mail server's check says about it (the shield only when it
+confirms the domain and no warning shows), then what was kept from the
+sender (trackers, images with their links, tracking tags, a read receipt),
+leaving out what there is none of. On a message already read when opened it
+folds to the From lines, a summary line that unfolds it, and "Load images"
+(a possible scam keeps its images line instead).
+
+### Phone tab bar
+
+A surface `NavigationBar` with a top rule and no pill; the current tab has
+a lagoon Fill icon, a bold label and a small V over it. Labels grow with
+text to about 1.3 times, less where the widest would wrap; the inbox's
+citrus count is not capped.
+
 ## Inventory (release 0.6.6)
 
 What the app used before the shared components, grouped by role. Counts
@@ -114,7 +142,7 @@ are uses in `app/lib`.
 | Popover menus | 14 `PopupMenuButton` (12 files), 1 `showMenu` | Items were plain `Text`, `ListTile`s or ad-hoc `Row`s with 20dp icons and 12dp gaps, so heights and insets varied; the compose sign-off menu used `CheckedPopupMenuItem` with a leading check, other menus none. | `CitusMenu` / `CitusMenuButton`; the message row's right-click menu too. |
 | Buttons | 77 `FilledButton` (36 files), 28 `OutlinedButton` (16), 156 `TextButton` (60), 27 `styleFrom` overrides (14 files) | 44dp everywhere with 10dp corners for filled and outlined, 8dp for text buttons; overrides for compact, flush, destructive (`FilledButton.styleFrom(backgroundColor: error)`), split Send, the citrus compose button, and the reader's narrow bar. | `CitusButton` (variants and sizes cover each override); no `styleFrom` left in features but the sidebar account button (sized to its rows). |
 | Icon buttons | 64 `IconButton` (30 files) | Circular, 40–48dp, 24dp glyphs; compose shrank them with `VisualDensity.compact`. | `CitusButton.icon` where plain; the theme makes the rest rounded squares at control height. |
-| Text fields | 30 `TextField` (20), 6 `TextFormField` (1), 18 `OutlineInputBorder` overrides (8) | Filled grey boxes with 10dp corners, a 2dp primary border on focus; some fields re-declared `OutlineInputBorder()` or a radius. | One input decoration theme (white box, 1px input border, 8dp corners, as tall as a button); overrides removed. Compose's header fields stay borderless (`ComposeFieldRow`). |
+| Text fields | 30 `TextField` (20), 6 `TextFormField` (1), 18 `OutlineInputBorder` overrides (8) | Filled grey boxes with 10dp corners, a 2dp primary border on focus; some fields re-declared `OutlineInputBorder()` or a radius. | One input decoration theme (white box, 1px input border, 10dp corners, as tall as a button); overrides removed. Compose's header fields stay borderless (`ComposeFieldRow`). |
 | Chips | 3 `InputChip`, 3 `FilterChip`, 1 `ChoiceChip`, 5 `ActionChip` | Material chips: 8dp corners, 32dp tall, dense on compose only; a `PopupMenuButton` wrapping an `IgnorePointer` chip for "Translate". | `CitusChip`. |
 | Segmented | 3 `SegmentedButton` | Outlined pills with a tinted selection. | `CitusSegmented`. |
 | Cards | 30 `Card` (18 files) | Paddings of 14–18dp, margins of 4–8dp; the Screener card replaced the border with none or a 2dp primary one and 10dp corners. | `CitusCard`. |
@@ -140,5 +168,10 @@ over a `CitusMenu`, so the three read as one family.
 - The phone's floating "New message" stays a `FloatingActionButton` (it
   floats, with a shadow) in the accent button's colours
   (`CitusButton.colorsFor`) and card corners.
+- A list the floating button can cover takes `endSpace` (the button's 56dp
+  plus twice its 16dp margin) under its last row, kept while the button is
+  hidden so the list does not shift. `phone_home.dart` passes it to
+  `MessageListPane`, which hands it to the message lists, the Outbox,
+  device drafts and follow-ups; a new list under the button needs it too.
 - Whole list rows and cards that open something (`ListTile`, `InkWell`)
   are not buttons and keep their own shapes.

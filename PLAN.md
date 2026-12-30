@@ -133,15 +133,10 @@ first, ends with something that can be run or tested, and is committed as
 
 ## Design
 
-Set in [app/lib/src/core/theme/citusmail_theme.dart](app/lib/src/core/theme/citusmail_theme.dart).
+The look (colour, type, shape, icons, signature pieces, motion and voice)
+is the design brief, [docs/design.md](docs/design.md), set in
+[app/lib/src/core/theme/citusmail_theme.dart](app/lib/src/core/theme/citusmail_theme.dart).
 
-- **Colours:** a spruce sidebar (`#15332E`), lagoon green (`#0F7A69`) for
-  actions and selection, and one citrus accent (`#F4B740`) for what needs
-  attention first: unread counts and the New message button. All text meets
-  WCAG AA contrast in light and dark mode.
-- **Type:** IBM Plex Sans, bundled with the app, so nothing is downloaded.
-- **Shape:** corner radii of 8 (small controls), 10 (rows, fields, buttons)
-  and 20 (dialogs).
 - **Layout:** Spark-like three panes on wide screens (sidebar, list, reader);
   list and reader on medium screens; one pane at a time on phones.
 - **Heuristics:** changes are checked against Nielsen's ten usability

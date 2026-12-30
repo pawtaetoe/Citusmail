@@ -20,7 +20,7 @@ app/lib/src/
   app/            starting the app, the lock, the top-level navigation
   core/           shared by every feature, depends on no feature
     theme/        colours, type, spacing, radii, motion, icons
-    widgets/      small shared widgets (avatar, badge, empty state, page
+    widgets/      small shared widgets (sender stamp, badge, empty state, page
                   scaffold, confirm dialogs, …)
     text/         wording shared across features (mail_text)
     state/        shared state types (LoadState, base view models) and

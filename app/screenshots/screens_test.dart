@@ -274,6 +274,7 @@ void main() {
                 )
                 .first,
           );
+          await tester.pump();
           await tester.longPress(find.text('Hello there'));
         } else {
           Focus.of(tester.element(find.text('Hello there'))).requestFocus();
