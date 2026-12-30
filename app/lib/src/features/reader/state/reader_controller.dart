@@ -57,6 +57,7 @@ final class ReaderController {
   /// needed. Drafts open in the compose window instead.
   Future<void> open(StoredMessage message) async {
     if (_compose.isDraft(message)) return _compose.editDraft(message);
+    final readBefore = message.flags.seen;
     if (!message.flags.seen) {
       _services.actions.markRead([message]);
       // Only this folder, not every folder of the account.
@@ -72,7 +73,7 @@ final class ReaderController {
     try {
       final ready = await readerFor(message);
       if (_disposed || selected?.id != message.id) return;
-      reader.value = ready;
+      reader.value = ready.copyWith(readBefore: readBefore);
       // For "Free up space": what was opened lately is kept.
       _store.messages.markOpened(message.id);
       if (ready.textOnly) unawaited(_downloadWhole(ready));
@@ -155,9 +156,10 @@ final class ReaderController {
       if (_disposed) return;
       if (reader.value case final ReaderReady open
           when open.message.id == message.id && open.textOnly) {
-        reader.value = whole.imagesShown || !open.imagesShown
-            ? whole
-            : whole.copyWith(imagesShown: true);
+        reader.value = whole.copyWith(
+          imagesShown: whole.imagesShown || open.imagesShown,
+          readBefore: open.readBefore,
+        );
       }
     } on Object {
       // The text stays on screen.

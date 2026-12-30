@@ -38,6 +38,7 @@ final class ReaderReady extends ReaderState {
     this.imagesShown = false,
     this.textOnly = false,
     this.files = const [],
+    this.readBefore = false,
   });
 
   @override
@@ -63,6 +64,9 @@ final class ReaderReady extends ReaderState {
   /// online.
   final bool textOnly;
 
+  // Already read when opened: the provenance panel folds.
+  final bool readBefore;
+
   /// With [textOnly], the message's attachments (names, types, sizes).
   final List<FilePart> files;
 
@@ -74,6 +78,7 @@ final class ReaderReady extends ReaderState {
     StoredMessage? message,
     Unsubscription? unsubscribed,
     bool? imagesShown,
+    bool? readBefore,
   }) => ReaderReady(
     message ?? this.message,
     view,
@@ -85,6 +90,7 @@ final class ReaderReady extends ReaderState {
     imagesShown: imagesShown ?? this.imagesShown,
     textOnly: textOnly,
     files: files,
+    readBefore: readBefore ?? this.readBefore,
   );
   final List<MailAddress> to;
   final List<MailAddress> cc;

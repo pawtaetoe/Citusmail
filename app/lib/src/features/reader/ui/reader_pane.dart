@@ -32,6 +32,7 @@ import 'attachments_strip.dart';
 import 'files_not_downloaded.dart';
 import 'invitation_card.dart';
 import 'open_mail_link.dart';
+import 'provenance_panel.dart';
 import 'quoted_text.dart';
 import 'read_receipt_line.dart';
 import 'reader_notices.dart';
@@ -393,6 +394,7 @@ final class _Header extends StatelessWidget {
       AiSortNotice(controller: controller, message: message),
       ...switch (reader) {
         ReaderLoading() => [
+          _provenance(),
           const SizedBox(
             height: 200,
             child: SkeletonRows(
@@ -404,6 +406,7 @@ final class _Header extends StatelessWidget {
           ),
         ],
         ReaderFailed(:final reason, :final refused) => [
+          _provenance(),
           ReaderNotice(
             icon: refused == null ? AppIcons.offline : AppIcons.problem,
             text: reason,
@@ -435,6 +438,7 @@ final class _Header extends StatelessWidget {
                 ? () => controller.reportSpam([message])
                 : null,
           ),
+          _provenance(ready),
           NewerMessagesLine(controller: controller, message: message),
           // Only its text is here, and it can't be downloaded whole now.
           if (ready.textOnly && controller.offline.value.offline)
@@ -480,7 +484,6 @@ final class _Header extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: UnsubscribeStatus(controller: controller, reader: ready),
             ),
-          PrivacyNotice(controller: controller, reader: ready),
           TranslateBar(controller: controller, reader: ready),
           // Asked for a read receipt and none came back yet (those that
           // did show under the header).
@@ -500,6 +503,14 @@ final class _Header extends StatelessWidget {
         ReaderEmpty() => const [],
       },
     ],
+  );
+
+  // Keyed, so loading keeps the same panel.
+  Widget _provenance([ReaderReady? ready]) => ProvenancePanel(
+    key: ValueKey('from-${message.id.value}'),
+    controller: controller,
+    message: message,
+    reader: ready,
   );
 }
 
@@ -564,11 +575,6 @@ final class _Sender extends StatelessWidget {
                   ],
                 ],
               ),
-              if (from != null)
-                Text(
-                  from.address,
-                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                ),
               if (narrow) date,
               if (to.isNotEmpty)
                 Text(

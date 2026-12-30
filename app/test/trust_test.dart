@@ -55,15 +55,25 @@ void main() {
     await open(tester, 'Your account has been limited');
 
     expect(find.text('This message may be a scam'), findsOneWidget);
+    // The banner keeps the reason; the provenance panel states the fact.
     expect(
       find.textContaining('couldn\'t confirm this came from mailbox.example'),
-      findsOneWidget,
+      findsNWidgets(2),
     );
     expect(find.textContaining('calls itself PayPal'), findsOneWidget);
 
-    final link = find
-        .textContaining('https://www.paypal.com/signin', findRichText: true)
-        .last;
+    final links = find.textContaining(
+      'https://www.paypal.com/signin',
+      findRichText: true,
+    );
+    // The body may start below the fold.
+    await tester.dragUntilVisible(
+      links,
+      find.byType(CustomScrollView).last,
+      const Offset(0, -100),
+    );
+    await tester.pumpAndSettle();
+    final link = links.last;
     await tester.tapAt(tester.getTopLeft(link) + const Offset(8, 8));
     await tester.pumpAndSettle();
     expect(find.text('Open this link anyway?'), findsOneWidget);

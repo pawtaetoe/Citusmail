@@ -90,13 +90,9 @@ void main() {
     await show(tester);
     await open(tester, _newsletter);
 
-    expect(
-      find.textContaining(
-        'Blocked a tracker that would tell track.shop.example',
-      ),
-      findsOneWidget,
-    );
-    expect(find.textContaining('1 image is hidden'), findsOneWidget);
+    expect(find.text('1 tracker blocked'), findsOneWidget);
+    expect(find.text('track.shop.example'), findsOneWidget);
+    expect(find.text('1 image held back'), findsOneWidget);
     // The body may start below the fold.
     expect(
       find.textContaining('[Banner]', skipOffstage: false),
@@ -108,7 +104,7 @@ void main() {
     await until(tester, () => web.requests.isNotEmpty);
     await until(tester, () => memoryImages().evaluate().isNotEmpty);
     expect(web.requests, ['cdn.shop.example GET /banner.jpg']);
-    expect(find.textContaining('1 image is hidden'), findsNothing);
+    expect(find.text('1 image held back'), findsNothing);
     expect(app.store.imageSenders.all(), isEmpty, reason: 'this message only');
   });
 

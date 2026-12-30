@@ -176,10 +176,8 @@ void main() {
     await tester.tap(find.text('Hello there'));
     await settle(tester);
     expect(find.textContaining('Visible', findRichText: true), findsWidgets);
-    expect(
-      find.textContaining('Blocked a tracker that would tell tracker.example'),
-      findsOneWidget,
-    );
+    expect(find.text('1 tracker blocked'), findsOneWidget);
+    expect(find.text('tracker.example'), findsOneWidget);
     expect(
       store.messages
           .list(const MessageQuery.inbox())
