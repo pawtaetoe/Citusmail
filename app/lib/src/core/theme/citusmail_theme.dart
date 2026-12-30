@@ -209,7 +209,14 @@ abstract final class CitusmailTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: text.titleLarge,
+        iconTheme: IconThemeData(size: 24, color: colors.onSurface),
+        actionsIconTheme: IconThemeData(
+          size: 24,
+          color: colors.onSurfaceVariant,
+        ),
       ),
+      // Rows and controls; bars set their own 24.
+      iconTheme: base.iconTheme.copyWith(size: 20),
       filledButtonTheme: FilledButtonThemeData(
         style: button(CitusButtonVariant.primary),
       ),
@@ -358,7 +365,7 @@ abstract final class CitusmailTheme {
         overlayColor: wash,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 22,
+            size: 24,
             color: states.contains(WidgetState.selected)
                 ? colors.onPrimaryContainer
                 : tokens.mutedForeground,

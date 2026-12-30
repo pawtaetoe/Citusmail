@@ -56,6 +56,16 @@ sources, revisions and sha256 are in
   and in the made-up training mail; only counts are used, no text is
   included), rows quantised to 8 bits with a scale each, and repacked.
 
+## Phosphor Icons
+
+The app's icons, `app/assets/fonts/Phosphor/Phosphor.ttf` (Regular) and
+`app/assets/fonts/PhosphorFill/Phosphor-Fill.ttf`, unmodified, taken from
+the `phosphor_flutter` 2.1.0 package (the app does not depend on it).
+
+- Source: https://github.com/phosphor-icons
+- Copyright © 2020-2021 Phosphor Icons
+- Licence: [MIT License](app/assets/fonts/Phosphor/LICENSE.txt)
+
 ## IBM Plex Sans
 
 The app's typeface, in `app/assets/fonts/IBMPlexSans/` (Regular, Italic,

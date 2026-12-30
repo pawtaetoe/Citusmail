@@ -477,7 +477,11 @@ final class _AnswerButtons extends StatelessWidget {
           ],
         );
       }
-      return Row(children: [...buttons, const SizedBox(width: 8), note]);
+      // The note drops below when the four don't fit in a line.
+      return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [...buttons, const SizedBox(width: 8), note],
+      );
     },
   );
 }

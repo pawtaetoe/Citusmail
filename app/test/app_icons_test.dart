@@ -15,29 +15,36 @@ import 'package:mail_store/mail_store.dart';
 import 'support/settle.dart';
 import 'support/test_app.dart';
 
-/// Outlined glyphs everywhere; filled only for what is on.
+/// Phosphor Regular everywhere; Fill only for what is on.
 void main() {
-  test('the vocabulary is outlined, with filled "on" states', () {
-    expect(AppIcons.inbox, Icons.inbox_outlined);
-    expect(AppIcons.snooze, Icons.snooze_outlined);
-    expect(AppIcons.unsnooze, Icons.alarm_off_outlined);
-    expect(AppIcons.block, Icons.block_outlined);
-    expect(AppIcons.original, Icons.data_object);
-    expect(AppIcons.pinOff, Icons.push_pin_outlined);
-    expect(AppIcons.pinOn, Icons.push_pin);
-    expect(AppIcons.receiptOn, Icons.mark_email_read);
-    expect(AppIcons.remindOff, Icons.alarm_off_outlined);
-    expect(AppIcons.reminder, Icons.alarm_outlined);
-    expect(AppIcons.flight, Icons.flight_outlined);
-    expect(AppIcons.event, Icons.event_outlined);
-    expect(AppIcons.showPassword, Icons.visibility_outlined);
-    expect(AppIcons.answerYes, Icons.check_circle_outline);
-    expect(AppIcons.answeredYes, Icons.check_circle);
+  test('the vocabulary is Phosphor Regular, with Fill "on" states', () {
+    for (final icon in [
+      AppIcons.inbox,
+      AppIcons.snooze,
+      AppIcons.unsnooze,
+      AppIcons.block,
+      AppIcons.original,
+      AppIcons.pinOff,
+      AppIcons.flight,
+      AppIcons.showPassword,
+      AppIcons.answerYes,
+    ]) {
+      expect(icon.fontFamily, 'Phosphor');
+    }
+    for (final (off, on) in [
+      (AppIcons.inbox, AppIcons.inboxOn),
+      (AppIcons.pinOff, AppIcons.pinOn),
+      (AppIcons.receipt, AppIcons.receiptOn),
+      (AppIcons.answerYes, AppIcons.answeredYes),
+    ]) {
+      expect(on.fontFamily, 'PhosphorFill');
+      expect(on.codePoint, off.codePoint);
+    }
   });
 
   test('pages take their icons from AppIcons, not Icons directly', () {
     // Every glyph goes through AppIcons, so one concept keeps one icon
-    // and the outlined style holds. Add a name there rather than an
+    // and one icon style holds. Add a name there rather than an
     // exception here.
     final direct = RegExp(r'(?<![A-Za-z_])Icons\.[a-z_0-9]+');
     final found = <String>[];
@@ -56,8 +63,7 @@ void main() {
 
   test('a page means the same thing with the same icon', () {
     expect(AppIcons.screener, AppIcons.unblock);
-    expect(AppIcons.trips, Icons.luggage_outlined);
-    expect(AppIcons.notifications, Icons.notifications_outlined);
+    expect(AppIcons.pins, AppIcons.pinOff);
     expect(AppIcons.appointments, AppIcons.addToCalendar);
   });
 

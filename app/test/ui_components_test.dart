@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:flutter/material.dart';
@@ -134,7 +135,7 @@ void main() {
       );
       expect(tester.widget<CitusMenuItem>(bravo).checked, isTrue);
       expect(
-        find.descendant(of: bravo, matching: find.byIcon(Icons.check)),
+        find.descendant(of: bravo, matching: find.byIcon(AppIcons.done)),
         findsOneWidget,
       );
     });
@@ -336,7 +337,7 @@ void main() {
       await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
       expect(find.byType(CitusMenuSeparator), findsOneWidget);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(AppIcons.done), findsOneWidget);
       await tester.tap(find.text('Archive'));
       await tester.pumpAndSettle();
       expect(archived, 1);

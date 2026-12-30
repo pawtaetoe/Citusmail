@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/core/widgets/ui/ui.dart';
 import 'package:citusmail/src/features/compose/ui/compose_page.dart';
@@ -50,7 +51,7 @@ void main() {
     expect(find.text('Cc · Bcc'), findsOneWidget);
     await tester.tap(find.text('Receipt'));
     await tester.pump();
-    expect(find.byIcon(Icons.mark_email_read), findsOneWidget);
+    expect(find.byIcon(AppIcons.receiptOn), findsOneWidget);
     expect(
       find.byTooltip('Read receipt requested (tap to cancel)'),
       findsOneWidget,

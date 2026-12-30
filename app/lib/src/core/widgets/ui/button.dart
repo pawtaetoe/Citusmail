@@ -217,9 +217,7 @@ final class CitusButton extends StatelessWidget {
             ? label?.copyWith(decoration: TextDecoration.underline)
             : label,
       ),
-      iconSize: WidgetStatePropertyAll(
-        iconOnly ? tokens.iconSize(size) + 2 : tokens.iconSize(size),
-      ),
+      iconSize: WidgetStatePropertyAll(tokens.iconSize(size)),
       elevation: const WidgetStatePropertyAll(0),
       shadowColor: const WidgetStatePropertyAll(Colors.transparent),
       surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),

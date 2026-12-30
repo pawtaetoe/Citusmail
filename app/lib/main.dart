@@ -35,12 +35,15 @@ void main() {
   runApp(const CitusmailApp());
 }
 
-/// The bundled typeface's licence, shown on the licences page.
+/// The bundled fonts' licences, shown on the licences page.
 Stream<LicenseEntry> _fontLicense() async* {
   yield LicenseEntryWithLineBreaks(const [
     'IBM Plex Sans',
     'IBM Plex Sans Condensed',
   ], await rootBundle.loadString('assets/fonts/IBMPlexSans/OFL.txt'));
+  yield LicenseEntryWithLineBreaks(const [
+    'Phosphor Icons',
+  ], await rootBundle.loadString('assets/fonts/Phosphor/LICENSE.txt'));
 }
 
 /// The bundled text embedding's licence (read only when the licences

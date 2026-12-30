@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/compose/ui/compose_page.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
@@ -100,7 +101,7 @@ void main() {
       find.byTooltip('Read receipt requested (tap to cancel)'),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.mark_email_read), findsOneWidget);
+    expect(find.byIcon(AppIcons.receiptOn), findsOneWidget);
     await tester.tap(find.byTooltip('Read receipt requested (tap to cancel)'));
     await tester.pump();
     expect(find.byTooltip('Ask for a read receipt'), findsOneWidget);

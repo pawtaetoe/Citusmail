@@ -167,8 +167,7 @@ final class CitusTokens extends ThemeExtension<CitusTokens> {
   /// The size of a control's icon.
   double iconSize([CitusSize size = CitusSize.md]) => switch (size) {
     CitusSize.sm => 16,
-    CitusSize.md => dense ? 16 : 18,
-    CitusSize.lg => 20,
+    CitusSize.md || CitusSize.lg => 20,
   };
 
   /// A menu item's height (at least): a finger's 48dp on touch.
