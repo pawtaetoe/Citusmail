@@ -513,9 +513,11 @@ final class _MessageTileState extends State<MessageTile> {
     // In the Snoozed list: when it comes back.
     final snooze = MailText.snoozeColor(theme.brightness);
     final label = SnoozeSheet.describe(context, until);
-    final style = theme.textTheme.labelMedium?.copyWith(
-      color: snooze,
-      fontWeight: FontWeight.w600,
+    final style = CitusmailTheme.condensed(
+      theme.textTheme.labelMedium?.copyWith(
+        color: snooze,
+        fontWeight: FontWeight.w600,
+      ),
     );
     final time = Row(
       mainAxisSize: MainAxisSize.min,
@@ -634,9 +636,11 @@ final class _MessageTileState extends State<MessageTile> {
                   ),
                 Text(
                   MailText.listDate(context, _m.listedAt),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: unread ? unreadDate : muted,
-                    fontWeight: unread ? FontWeight.w600 : null,
+                  style: CitusmailTheme.condensed(
+                    theme.textTheme.labelMedium?.copyWith(
+                      color: unread ? unreadDate : muted,
+                      fontWeight: unread ? FontWeight.w600 : null,
+                    ),
                   ),
                 ),
               ],

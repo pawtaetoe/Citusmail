@@ -65,6 +65,11 @@ Medium, SemiBold and Bold), unmodified.
 - Copyright © 2017 IBM Corp., with Reserved Font Name "Plex"
 - Licence: [SIL Open Font License 1.1](app/assets/fonts/IBMPlexSans/OFL.txt)
 
+The same family's condensed width, in
+`app/assets/fonts/IBMPlexSansCondensed/` (Medium, SemiBold and Bold),
+unmodified, under the same copyright and
+[licence](app/assets/fonts/IBMPlexSansCondensed/OFL.txt).
+
 The website (`site/`) uses IBM's own Latin-1 web subsets of the same font
 (Regular, SemiBold and Bold, from the `@ibm/plex-sans` package), also
 unmodified, in `site/static/fonts/` with their licence.

@@ -468,7 +468,9 @@ final class _Sender extends StatelessWidget {
     };
     final date = Text(
       MailText.fullDate(context, message.sentAt ?? message.receivedAt),
-      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+      style: CitusmailTheme.condensed(
+        theme.textTheme.bodySmall?.copyWith(color: muted),
+      ),
     );
     // Phones: the date gets its own line instead of wrapping beside the name.
     final narrow = MediaQuery.sizeOf(context).width < 520;

@@ -25,6 +25,13 @@ abstract final class CitusmailTheme {
   /// The bundled typeface (see assets/fonts).
   static const fontFamily = 'IBMPlexSans';
 
+  /// The narrow width, for times, dates and stamp initials.
+  static const condensedFamily = 'IBMPlexSansCondensed';
+
+  /// [style] in [condensedFamily]; never for sentences.
+  static TextStyle? condensed(TextStyle? style) =>
+      style?.copyWith(fontFamily: condensedFamily);
+
   /// Kept for callers that want "the brand colour".
   static const accent = CitusPalette.lagoon;
 

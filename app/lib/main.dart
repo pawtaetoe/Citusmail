@@ -39,6 +39,7 @@ void main() {
 Stream<LicenseEntry> _fontLicense() async* {
   yield LicenseEntryWithLineBreaks(const [
     'IBM Plex Sans',
+    'IBM Plex Sans Condensed',
   ], await rootBundle.loadString('assets/fonts/IBMPlexSans/OFL.txt'));
 }
 

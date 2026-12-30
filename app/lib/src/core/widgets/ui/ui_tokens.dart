@@ -84,7 +84,7 @@ final class CitusTokens extends ThemeExtension<CitusTokens> {
   static const radiusMark = 4.0;
 
   /// Buttons, inputs, select triggers, segmented controls, list rows.
-  static const radiusControl = 8.0;
+  static const radiusControl = 10.0;
 
   /// Menu items, chips and badges: a step rounder than square, inside a
   /// control or popover.

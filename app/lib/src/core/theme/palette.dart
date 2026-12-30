@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import 'package:flutter/material.dart' show Colors;
+import 'package:flutter/material.dart' show ColorScheme, Colors;
 import 'package:flutter/widgets.dart';
 
 /// The app's colours, in one place: "paper and lagoon". Warm, paper-like
@@ -97,4 +97,16 @@ abstract final class CitusPalette {
   /// [chartLight] or [chartDark].
   static List<Color> chart(Brightness brightness) =>
       brightness == Brightness.dark ? chartDark : chartLight;
+}
+
+/// The scheme's colours by what they are in a message (docs/design.md).
+extension PostColors on ColorScheme {
+  /// Behind a message's header.
+  Color get envelope => surfaceContainerHigh;
+
+  /// Behind the message itself.
+  Color get letter => surfaceContainerLowest;
+
+  /// The line along the envelope's flap.
+  Color get flapLine => outline;
 }
