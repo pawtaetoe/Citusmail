@@ -556,8 +556,8 @@ abstract final class CitusmailTheme {
     );
   }
 
-  /// IBM Plex Sans at a scale for a dense, scannable mail app: body 14,
-  /// headers in semibold with slightly tighter tracking.
+  /// IBM Plex Sans at a scale for a dense, scannable mail app: body 16,
+  /// secondary 14, headers in semibold with slightly tighter tracking.
   static TextTheme _text(TextTheme base, ColorScheme colors) {
     TextStyle? tune(
       TextStyle? s, {
@@ -606,7 +606,7 @@ abstract final class CitusmailTheme {
         weight: FontWeight.w600,
         spacing: 0,
       ),
-      bodyLarge: tune(base.bodyLarge, size: 15, height: 1.5, spacing: 0),
+      bodyLarge: tune(base.bodyLarge, size: 16, height: 1.5, spacing: 0),
       bodyMedium: tune(base.bodyMedium, size: 14, height: 1.45, spacing: 0),
       bodySmall: tune(base.bodySmall, size: 12.5, height: 1.4, spacing: 0.1),
       labelLarge: tune(
