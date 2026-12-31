@@ -264,32 +264,22 @@ final class FollowUpTile extends StatelessWidget {
                   body: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Builder(
-                        builder: (context) {
-                          final name = StackingText(
+                      // The badge goes above a name it doesn't fit beside.
+                      Wrap(
+                        spacing: CitusSpace.s,
+                        verticalDirection: VerticalDirection.up,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          StackingText(
                             'To $who',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: returned
                                   ? FontWeight.w600
                                   : FontWeight.w500,
                             ),
-                          );
-                          const badge = NoReplyBadge();
-                          if (!returned) return name;
-                          return StackingRow.stackedOf(context)
-                              ? Wrap(
-                                  spacing: CitusSpace.s,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [name, badge],
-                                )
-                              : Row(
-                                  spacing: CitusSpace.s,
-                                  children: [
-                                    Flexible(child: name),
-                                    badge,
-                                  ],
-                                );
-                        },
+                          ),
+                          if (returned) const NoReplyBadge(),
+                        ],
                       ),
                       StackingText(
                         FollowUpWords.subject(_f),

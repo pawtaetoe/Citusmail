@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/widgets/ui/ui.dart';
 import '../theme/app_icons.dart';
+import 'text_size.dart';
 
 /// The "?" next to a page's title: what it opens and what it is called.
 typedef PageHelp = ({String tooltip, VoidCallback onPressed});
@@ -58,7 +59,6 @@ final class PageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
       appBar: appBar ?? AppBar(actions: actions),
       bottomNavigationBar: bottomNavigationBar,
@@ -76,14 +76,7 @@ final class PageScaffold extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            key: const ValueKey('page-title'),
-                            style: theme.textTheme.headlineSmall,
-                          ),
-                        ),
+                        child: Semantics(header: true, child: _Title(title)),
                       ),
                       if (help case final help?)
                         CitusButton.icon(
@@ -110,6 +103,35 @@ final class PageScaffold extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A page's title, smaller only where its longest word would break.
+final class _Title extends StatelessWidget {
+  const _Title(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.headlineSmall!;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final size = style.fontSize!;
+        // A pixel spare for rounding.
+        final fit =
+            (constraints.maxWidth - 1) / longestWordOf(context, text, style);
+        return Text(
+          text,
+          key: const ValueKey('page-title'),
+          style: style,
+          textScaler: fit < 1
+              ? TextScaler.linear(scaler.scale(size) / size * fit)
+              : scaler,
+        );
+      },
     );
   }
 }
