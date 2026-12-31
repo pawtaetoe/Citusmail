@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 
 // The pieces every "Found in your mail" page (subscriptions, deliveries,
@@ -131,7 +132,8 @@ final class LeftOutList extends StatelessWidget {
   final VoidCallback onToggle;
   final List<LeftOutItem> items;
 
-  /// Each item's line under its title is cut to one line.
+  /// Each item's line under its title is cut to one line, unless the
+  /// row stacks for large text.
   final bool oneLine;
 
   @override
@@ -153,16 +155,15 @@ final class LeftOutList extends StatelessWidget {
       ),
       if (open)
         for (final item in items)
-          ListTile(
+          StackingTile(
             leading: item.leading,
             title: Text(item.title),
-            subtitle: Text(
-              item.learned
-                  ? 'Left out: like ones you said aren\'t $plural'
-                  : item.about,
-              maxLines: oneLine ? 1 : null,
-              overflow: oneLine ? TextOverflow.ellipsis : null,
-            ),
+            subtitle: switch (item.learned
+                ? 'Left out: like ones you said aren\'t $plural'
+                : item.about) {
+              final about when oneLine => StackingText(about),
+              final about => Text(about),
+            },
             trailing: CitusButton(
               variant: CitusButtonVariant.link,
               onPressed: item.onListAgain,

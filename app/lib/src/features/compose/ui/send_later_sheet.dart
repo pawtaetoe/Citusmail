@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/time_choice_tile.dart';
 import '../../organise/state/snooze_times.dart';
 import '../../organise/ui/snooze_sheet.dart';
 import '../state/send_later_times.dart';
@@ -168,15 +169,11 @@ final class _SendLaterPanel extends StatelessWidget {
             onTap: () => Navigator.pop(context, s.at),
           ),
         for (final c in SendLaterTimes.choicesAt(now))
-          ListTile(
+          TimeChoiceTile(
             key: ValueKey('send-later-${c.kind.name}'),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            leading: Icon(_icon(c.kind)),
-            title: Text(c.label),
-            trailing: Text(
-              SendLaterSheet.describe(context, c.at),
-              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-            ),
+            icon: _icon(c.kind),
+            label: c.label,
+            time: SendLaterSheet.describe(context, c.at),
             onTap: () => Navigator.pop(context, c.at),
           ),
         ListTile(

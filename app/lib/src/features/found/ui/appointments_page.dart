@@ -14,6 +14,7 @@ import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -21,6 +22,7 @@ import '../../settings/ui/read_ahead.dart';
 import '../state/appointments_model.dart';
 import 'appointment_detail_page.dart';
 import 'appointment_text.dart';
+import 'events_page.dart' show DayLeaf;
 import 'found_parts.dart';
 import 'how_found_dialog.dart';
 
@@ -315,15 +317,13 @@ final class AppointmentTile extends StatelessWidget {
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: EdgeInsets.zero,
-      child: ListTile(
+      child: StackingTile(
         key: ValueKey('appointment-${a.key}'),
         contentPadding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
         onTap: onSelect,
-        leading: _DayChip(appointment: a, muted: over || a.cancelled),
-        title: Text(
+        leading: DayLeaf(day: a.start, muted: over || a.cancelled),
+        title: StackingText(
           a.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(
             decoration: a.cancelled ? TextDecoration.lineThrough : null,
             color: over ? colors.onSurfaceVariant : null,
@@ -332,19 +332,11 @@ final class AppointmentTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            StackingText(
               AppointmentWords.when(context, a.start, now: now),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium,
             ),
-            if (detail.isNotEmpty)
-              Text(
-                detail,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: muted,
-              ),
+            if (detail.isNotEmpty) StackingText(detail, style: muted),
           ],
         ),
         trailing: Row(
@@ -358,70 +350,6 @@ final class AppointmentTile extends StatelessWidget {
             const Icon(AppIcons.chevron),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The day of an appointment as a small calendar leaf: "NOV / 12".
-final class _DayChip extends StatelessWidget {
-  const _DayChip({required this.appointment, this.muted = false});
-
-  final Appointment appointment;
-  final bool muted;
-
-  static const _months = [
-    'JAN',
-    'FEB',
-    'MAR',
-    'APR',
-    'MAY',
-    'JUN',
-    'JUL',
-    'AUG',
-    'SEP',
-    'OCT',
-    'NOV',
-    'DEC',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final d = AppointmentWords.local(appointment.start);
-    final background = muted
-        ? colors.surfaceContainerHighest
-        : colors.primaryContainer;
-    final foreground = muted
-        ? colors.onSurfaceVariant
-        : colors.onPrimaryContainer;
-    return Container(
-      width: 48,
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            _months[d.month - 1],
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: foreground,
-              letterSpacing: 0.6,
-            ),
-          ),
-          Text(
-            '${d.day}',
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: foreground,
-              fontWeight: FontWeight.w600,
-              height: 1.1,
-            ),
-          ),
-        ],
       ),
     );
   }

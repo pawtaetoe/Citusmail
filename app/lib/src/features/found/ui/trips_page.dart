@@ -14,6 +14,7 @@ import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -317,62 +318,79 @@ final class TripCard extends StatelessWidget {
     final range = BookingText.range(t.start.day, t.lastDay, now: now);
     // One booking at home: its own line says it all.
     final header = away || t.bookings.length > 1;
+    final title = away ? BookingText.tripTitle(t) : range;
+    final titleStyle = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+      color: over ? colors.onSurfaceVariant : null,
+      decoration: t.cancelled ? TextDecoration.lineThrough : null,
+    );
+    final rest = [
+      if (away)
+        Text(
+          range,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: colors.onSurfaceVariant,
+          ),
+        ),
+      if (t.cancelled) const CitusBadge('Cancelled', tone: BadgeTone.danger),
+    ];
     return CitusCard(
       key: ValueKey('trip-${t.key}'),
       padding: EdgeInsets.fromLTRB(0, header ? 14 : 6, 0, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (header) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Flexible(
-                    child: Text(
-                      away ? BookingText.tripTitle(t) : range,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: over ? colors.onSurfaceVariant : null,
-                        decoration: t.cancelled
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
-                    ),
-                  ),
-                  if (away) ...[
-                    const SizedBox(width: 10),
-                    Text(
-                      range,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                  if (t.cancelled) ...[
-                    const SizedBox(width: 10),
-                    const CitusBadge('Cancelled', tone: BadgeTone.danger),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-          ],
-          for (final (i, b) in t.bookings.indexed)
-            _TimelineRow(
-              booking: b,
-              first: i == 0,
-              last: i == t.bookings.length - 1,
-              muted: over,
-              // The whole trip says it was cancelled.
-              badge: !t.cancelled,
-              onTap: () => onSelect(b),
-            ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = StackingRow.isNarrow(
+            context,
+            constraints.maxWidth - 2 * 18,
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (header) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: narrow
+                      ? Wrap(
+                          spacing: 10,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(title, style: titleStyle),
+                            ...rest,
+                          ],
+                        )
+                      : Row(
+                          spacing: 10,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: titleStyle,
+                              ),
+                            ),
+                            ...rest,
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 6),
+              ],
+              for (final (i, b) in t.bookings.indexed)
+                _TimelineRow(
+                  booking: b,
+                  first: i == 0,
+                  last: i == t.bookings.length - 1,
+                  muted: over,
+                  narrow: narrow,
+                  // The whole trip says it was cancelled.
+                  badge: !t.cancelled,
+                  onTap: () => onSelect(b),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -385,6 +403,7 @@ final class _TimelineRow extends StatelessWidget {
     required this.first,
     required this.last,
     required this.muted,
+    required this.narrow,
     required this.onTap,
     this.badge = true,
   });
@@ -396,6 +415,9 @@ final class _TimelineRow extends StatelessWidget {
   final bool first;
   final bool last;
   final bool muted;
+
+  /// Large text: every line shows, none is cut.
+  final bool narrow;
   final VoidCallback onTap;
 
   @override
@@ -405,6 +427,13 @@ final class _TimelineRow extends StatelessWidget {
     final b = booking;
     final line = colors.outlineVariant;
     final detail = BookingText.detail(context, b);
+    final status = !badge
+        ? null
+        : b.cancelled
+        ? const CitusBadge('Cancelled', tone: BadgeTone.danger)
+        : b.changed
+        ? const CitusBadge('Changed', tone: BadgeTone.warning)
+        : null;
     return InkWell(
       key: ValueKey('booking-${b.key}'),
       onTap: onTap,
@@ -467,8 +496,8 @@ final class _TimelineRow extends StatelessWidget {
                         ),
                         Text(
                           BookingText.title(b),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: narrow ? null : 1,
+                          overflow: narrow ? null : TextOverflow.ellipsis,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             decoration: b.cancelled
                                 ? TextDecoration.lineThrough
@@ -481,24 +510,18 @@ final class _TimelineRow extends StatelessWidget {
                         if (detail.isNotEmpty)
                           Text(
                             detail,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: narrow ? null : 1,
+                            overflow: narrow ? null : TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
                           ),
+                        if (narrow) ?status,
                       ],
                     ),
                   ),
                 ),
-                if (badge && b.cancelled)
-                  const Center(
-                    child: CitusBadge('Cancelled', tone: BadgeTone.danger),
-                  )
-                else if (badge && b.changed)
-                  const Center(
-                    child: CitusBadge('Changed', tone: BadgeTone.warning),
-                  ),
+                if (status != null && !narrow) Center(child: status),
                 const Center(child: Icon(AppIcons.chevron)),
               ],
             ),

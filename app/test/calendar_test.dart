@@ -426,7 +426,13 @@ void main() {
           find.descendant(of: cell(day), matching: find.byType(Ink)).first,
         ),
       );
-      final day = DateTime(now.year, now.month, 10);
+      // A Wednesday, as an arrow doesn't go past the end of a week.
+      final eighth = DateTime(now.year, now.month, 8);
+      final day = DateTime(
+        now.year,
+        now.month,
+        8 + (DateTime.wednesday - eighth.weekday) % DateTime.daysPerWeek,
+      );
       if (tomorrow.month != now.month) {
         await tester.tap(find.byTooltip('Previous month'));
         await tester.pumpAndSettle();

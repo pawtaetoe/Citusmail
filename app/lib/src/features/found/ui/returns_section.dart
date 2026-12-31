@@ -8,6 +8,7 @@ import 'package:mail_sort/mail_sort.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/motion/motion.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/reminders.dart' show ReminderWords;
 import '../../inbox/state/mail_controller.dart';
@@ -154,11 +155,11 @@ final class _ReturnsSectionState extends State<ReturnsSection> {
           ),
           if (_showDone)
             for (final w in done)
-              ListTile(
+              StackingTile(
                 key: ValueKey('return-done-${w.key}'),
                 leading: Avatar(name: w.shopName, address: w.shop),
                 title: Text(w.shopName),
-                subtitle: Text(
+                subtitle: StackingText(
                   [
                     if (_model.returned.contains(w.key))
                       'Returned'
@@ -166,8 +167,6 @@ final class _ReturnsSectionState extends State<ReturnsSection> {
                       'Keeping it',
                     ?ReturnText.items(w),
                   ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 trailing: CitusButton(
                   variant: CitusButtonVariant.link,
@@ -217,27 +216,17 @@ final class ReturnTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
+          StackingTile(
             contentPadding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
             minVerticalPadding: 4,
             onTap: onOpen,
             leading: Avatar(name: w.shopName, address: w.shop),
-            title: Text(
-              w.shopName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall,
-            ),
+            title: StackingText(w.shopName, style: theme.textTheme.titleSmall),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (items != null)
-                  Text(
-                    items,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium,
-                  ),
+                  StackingText(items, style: theme.textTheme.bodyMedium),
                 Text(
                   ReturnText.deadline(w, now),
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -250,8 +239,9 @@ final class ReturnTile extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
               children: [
                 CitusButton(
                   variant: CitusButtonVariant.link,

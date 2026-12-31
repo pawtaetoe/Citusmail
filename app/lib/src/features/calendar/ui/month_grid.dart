@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
+import '../state/calendar_dates.dart';
 import '../state/calendar_model.dart';
 import 'day_list.dart';
 
@@ -178,41 +180,46 @@ final class _MonthGridState extends State<MonthGrid> {
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
       child: Column(
         children: [
-          Row(
-            children: [
-              CitusButton.icon(
-                tooltip: week == null ? 'Previous month' : 'Previous week',
-                icon: AppIcons.chevronLeft,
-                onPressed: () => week == null
-                    ? onMonth(DateTime(month.year, month.month - 1))
-                    : onWeek(DateTime(week.year, week.month, week.day - 7)),
+          StackingRow(
+            gap: 0,
+            trailingGap: 0,
+            leading: CitusButton.icon(
+              tooltip: week == null ? 'Previous month' : 'Previous week',
+              icon: AppIcons.chevronLeft,
+              onPressed: () => week == null
+                  ? onMonth(DateTime(month.year, month.month - 1))
+                  : onWeek(DateTime(week.year, week.month, week.day - 7)),
+            ),
+            body: Text(
+              material.formatMonthYear(
+                week == null ? month : monthOfWeek(week, today: today),
               ),
-              Expanded(
-                child: Text(
-                  material.formatMonthYear(first),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CitusButton.icon(
+                  tooltip: week == null ? 'Next month' : 'Next week',
+                  icon: AppIcons.chevron,
+                  onPressed: () => week == null
+                      ? onMonth(DateTime(month.year, month.month + 1))
+                      : onWeek(DateTime(week.year, week.month, week.day + 7)),
                 ),
-              ),
-              CitusButton.icon(
-                tooltip: week == null ? 'Next month' : 'Next week',
-                icon: AppIcons.chevron,
-                onPressed: () => week == null
-                    ? onMonth(DateTime(month.year, month.month + 1))
-                    : onWeek(DateTime(week.year, week.month, week.day + 7)),
-              ),
-              if (fold != null)
-                IconButton(
-                  key: const ValueKey('calendar-fold'),
-                  tooltip: week == null ? 'Show one week' : 'Show the month',
-                  icon: AnimatedRotation(
-                    turns: week == null ? 0.5 : 0,
-                    duration: CitusMotion.of(context, CitusMotion.fold),
-                    child: const Icon(AppIcons.expand),
+                if (fold != null)
+                  IconButton(
+                    key: const ValueKey('calendar-fold'),
+                    tooltip: week == null ? 'Show one week' : 'Show the month',
+                    icon: AnimatedRotation(
+                      turns: week == null ? 0.5 : 0,
+                      duration: CitusMotion.of(context, CitusMotion.fold),
+                      child: const Icon(AppIcons.expand),
+                    ),
+                    onPressed: fold,
                   ),
-                  onPressed: fold,
-                ),
-            ],
+              ],
+            ),
           ),
           LayoutBuilder(
             builder: (context, constraints) {

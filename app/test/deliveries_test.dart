@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/found/ui/deliveries_page.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
 import 'package:citusmail/src/features/reader/ui/open_mail_link.dart';
@@ -71,8 +72,10 @@ void main() {
     );
     // Soonest first: out for delivery, then by expected date.
     final shops = [
-      for (final t in tester.widgetList<ListTile>(find.byType(ListTile)))
-        ((t.title! as Text).data),
+      for (final t in tester.widgetList<DeliveryTile>(
+        find.byType(DeliveryTile),
+      ))
+        t.delivery.shopName,
     ];
     expect(shops.take(4), ['Shopee', 'Amazon.sg', 'Gadget Hub', 'SingPost']);
     expect(

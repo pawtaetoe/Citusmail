@@ -218,7 +218,7 @@ final class _CalendarViewState extends State<CalendarView> {
                           : _month),
                 );
               } else {
-                _month = DateTime(_week.year, _week.month);
+                _month = monthOfWeek(_week, today: _model.today);
               }
             }),
       onPick: (d) => setState(() => _picked = d == picked ? null : d),

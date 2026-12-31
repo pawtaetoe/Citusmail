@@ -7,6 +7,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/inset_sheet.dart';
+import '../../../core/widgets/time_choice_tile.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../state/follow_up_times.dart';
 import '../state/snooze_times.dart';
@@ -137,15 +138,11 @@ final class _FollowUpPanel extends StatelessWidget {
         ),
         for (final c in FollowUpTimes.choicesFrom(sent))
           if (c.at.isAfter(now))
-            ListTile(
+            TimeChoiceTile(
               key: ValueKey('follow-up-${c.kind.name}'),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              leading: Icon(_icon(c.kind)),
-              title: Text(c.label),
-              trailing: Text(
-                FollowUpSheet.describe(context, c.at, tomorrowWord: false),
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-              ),
+              icon: _icon(c.kind),
+              label: c.label,
+              time: FollowUpSheet.describe(context, c.at, tomorrowWord: false),
               onTap: () =>
                   Navigator.pop(context, FollowUpPick(c.at, days: c.kind.days)),
             ),

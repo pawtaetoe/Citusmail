@@ -7,6 +7,7 @@ import 'package:mail_sort/mail_sort.dart';
 
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/reminders.dart';
 import '../state/prices.dart';
@@ -62,7 +63,7 @@ final class SubscriptionTile extends StatelessWidget {
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: EdgeInsets.zero,
-      child: ListTile(
+      child: StackingTile(
         key: ValueKey('subscription-${s.company}'),
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
         onTap: onSelect,
@@ -70,12 +71,7 @@ final class SubscriptionTile extends StatelessWidget {
           opacity: ended ? 0.6 : 1,
           child: Avatar(name: s.name, address: s.biller),
         ),
-        title: Text(
-          s.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall,
-        ),
+        title: StackingText(s.name, style: theme.textTheme.titleSmall),
         subtitle: Text(
           details.join(' · '),
           style: theme.textTheme.bodySmall?.copyWith(
@@ -85,32 +81,34 @@ final class SubscriptionTile extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  s.amount == null
-                      ? '—'
-                      : '${s.variable ? '~' : ''}${Prices.format(s.amount!)}',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: ended ? colors.onSurfaceVariant : null,
-                  ),
-                ),
-                if (soon && days != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: CitusBadge(
-                      days <= 0
-                          ? 'today'
-                          : days == 1
-                          ? 'tomorrow'
-                          : 'in $days days',
-                      tone: BadgeTone.accent,
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    s.amount == null
+                        ? '—'
+                        : '${s.variable ? '~' : ''}${Prices.format(s.amount!)}',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: ended ? colors.onSurfaceVariant : null,
                     ),
                   ),
-              ],
+                  if (soon && days != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: CitusBadge(
+                        days <= 0
+                            ? 'today'
+                            : days == 1
+                            ? 'tomorrow'
+                            : 'in $days days',
+                        tone: BadgeTone.accent,
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(width: 4),
             const Icon(AppIcons.chevron),
@@ -157,7 +155,7 @@ final class ReminderTile extends StatelessWidget {
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: EdgeInsets.zero,
-      child: ListTile(
+      child: StackingTile(
         key: ValueKey('reminder-${r.key}'),
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 0, 6),
         onTap: onOpen,
@@ -165,12 +163,7 @@ final class ReminderTile extends StatelessWidget {
           name: r.name,
           address: SubscriptionFinder.billerOfKey(r.company),
         ),
-        title: Text(
-          r.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall,
-        ),
+        title: StackingText(r.name, style: theme.textTheme.titleSmall),
         subtitle: Text.rich(
           TextSpan(
             children: [
@@ -196,30 +189,32 @@ final class ReminderTile extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                // A trial's price is in its line; it costs nothing yet.
-                if (amount != null && r.kind != ReminderKind.trialEnds)
-                  Text(
-                    Prices.format(amount),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  // A trial's price is in its line; it costs nothing yet.
+                  if (amount != null && r.kind != ReminderKind.trialEnds)
+                    Text(
+                      Prices.format(amount),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: CitusBadge(
+                      ReminderWords.when(days),
+                      tone: overdue
+                          ? BadgeTone.danger
+                          : days <= 3
+                          ? BadgeTone.accent
+                          : BadgeTone.neutral,
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: CitusBadge(
-                    ReminderWords.when(days),
-                    tone: overdue
-                        ? BadgeTone.danger
-                        : days <= 3
-                        ? BadgeTone.accent
-                        : BadgeTone.neutral,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
             CitusMenuButton(
               tooltip: 'Done or not needed',

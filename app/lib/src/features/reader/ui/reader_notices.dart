@@ -7,6 +7,8 @@ import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/spacing.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/follow_up_sheet.dart';
@@ -34,24 +36,22 @@ final class BlockedNotice extends StatelessWidget {
         color: colors.surfaceContainer,
         borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
       ),
-      child: Row(
-        children: [
-          Icon(AppIcons.block, size: 18, color: colors.onSurfaceVariant),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              block.kind == BlockKind.domain
-                  ? 'You blocked everyone at ${block.value}.'
-                  : 'You blocked ${block.value}.',
-              style: TextStyle(color: colors.onSurfaceVariant),
-            ),
-          ),
-          CitusButton(
-            variant: CitusButtonVariant.link,
-            onPressed: () => controller.unblock(block),
-            child: const Text('Unblock'),
-          ),
-        ],
+      child: StackingRow(
+        gap: 10,
+        trailingGap: 0,
+        stackedEnd: CitusSpace.s,
+        leading: Icon(AppIcons.block, size: 18, color: colors.onSurfaceVariant),
+        body: Text(
+          block.kind == BlockKind.domain
+              ? 'You blocked everyone at ${block.value}.'
+              : 'You blocked ${block.value}.',
+          style: TextStyle(color: colors.onSurfaceVariant),
+        ),
+        trailing: CitusButton(
+          variant: CitusButtonVariant.link,
+          onPressed: () => controller.unblock(block),
+          child: const Text('Unblock'),
+        ),
       ),
     );
   }
@@ -91,15 +91,16 @@ final class SnoozedNotice extends StatelessWidget {
               children: [
                 Icon(AppIcons.snooze, size: 18, color: colors.onSurfaceVariant),
                 const SizedBox(width: 10),
-                Text(
-                  'Snoozed until ${SnoozeSheet.describe(context, until)}',
-                  style: TextStyle(color: colors.onSurfaceVariant),
+                Flexible(
+                  child: Text(
+                    'Snoozed until ${SnoozeSheet.describe(context, until)}',
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
                 ),
               ],
             ),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
             children: [
               CitusButton(
                 variant: CitusButtonVariant.link,
@@ -173,8 +174,7 @@ final class FollowUpNotice extends StatelessWidget {
               ],
             ),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
             children: returned
                 ? [
                     CitusButton(
