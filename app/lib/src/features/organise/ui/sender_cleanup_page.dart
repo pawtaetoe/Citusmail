@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
@@ -19,6 +21,7 @@ import '../../../core/widgets/load_failed_view.dart';
 import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/text_size.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/ui/mail_shell.dart';
@@ -307,10 +310,7 @@ final class _SenderCleanupPageState extends State<SenderCleanupPage> {
             bottomNavigationBar: phone && selecting
                 ? Material(
                     color: Theme.of(context).colorScheme.surfaceContainer,
-                    child: SafeArea(
-                      top: false,
-                      child: SizedBox(height: 64, child: actions),
-                    ),
+                    child: SafeArea(top: false, child: actions),
                   )
                 : null,
             body: SafeArea(top: false, child: _body(context)),
@@ -640,33 +640,20 @@ final class _ActionBar extends StatelessWidget {
     final one = groups.length == 1 ? groups.single : null;
     final canUnsubscribe =
         one != null && one.canUnsubscribe && model.unsubscribed(one) == null;
-    // Labelled: in a column at the bottom on phones, in a row on top.
-    Widget button(_Action action, IconData icon, String label) => compact
-        ? Expanded(
-            child: Tooltip(
-              message: label,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
-                onTap: () => onAction(action),
-                child: CitusEdgeRing(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(icon),
-                      const SizedBox(height: 2),
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          )
-        : Tooltip(
+    final buttons = <_ActionButton>[
+      if (canUnsubscribe)
+        (_Action.unsubscribe, AppIcons.unsubscribe, 'Unsubscribe'),
+      (_Action.archive, AppIcons.archive, 'Archive all'),
+      (_Action.delete, AppIcons.delete, 'Delete all'),
+      if (one != null) (_Action.block, AppIcons.block, 'Block sender'),
+      (_Action.keep, AppIcons.done, 'Keep'),
+    ];
+    if (compact) return _BottomActions(buttons: buttons, onAction: onAction);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (action, icon, label) in buttons)
+          Tooltip(
             message: label,
             child: CitusButton(
               variant: CitusButtonVariant.link,
@@ -674,17 +661,104 @@ final class _ActionBar extends StatelessWidget {
               onPressed: () => onAction(action),
               child: Text(label),
             ),
-          );
-    return Row(
-      mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
-      children: [
-        if (canUnsubscribe)
-          button(_Action.unsubscribe, AppIcons.unsubscribe, 'Unsubscribe'),
-        button(_Action.archive, AppIcons.archive, 'Archive all'),
-        button(_Action.delete, AppIcons.delete, 'Delete all'),
-        if (one != null) button(_Action.block, AppIcons.block, 'Block sender'),
-        button(_Action.keep, AppIcons.done, 'Keep'),
+          ),
       ],
+    );
+  }
+}
+
+typedef _ActionButton = (_Action, IconData, String);
+
+/// The actions across a phone's bottom, each label under its icon. Equal
+/// widths while every label fits on a line. Otherwise each takes the width
+/// its words need, on as many rows as that fills.
+final class _BottomActions extends StatelessWidget {
+  const _BottomActions({required this.buttons, required this.onAction});
+
+  final List<_ActionButton> buttons;
+  final void Function(_Action) onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        // Room around a label, and no less than a touch target.
+        int cell(double text) => max(44, (text + CitusSpace.s).ceil());
+        final whole = [
+          for (final (_, _, label) in buttons)
+            cell(textSizeOf(context, label, style).width),
+        ].reduce(max);
+        final equal = whole * buttons.length <= width;
+        final rows = <List<(int, _ActionButton)>>[];
+        var left = 0.0;
+        for (final button in buttons) {
+          final need = equal
+              ? whole
+              : cell(longestWordOf(context, button.$3, style));
+          if (rows.isEmpty || need > left) {
+            rows.add([]);
+            left = width;
+          }
+          rows.last.add((need, button));
+          left -= need;
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final row in rows)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (need, button) in row)
+                    Expanded(
+                      flex: need,
+                      child: _button(button, style, equal: equal),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _button(
+    _ActionButton button,
+    TextStyle? style, {
+    required bool equal,
+  }) {
+    final (action, icon, label) = button;
+    return Tooltip(
+      message: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(CitusTokens.radiusControl),
+        onTap: () => onAction(action),
+        child: CitusEdgeRing(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: CitusSpace.xs,
+                vertical: CitusSpace.s,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                // From the top, the icons beside a two-line label line up.
+                mainAxisAlignment: equal
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                children: [
+                  Icon(icon),
+                  const SizedBox(height: 2),
+                  Text(label, textAlign: TextAlign.center, style: style),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

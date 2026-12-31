@@ -3,12 +3,16 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/organise/ui/sender_cleanup_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_protocol/mail_protocol.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'support/app_fonts.dart';
 import 'support/test_app.dart';
 
 void main() {
@@ -558,5 +562,68 @@ void main() {
       expect(find.textContaining('Putting back'), findsNothing);
       expect(find.byKey(const ValueKey('sender-$megaStore')), findsOneWidget);
     });
+  });
+
+  group('the actions at the bottom of a phone, whole at', () {
+    // Real letter widths.
+    setUpAll(loadAppFonts);
+
+    // Width, text size, and the rows the five actions take.
+    for (final (width, scale, rows) in [
+      (320.0, 1.0, 1),
+      (400.0, 1.0, 1),
+      (320.0, 2.0, 2),
+      (400.0, 2.0, 2),
+    ]) {
+      testWidgets('$width wide and $scale times the text', (tester) async {
+        seed('deals@megastore.example', 'MegaStore', uid: 300, count: 6);
+        tester.view.physicalSize = Size(width, 860);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final controller = MailController(app.services);
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CitusmailTheme.light(),
+            home: SenderCleanupPage(controller: controller),
+          ),
+        );
+        await settle(tester);
+        await tester.scrollUntilVisible(find.text('MegaStore'), 100);
+        await tester.tap(find.text('MegaStore'));
+        await tester.pumpAndSettle();
+
+        final tops = <double>{};
+        for (final label in [
+          'Unsubscribe',
+          'Archive all',
+          'Delete all',
+          'Block sender',
+          'Keep',
+        ]) {
+          final button = find.byTooltip(label);
+          final text = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.descendant(of: button, matching: find.text(label)),
+              matching: find.byType(RichText),
+            ),
+          );
+          expect(text.didExceedMaxLines, isFalse, reason: '"$label" is cut');
+          expect(
+            text.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(text.size.width + 0.5),
+            reason: '"$label" is broken in a word',
+          );
+          final box = tester.getRect(button);
+          expect(box.width, greaterThanOrEqualTo(44));
+          expect(box.height, greaterThanOrEqualTo(44));
+          expect(box.bottom, lessThanOrEqualTo(860));
+          tops.add(box.top);
+        }
+        expect(tops, hasLength(rows));
+      });
+    }
   });
 }

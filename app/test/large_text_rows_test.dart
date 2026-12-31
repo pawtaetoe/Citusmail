@@ -245,6 +245,65 @@ void main() {
       expect(find.text('No reply yet'), findsOneWidget);
     });
 
+    testWidgets('a follow-up at normal text: its badge beside the name where '
+        'it fits, else above', (tester) async {
+      FollowUpTimes.clock = () => _now;
+      addTearDown(() => FollowUpTimes.clock = DateTime.now);
+      final mail = controller();
+      final back = followUp('back@citusmail.test', returned: _now.toUtc());
+      final name = find.text('To Priya Raman');
+      final badge = find.byType(NoReplyBadge);
+      for (final (width, above) in [(320.0, true), (600.0, false)]) {
+        await show(
+          tester,
+          Scaffold(
+            body: ListView(
+              children: [
+                FollowUpTile(row: FollowUpRow(back, null), controller: mail),
+              ],
+            ),
+          ),
+          width: width,
+          scale: 1,
+        );
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(of: name, matching: find.byType(RichText)),
+        );
+        expect(text.didExceedMaxLines, isFalse, reason: 'cut at $width');
+        expect(
+          tester.getRect(badge).bottom <= tester.getRect(name).top,
+          above,
+          reason: 'at $width',
+        );
+      }
+    });
+
+    testWidgets('page titles', (tester) async {
+      seedAppointments(app.store, now: _now.toUtc());
+      final title = find.byKey(const ValueKey('page-title'));
+      for (final (width, scale, size) in [
+        (320.0, 1.0, 24.0),
+        (320.0, 2.0, null),
+        (600.0, 2.0, 48.0),
+      ]) {
+        await show(
+          tester,
+          AppointmentsPage(controller: controller(), now: () => _now.toUtc()),
+          width: width,
+          scale: scale,
+        );
+        await settleMail(tester);
+        expectWhole(tester, title, edge: 0);
+        final drawn = tester.widget<Text>(title).textScaler!.scale(24);
+        // Shrunk only where the word would break, and still large.
+        expect(
+          drawn,
+          size ?? inExclusiveRange(32, 48),
+          reason: '$width wide at $scale',
+        );
+      }
+    });
+
     testWidgets('notices over a message', (tester) async {
       seedEvents(app.store, now: _now.toUtc());
       final message = app.store.messages
