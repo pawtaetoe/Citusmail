@@ -219,7 +219,11 @@ END:VCALENDAR''')!;
       expect(find.textContaining('Next: Hair by Mia, '), findsOneWidget);
       expect(find.text('Upcoming'), findsOneWidget);
       // The soonest first, each with its day and what it is for.
-      final dentist = BookingText.day(appointmentDay(now, 6), now: now);
+      // The page leaves out the device's own year, not UTC's.
+      final dentist = BookingText.day(
+        appointmentDay(now, 6),
+        now: now.toLocal(),
+      );
       expect(find.text('$dentist · 3:30 PM'), findsOneWidget);
       expect(find.text('Scale and polish · 14 High Street'), findsOneWidget);
       expect(

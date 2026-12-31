@@ -116,7 +116,12 @@ void main() {
     await open(tester, 'Team offsite');
     // The file says Alice already accepted.
     expect(find.text('You accepted'), findsOneWidget);
-    expect(find.text('Thu, 10 Dec – Fri, 11 Dec · All day'), findsOneWidget);
+    // With the year, once 2026 is over.
+    final year = DateTime.now().year == 2026 ? '' : ' 2026';
+    expect(
+      find.text('Thu, 10 Dec$year – Fri, 11 Dec$year · All day'),
+      findsOneWidget,
+    );
 
     await tester.ensureVisible(find.text('Add a note'));
     await tester.pumpAndSettle();

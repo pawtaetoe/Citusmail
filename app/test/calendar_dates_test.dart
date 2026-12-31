@@ -34,4 +34,22 @@ void main() {
       expect(monday.hour, 0);
     });
   });
+
+  group('monthOfWeek', () {
+    final monday = DateTime(2026, 12, 28);
+
+    test('the week with today in it goes under today\'s month', () {
+      expect(
+        monthOfWeek(monday, today: DateTime(2027, 1, 1)),
+        DateTime(2027, 1),
+      );
+    });
+
+    test('any other week goes under its Monday\'s month', () {
+      expect(
+        monthOfWeek(monday, today: DateTime(2027, 1, 4)),
+        DateTime(2026, 12),
+      );
+    });
+  });
 }
