@@ -56,6 +56,16 @@ sources, revisions and sha256 are in
   and in the made-up training mail; only counts are used, no text is
   included), rows quantised to 8 bits with a scale each, and repacked.
 
+## Phosphor Icons
+
+The app's icons, `app/assets/fonts/Phosphor/Phosphor.ttf` (Regular) and
+`app/assets/fonts/PhosphorFill/Phosphor-Fill.ttf`, unmodified, taken from
+the `phosphor_flutter` 2.1.0 package (the app does not depend on it).
+
+- Source: https://github.com/phosphor-icons
+- Copyright © 2020-2021 Phosphor Icons
+- Licence: [MIT License](app/assets/fonts/Phosphor/LICENSE.txt)
+
 ## IBM Plex Sans
 
 The app's typeface, in `app/assets/fonts/IBMPlexSans/` (Regular, Italic,
@@ -64,6 +74,11 @@ Medium, SemiBold and Bold), unmodified.
 - Source: https://github.com/IBM/plex
 - Copyright © 2017 IBM Corp., with Reserved Font Name "Plex"
 - Licence: [SIL Open Font License 1.1](app/assets/fonts/IBMPlexSans/OFL.txt)
+
+The same family's condensed width, in
+`app/assets/fonts/IBMPlexSansCondensed/` (Medium, SemiBold and Bold),
+unmodified, under the same copyright and
+[licence](app/assets/fonts/IBMPlexSansCondensed/OFL.txt).
 
 The website (`site/`) uses IBM's own Latin-1 web subsets of the same font
 (Regular, SemiBold and Bold, from the `@ibm/plex-sans` package), also

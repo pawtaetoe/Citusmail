@@ -179,7 +179,7 @@ Put together from your emails, on your device:
 <tr>
 <td align="center" width="33%"><img src="docs/screenshots/readme_calendar.png" alt="The Calendar tab: a week strip, then a meeting tomorrow, an appointment and a concert, and a cancelled booking"><br><sub>Calendar</sub></td>
 <td align="center" width="33%"><img src="docs/screenshots/readme_events.png" alt="Events: 3 coming up, a meeting, a concert, a factory tour, and a cancelled show"><br><sub>Events from tickets and invitations</sub></td>
-<td align="center" width="33%"><img src="docs/screenshots/readme_tools.png" alt="The Tools tab: the end of Found in your mail (Events, Online accounts), then Tools: Clean up, Privacy report, Files, the command bar and the AI assistant"><br><sub>The Tools tab</sub></td>
+<td align="center" width="33%"><img src="docs/screenshots/readme_tools.png" alt="The Tools tab: the end of Found in your mail (Events, Website accounts), then Tools: Clean up, Privacy report, Files, the command bar and the AI assistant"><br><sub>The Tools tab</sub></td>
 </tr>
 </table>
 

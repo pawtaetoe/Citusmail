@@ -43,17 +43,9 @@ abstract final class MailText {
     SmartSection.newsletters => AppIcons.newsletters,
   };
 
+  // Muted, so only the pin stands out.
   static Color sectionColor(SmartSection section, ColorScheme colors) =>
-      switch (section) {
-        SmartSection.pinned => pinColor,
-        SmartSection.codes => const Color(0xFF0B8AA8),
-        SmartSection.screener => const Color(0xFF0090FF),
-        SmartSection.snoozed => snoozeColor(colors.brightness),
-        SmartSection.important => const Color(0xFFF5A524),
-        SmartSection.general => colors.primary,
-        SmartSection.notifications => const Color(0xFF30A46C),
-        SmartSection.newsletters => const Color(0xFFF76B15),
-      };
+      section == SmartSection.pinned ? pinColor : colors.onSurfaceVariant;
 
   /// A folder's name in the sidebar: standard folders get standard names,
   /// whatever the server calls them.

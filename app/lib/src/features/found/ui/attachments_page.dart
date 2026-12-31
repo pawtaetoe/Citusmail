@@ -237,7 +237,7 @@ final class _AttachmentsPageState extends State<AttachmentsPage> {
           )
         : files.isEmpty
         ? EmptyState(
-            icon: searching ? AppIcons.searchOff : AppIcons.attachment,
+            icon: searching ? AppIcons.search : AppIcons.attachment,
             text: searching ? 'No matching files' : 'No files yet',
             hint: searching
                 ? 'Try other words, or another filter.'

@@ -6,126 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:mail_store/mail_store.dart';
 import 'package:mail_sync/mail_sync.dart';
 
-import '../../../app/app.dart' show appName;
 import '../../../core/theme/app_icons.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../organise/ui/follow_up_sheet.dart';
 import '../../organise/ui/follow_ups_list.dart';
 import '../../organise/ui/snooze_sheet.dart';
-import '../../settings/ui/image_senders_page.dart';
-
-/// What the app kept from the sender: trackers, hidden images (with the
-/// choice to load them), and an ignored read-receipt request.
-final class PrivacyNotice extends StatelessWidget {
-  const PrivacyNotice({
-    super.key,
-    required this.controller,
-    required this.reader,
-  });
-
-  final MailController controller;
-  final ReaderReady reader;
-
-  @override
-  Widget build(BuildContext context) {
-    final body = reader.view.body;
-    final trackers = body.trackers == 1
-        ? 'Blocked a tracker'
-        : 'Blocked ${body.trackers} trackers';
-    final images = body.remoteImages == 1
-        ? '1 image is'
-        : '${body.remoteImages} images are';
-    final lines = <String>[
-      if (body.trackers > 0)
-        '$trackers that would tell ${_hosts(body.trackerHosts)} when you open this.',
-      if (body.remoteImages > 0 && !reader.imagesShown)
-        reader.imagesAllowed
-            ? '$images hidden. Loading them shows the sender your IP address '
-                  'and that you opened this.'
-            : 'Images are hidden because this message may be a scam.',
-      // Not on the user's own mail that asked for one (a receipt line).
-      if (reader.view.message.headers.contains('disposition-notification-to') &&
-          controller.receiptsFor(reader.message) == null)
-        'The sender asked to be told when you read this. $appName didn\'t tell them.',
-    ];
-    if (lines.isEmpty) return const SizedBox.shrink();
-    final colors = Theme.of(context).colorScheme;
-    final canLoad =
-        body.remoteImages > 0 && !reader.imagesShown && reader.imagesAllowed;
-    // The app's promise at work, so it gets the brand's colour.
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: EdgeInsets.fromLTRB(14, 12, 14, canLoad ? 4 : 8),
-      decoration: BoxDecoration(
-        color: colors.primaryContainer.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(CitusTokens.radiusCard),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(AppIcons.privacy, size: 20, color: colors.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final line in lines)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      line,
-                      style: TextStyle(color: colors.onPrimaryContainer),
-                    ),
-                  ),
-                if (canLoad || (body.remoteImages > 0 && reader.imagesShown))
-                  Wrap(
-                    spacing: 4,
-                    children: [
-                      if (canLoad) ...[
-                        CitusButton(
-                          variant: CitusButtonVariant.link,
-                          onPressed: () => controller.showImages(reader),
-                          child: const Text('Load images'),
-                        ),
-                        if (reader.trust.verified)
-                          CitusButton(
-                            variant: CitusButtonVariant.link,
-                            onPressed: () =>
-                                controller.showImages(reader, always: true),
-                            child: const Text('Always from this sender'),
-                          ),
-                      ],
-                      // The senders whose images load, where images are.
-                      CitusButton(
-                        variant: CitusButtonVariant.link,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                ImageSendersPage(services: controller.services),
-                          ),
-                        ),
-                        child: const Text('Image settings'),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static String _hosts(Set<String> hosts) {
-    if (hosts.isEmpty) return 'the sender';
-    final list = hosts.take(2).toList();
-    return list.length < hosts.length
-        ? '${list.join(', ')} and others'
-        : list.join(' and ');
-  }
-}
 
 /// Shown on mail from a sender the user blocked.
 final class BlockedNotice extends StatelessWidget {

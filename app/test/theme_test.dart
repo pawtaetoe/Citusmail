@@ -34,6 +34,19 @@ void main() {
         expect(shape.side.width, 1);
       });
 
+      test('$name: dialogs and pickers are rounded 20', () {
+        for (final shape in [
+          theme.dialogTheme.shape,
+          theme.datePickerTheme.shape,
+          theme.timePickerTheme.shape,
+        ]) {
+          expect(
+            (shape! as RoundedRectangleBorder).borderRadius,
+            BorderRadius.circular(20),
+          );
+        }
+      });
+
       test('$name: text meets AA on every surface it sits on', () {
         for (final surface in [
           colors.surface,
@@ -132,7 +145,7 @@ void main() {
     TextStyle styleOf(WidgetTester tester, String text) =>
         tester.widget<Text>(find.text(text).first).style!;
 
-    testWidgets('unread: subject semibold in ink; read: regular and muted', (
+    testWidgets('unread: bolder name and subject; the preview is muted', (
       tester,
     ) async {
       await show(tester);
@@ -144,11 +157,12 @@ void main() {
       expect(unread.color, colors.onSurface);
       final read = styleOf(tester, 'Keep this');
       expect(read.fontWeight, FontWeight.w400);
-      expect(read.color, colors.onSurfaceVariant);
-      expect(
-        styleOf(tester, 'Visible body text.').fontSize,
-        theme.textTheme.bodySmall!.fontSize,
-      );
+      expect(read.color, colors.onSurface);
+      expect(styleOf(tester, 'Stranger Danger').fontWeight, FontWeight.w700);
+      expect(styleOf(tester, 'Dave').fontWeight, FontWeight.w500);
+      final preview = styleOf(tester, 'Visible body text.');
+      expect(preview.fontSize, 14);
+      expect(preview.color, colors.onSurfaceVariant);
     });
 
     testWidgets('the open row carries a bar at its left', (tester) async {

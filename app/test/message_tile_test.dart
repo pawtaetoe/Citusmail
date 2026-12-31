@@ -97,9 +97,9 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    // The 12.5 px preview at line height 1.35, doubled: about 34 px.
+    // 14 px at line height 1.35, doubled: about 38 px.
     final code = find.text('482913');
-    expect(tester.getSize(code).height, greaterThan(33));
+    expect(tester.getSize(code).height, greaterThan(37));
     final copy = find.byKey(const ValueKey('copy-code-482913'));
     expect(
       tester.getRect(code).bottom,
@@ -211,7 +211,8 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       for (var width = 320.0; width <= 2560; width += 160) {
         final at = 'width $width, text $scale';
-        tester.view.physicalSize = Size(width, 1400);
+        // Tall enough to hold the row below others, stacked too.
+        tester.view.physicalSize = Size(width, 3000);
         await mouse.moveTo(Offset.zero);
         await tester.pumpAndSettle();
         final rest = rects();
@@ -227,9 +228,12 @@ void main() {
         expect(tester.takeException(), isNull, reason: at);
         expect(rects(), rest, reason: at);
         expect(archive, findsOneWidget, reason: at);
+        // Beside the buttons, or under them in a stacked row.
+        final name = tester.getRect(sender);
+        final button = tester.getRect(archive);
         expect(
-          tester.getRect(sender).right,
-          lessThanOrEqualTo(tester.getRect(archive).left),
+          name.right <= button.left || name.top >= button.bottom,
+          isTrue,
           reason: at,
         );
         expect(covered(), isFalse, reason: at);

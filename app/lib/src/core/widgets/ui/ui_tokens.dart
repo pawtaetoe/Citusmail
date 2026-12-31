@@ -84,16 +84,16 @@ final class CitusTokens extends ThemeExtension<CitusTokens> {
   static const radiusMark = 4.0;
 
   /// Buttons, inputs, select triggers, segmented controls, list rows.
-  static const radiusControl = 8.0;
+  static const radiusControl = 10.0;
 
   /// Menu items, chips and badges: a step rounder than square, inside a
   /// control or popover.
   static const radiusItem = 6.0;
 
-  /// Cards, inline panels and banners, dialogs.
+  /// Cards, inline panels and banners.
   static const radiusCard = 12.0;
 
-  /// The top corners of bottom sheets.
+  // Dialogs, and the top corners of bottom sheets.
   static const radiusSheet = 20.0;
 
   /// Menus and popovers: a menu item's radius plus the padding around
@@ -165,11 +165,7 @@ final class CitusTokens extends ThemeExtension<CitusTokens> {
   };
 
   /// The size of a control's icon.
-  double iconSize([CitusSize size = CitusSize.md]) => switch (size) {
-    CitusSize.sm => 16,
-    CitusSize.md => dense ? 16 : 18,
-    CitusSize.lg => 20,
-  };
+  static const iconSize = 20.0;
 
   /// A menu item's height (at least): a finger's 48dp on touch.
   double get itemHeight => dense ? 32 : 48;

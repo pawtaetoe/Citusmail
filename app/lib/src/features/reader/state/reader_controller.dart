@@ -57,6 +57,7 @@ final class ReaderController {
   /// needed. Drafts open in the compose window instead.
   Future<void> open(StoredMessage message) async {
     if (_compose.isDraft(message)) return _compose.editDraft(message);
+    final readBefore = message.flags.seen;
     if (!message.flags.seen) {
       _services.actions.markRead([message]);
       // Only this folder, not every folder of the account.
@@ -72,7 +73,7 @@ final class ReaderController {
     try {
       final ready = await readerFor(message);
       if (_disposed || selected?.id != message.id) return;
-      reader.value = ready;
+      reader.value = ready.copyWith(readBefore: readBefore);
       // For "Free up space": what was opened lately is kept.
       _store.messages.markOpened(message.id);
       if (ready.textOnly) unawaited(_downloadWhole(ready));
@@ -155,9 +156,10 @@ final class ReaderController {
       if (_disposed) return;
       if (reader.value case final ReaderReady open
           when open.message.id == message.id && open.textOnly) {
-        reader.value = whole.imagesShown || !open.imagesShown
-            ? whole
-            : whole.copyWith(imagesShown: true);
+        reader.value = whole.copyWith(
+          imagesShown: whole.imagesShown || open.imagesShown,
+          readBefore: open.readBefore,
+        );
       }
     } on Object {
       // The text stays on screen.
@@ -202,7 +204,7 @@ final class ReaderController {
       [for (final f in files) f.name],
     ));
     _findCode(message, view);
-    return ReaderReady(
+    final ready = ReaderReady(
       _store.messages.byId(message.id) ?? message,
       view,
       to: _store.messages.addresses(message.id, 'to'),
@@ -210,12 +212,15 @@ final class ReaderController {
       trust: trust,
       unsubscribe: plan,
       unsubscribed: unsubscriptionFor(message),
-      imagesShown:
-          trust.level != TrustLevel.danger &&
-          trust.verified &&
-          _store.imageSenders.isAllowed(message.from?.address),
       textOnly: textOnly,
       files: files,
+      ownMail: _isOwnMail(message),
+    );
+    return ready.copyWith(
+      imagesShown:
+          ready.imagesAllowed &&
+          ready.senderVerified &&
+          _store.imageSenders.isAllowed(ready.message.from?.address),
     );
   }
 
@@ -258,10 +263,12 @@ final class ReaderController {
 
   /// What the message checks need besides the message. Null for the
   /// user's own mail (Sent, Drafts), which needs no checking.
-  TrustContext? _trustContext(StoredMessage message) {
+  TrustContext? _trustContext(StoredMessage message) =>
+      _isOwnMail(message) ? null : trustContext(_store, message.accountId);
+
+  bool _isOwnMail(StoredMessage message) {
     final use = _store.mailboxes.byId(message.mailboxId)?.specialUse;
-    if (use == SpecialUse.sent || use == SpecialUse.drafts) return null;
-    return trustContext(_store, message.accountId);
+    return use == SpecialUse.sent || use == SpecialUse.drafts;
   }
 
   void close() => reader.value = const ReaderEmpty();
@@ -271,7 +278,7 @@ final class ReaderController {
   void showImages(ReaderReady r, {bool always = false}) {
     if (!r.imagesAllowed) return;
     final from = r.message.from?.address;
-    if (always && r.trust.verified && from != null) {
+    if (always && r.senderVerified && from != null) {
       try {
         _store.imageSenders.allow(from);
       } on ArgumentError {

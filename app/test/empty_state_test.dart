@@ -3,42 +3,29 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
+import 'package:citusmail/src/core/widgets/avatar.dart';
 import 'package:citusmail/src/core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// WCAG contrast of [fg] drawn with its alpha over the opaque [bg].
-double contrast(Color fg, Color bg) {
-  final over = Color.alphaBlend(fg, bg);
-  final la = over.computeLuminance();
-  final lb = bg.computeLuminance();
-  final (hi, lo) = la > lb ? (la, lb) : (lb, la);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
 void main() {
-  for (final (name, theme) in [
-    ('light', CitusmailTheme.light()),
-    ('dark', CitusmailTheme.dark()),
-  ]) {
-    testWidgets('$name: the icon is muted but still 3:1 on the list', (
-      tester,
-    ) async {
+  for (final (scale, width) in [(1.0, 64.0), (2.0, 64.0 * 1.4)]) {
+    testWidgets('a blank stamp with the icon, at $scale text', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: theme,
-          home: const Scaffold(
-            body: EmptyState(icon: Icons.mail_outline, text: 'Nothing here.'),
+          theme: CitusmailTheme.light(),
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: const Scaffold(
+              body: EmptyState(icon: Icons.mail_outline, text: 'Nothing here.'),
+            ),
           ),
         ),
       );
-      final icon = tester.widget<Icon>(find.byIcon(Icons.mail_outline));
-      final colors = theme.colorScheme;
-      expect(icon.color!.a, closeTo(EmptyState.iconAlpha, 0.001));
-      expect(icon.size, 48);
-      final list = theme.extension<ListColors>()!.background;
-      expect(contrast(icon.color!, list), greaterThan(3));
-      expect(contrast(icon.color!, colors.surface), greaterThan(3));
+      final stamp = find.byType(Avatar);
+      expect(tester.widget<Avatar>(stamp).icon, Icons.mail_outline);
+      expect(tester.getSize(stamp).width, closeTo(width, 0.01));
+      expect(tester.getSize(stamp).height, closeTo(width * 6 / 5, 0.01));
       expect(find.text('Nothing here.'), findsOneWidget);
     });
   }

@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-import 'package:flutter/material.dart' show Colors;
+import 'package:flutter/material.dart' show ColorScheme, Colors;
 import 'package:flutter/widgets.dart';
 
 /// The app's colours, in one place: "paper and lagoon". Warm, paper-like
@@ -51,6 +51,10 @@ abstract final class CitusPalette {
   /// Text and marks on the spruce hero and sidebar.
   static const onSpruce = Colors.white;
 
+  /// Secondary text on a phone header's chrome, by brightness.
+  static const chromeMutedLight = Color(0xFFB7C6C1);
+  static const chromeMutedDark = Color(0xFFB3C9C3);
+
   /// Lagoon's on-colour and containers, by brightness.
   static const onLagoonDark = Color(0xFF00201A);
   static const lagoonContainerLight = Color(0xFFD6EFE7);
@@ -59,6 +63,9 @@ abstract final class CitusPalette {
   static const onLagoonContainerDark = Color(0xFFC6EDE4);
   static const lagoonSoftLight = Color(0xFFDDEAE6);
   static const lagoonSoftDark = Color(0xFF243532);
+
+  /// Initials and frame on a sender's stamp.
+  static const onStamp = Color(0xFFFFFFFF);
 
   /// Sender avatars: muted, distinct hues; white initials stay above 4.5:1.
   static const avatars = [
@@ -97,4 +104,16 @@ abstract final class CitusPalette {
   /// [chartLight] or [chartDark].
   static List<Color> chart(Brightness brightness) =>
       brightness == Brightness.dark ? chartDark : chartLight;
+}
+
+/// The scheme's colours by what they are in a message (docs/design.md).
+extension PostColors on ColorScheme {
+  /// Behind a message's header.
+  Color get envelope => surfaceContainerHigh;
+
+  /// Behind the message itself.
+  Color get letter => surfaceContainerLowest;
+
+  /// The line along the envelope's flap.
+  Color get flapLine => outline;
 }

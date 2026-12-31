@@ -148,29 +148,27 @@ final class _Check {
       dmarc ??= r.dmarc;
       spf ??= r.spf;
       arc ??= r.arc;
-      for (final dkim in r.dkim) {
-        if (dkim.passed) _dkimPasses.add(dkim);
-        final d = dkim.domain;
-        if (dkim.passed &&
-            registrable != null &&
-            d != null &&
-            Domains.registrable(d) == registrable) {
-          _verified = true;
-        }
-      }
+      _dkimPasses.addAll(r.dkim.where((dkim) => dkim.passed));
     }
-    if (dmarc?.passed ?? false) _verified = true;
-    _provenGovernment =
+    // With several authors, the server may have checked another one.
+    final soleAuthor =
         registrable != null &&
-        Domains.isGovernment(registrable) &&
-        !(dmarc?.failed ?? false) &&
-        // With several authors, the server may have checked another one.
         view.message.from.length == 1 &&
-        view.message.headers.all('from').length == 1 &&
-        [..._dkimPasses, if (dmarc?.passed ?? false) dmarc!].any(
+        view.message.headers.all('from').length == 1;
+    final dmarcPassed = dmarc?.passed ?? false;
+    final confirmed =
+        soleAuthor &&
+        [..._dkimPasses, if (dmarcPassed) dmarc!].any(
           (r) =>
               r.domain != null && Domains.registrable(r.domain!) == registrable,
         );
+    // Some servers don't name the domain that passed DMARC.
+    _verified =
+        confirmed || (soleAuthor && dmarcPassed && dmarc?.domain == null);
+    _provenGovernment =
+        confirmed &&
+        Domains.isGovernment(registrable) &&
+        !(dmarc?.failed ?? false);
 
     final shown = fromDomain ?? 'the address it shows';
     if (dmarc != null && dmarc.failed) {

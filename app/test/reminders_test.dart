@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/found/state/appointments_model.dart';
 import 'package:citusmail/src/features/found/ui/subscriptions_page.dart';
@@ -148,7 +149,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byKey(billKey),
-        matching: find.byIcon(Icons.more_vert),
+        matching: find.byIcon(AppIcons.more),
       ),
     );
     await tester.pumpAndSettle();

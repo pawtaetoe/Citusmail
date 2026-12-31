@@ -4,18 +4,24 @@
 
 import 'dart:io';
 
+import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:flutter/services.dart';
 
-/// The app's own font, so text is as wide as in the app: the test font
+/// The app's own fonts, so text is as wide as in the app: the test font
 /// draws every letter as a square.
 Future<void> loadAppFonts() async {
-  final loader = FontLoader('IBMPlexSans');
-  for (final file in Directory('assets/fonts/IBMPlexSans').listSync()) {
-    if (file is File && file.path.endsWith('.ttf')) {
-      loader.addFont(
-        Future.value(ByteData.view(file.readAsBytesSync().buffer)),
-      );
+  for (final family in [
+    CitusmailTheme.fontFamily,
+    CitusmailTheme.condensedFamily,
+  ]) {
+    final loader = FontLoader(family);
+    for (final file in Directory('assets/fonts/$family').listSync()) {
+      if (file is File && file.path.endsWith('.ttf')) {
+        loader.addFont(
+          Future.value(ByteData.view(file.readAsBytesSync().buffer)),
+        );
+      }
     }
+    await loader.load();
   }
-  await loader.load();
 }

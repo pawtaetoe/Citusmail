@@ -106,12 +106,30 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
               final location = widget.controller.location.value;
               final searching = location is SearchLocation || _box.hasFocus;
               final theme = Theme.of(context);
+              // In a phone's header: a filled field on the chrome.
+              final chrome = CitusChrome.maybeOf(context);
+              final muted = chrome?.muted;
+              OutlineInputBorder? edge([BorderSide side = BorderSide.none]) =>
+                  chrome == null
+                  ? null
+                  : OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        CitusTokens.radiusControl,
+                      ),
+                      borderSide: side,
+                    );
               return Focus(
                 focusNode: _box,
                 child: SizedBox(
                   height: widget.height,
                   child: TextField(
                     controller: widget.searchText,
+                    style: chrome == null
+                        ? null
+                        : theme.textTheme.bodyLarge?.copyWith(
+                            color: chrome.text,
+                          ),
+                    cursorColor: chrome?.text,
                     focusNode: widget.searchFocus,
                     // Flutter keeps focus on a touch outside by default.
                     onTapOutside: (_) => widget.searchFocus.unfocus(),
@@ -125,7 +143,19 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                         widget.controller.search(widget.searchText.query),
                     decoration: InputDecoration(
                       hintText: 'Search mail',
+                      hintStyle: muted == null
+                          ? null
+                          : theme.textTheme.bodyLarge?.copyWith(color: muted),
                       prefixIcon: const Icon(AppIcons.search, size: 20),
+                      prefixIconColor: muted,
+                      border: edge(),
+                      enabledBorder: edge(),
+                      focusedBorder: edge(
+                        BorderSide(
+                          color: chrome?.text ?? Colors.transparent,
+                          width: CitusTokens.ringWidth,
+                        ),
+                      ),
                       // Teaches the shortcut where it is used.
                       suffixText:
                           searching ||
@@ -137,7 +167,7 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                           ? null
                           : '/',
                       suffixStyle: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: muted ?? theme.colorScheme.onSurfaceVariant,
                       ),
                       // While searching: files, and a way out.
                       suffixIcon: searching
@@ -150,6 +180,7 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                                 if (location is SearchLocation)
                                   IconButton(
                                     tooltip: 'Clear search',
+                                    color: chrome?.text,
                                     icon: const Icon(AppIcons.close, size: 18),
                                     onPressed: widget.controller.clearSearch,
                                   )
@@ -159,7 +190,8 @@ final class _TopBarState extends State<TopBar> with WidgetsBindingObserver {
                             )
                           : null,
                       isDense: true,
-                      fillColor: theme.colorScheme.surface,
+                      filled: chrome == null ? null : true,
+                      fillColor: chrome?.field ?? theme.colorScheme.surface,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
                       ),
@@ -232,7 +264,13 @@ final class ViewHeader extends StatelessWidget {
         runAlignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          _title(context, location),
+          // The large phone title stops growing early, as app bars do.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: CitusChrome.maybeOf(context) == null
+                ? double.infinity
+                : 1.34,
+            child: _title(context, location),
+          ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -283,9 +321,11 @@ final class ViewHeader extends StatelessWidget {
 
   Widget _title(BuildContext context, MailLocation location) {
     final theme = Theme.of(context);
-    final heading = theme.textTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w600,
-    );
+    // A phone's header has a larger title.
+    final chrome = CitusChrome.maybeOf(context);
+    final heading = chrome == null
+        ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)
+        : theme.textTheme.headlineSmall?.copyWith(color: chrome.text);
     final root = tabRoot;
     if (root == null ? location is InboxLocation : location == root) {
       return Padding(
@@ -365,17 +405,20 @@ final class StatusLine extends StatelessWidget {
       final status = controller.status.value;
       final offline = controller.offline.value;
       final colors = Theme.of(context).colorScheme;
+      final chrome = CitusChrome.maybeOf(context);
+      final muted = chrome?.muted ?? colors.onSurfaceVariant;
+      final failed = chrome?.problem ?? colors.error;
       final (text, icon, color) = switch (status) {
         _ when offline.offline && status is! SyncRunning => (
           offline.line,
           AppIcons.offline,
-          colors.onSurfaceVariant,
+          muted,
         ),
-        SyncRunning() => ('Updating…', null, colors.onSurfaceVariant),
+        SyncRunning() => ('Updating…', null, muted),
         SyncProblem(kind: SyncFailureKind.network) => (
           'Offline',
           AppIcons.offline,
-          colors.onSurfaceVariant,
+          muted,
         ),
         SyncProblem(
           kind: SyncFailureKind.authentication,
@@ -389,19 +432,19 @@ final class StatusLine extends StatelessWidget {
                     : 'Password not accepted ($account)') +
                 _othersFail(others),
             AppIcons.problem,
-            colors.error,
+            failed,
           ),
         SyncProblem(:final account, :final others) => (
           'Can\'t update $account${_othersFail(others)}',
           AppIcons.problem,
-          colors.error,
+          failed,
         ),
         SyncIdle(lastSynced: final at?) => (
           'Updated ${MailText.listDate(context, at)}',
           null,
-          colors.onSurfaceVariant,
+          muted,
         ),
-        SyncIdle() => ('', null, colors.onSurfaceVariant),
+        SyncIdle() => ('', null, muted),
       };
       final well =
           status is SyncRunning || status is SyncIdle && !offline.offline;

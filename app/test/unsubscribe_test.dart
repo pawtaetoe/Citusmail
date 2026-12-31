@@ -136,6 +136,8 @@ void main() {
     await show(tester);
     await open(tester, '50% off everything this week');
 
+    await tester.ensureVisible(find.widgetWithText(TextButton, 'Unsubscribe'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Unsubscribe'));
     await tester.pumpAndSettle();
     expect(find.text('Unsubscribe from Shop Weekly?'), findsOneWidget);
@@ -265,6 +267,8 @@ void main() {
     );
     await show(tester);
     await open(tester, '50% off everything this week');
+    await tester.ensureVisible(find.widgetWithText(TextButton, 'Unsubscribe'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Unsubscribe'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Unsubscribe'));
@@ -380,6 +384,8 @@ void main() {
     );
     await show(tester);
     await open(tester, 'Last chance: 50% off');
+    await tester.ensureVisible(find.widgetWithText(TextButton, 'Unsubscribe'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Unsubscribe'));
     await tester.pumpAndSettle();
     expect(find.textContaining('sends an unsubscribe email'), findsOneWidget);

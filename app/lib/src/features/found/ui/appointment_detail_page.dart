@@ -7,6 +7,7 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_store/mail_store.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -113,16 +114,7 @@ final class AppointmentDetailPage extends StatelessWidget {
     return DetailScaffold(
       title: a.title,
       header: DetailHeader(
-        leading: CircleAvatar(
-          radius: 22,
-          backgroundColor: a.cancelled
-              ? colors.errorContainer
-              : colors.primaryContainer,
-          foregroundColor: a.cancelled
-              ? colors.onErrorContainer
-              : colors.onPrimaryContainer,
-          child: Icon(AppointmentWords.icon(a.kind)),
-        ),
+        leading: Avatar.blank(icon: AppointmentWords.icon(a.kind), size: 44),
         title: a.title,
         struck: a.cancelled,
         subtitle: a.cancelled

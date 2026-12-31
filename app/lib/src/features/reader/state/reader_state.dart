@@ -38,6 +38,8 @@ final class ReaderReady extends ReaderState {
     this.imagesShown = false,
     this.textOnly = false,
     this.files = const [],
+    this.readBefore = false,
+    this.ownMail = false,
   });
 
   @override
@@ -63,6 +65,13 @@ final class ReaderReady extends ReaderState {
   /// online.
   final bool textOnly;
 
+  // Already read when opened: the provenance panel folds.
+  final bool readBefore;
+
+  // In Sent or Drafts, so never checked. Not judged by the address:
+  // that can be forged.
+  final bool ownMail;
+
   /// With [textOnly], the message's attachments (names, types, sizes).
   final List<FilePart> files;
 
@@ -70,10 +79,20 @@ final class ReaderReady extends ReaderState {
   /// a scam.
   bool get imagesAllowed => trust.level != TrustLevel.danger;
 
+  // Verified, and the address shown is at the domain that was checked.
+  bool get senderVerified {
+    final shown = Domains.normalize(message.from?.domain ?? '');
+    final checked = Domains.normalize(
+      view.message.from.firstOrNull?.domain ?? '',
+    );
+    return trust.verified && shown != null && shown == checked;
+  }
+
   ReaderReady copyWith({
     StoredMessage? message,
     Unsubscription? unsubscribed,
     bool? imagesShown,
+    bool? readBefore,
   }) => ReaderReady(
     message ?? this.message,
     view,
@@ -85,6 +104,8 @@ final class ReaderReady extends ReaderState {
     imagesShown: imagesShown ?? this.imagesShown,
     textOnly: textOnly,
     files: files,
+    readBefore: readBefore ?? this.readBefore,
+    ownMail: ownMail,
   );
   final List<MailAddress> to;
   final List<MailAddress> cc;

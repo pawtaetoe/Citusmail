@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:citusmail/src/core/text/mail_text.dart';
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/features/found/ui/attachments_page.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
@@ -318,7 +319,7 @@ void main() {
           of: find.text('Lease agreement - Flat 4.pdf'),
           matching: find.byType(InkWell),
         ),
-        matching: find.byIcon(Icons.download_outlined),
+        matching: find.byIcon(AppIcons.save),
       ),
     );
     await settle(tester);

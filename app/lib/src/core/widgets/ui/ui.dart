@@ -11,6 +11,7 @@ export 'badge.dart';
 export 'button.dart';
 export 'card.dart';
 export 'chip.dart';
+export 'chrome.dart';
 export 'current_bar.dart';
 export 'dialog.dart';
 export 'focus_ring.dart';

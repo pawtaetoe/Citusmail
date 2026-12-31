@@ -46,7 +46,11 @@ final class MessageTile extends StatefulWidget {
     required this.selecting,
     this.folder,
     this.account,
+    this.inPinned = false,
   });
+
+  // Under the Pinned heading, which already shows the pin.
+  final bool inPinned;
 
   /// The folder it is in, among search results.
   final String? folder;
@@ -81,6 +85,9 @@ final class MessageTile extends StatefulWidget {
     subject: 'Subject',
     snippet: 'Preview',
   );
+
+  // The text goes under the stamp where less than this is left beside it.
+  static const _stackUnderEms = 12;
 
   @override
   State<MessageTile> createState() => _MessageTileState();
@@ -222,8 +229,8 @@ final class _MessageTileState extends State<MessageTile> {
     final colors = theme.colorScheme;
     final listColors = ListColors.of(context);
     final unread = !_m.flags.seen;
-    final showCheckbox =
-        widget.selecting || widget.checked || (_hovered && !_touch);
+    // The pointer's way to select; a selected row has its stamp's check.
+    final showCheckbox = !widget.checked && _hovered && !_touch;
     final showActions = _hovered && !_touch && !widget.selecting;
     final background = widget.checked
         ? listColors.checked
@@ -235,16 +242,46 @@ final class _MessageTileState extends State<MessageTile> {
 
     final canArchive = _canArchive;
     final who = _who;
-    final dot = Center(
-      child: Container(
-        width: 7,
-        height: 7,
-        decoration: BoxDecoration(
-          color: listColors.unreadDot,
-          shape: BoxShape.circle,
-        ),
+    final stamp = Avatar.sizeOf(context);
+    // The stamp's column: 48 to tap, or more once text grows the stamp.
+    final leading = Size(max(48, stamp.width), max(48, stamp.height));
+    final dot = Center(child: _UnreadDot(listColors.unreadDot));
+    // The stamp sits at the column's top.
+    final lead = SizedBox.fromSize(
+      size: leading,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: showCheckbox
+            ? SizedBox.square(
+                dimension: 36,
+                child: Checkbox(
+                  value: false,
+                  onChanged: (_) => _toggleSelected(),
+                  semanticLabel: 'Select',
+                ),
+              )
+            : Avatar(
+                name: who.name,
+                address: who.address,
+                selected: widget.checked,
+              ),
       ),
     );
+    // A tap on the stamp selects (touch).
+    final select = showCheckbox
+        ? lead
+        : Semantics(
+            button: true,
+            selected: widget.checked ? true : null,
+            label: who.select,
+            excludeSemantics: true,
+            onTap: _select,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _select,
+              child: lead,
+            ),
+          );
 
     final row = Semantics(
       selected: widget.open || widget.checked,
@@ -343,72 +380,60 @@ final class _MessageTileState extends State<MessageTile> {
                                   12,
                                   10,
                                 ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Unread: a dot beside the avatar, and bold text.
-                                    SizedBox(
-                                      width: 10,
-                                      height: 36,
-                                      child: unread
-                                          ? dot
-                                          : _dotFading &&
-                                                !CitusMotion.reduced(context)
-                                          ? FadeAway(child: dot)
-                                          : null,
-                                    ),
-                                    // 48 to tap; the 36 avatar sits at its top.
-                                    if (showCheckbox)
-                                      SizedBox(
-                                        width: 48,
-                                        height: 48,
-                                        child: Align(
-                                          alignment: Alignment.topCenter,
-                                          child: SizedBox.square(
-                                            dimension: 36,
-                                            child: Checkbox(
-                                              value: widget.checked,
-                                              onChanged: (_) =>
-                                                  _toggleSelected(),
-                                              semanticLabel: 'Select',
+                                child: LayoutBuilder(
+                                  builder: (context, box) {
+                                    final em = MediaQuery.textScalerOf(context)
+                                        .scale(16);
+                                    final beside =
+                                        box.maxWidth - 10 - leading.width - 6;
+                                    if (beside <
+                                        MessageTile._stackUnderEms * em) {
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                              start: 10,
                                             ),
+                                        child: _text(
+                                          context,
+                                          unread,
+                                          showActions,
+                                          who.line,
+                                          who.more,
+                                          stackedStamp: select,
+                                        ),
+                                      );
+                                    }
+                                    return Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        // Unread: a dot, and bold text.
+                                        SizedBox(
+                                          width: 10,
+                                          height: stamp.height,
+                                          child: unread
+                                              ? dot
+                                              : _dotFading &&
+                                                    !CitusMotion.reduced(
+                                                      context,
+                                                    )
+                                              ? FadeAway(child: dot)
+                                              : null,
+                                        ),
+                                        select,
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: _text(
+                                            context,
+                                            unread,
+                                            showActions,
+                                            who.line,
+                                            who.more,
                                           ),
                                         ),
-                                      )
-                                    else
-                                      // A tap on the avatar selects (touch).
-                                      Semantics(
-                                        button: true,
-                                        label: who.select,
-                                        excludeSemantics: true,
-                                        onTap: _select,
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: _select,
-                                          child: SizedBox(
-                                            width: 48,
-                                            height: 48,
-                                            child: Align(
-                                              alignment: Alignment.topCenter,
-                                              child: Avatar(
-                                                name: who.name,
-                                                address: who.address,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: _text(
-                                        context,
-                                        unread,
-                                        showActions,
-                                        who.line,
-                                        who.more,
-                                      ),
-                                    ),
-                                  ],
+                                      ],
+                                    );
+                                  },
                                 ),
                               ),
                               // Over the first line, so hovering moves no text.
@@ -485,17 +510,19 @@ final class _MessageTileState extends State<MessageTile> {
     );
   }
 
-  /// Name, date, subject and preview; unread in semibold ink.
+  /// Name, date, subject and preview; unread in bolder type. With a
+  /// [stackedStamp], that and the date come first and the text below.
   Widget _text(
     BuildContext context,
     bool unread,
     bool showActions,
     String who,
-    int more,
-  ) {
+    int more, {
+    Widget? stackedStamp,
+  }) {
     final theme = Theme.of(context);
     final nameStyle = theme.textTheme.titleSmall?.copyWith(
-      fontWeight: unread ? FontWeight.w600 : FontWeight.w500,
+      fontWeight: unread ? FontWeight.w700 : FontWeight.w500,
     );
     Widget lines(Widget? time, {bool timeBelow = false}) => _lines(
       context,
@@ -506,6 +533,7 @@ final class _MessageTileState extends State<MessageTile> {
       nameStyle,
       time,
       timeBelow: timeBelow,
+      stackedStamp: stackedStamp,
     );
 
     final until = _c.snoozedUntil(_m);
@@ -513,9 +541,14 @@ final class _MessageTileState extends State<MessageTile> {
     // In the Snoozed list: when it comes back.
     final snooze = MailText.snoozeColor(theme.brightness);
     final label = SnoozeSheet.describe(context, until);
-    final style = theme.textTheme.labelMedium?.copyWith(
-      color: snooze,
-      fontWeight: FontWeight.w600,
+    final style = CitusmailTheme.condensed(
+      theme.textTheme.labelMedium?.copyWith(
+        fontSize: _timeSize,
+        color: snooze,
+        fontWeight: FontWeight.w600,
+        // No taller than the preview, whose line it may take.
+        height: 1.2,
+      ),
     );
     final time = Row(
       mainAxisSize: MainAxisSize.min,
@@ -525,6 +558,8 @@ final class _MessageTileState extends State<MessageTile> {
         Text(label, style: style),
       ],
     );
+    // Stacked, the time has a line of its own.
+    if (stackedStamp != null) return lines(time);
     double widthOf(String text, TextStyle? style) => textSizeOf(
       context,
       text,
@@ -533,7 +568,7 @@ final class _MessageTileState extends State<MessageTile> {
 
     // What else the first line holds, and a sender of some letters.
     final others =
-        (_m.flags.flagged ? 18 : 0) +
+        (_showPin ? 18 : 0) +
         (_m.hasAttachments ? 18 : 0) +
         18 +
         widthOf(label, style) +
@@ -543,6 +578,11 @@ final class _MessageTileState extends State<MessageTile> {
       builder: (context, box) => lines(time, timeBelow: box.maxWidth < others),
     );
   }
+
+  bool get _showPin => _m.flags.flagged && !widget.inPinned;
+
+  // The smallest a row's time is set.
+  static const _timeSize = 14.0;
 
   /// [timeBelow]: [time] takes the preview's line, or a code row's subject.
   Widget _lines(
@@ -554,8 +594,14 @@ final class _MessageTileState extends State<MessageTile> {
     TextStyle? nameStyle,
     Widget? time, {
     required bool timeBelow,
+    required Widget? stackedStamp,
   }) {
     final theme = Theme.of(context);
+    final stacked = stackedStamp != null;
+    // Stacked, name and subject take two lines. The prototype fills both,
+    // so that every row has room for them.
+    final lineCount = stacked ? 2 : 1;
+    final filler = stacked && identical(_m, MessageTile.prototype) ? '\n' : '';
     final colors = theme.colorScheme;
     final muted = colors.onSurfaceVariant;
     final snooze = MailText.snoozeColor(theme.brightness);
@@ -572,79 +618,134 @@ final class _MessageTileState extends State<MessageTile> {
         : null;
     final code = _m.shownCode;
     final preview = _m.snippet?.trim() ?? '';
-    final firstLine = Row(
-      children: [
-        if (_m.flags.flagged) ...[
-          const Icon(AppIcons.pinOn, size: 14, color: MailText.pinColor),
-          const SizedBox(width: 4),
-        ],
-        Expanded(
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  who,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: nameStyle,
-                ),
+    final sender = [
+      if (_showPin) ...[
+        const Icon(AppIcons.pinOn, size: 14, color: MailText.pinColor),
+        const SizedBox(width: 4),
+      ],
+      Expanded(
+        child: Row(
+          children: [
+            Flexible(
+              child: Text(
+                '$who$filler',
+                maxLines: lineCount,
+                overflow: TextOverflow.ellipsis,
+                style: nameStyle,
               ),
-              // Apart, so a long name never cuts it off.
-              if (more > 0)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Text(' +$more', style: nameStyle),
-                ),
-            ],
-          ),
-        ),
-        // On hover, an unseen copy of the buttons ends the sender early.
-        if (showActions)
-          Visibility(
-            visible: false,
-            maintainState: true,
-            maintainAnimation: true,
-            maintainSize: true,
-            child: Align(
-              widthFactor: 1,
-              heightFactor: 0,
-              child: _QuickActions(message: _m, controller: _c),
             ),
-          )
-        else
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_m.hasAttachments)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Icon(AppIcons.attachment, size: 14, color: muted),
-                ),
-              if (time != null) ...[
-                if (!timeBelow) time,
-              ] else ...[
-                if (_m.backFromSnooze)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: CitusBadge(
-                      'Snoozed',
-                      icon: AppIcons.snooze,
-                      tint: snooze,
-                    ),
-                  ),
-                Text(
-                  MailText.listDate(context, _m.listedAt),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: unread ? unreadDate : muted,
-                    fontWeight: unread ? FontWeight.w600 : null,
-                  ),
-                ),
-              ],
-            ],
+            // Apart, so a long name never cuts it off.
+            if (more > 0)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(' +$more', style: nameStyle),
+              ),
+          ],
+        ),
+      ),
+    ];
+    final marks = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_m.hasAttachments)
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Icon(AppIcons.attachment, size: 14, color: muted),
           ),
+        if (time != null) ...[
+          if (!timeBelow) time,
+        ] else ...[
+          if (_m.backFromSnooze)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: CitusBadge('Snoozed', icon: AppIcons.snooze, tint: snooze),
+            ),
+          Text(
+            MailText.listDate(context, _m.listedAt),
+            style: CitusmailTheme.condensed(
+              theme.textTheme.labelMedium?.copyWith(
+                fontSize: _timeSize,
+                color: unread ? unreadDate : muted,
+                fontWeight: unread ? FontWeight.w600 : null,
+              ),
+            ),
+          ),
+        ],
       ],
     );
-    final small = theme.textTheme.bodySmall?.copyWith(
+    final Widget firstLine;
+    if (stacked) {
+      firstLine = Row(
+        children: [
+          stackedStamp,
+          const SizedBox(width: CitusSpace.m),
+          Expanded(
+            // Under the hover buttons, which lie over this line.
+            child: ExcludeSemantics(
+              child: Visibility(
+                visible: !showActions,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    // At least a badge's height, as the prototype has none.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: MediaQuery.textScalerOf(context).scale(22),
+                      ),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: marks),
+                    ),
+                    if (unread)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _UnreadDot(ListColors.of(context).unreadDot),
+                            const SizedBox(width: CitusSpace.s),
+                            Text(
+                              'Unread',
+                              style: nameStyle?.copyWith(
+                                color: unreadDate,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    } else {
+      firstLine = Row(
+        children: [
+          ...sender,
+          // On hover, an unseen copy of the buttons ends the sender early.
+          if (showActions)
+            Visibility(
+              visible: false,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: Align(
+                widthFactor: 1,
+                heightFactor: 0,
+                child: _QuickActions(message: _m, controller: _c),
+              ),
+            )
+          else
+            marks,
+        ],
+      );
+    }
+    final small = theme.textTheme.bodyMedium?.copyWith(
       color: muted,
       height: 1.35,
     );
@@ -701,20 +802,24 @@ final class _MessageTileState extends State<MessageTile> {
       children: [
         // At least a badge's height; taller with larger text.
         ExcludeSemantics(
+          // Stacked, the line holds the stamp's button.
+          excluding: !stacked,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 22),
             child: firstLine,
           ),
         ),
+        if (stacked) ExcludeSemantics(child: Row(children: sender)),
         ExcludeSemantics(
           child: code != null && below != null
               ? below
               : Text(
-                  MailText.subject(_m),
-                  maxLines: 1,
+                  '${MailText.subject(_m)}$filler',
+                  maxLines: lineCount,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: unread ? colors.onSurface : muted,
+                    // Ink even when read: the preview is as large, but muted.
+                    color: colors.onSurface,
                     fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
                     height: 1.35,
                   ),
@@ -724,7 +829,7 @@ final class _MessageTileState extends State<MessageTile> {
           withPlace(
             _CodeLine(
               code: code,
-              style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
               // The hover wash alone is enough to make the usual colours
               // pale.
               tinted: tinted || _hovered,
@@ -813,6 +918,19 @@ final class _MessageTileState extends State<MessageTile> {
       item('Select', _toggleSelected, AppIcons.selectAll),
     ];
   }
+}
+
+final class _UnreadDot extends StatelessWidget {
+  const _UnreadDot(this.color);
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 7,
+    height: 7,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }
 
 /// Space on a row: a peek.

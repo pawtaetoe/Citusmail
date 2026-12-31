@@ -11,6 +11,7 @@ import 'package:mail_store/mail_store.dart';
 
 import '../../../core/text/mail_text.dart';
 import '../../../core/theme/app_icons.dart';
+import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/inset_sheet.dart';
 import '../../../core/widgets/text_size.dart';
@@ -233,7 +234,9 @@ final class _PeekCardState extends State<PeekCard> {
                       MailText.dayAndTime(context, m.receivedAt),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                      style: CitusmailTheme.condensed(
+                        theme.textTheme.bodySmall?.copyWith(color: muted),
+                      ),
                     ),
                   ],
                 ),

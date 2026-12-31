@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:citusmail/src/core/theme/app_icons.dart';
 import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/core/widgets/avatar.dart';
 import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
@@ -511,6 +512,95 @@ void main() {
     });
   }
 
+  testWidgets('a pinned row drops its pin under Pinned', (tester) async {
+    add(
+      'INBOX',
+      uid: 50,
+      subject: 'Pinned mail',
+      from: _sam,
+      flags: const {r'\Seen', r'\Flagged'},
+    );
+    final controller = await show(tester);
+    Finder pin() => inTile('Pinned mail', find.byIcon(AppIcons.pinOn));
+
+    // The smart inbox's Pinned section, then the Pins list.
+    expect(pin(), findsNothing);
+    await goTo(tester, controller, const PinsLocation());
+    expect(pin(), findsNothing);
+    await openFolder(tester, controller, 'INBOX');
+    expect(pin(), findsOneWidget);
+  });
+
+  testWidgets('a narrow row with large text stacks, stamp first', (
+    tester,
+  ) async {
+    add(
+      'INBOX',
+      uid: 51,
+      subject: 'Quarterly planning and the budget for next year',
+      from: _priya,
+      flags: const {},
+    );
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final semantics = tester.ensureSemantics();
+    final controller = await show(
+      tester,
+      size: const Size(320, 900),
+      platform: TargetPlatform.android,
+    );
+    await openFolder(tester, controller, 'INBOX');
+    expect(tester.takeException(), isNull);
+
+    const subject = 'Quarterly planning and the budget for next year';
+    final name = tester.getRect(inTile(subject, find.text('Priya Raman')));
+    final stamp = tester.getRect(inTile(subject, find.byType(Avatar)));
+    final unread = tester.getRect(inTile(subject, find.text('Unread')));
+    expect(stamp.bottom, lessThanOrEqualTo(name.top));
+    expect(unread.bottom, lessThanOrEqualTo(name.top));
+    expect(tester.widget<Text>(find.text(subject)).maxLines, 2);
+    // The stamp is still the way to select the row.
+    expect(find.bySemanticsLabel('Select Priya Raman'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a selected row shows the ticked stamp, not a checkbox', (
+    tester,
+  ) async {
+    final controller = await show(
+      tester,
+      size: const Size(390, 844),
+      platform: TargetPlatform.android,
+    );
+    await openFolder(tester, controller, 'INBOX');
+    Avatar stamp() =>
+        tester.widget<Avatar>(inTile('Lunch?', find.byType(Avatar)));
+    expect(stamp().selected, isFalse);
+
+    await tester.tap(inTile('Lunch?', find.byType(Avatar)));
+    await tester.pumpAndSettle();
+
+    expect(stamp().selected, isTrue);
+    expect(find.byType(Checkbox), findsNothing);
+  });
+
+  testWidgets('a row time is at least 14 px', (tester) async {
+    add(
+      'INBOX',
+      uid: 52,
+      subject: 'Dated',
+      from: _sam,
+      at: DateTime.utc(2020, 1, 2),
+    );
+    final controller = await show(tester);
+    await openFolder(tester, controller, 'INBOX');
+
+    final time = tester.widget<Text>(
+      inTile('Dated', find.textContaining('2020')),
+    );
+    expect(time.style!.fontSize, 14);
+  });
+
   for (final dark in [false, true]) {
     final theme = dark ? 'dark' : 'light';
 
@@ -675,7 +765,8 @@ void main() {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           for (var width = 320.0; width <= 2560; width += 40) {
             final at = 'width $width, text $scale';
-            tester.view.physicalSize = Size(width, 4000);
+            // Tall enough for several sections of stacked rows.
+            tester.view.physicalSize = Size(width, 8000);
             await tester.pumpAndSettle();
 
             expect(tester.takeException(), isNull, reason: at);
@@ -734,7 +825,7 @@ void main() {
       if (open()) controller.list.toggleSection(SmartSection.newsletters);
       await tester.pumpAndSettle();
       // Those above, and the test inbox's own "Weekly deals".
-      expect(inHeader('Newsletters', find.text('121')), findsOneWidget);
+      expect(inHeader('Newsletters', find.text('121 new')), findsOneWidget);
       expect(button, findsNothing);
 
       await tester.tap(nameOf('Newsletters'));
@@ -761,7 +852,7 @@ void main() {
       }
       controller.refresh();
       await tester.pumpAndSettle();
-      expect(inHeader('Newsletters', find.text('999')), findsOneWidget);
+      expect(inHeader('Newsletters', find.text('999 new')), findsOneWidget);
 
       add(
         'INBOX',
@@ -773,7 +864,7 @@ void main() {
       );
       controller.refresh();
       await tester.pumpAndSettle();
-      expect(inHeader('Newsletters', find.text('999+')), findsOneWidget);
+      expect(inHeader('Newsletters', find.text('999+ new')), findsOneWidget);
     });
 
     final ways = <String, Future<void> Function(WidgetTester)>{

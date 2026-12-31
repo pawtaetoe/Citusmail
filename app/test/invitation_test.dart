@@ -119,12 +119,17 @@ void main() {
     expect(find.text('Thu, 10 Dec – Fri, 11 Dec · All day'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Add a note'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add a note'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField).last,
       'Away that week, sorry!',
     );
+    await tester.ensureVisible(
+      find.widgetWithText(OutlinedButton, 'Decline').last,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, 'Decline').last);
     await tester.pump();
     expect(find.text('You declined'), findsOneWidget);

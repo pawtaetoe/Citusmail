@@ -6,8 +6,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/widgets/ui/ui.dart';
 import '../theme/citusmail_theme.dart';
+import 'avatar.dart';
 
-/// What a list shows when there is nothing in it: a quiet icon, one line
+/// What a list shows when there is nothing in it: a blank stamp, one line
 /// saying so, and, where it helps, a hint and something to do about it.
 final class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -29,8 +30,8 @@ final class EmptyState extends StatelessWidget {
   final String? action;
   final VoidCallback? onAction;
 
-  /// The icon's opacity: muted, but still 3:1 against the pane behind it.
-  static const iconAlpha = 0.7;
+  // The stamp's width beside 16 px text.
+  static const _stampWidth = 64.0;
 
   @override
   Widget build(BuildContext context) {
@@ -49,18 +50,13 @@ final class EmptyState extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  icon,
-                  size: 48,
-                  color: colors.onSurfaceVariant.withValues(alpha: iconAlpha),
-                ),
-                const SizedBox(height: CitusSpace.m),
+                Avatar.blank(icon: icon, size: _stampWidth),
+                const SizedBox(height: CitusSpace.l),
                 Text(
                   text,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyLarge?.copyWith(
+                  style: theme.textTheme.titleLarge?.copyWith(
                     color: colors.onSurface,
-                    fontWeight: FontWeight.w500,
                   ),
                 ),
                 if (hint != null) ...[

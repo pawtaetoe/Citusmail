@@ -46,9 +46,12 @@ final class NoReplySection extends StatelessWidget {
 /// "Waiting for a reply": every follow-up, those back with "No reply yet"
 /// first, then the ones waiting, soonest first.
 final class FollowUpsView extends StatelessWidget {
-  const FollowUpsView({super.key, required this.controller});
+  const FollowUpsView({super.key, required this.controller, this.endSpace = 0});
 
   final MailController controller;
+
+  // Room after the last row for a floating button.
+  final double endSpace;
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +87,7 @@ final class FollowUpsView extends StatelessWidget {
         if (!r.followUp.returned) r,
     ];
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: 24 + endSpace),
       children: [
         if (back.isNotEmpty) ...[
           const _Heading(
@@ -253,12 +256,9 @@ final class FollowUpTile extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
                 child: Row(
                   children: [
-                    SizedBox.square(
-                      dimension: 36,
-                      child: Avatar(
-                        name: first?.displayName ?? first?.address ?? '?',
-                        address: first?.address ?? '',
-                      ),
+                    Avatar(
+                      name: first?.displayName ?? first?.address ?? '?',
+                      address: first?.address ?? '',
                     ),
                     const SizedBox(width: 12),
                     Expanded(

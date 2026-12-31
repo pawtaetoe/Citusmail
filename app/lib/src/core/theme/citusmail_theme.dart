@@ -25,6 +25,13 @@ abstract final class CitusmailTheme {
   /// The bundled typeface (see assets/fonts).
   static const fontFamily = 'IBMPlexSans';
 
+  /// The narrow width, for times, dates and stamp initials.
+  static const condensedFamily = 'IBMPlexSansCondensed';
+
+  /// [style] in [condensedFamily]; never for sentences.
+  static TextStyle? condensed(TextStyle? style) =>
+      style?.copyWith(fontFamily: condensedFamily);
+
   /// Kept for callers that want "the brand colour".
   static const accent = CitusPalette.lagoon;
 
@@ -144,7 +151,7 @@ abstract final class CitusmailTheme {
     // Dialogs and the pickers that open as dialogs.
     final dialogShape = RoundedRectangleBorder(
       borderRadius: const BorderRadius.all(
-        Radius.circular(CitusTokens.radiusCard),
+        Radius.circular(CitusTokens.radiusSheet),
       ),
       side: BorderSide(color: tokens.border),
     );
@@ -202,7 +209,14 @@ abstract final class CitusmailTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: text.titleLarge,
+        iconTheme: IconThemeData(size: 24, color: colors.onSurface),
+        actionsIconTheme: IconThemeData(
+          size: 24,
+          color: colors.onSurfaceVariant,
+        ),
       ),
+      // Rows and controls; bars set their own 24.
+      iconTheme: base.iconTheme.copyWith(size: 20),
       filledButtonTheme: FilledButtonThemeData(
         style: button(CitusButtonVariant.primary),
       ),
@@ -267,6 +281,8 @@ abstract final class CitusmailTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 8,
         shape: dialogShape,
+        // A page or list inside keeps to the round corners.
+        clipBehavior: Clip.antiAlias,
         titleTextStyle: text.titleMedium?.copyWith(fontSize: 18),
         contentTextStyle: text.bodyMedium?.copyWith(
           color: colors.onSurfaceVariant,
@@ -340,31 +356,31 @@ abstract final class CitusmailTheme {
         dragHandleColor: tokens.input,
         dragHandleSize: const Size(32, 4),
       ),
-      // The phone's bottom bar: a quiet surface, the place shown in a
-      // lagoon tint with a bolder label.
+      // The phone's bottom bar: surface, no pill, the place shown by a
+      // lagoon icon and a bolder label.
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colors.surfaceContainer,
+        backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: colors.primaryContainer,
+        indicatorColor: Colors.transparent,
         indicatorShape: controlShape,
         overlayColor: wash,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 22,
+            size: 24,
             color: states.contains(WidgetState.selected)
-                ? colors.onPrimaryContainer
+                ? colors.primary
                 : tokens.mutedForeground,
           ),
         ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? text.labelMedium?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: FontWeight.w600,
-                )
-              : text.labelMedium?.copyWith(color: tokens.mutedForeground),
-        ),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return text.labelMedium?.copyWith(
+            fontSize: 14,
+            color: selected ? colors.onSurface : tokens.mutedForeground,
+            fontWeight: selected ? FontWeight.w600 : null,
+          );
+        }),
       ),
       tabBarTheme: TabBarThemeData(
         indicatorColor: colors.primary,
@@ -498,6 +514,17 @@ abstract final class CitusmailTheme {
           problem: CitusPalette.problemOnSpruce,
           synced: CitusPalette.syncedOnSpruce,
         ),
+        ChromeColors(
+          background: light
+              ? CitusPalette.spruce
+              : CitusPalette.lagoonContainerDark,
+          text: light ? CitusPalette.onSpruce : colors.onSurface,
+          muted: light
+              ? CitusPalette.chromeMutedLight
+              : CitusPalette.chromeMutedDark,
+          field: Colors.white.withValues(alpha: 0.12),
+          problem: CitusPalette.problemOnSpruce,
+        ),
         StatusColors(
           success: light ? CitusPalette.successLight : CitusPalette.successDark,
           onSuccess: light
@@ -529,8 +556,8 @@ abstract final class CitusmailTheme {
     );
   }
 
-  /// IBM Plex Sans at a scale for a dense, scannable mail app: body 14,
-  /// headers in semibold with slightly tighter tracking.
+  /// IBM Plex Sans at a scale for a dense, scannable mail app: body 16,
+  /// secondary 14, headers in semibold with slightly tighter tracking.
   static TextTheme _text(TextTheme base, ColorScheme colors) {
     TextStyle? tune(
       TextStyle? s, {
@@ -579,7 +606,7 @@ abstract final class CitusmailTheme {
         weight: FontWeight.w600,
         spacing: 0,
       ),
-      bodyLarge: tune(base.bodyLarge, size: 15, height: 1.5, spacing: 0),
+      bodyLarge: tune(base.bodyLarge, size: 16, height: 1.5, spacing: 0),
       bodyMedium: tune(base.bodyMedium, size: 14, height: 1.45, spacing: 0),
       bodySmall: tune(base.bodySmall, size: 12.5, height: 1.4, spacing: 0.1),
       labelLarge: tune(

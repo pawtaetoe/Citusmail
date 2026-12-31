@@ -623,13 +623,19 @@ void main() {
     ]);
     await show(tester);
     await settle(tester);
-    double searchHeight() => tester.getSize(find.byType(ClipRect).first).height;
+    double searchHeight() => tester
+        .getSize(
+          find
+              .ancestor(of: searchField(), matching: find.byType(ClipRect))
+              .first,
+        )
+        .height;
     final shown = tester.getRect(searchField());
     expect(shown.top, greaterThanOrEqualTo(0));
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
     await tester.pumpAndSettle();
-    expect(tester.getRect(searchField()).bottom, lessThanOrEqualTo(1));
+    // Clipped away under the header's title.
     expect(searchHeight(), lessThan(1));
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 60));

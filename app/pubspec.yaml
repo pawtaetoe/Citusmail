@@ -47,6 +47,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/IBMPlexSans/OFL.txt
+    - assets/fonts/Phosphor/LICENSE.txt
     # The on-device text embedding (MIT; tool/embeddings, NOTICE.md),
     # bundled because the app downloads nothing. Read only by background
     # isolates, when there is mail to embed (docs/architecture.md).
@@ -65,3 +66,19 @@ flutter:
           weight: 600
         - asset: assets/fonts/IBMPlexSans/IBMPlexSans-Bold.ttf
           weight: 700
+    # Times, dates and stamp initials only (docs/design.md).
+    - family: IBMPlexSansCondensed
+      fonts:
+        - asset: assets/fonts/IBMPlexSansCondensed/IBMPlexSansCondensed-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansCondensed/IBMPlexSansCondensed-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansCondensed/IBMPlexSansCondensed-Bold.ttf
+          weight: 700
+    # The icons (MIT), reached only through AppIcons; Fill for "on" states.
+    - family: Phosphor
+      fonts:
+        - asset: assets/fonts/Phosphor/Phosphor.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/PhosphorFill/Phosphor-Fill.ttf
