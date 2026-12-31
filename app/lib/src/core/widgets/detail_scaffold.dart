@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/widgets/ui/ui.dart';
+import 'stacking_row.dart';
 
 /// The page of one thing found in the mail (a delivery, a subscription,
 /// a booking, an appointment, an online account): [title] in the app
@@ -103,32 +104,28 @@ final class DetailHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              leading,
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: titleColor,
-                        decoration: struck ? TextDecoration.lineThrough : null,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: subtitleColor ?? colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+          StackingRow(
+            gap: 14,
+            leading: leading,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: titleColor,
+                    decoration: struck ? TextDecoration.lineThrough : null,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: subtitleColor ?? colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
           for (final note in notes) ...[
             const SizedBox(height: 12),
@@ -182,42 +179,59 @@ final class DetailFact extends StatelessWidget {
   Widget build(BuildContext context) {
     if (hideEmpty && value.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: trailing == null
-            ? CrossAxisAlignment.start
-            : CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: labelWidth,
-            child: Text(
-              label,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    final name = Text(
+      label,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    final content = onTap == null
+        ? Text(value, style: theme.textTheme.bodyMedium)
+        : Align(
+            alignment: AlignmentDirectional.centerStart,
+            // Around the words, which have no padding of their own.
+            child: CitusFocusRing(
+              radius: CitusTokens.radiusItem,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(CitusTokens.radiusItem),
+                onTap: onTap,
+                child: Text(value, style: theme.textTheme.bodyMedium),
               ),
             ),
-          ),
-          Expanded(
-            child: onTap == null
-                ? Text(value, style: theme.textTheme.bodyMedium)
-                : Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    // Around the words, which have no padding of their own.
-                    child: CitusFocusRing(
-                      radius: CitusTokens.radiusItem,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(
-                          CitusTokens.radiusItem,
-                        ),
-                        onTap: onTap,
-                        child: Text(value, style: theme.textTheme.bodyMedium),
-                      ),
-                    ),
-                  ),
-          ),
-          ?trailing,
-        ],
+          );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The value gets the whole width: a long number is not broken.
+          if (StackingRow.isNarrow(context, constraints.maxWidth)) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: name),
+                    ?trailing,
+                  ],
+                ),
+                content,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: trailing == null
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(labelWidth),
+                child: name,
+              ),
+              Expanded(child: content),
+              ?trailing,
+            ],
+          );
+        },
       ),
     );
   }

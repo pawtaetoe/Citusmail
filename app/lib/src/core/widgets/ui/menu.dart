@@ -473,6 +473,8 @@ final class CitusMenuItem extends StatelessWidget {
       autofocus: autofocus,
       // Only works under Material's MenuAnchor; [_select] closes instead.
       closeOnActivate: false,
+      // Long labels wrap at large text.
+      overflowAxis: Axis.vertical,
       leadingIcon: icon == null ? null : Icon(icon),
       trailingIcon: trailing.isEmpty
           ? null

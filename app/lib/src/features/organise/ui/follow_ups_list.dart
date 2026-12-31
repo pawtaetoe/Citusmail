@@ -8,6 +8,7 @@ import 'package:mail_sync/mail_sync.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/citusmail_theme.dart';
 import '../../../core/widgets/avatar.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../inbox/state/mail_controller.dart';
 import '../../inbox/state/message_list_model.dart';
@@ -161,8 +162,6 @@ final class _Heading extends StatelessWidget {
                   Text(title, style: theme.textTheme.titleSmall),
                   Text(
                     detail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
                       height: 1.3,
@@ -254,115 +253,121 @@ final class FollowUpTile extends StatelessWidget {
             child: CitusEdgeRing(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
-                child: Row(
-                  children: [
-                    Avatar(
-                      name: first?.displayName ?? first?.address ?? '?',
-                      address: first?.address ?? '',
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                child: StackingRow(
+                  gap: CitusSpace.m,
+                  trailingGap: 0,
+                  stackedEnd: CitusSpace.m,
+                  leading: Avatar(
+                    name: first?.displayName ?? first?.address ?? '?',
+                    address: first?.address ?? '',
+                  ),
+                  body: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Builder(
+                        builder: (context) {
+                          final name = StackingText(
+                            'To $who',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: returned
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          );
+                          const badge = NoReplyBadge();
+                          if (!returned) return name;
+                          return StackingRow.stackedOf(context)
+                              ? Wrap(
+                                  spacing: CitusSpace.s,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [name, badge],
+                                )
+                              : Row(
+                                  spacing: CitusSpace.s,
+                                  children: [
+                                    Flexible(child: name),
+                                    badge,
+                                  ],
+                                );
+                        },
+                      ),
+                      StackingText(
+                        FollowUpWords.subject(_f),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'To $who',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: returned
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              if (returned) ...[
-                                const SizedBox(width: 8),
-                                const NoReplyBadge(),
-                              ],
-                            ],
+                          Icon(
+                            returned ? AppIcons.sent : AppIcons.reminder,
+                            size: 13,
+                            color: returned ? muted : accent,
                           ),
-                          Text(
-                            FollowUpWords.subject(_f),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          Row(
-                            children: [
-                              Icon(
-                                returned ? AppIcons.sent : AppIcons.reminder,
-                                size: 13,
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: StackingText(
+                              when,
+                              style: theme.textTheme.bodySmall?.copyWith(
                                 color: returned ? muted : accent,
                               ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  when,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: returned ? muted : accent,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    if (returned)
-                      CitusButton(
-                        variant: CitusButtonVariant.link,
-                        onPressed: () => controller.endFollowUp(_f),
-                        child: const Text('Done'),
-                      )
-                    else
-                      CitusButton.icon(
-                        tooltip: 'Cancel reminder',
-                        icon: AppIcons.close,
-                        onPressed: () => controller.endFollowUp(_f),
+                    ],
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (returned)
+                        CitusButton(
+                          variant: CitusButtonVariant.link,
+                          onPressed: () => controller.endFollowUp(_f),
+                          child: const Text('Done'),
+                        )
+                      else
+                        CitusButton.icon(
+                          tooltip: 'Cancel reminder',
+                          icon: AppIcons.close,
+                          onPressed: () => controller.endFollowUp(_f),
+                        ),
+                      CitusMenuButton(
+                        tooltip: 'Reminder options',
+                        items: [
+                          for (final (action, icon, label)
+                              in returned
+                                  ? const [
+                                      (
+                                        _Action.remindAgain,
+                                        AppIcons.remind,
+                                        'Remind me again…',
+                                      ),
+                                      (
+                                        _Action.notNeeded,
+                                        AppIcons.notNeeded,
+                                        'Not needed',
+                                      ),
+                                    ]
+                                  : const [
+                                      (
+                                        _Action.changeTime,
+                                        AppIcons.reminder,
+                                        'Change time…',
+                                      ),
+                                      (
+                                        _Action.cancel,
+                                        AppIcons.remindOff,
+                                        'Cancel reminder',
+                                      ),
+                                    ])
+                            CitusMenuItem(
+                              icon: icon,
+                              onSelected: () => _act(context, action),
+                              child: Text(label),
+                            ),
+                        ],
                       ),
-                    CitusMenuButton(
-                      tooltip: 'Reminder options',
-                      items: [
-                        for (final (action, icon, label)
-                            in returned
-                                ? const [
-                                    (
-                                      _Action.remindAgain,
-                                      AppIcons.remind,
-                                      'Remind me again…',
-                                    ),
-                                    (
-                                      _Action.notNeeded,
-                                      AppIcons.notNeeded,
-                                      'Not needed',
-                                    ),
-                                  ]
-                                : const [
-                                    (
-                                      _Action.changeTime,
-                                      AppIcons.reminder,
-                                      'Change time…',
-                                    ),
-                                    (
-                                      _Action.cancel,
-                                      AppIcons.remindOff,
-                                      'Cancel reminder',
-                                    ),
-                                  ])
-                          CitusMenuItem(
-                            icon: icon,
-                            onSelected: () => _act(context, action),
-                            child: Text(label),
-                          ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

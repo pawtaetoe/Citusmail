@@ -16,6 +16,7 @@ import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -382,7 +383,7 @@ final class DeliveryTile extends StatelessWidget {
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: EdgeInsets.zero,
-      child: ListTile(
+      child: StackingTile(
         key: ValueKey('delivery-${d.key}'),
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
         onTap: onSelect,
@@ -390,30 +391,18 @@ final class DeliveryTile extends StatelessWidget {
           opacity: d.arrived ? 0.6 : 1,
           child: Avatar(name: d.shopName, address: d.shop),
         ),
-        title: Text(
-          d.shopName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall,
-        ),
+        title: StackingText(d.shopName, style: theme.textTheme.titleSmall),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (items != null)
-              Text(
-                items,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium,
-              ),
-            Text(
+              StackingText(items, style: theme.textTheme.bodyMedium),
+            StackingText(
               [
                 DeliveryText.status(context, d),
                 // Not "UPS · UPS" when the carrier itself wrote.
                 if (d.carrierName case final c? when c != d.shopName) c,
               ].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: problem ? muted?.copyWith(color: colors.error) : muted,
             ),
           ],

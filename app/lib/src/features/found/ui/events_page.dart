@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import 'dart:math' show max;
+
 import 'package:flutter/material.dart';
 import 'package:mail_extract/mail_extract.dart';
 import 'package:mail_sort/mail_sort.dart';
@@ -15,6 +17,7 @@ import '../../../core/widgets/motion/motion.dart';
 import '../../../core/widgets/page_scaffold.dart';
 import '../../../core/widgets/section_title.dart';
 import '../../../core/widgets/skeleton_rows.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/app_services.dart';
 import '../../inbox/state/mail_controller.dart';
@@ -306,15 +309,13 @@ final class EventTile extends StatelessWidget {
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 4),
       padding: EdgeInsets.zero,
-      child: ListTile(
+      child: StackingTile(
         key: ValueKey('event-${e.key}'),
         contentPadding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
         onTap: onSelect,
         leading: DayLeaf(day: e.start, muted: over || e.cancelled),
-        title: Text(
+        title: StackingText(
           e.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(
             decoration: e.cancelled ? TextDecoration.lineThrough : null,
             color: over ? colors.onSurfaceVariant : null,
@@ -323,18 +324,11 @@ final class EventTile extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            StackingText(
               EventWords.when(context, e.start, now: now),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium,
             ),
-            Text(
-              EventWords.detail(e),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: muted,
-            ),
+            StackingText(EventWords.detail(e), style: muted),
           ],
         ),
         trailing: Row(
@@ -387,8 +381,11 @@ final class DayLeaf extends StatelessWidget {
         ? colors.onSurfaceVariant
         : colors.onPrimaryContainer;
     return Container(
-      width: 48,
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      // Grows with large text, the same for every month.
+      constraints: BoxConstraints(
+        minWidth: max(48, MediaQuery.textScalerOf(context).scale(30)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(CitusTokens.radiusControl),

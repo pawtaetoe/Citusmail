@@ -8,6 +8,7 @@ import 'package:mail_sort/mail_sort.dart';
 import 'package:mail_view/mail_view.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../core/widgets/stacking_row.dart';
 import '../../../core/widgets/ui/ui.dart';
 import '../../../services/reminders.dart';
 import '../../found/state/prices.dart';
@@ -176,7 +177,7 @@ final class ItemTile extends StatelessWidget {
     return CitusCard(
       margin: const EdgeInsets.symmetric(vertical: 3),
       padding: EdgeInsets.zero,
-      child: ListTile(
+      child: StackingTile(
         key: ValueKey('calendar-${item.key}'),
         contentPadding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         onTap: onOpen,
@@ -196,19 +197,17 @@ final class ItemTile extends StatelessWidget {
                 : colors.onPrimaryContainer,
           ),
         ),
-        title: Text(
+        title: StackingText(
           title,
           maxLines: 2,
-          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(
             decoration: cancelled ? TextDecoration.lineThrough : null,
             color: over ? colors.onSurfaceVariant : null,
           ),
         ),
-        subtitle: Text(
+        subtitle: StackingText(
           [_time(context), if (detail.isNotEmpty) detail].join(' · '),
           maxLines: 2,
-          overflow: TextOverflow.ellipsis,
         ),
         trailing: cancelled
             // Clear of the edge, where the button's own padding would be.
