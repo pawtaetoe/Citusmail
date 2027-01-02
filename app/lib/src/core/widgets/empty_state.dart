@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/ui/ui.dart';
 import '../theme/citusmail_theme.dart';
 import 'avatar.dart';
+import 'word_fit_text.dart';
 
 /// What a list shows when there is nothing in it: a blank stamp, one line
 /// saying so, and, where it helps, a hint and something to do about it.
@@ -52,10 +53,10 @@ final class EmptyState extends StatelessWidget {
               children: [
                 Avatar.blank(icon: icon, size: _stampWidth),
                 const SizedBox(height: CitusSpace.l),
-                Text(
+                WordFitText(
                   text,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge?.copyWith(
+                  style: theme.textTheme.titleLarge!.copyWith(
                     color: colors.onSurface,
                   ),
                 ),

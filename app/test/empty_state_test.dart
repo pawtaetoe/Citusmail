@@ -6,6 +6,7 @@ import 'package:citusmail/src/core/theme/citusmail_theme.dart';
 import 'package:citusmail/src/core/widgets/avatar.dart';
 import 'package:citusmail/src/core/widgets/empty_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -29,6 +30,38 @@ void main() {
       expect(find.text('Nothing here.'), findsOneWidget);
     });
   }
+
+  testWidgets('no word breaks on a narrow phone at twice the text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CitusmailTheme.light(),
+        home: const MediaQuery(
+          data: MediaQueryData(
+            size: Size(320, 640),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: Scaffold(
+            body: EmptyState(
+              icon: Icons.event_outlined,
+              text: 'No appointments found',
+            ),
+          ),
+        ),
+      ),
+    );
+    final text = tester.renderObject<RenderParagraph>(
+      find.text('No appointments found'),
+    );
+    final word = text.getBoxesForSelection(
+      const TextSelection(baseOffset: 3, extentOffset: 15),
+    );
+    expect(word, hasLength(1));
+  });
 
   testWidgets('a hint and an action, when given', (tester) async {
     var checked = 0;

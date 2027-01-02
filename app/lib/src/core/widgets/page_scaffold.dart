@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/widgets/ui/ui.dart';
 import '../theme/app_icons.dart';
-import 'text_size.dart';
+import 'word_fit_text.dart';
 
 /// The "?" next to a page's title: what it opens and what it is called.
 typedef PageHelp = ({String tooltip, VoidCallback onPressed});
@@ -115,23 +115,10 @@ final class _Title extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.headlineSmall!;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scaler = MediaQuery.textScalerOf(context);
-        final size = style.fontSize!;
-        // A pixel spare for rounding.
-        final fit =
-            (constraints.maxWidth - 1) / longestWordOf(context, text, style);
-        return Text(
-          text,
-          key: const ValueKey('page-title'),
-          style: style,
-          textScaler: fit < 1
-              ? TextScaler.linear(scaler.scale(size) / size * fit)
-              : scaler,
-        );
-      },
+    return WordFitText(
+      text,
+      textKey: const ValueKey('page-title'),
+      style: Theme.of(context).textTheme.headlineSmall!,
     );
   }
 }
