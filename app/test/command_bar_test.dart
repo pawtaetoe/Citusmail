@@ -12,6 +12,7 @@ import 'package:citusmail/src/features/inbox/state/mail_controller.dart';
 import 'package:citusmail/src/features/inbox/ui/command_bar.dart';
 import 'package:citusmail/src/features/inbox/ui/command_catalog.dart';
 import 'package:citusmail/src/features/inbox/ui/mail_shell.dart';
+import 'package:citusmail/src/features/inbox/ui/message_list_pane.dart';
 import 'package:citusmail/src/features/settings/ui/settings_catalog.dart';
 import 'package:citusmail/src/features/settings/ui/settings_nav.dart';
 import 'package:citusmail/src/features/settings/ui/settings_page.dart';
@@ -22,6 +23,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mail_store/mail_store.dart';
 
+import 'support/second_account.dart';
 import 'support/test_app.dart';
 
 /// Ctrl+K: one box that finds emails, folders, settings and actions.
@@ -358,6 +360,55 @@ void main() {
     await tester.tap(find.text('Undo'));
     await settle(tester);
     expect(find.text('Hello there'), findsWidgets, reason: 'back');
+  });
+
+  testWidgets('Move to Trash leaves what would go for good, and says so', (
+    tester,
+  ) async {
+    // The first account has no Trash folder; this one has.
+    final withTrash = addSecondAccount(
+      app.store,
+      folders: {'Trash'},
+      subjects: ['Parcel', 'Invoice'],
+    );
+    await shell(tester);
+    final controller = tester
+        .widget<MessageListPane>(find.byType(MessageListPane))
+        .controller;
+    final inbox = app.store.messages.list(const MessageQuery.inbox());
+    StoredMessage message(String subject) =>
+        inbox.firstWhere((m) => m.subject == subject);
+    bool kept(String subject) =>
+        app.store.messages.byId(message(subject).id) != null;
+
+    Future<void> trash(List<StoredMessage> messages) async {
+      messages.forEach(controller.toggleSelected);
+      await tester.pumpAndSettle();
+      await ctrlK(tester);
+      await type(tester, 'move to trash');
+      expect(
+        highlighted(
+          tester,
+          row('Move to Trash, On ${messages.length} selected emails'),
+        ),
+        isTrue,
+      );
+      await key(tester, LogicalKeyboardKey.enter);
+    }
+
+    await trash([withTrash.first, message('Lunch?')]);
+    expect(
+      find.text('Moved 1 to Trash. 1 stayed: it would be deleted forever.'),
+      findsOneWidget,
+    );
+    expect(kept('Lunch?'), isTrue);
+
+    await trash([withTrash.last, message('Lunch?'), message('Hello there')]);
+    expect(
+      find.text('Moved 1 to Trash. 2 stayed: they would be deleted forever.'),
+      findsOneWidget,
+    );
+    expect(kept('Lunch?') && kept('Hello there'), isTrue);
   });
 
   testWidgets('Enter opens a folder', (tester) async {

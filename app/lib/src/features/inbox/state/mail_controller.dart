@@ -569,6 +569,10 @@ final class MailController {
   /// account has none; the caller confirms that).
   void delete(List<StoredMessage> messages) => messageActions.delete(messages);
 
+  /// See [MessageActions.moveToTrash].
+  void moveToTrash(List<StoredMessage> messages) =>
+      messageActions.moveToTrash(messages);
+
   /// Says which button deletes [messages], where that is for good.
   void explainDeleteForever(
     List<StoredMessage> messages, {

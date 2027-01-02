@@ -163,7 +163,7 @@ final class CommandCatalog {
           CommandAction.delete,
           'Move to Trash',
           AppIcons.delete,
-          () => c.delete(targets.where((m) => !c.deletesForever(m)).toList()),
+          () => c.moveToTrash(targets),
           shortcut: '#',
           words: const ['delete', 'trash', 'remove', 'bin'],
         ),

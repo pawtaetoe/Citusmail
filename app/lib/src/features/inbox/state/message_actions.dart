@@ -97,9 +97,11 @@ final class MessageActions {
     markAllRead(unread);
   }
 
-  /// Marks [unread] as read, always with Undo ("Mark all as read").
+  /// Marks [unread] as read, always with Undo ("Mark all as read"). Does
+  /// nothing while some of it is still being marked (a second tap): the
+  /// first tap's Undo then covers it all.
   void markAllRead(List<StoredMessage> unread) {
-    if (unread.isEmpty) return;
+    if (unread.isEmpty || unread.any((m) => _marking.contains(m.id))) return;
     _changeFlags(
       unread,
       pin: false,
@@ -128,21 +130,33 @@ final class MessageActions {
       return;
     }
     _selection.clear();
+    final marking = pin
+        ? const <MessageId>{}
+        : {for (final m in messages) m.id};
+    _marking.addAll(marking);
     unawaited(() async {
-      final receipt = await _inSteps(
-        doing,
-        messages.length,
-        (progress) => pin
-            ? _mail.markFlaggedInSteps(
-                messages,
-                flagged: on,
-                progress: progress,
-              )
-            : _mail.markReadInSteps(messages, read: on, progress: progress),
-      );
+      final FlagReceipt receipt;
+      try {
+        receipt = await _inSteps(
+          doing,
+          messages.length,
+          (progress) => pin
+              ? _mail.markFlaggedInSteps(
+                  messages,
+                  flagged: on,
+                  progress: progress,
+                )
+              : _mail.markReadInSteps(messages, read: on, progress: progress),
+        );
+      } finally {
+        _marking.removeAll(marking);
+      }
       _afterFlags(receipt, done, messages.length, alwaysUndo: alwaysUndo);
     }());
   }
+
+  /// The messages being marked read or unread in steps now.
+  final _marking = <MessageId>{};
 
   void _afterFlags(
     FlagReceipt receipt,
@@ -395,6 +409,21 @@ final class MessageActions {
               'deleted ${grouped(forever)} forever',
       },
       doing: forever == 0 ? 'Moving to Trash' : 'Deleting',
+    );
+  }
+
+  /// Moves to Trash what can go there; says how many stayed because they
+  /// would be deleted for good.
+  void moveToTrash(List<StoredMessage> messages) {
+    final toTrash = messages.where((m) => !deletesForever(m)).toList();
+    final stayed = messages.length - toTrash.length;
+    if (toTrash.isEmpty) return explainDeleteForever(messages);
+    if (stayed == 0) return delete(toTrash);
+    remove(
+      [(messages: toTrash, target: null)],
+      'Moved ${grouped(toTrash.length)} to Trash. ${grouped(stayed)} stayed: '
+      '${stayed == 1 ? 'it' : 'they'} would be deleted forever.',
+      doing: 'Moving to Trash',
     );
   }
 

@@ -241,6 +241,23 @@ void main() {
       ]);
       c.actions.delete([c.message('Lunch?'), c.message('Thrown away')]);
       expect(c.lastNotice, 'Moved 1 to Trash, deleted 1 forever');
+      c.undoLast();
+
+      // "Move to Trash" deletes nothing for good.
+      c.actions.moveToTrash([c.message('Lunch?'), c.message('Thrown away')]);
+      expect(
+        c.lastNotice,
+        'Moved 1 to Trash. 1 stayed: it would be deleted forever.',
+      );
+      expect(inInbox('Lunch?'), isFalse);
+      c.undoLast();
+      expect(inInbox('Lunch?'), isTrue);
+      c.actions.moveToTrash([c.message('Lunch?')]);
+      expect(c.lastNotice, 'Moved to Trash');
+      c.undoLast();
+      c.actions.moveToTrash([c.message('Thrown away')]);
+      expect(c.lastNotice, startsWith('To delete it forever, '));
+      expect(c.message('Thrown away').mailboxId, trash.id);
     });
 
     test('"Not spam" moves Junk mail back to the inbox', () {
@@ -444,6 +461,37 @@ void main() {
             c.actions.working.value == null &&
             unread(SmartSection.general) == before,
       );
+    });
+
+    test('a second tap on "Mark all" is ignored: one Undo for all', () async {
+      seedGeneral(1203);
+      final before = unread(SmartSection.general);
+      final others = unread(SmartSection.newsletters);
+
+      c.actions.markSectionRead(SmartSection.general);
+      expect(unread(SmartSection.general), greaterThan(0));
+      c.actions.markSectionRead(SmartSection.general);
+      // Another section's button still works meanwhile.
+      c.actions.markSectionRead(SmartSection.newsletters);
+      expect(unread(SmartSection.newsletters), 0);
+      await until(() => c.actions.working.value == null);
+      await Future<void>.delayed(Duration.zero);
+      expect(c.notices, hasLength(2));
+      expect(c.lastNotice, 'Marked as read (${grouped(before)})');
+      expect(unread(SmartSection.general), 0);
+
+      c.undoLast();
+      await until(
+        () =>
+            c.actions.working.value == null &&
+            unread(SmartSection.general) == before,
+      );
+      expect(unread(SmartSection.newsletters), 0, reason: 'not its Undo');
+      expect(others, greaterThan(0));
+
+      // Once done, the button works again.
+      c.actions.markSectionRead(SmartSection.general);
+      await until(() => unread(SmartSection.general) == 0);
     });
 
     test(
