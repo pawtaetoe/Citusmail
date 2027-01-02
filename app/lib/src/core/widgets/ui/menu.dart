@@ -109,6 +109,7 @@ final class _CitusMenuState extends State<CitusMenu>
   }
 
   void _handleOpenRequested(Offset? position, VoidCallback showOverlay) {
+    _HeldKey.spend();
     _returnFocus = FocusManager.instance.primaryFocus;
     setState(() => _closing = false);
     showOverlay();
@@ -312,6 +313,39 @@ final class _MenuLayout extends FlowDelegate {
       reduced != old.reduced;
 }
 
+/// One action per press in menus: once a held Enter or Space opened a menu
+/// or picked an item, its repeats do nothing, wherever the focus went.
+abstract final class _HeldKey {
+  static final _keys = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  };
+
+  /// The key whose repeats are dropped, until it is let go.
+  static LogicalKeyboardKey? _spent;
+
+  /// Call as a menu opens or an item is picked.
+  static void spend() {
+    final held = HardwareKeyboard.instance.logicalKeysPressed
+        .where(_keys.contains)
+        .firstOrNull;
+    if (held == null) return;
+    if (_spent == null) {
+      FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+    }
+    _spent = held;
+  }
+
+  static KeyEventResult _onKey(KeyEvent event) {
+    if (event.logicalKey != _spent) return KeyEventResult.ignored;
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
+    _spent = null;
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    return KeyEventResult.ignored;
+  }
+}
+
 /// Opens or closes a menu.
 extension CitusMenuToggle on MenuController {
   void toggleOpen() => isOpen ? close() : open();
@@ -437,6 +471,7 @@ final class CitusMenuItem extends StatelessWidget {
 
   // Closes first, so focus is back on the trigger when the choice runs.
   void _select(BuildContext context) {
+    _HeldKey.spend();
     if (closeOnSelect) {
       MenuController.maybeOf(context)?.close();
       FocusManager.instance.applyFocusChangesIfNeeded();

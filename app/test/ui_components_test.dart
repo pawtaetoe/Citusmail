@@ -354,6 +354,67 @@ void main() {
       ),
     );
 
+    for (final key in [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+      LogicalKeyboardKey.space,
+    ]) {
+      testWidgets('holding ${key.debugName} picks once', (tester) async {
+        var picked = 0;
+        await pump(
+          tester,
+          Align(
+            alignment: Alignment.topLeft,
+            child: CitusMenuButton(
+              items: [
+                CitusMenuItem(
+                  autofocus: true,
+                  onSelected: () => picked++,
+                  child: const Text('Archive'),
+                ),
+                CitusMenuItem(
+                  closeOnSelect: false,
+                  onSelected: () => picked++,
+                  child: const Text('Count'),
+                ),
+              ],
+            ),
+          ),
+        );
+        Future<void> hold() async {
+          await tester.sendKeyDownEvent(key);
+          await tester.pumpAndSettle();
+          for (var i = 0; i < 10; i++) {
+            await tester.sendKeyRepeatEvent(key);
+            await tester.pumpAndSettle();
+          }
+          await tester.sendKeyUpEvent(key);
+          await tester.pumpAndSettle();
+        }
+
+        // On the button, a held key opens the menu and picks nothing.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await hold();
+        expect(find.text('Archive'), findsOneWidget);
+        expect(picked, 0);
+
+        // The menu closes and stays closed.
+        await hold();
+        expect(picked, 1);
+        expect(find.text('Archive'), findsNothing);
+
+        // The next press works, also in a menu that stays open.
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await hold();
+        expect(picked, 2);
+        await hold();
+        expect(picked, 3);
+        expect(find.text('Count'), findsOneWidget);
+      });
+    }
+
     testWidgets('keeps its items until the exit ends', (tester) async {
       await pump(tester, menuAt(Alignment.topLeft));
       await tester.tap(find.byTooltip('More'));
