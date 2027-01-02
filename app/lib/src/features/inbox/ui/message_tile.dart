@@ -603,10 +603,13 @@ final class _MessageTileState extends State<MessageTile> {
     final lineCount = stacked ? 2 : 1;
     final filler = stacked && identical(_m, MessageTile.prototype) ? '\n' : '';
     final colors = theme.colorScheme;
-    final muted = colors.onSurfaceVariant;
     final snooze = MailText.snoozeColor(theme.brightness);
     // On a tinted row the primary colour is too pale for text.
     final tinted = widget.checked || widget.open;
+    // And so is the muted one under the pointer's wash, in dark.
+    final muted = tinted && _hovered
+        ? colors.onPrimaryContainer
+        : colors.onSurfaceVariant;
     final unreadDate = tinted ? colors.onPrimaryContainer : colors.primary;
     // Scaled down rather than cut off, where even a whole line is short.
     final below = timeBelow

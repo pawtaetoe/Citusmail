@@ -331,14 +331,17 @@ final class _MessagesState extends State<_Messages> {
           ? AccountNames.short(_c.accounts)
           : const {};
       _folderNames = {};
-      final prototype = MessageTile(
-        message: MessageTile.prototype,
-        controller: _c,
-        open: false,
-        checked: false,
-        selecting: false,
-        folder: list.location is SearchLocation ? 'Folder' : null,
-        account: _accountNames.isEmpty ? null : 'Account',
+      // Never shown, so Tab must not stop on it.
+      final prototype = ExcludeFocus(
+        child: MessageTile(
+          message: MessageTile.prototype,
+          controller: _c,
+          open: false,
+          checked: false,
+          selecting: false,
+          folder: list.location is SearchLocation ? 'Folder' : null,
+          account: _accountNames.isEmpty ? null : 'Account',
+        ),
       );
       if (list.showsSections) {
         if (list.sections.isEmpty &&

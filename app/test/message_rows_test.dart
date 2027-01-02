@@ -676,6 +676,54 @@ void main() {
       );
     });
 
+    testWidgets('a read row\'s preview and date reach 4.5:1, ticked and open, '
+        'under the pointer in $theme', (tester) async {
+      final message = add(
+        'INBOX',
+        uid: 43,
+        subject: 'Seen',
+        from: _sam,
+        at: DateTime.utc(2025, 3, 4, 12),
+        snippet: 'The plan for Monday',
+      );
+      final controller = await show(tester, dark: dark);
+      await openFolder(tester, controller, 'INBOX');
+      final context = tester.element(tileOf('Seen'));
+      final list = ListColors.of(context);
+      final hover = Theme.of(context).hoverColor;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      Future<void> readable(Color row, String state) async {
+        await mouse.moveTo(tester.getCenter(tileOf('Seen')));
+        await tester.pumpAndSettle();
+        final under = Color.alphaBlend(hover, row);
+        for (final (part, finder) in [
+          ('preview', find.text('The plan for Monday')),
+          // Under the pointer the buttons take the date's place.
+          if (controller.selecting) ('date', find.textContaining('2025')),
+        ]) {
+          expect(
+            _contrast(
+              tester.widget<Text>(inTile('Seen', finder)).style!.color!,
+              under,
+            ),
+            greaterThanOrEqualTo(4.5),
+            reason: '$part, $state',
+          );
+        }
+      }
+
+      controller.toggleSelected(message);
+      await tester.pumpAndSettle();
+      await readable(list.checked, 'ticked');
+      controller.clearSelection();
+      unawaited(controller.open(message));
+      await settle(tester);
+      await readable(list.selected, 'open');
+    });
+
     testWidgets('a code reaches 4.5:1 on a plain, ticked and open row in '
         '$theme', (tester) async {
       app.store.messages.upsertSummaries(box('INBOX').id, [

@@ -464,6 +464,27 @@ void main() {
       expect(c.selected?.subject, rows.first);
     });
 
+    for (final many in [false, true]) {
+      testWidgets('Tab after E moves on, each time'
+          '${many ? ', in a long list' : ''}', (tester) async {
+        if (many) addMail([for (var i = 0; i < 60; i++) 'Extra $i']);
+        final c = await show(tester, height: 600);
+        final rows = order(c);
+        await focus(tester, rows[1]!);
+        await press(tester, LogicalKeyboardKey.keyE);
+        for (var i = 0; i < 60; i++) {
+          final before = FocusManager.instance.primaryFocus;
+          await press(tester, LogicalKeyboardKey.tab);
+          expect(tester.takeException(), isNull, reason: 'Tab ${i + 1}');
+          expect(
+            FocusManager.instance.primaryFocus,
+            isNot(before),
+            reason: 'Tab ${i + 1}, from $before',
+          );
+        }
+      });
+    }
+
     testWidgets('V moves on after its dialog', (tester) async {
       final c = await show(tester);
       final rows = order(c);
